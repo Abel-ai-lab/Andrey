@@ -2388,8 +2388,8 @@ def _second_order(
         reach = (d1 > SECOND_ORDER_FLOOR) & (
             g + (1.0 + 2.0 * g) * (ax + ay) / (ax * ay) < SECOND_ORDER_REACH
         )
-        candidates = np.flatnonzero(reach)
-        if len(candidates) <= SECOND_ORDER_LOOP_ROWS:
+        if np.count_nonzero(reach) <= SECOND_ORDER_LOOP_ROWS:
+            candidates = np.flatnonzero(reach)
             r = np.empty(len(d1), dtype=np.float64)
             settled = np.zeros(len(d1), dtype=bool)
             for i, x, y, a, b in zip(
