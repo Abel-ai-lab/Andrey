@@ -1763,10 +1763,14 @@ def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypat
 
 
 def test_regime_pcmci_is_fitted_on_series_that_switch_between_regimes() -> None:
-    """The gate does not run it, so the corpus draws two series of its own: its fit has failed
-    starts and ties on both, and the second has variable ranks that differ from its positions."""
-    assert identity.datasets("RPCMCI") == ("regime_sign_d2_n600", "regime_wide_d3_n600")
-    [(_, _, _, x), (_, _, _, wide)] = [
+    """Beside the gate's series, the corpus draws two of its own: its fit has failed starts and
+    ties on both, and the second has variable ranks that differ from its positions."""
+    assert identity.datasets("RPCMCI") == (
+        *qg.SUPPORTED["RPCMCI"].datasets,
+        "regime_wide_d3_n600",
+        "regime_sign_d2_n600",
+    )
+    *_, (_, _, _, wide), (_, _, _, x) = [
         c for c in identity.corpus(["RPCMCI"], seeds=1)
     ]  # one draw of each series
     assert x.shape == (600, 2) and wide.shape == (600, 3)
