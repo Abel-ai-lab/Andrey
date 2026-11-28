@@ -77,7 +77,6 @@ from andrey.core import ARROW, NULL, TAIL, backend
 from andrey.core.ci import CITest, counting_tests, kept_answers, make_indep_test, pins_blas
 from andrey.core.ci_missing import (
     NOT_TESTED,
-    TestwiseDeletion,
     counts_its_tests,
     not_tested,
     rows_tested,
@@ -106,11 +105,19 @@ Query = tuple[int, int, tuple[int, ...]]
 Step = tuple[str, str, int]
 
 
+def _deletes_rows(test: object) -> bool:
+    """Whether ``test`` deletes rows per test, on data with missing values: a
+    :class:`~andrey.core.ci_missing.TestwiseDeletion`, or a view of one over some of its columns
+    (:class:`~andrey.constraint.local_optimal_adjustment.ColumnView`), which has its
+    ``count_not_tested``."""
+    return getattr(test, "count_not_tested", None) is not None
+
+
 def _tests_every_set(test: CITest) -> bool:
     """Whether the searches test every set they reach without stopping early: a test that deletes
-    rows per test, on data with missing values, counts each test's rows, which the fit's
+    rows per test (:func:`_deletes_rows`) counts each test's rows, which the fit's
     ``metadata["rows_tested"]`` summarizes."""
-    return isinstance(test, TestwiseDeletion)
+    return _deletes_rows(test)
 
 
 def _scan(
@@ -354,13 +361,13 @@ def _count_beside_undecided(
     if not undecided:
         return
     search.undecided.update((target, u) for u in undecided)
-    test = search.test
-    if search.max_depth == 0 or not isinstance(test, TestwiseDeletion):
+    count = getattr(search.test, "count_not_tested", None)
+    if search.max_depth == 0 or count is None:
         return
     held = [[u] for u in undecided]
     for x in members:
         if x not in required:
-            test.count_not_tested(target, x, 1, held)
+            count(target, x, 1, held)
 
 
 def _shrink(

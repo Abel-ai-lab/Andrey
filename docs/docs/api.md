@@ -127,29 +127,30 @@ the pair methods instead raise `ValueError` when fewer than 2 rows observe both 
 skipped because no row can test them, `metadata["undecided_pairs"]` lists the pairs no tested query
 could decide, which the graph leaves out and no orientation reads, and
 `metadata["never_observed_together"]` the pairs of columns no row observes together. In PC, FCI,
-CD-NOD, FCI-JCI, the Markov-blanket searches, PCMCI, PCMCI+, and LPCMCI,
-`metadata["possibly_separable"]` lists the edges drawn although a conditioning set that could not be
-tested might have separated their pair. With `possibly_separable="ambiguous"`, FCI, FCI-JCI, and
-PCMCI+ read no triple with such a side as a collider or a non-collider; PC, CD-NOD, and the
-Markov-blanket searches' CPDAG so read a side when one of its untested conditioning sets lies within
-the other nodes adjacent to an end or undecided with it, and orient through the others as before.
-LPCMCI lists such links but does not read them. The notice gives the number of those pairs and
-edges, not of the sets. `pc` also takes `missing="mvpc"`: Missing-Value PC (Tu et al., 2019) finds
-the parents of each missingness indicator and tests again the edges they could have kept;
-`metadata["corrected_edges"]["rows_tested"]` gives the fewest and the median rows such a test read,
-and `metadata["corrected_edges"]["p_one_tests"]`, present when it is not zero, counts those that
-returned a p-value of 1. `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`, `notears`,
-`dagma`, and `calm`, whose fits read only the data's covariance, refuse missing values under `None`
-and take `missing="em"`: structural EM runs the search on the expected covariance of the data in
-rounds, refitting a linear-Gaussian model of each graph it returns, with 5 parameter-only EM steps
-on that graph before the next search (Friedman's alternating scheme). `metadata["em"]` records the
-rounds, the observed-data log-likelihood after each, and whether each changed the graph; a fit whose
-last round changed it logs a warning. A row that observes no value is dropped first, and
-`metadata["em"]` records how many (`rows_dropped`) and the fewest rows that observe both columns of
-a pair (`min_shared_rows`); two columns that share no observed row raise a `ValueError`. It takes
-`score_func="bic"` only and no `env`, and it assumes values missing completely at random or at
-random given observed values. `missing="mvpc"` is supported, and so is `missing="em"` in `ges`,
-`hc`, `tabu`, `boss`, `grasp`, and `notears`: in the [missing-data
+CD-NOD, FCI-JCI, the Markov-blanket searches, MB-by-MB, CMB, MMB-by-MMB, LDECC, LOAD, LocPC-CDE,
+PCMCI, PCMCI+, and LPCMCI, `metadata["possibly_separable"]` lists the edges drawn although a
+conditioning set that could not be tested might have separated their pair. With
+`possibly_separable="ambiguous"`, FCI, FCI-JCI, and PCMCI+ read no triple with such a side as a
+collider or a non-collider; PC, CD-NOD, and the Markov-blanket searches' CPDAG so read a side when
+one of its untested conditioning sets lies within the other nodes adjacent to an end or undecided
+with it, and orient through the others as before. LPCMCI lists such links but does not read them.
+The notice gives the number of those pairs and edges, not of the sets. `pc` also takes
+`missing="mvpc"`: Missing-Value PC (Tu et al., 2019) finds the parents of each missingness indicator
+and tests again the edges they could have kept; `metadata["corrected_edges"]["rows_tested"]` gives
+the fewest and the median rows such a test read, and `metadata["corrected_edges"]["p_one_tests"]`,
+present when it is not zero, counts those that returned a p-value of 1. `ges`, `xges`, `hc`, `tabu`,
+`exact_search`, `boss`, `grasp`, `notears`, `dagma`, and `calm`, whose fits read only the data's
+covariance, refuse missing values under `None` and take `missing="em"`: structural EM runs the
+search on the expected covariance of the data in rounds, refitting a linear-Gaussian model of each
+graph it returns, with 5 parameter-only EM steps on that graph before the next search (Friedman's
+alternating scheme). `metadata["em"]` records the rounds, the observed-data log-likelihood after
+each, and whether each changed the graph; a fit whose last round changed it logs a warning. A row
+that observes no value is dropped first, and `metadata["em"]` records how many (`rows_dropped`) and
+the fewest rows that observe both columns of a pair (`min_shared_rows`); two columns that share no
+observed row raise a `ValueError`. It takes `score_func="bic"` only and no `env`, and it assumes
+values missing completely at random or at random given observed values. `missing="mvpc"` is
+supported, and so is `missing="em"` in `ges`, `hc`, `tabu`, `boss`, `grasp`, and `notears`: in the
+[missing-data
 comparison](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/missing-data.md),
 none was less accurate than its reference implementation in a setting that repeated on fresh
 datasets. For `ges`, `boss`, and `grasp` the reference estimates one covariance by EM before its

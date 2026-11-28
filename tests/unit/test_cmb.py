@@ -26,6 +26,7 @@ from andrey.constraint.blanket import LocalSearch
 from andrey.constraint.cmb import CHILD, PARENT, UNDECIDED, cmb
 from andrey.core import ci
 from andrey.core.ci import register_indep_test
+from andrey.core.ci_missing import NOT_TESTED
 from andrey.data.latent import DSepOracle, causal_digraph
 from andrey.metrics import target_oracle
 
@@ -167,6 +168,42 @@ def test_edges_the_cpdag_directs_can_stay_undirected():
     # never decided and R2 has no direction to carry to i - t. Both edges are still the CPDAG's.
     dag = _dag(["kj", "ij", "jt", "it"], "kijt")
     assert _codes(dag, 3, [0, 1, 2, 3]).codes == {1: UNDECIDED, 2: UNDECIDED}
+
+
+def _gaps(dag: nx.DiGraph, ranks: list[int], target: int, untested):
+    """The engine under the oracle, with each query ``untested(x, y, given)`` selects not tested."""
+    oracle = DSepOracle(dag)
+
+    def test(x, y, condition_set=()):
+        given = set(condition_set)
+        return NOT_TESTED if untested(x, y, given) else oracle(x, y, condition_set)
+
+    return cmb(LocalSearch(test, ranks, 0.5), target, "hiton_mb")
+
+
+def test_a_collider_needs_the_dependence_given_the_target_to_be_tested():
+    # x -> t <- y: x and y are independent, and dependent given t. A query of x and y given t that
+    # is not tested shows no dependence, so the pair says nothing of the collider.
+    dag = _dag(["xt", "yt"], "xyt")
+    for ranks in itertools.permutations(range(3)):
+        assert _codes(dag, 2, list(ranks)).codes == {0: PARENT, 1: PARENT}
+        codes = _gaps(dag, list(ranks), 2, lambda x, y, given: {x, y} == {0, 1} and 2 in given)
+        assert codes.codes == {0: UNDECIDED, 1: UNDECIDED}, ranks
+
+
+def test_a_child_needs_the_dependence_the_target_removes_to_be_tested():
+    # w -> t <- x and t -> y: a parent and y are dependent, and independent given t, which makes y
+    # a child of t. A query of y and a parent that holds no t and is not tested shows no
+    # dependence, so y stays undecided.
+    dag = _dag(["wt", "xt", "ty"], "wxty")
+
+    def untested(x, y, given):
+        return 3 in (x, y) and bool({x, y} & {0, 1}) and 2 not in given
+
+    for ranks in itertools.permutations(range(4)):
+        assert _codes(dag, 2, list(ranks)).codes == {0: PARENT, 1: PARENT, 3: CHILD}
+        codes = _gaps(dag, list(ranks), 2, untested)
+        assert codes.codes == {0: PARENT, 1: PARENT, 3: UNDECIDED}, ranks
 
 
 # ---- the result on data --------------------------------------------------------------------------

@@ -16,8 +16,10 @@ import pandas as pd
 import pytest
 
 import andrey
-from andrey.constraint.local_optimal_adjustment import ColumnView
+from andrey.constraint.blanket import local_search
+from andrey.constraint.local_optimal_adjustment import ColumnView, column_search
 from andrey.core.ci import counting_tests, make_indep_test
+from andrey.core.ci_missing import rows_tested
 
 
 @pytest.fixture(autouse=True)
@@ -173,3 +175,27 @@ def test_a_column_view_answers_as_the_full_test(indep_test):
         r, p = view.statistic_pvalues(np.array([0, 2]), np.array([1, 1]), np.array([[3], [0]]))
         want = full.statistic_pvalues(np.array([5, 2]), np.array([0, 0]), np.array([[3], [5]]))
         assert np.array_equal(p, want[1])
+
+
+def test_a_column_view_counts_the_sets_beside_an_undecided_candidate_in_the_tests_columns():
+    """B shares no row with A, so a search at B over the columns B, S1, and A leaves A undecided,
+    and a set holding A, never tested, might separate B from its member S1: the pair counts a set
+    not tested, named by the data's columns, as the same search over the whole test counts it."""
+    rng = np.random.default_rng(0)
+    n = 300
+    s1 = rng.standard_normal(2 * n)
+    data = np.column_stack(
+        [
+            s1,
+            0.9 * s1 + rng.standard_normal(2 * n),  # A, observed in the first cohort
+            -0.9 * s1 + rng.standard_normal(2 * n),  # B, observed in the second
+        ]
+    )
+    data[n:, 1] = np.nan
+    data[:n, 2] = np.nan
+    search = local_search(data, alpha=0.05, indep_test="fisherz")
+    view = column_search(search, [2, 0, 1])  # B, S1, A
+    with rows_tested() as rows:
+        members, _ = view.run("gs", 0)
+    assert members == [1] and view.undecided == {(0, 2)}
+    assert rows.not_tested[(0, 2)] == 1  # S1 and B: the set {A}

@@ -142,27 +142,30 @@ PCMCI+, and LPCMCI leave an undecided link out of the graph, where it has no p-v
 on the command line). LDECC and LOAD leave the effect undecided when a blanket they learned left a
 candidate undecided, since it may be adjacent; LOAD, LDP, and LD3 also when a test their answer
 reads was not tested; and LocPC-CDE, which leaves an undecided pair out of its graph, when a pair
-its search tested was undecided. In PCMCI and PCMCI+, a test conditions only on the candidates,
-strongest first, that leave enough rows for the test, so its rows do not mix cohorts that are never
-observed together; LPCMCI conditions no test on a node whose link to either end of the tested pair
-is undecided.
+its search tested was undecided. CMB reads a collider or a child only from a dependence a test
+found, so a pair that needs a query not tested stays inconclusive, and the edges it would have
+directed stay undirected unless another test directs them. In PCMCI and PCMCI+, a test conditions
+only on the candidates, strongest first, that leave enough rows for the test, so its rows do not mix
+cohorts that are never observed together; LPCMCI conditions no test on a node whose link to either
+end of the tested pair is undecided.
 
 An edge is drawn if no test with enough rows separated its pair, though an untested conditioning set
-might have. PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches, PCMCI, PCMCI+, and LPCMCI list
-such edges in `metadata["possibly_separable"]`. In data merged from cohorts, this includes edges
-whose true separating set is never observed with their pair. In PCMCI, PCMCI+, and LPCMCI, a link is
-flagged when a test omitted a candidate for lack of rows, or when it shares an end with an undecided
-link whose other node no test conditions on; a Markov-blanket search flags every edge of its target
-when it leaves an undecided candidate out. The flag says what the data could not check, not that the
-edge is false: in the smallest merged cohorts, every drawn edge is flagged, since another cohort's
-variable could have separated it. A flagged edge may be absent, and so may the triple it forms. With
-`possibly_separable="ambiguous"`, PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches' CPDAG, and
-PCMCI+ read a triple with a flagged side as neither a collider nor a non-collider, as for a triple
-whose ends are undecided, when an untested conditioning set of that side lies within the other nodes
-adjacent to or undecided with one end, since a set that separates a pair lies within the parents of
-one end. FCI and FCI-JCI, which allow latent variables, so read every flagged side, since their
-separating sets can lie beyond the adjacencies, and PCMCI+ every flagged link. LPCMCI lists flagged
-links but does not read them. The default, `"orient"`, reads it as any other triple.
+might have. PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches, MB-by-MB, CMB, MMB-by-MMB, LDECC,
+LOAD, LocPC-CDE, PCMCI, PCMCI+, and LPCMCI list such edges in `metadata["possibly_separable"]`. In
+data merged from cohorts, this includes edges whose true separating set is never observed with their
+pair. In PCMCI, PCMCI+, and LPCMCI, a link is flagged when a test omitted a candidate for lack of
+rows, or when it shares an end with an undecided link whose other node no test conditions on; a
+Markov-blanket search flags every edge of its target when it leaves an undecided candidate out. The
+flag says what the data could not check, not that the edge is false: in the smallest merged cohorts,
+every drawn edge is flagged, since another cohort's variable could have separated it. A flagged edge
+may be absent, and so may the triple it forms. With `possibly_separable="ambiguous"`, PC, FCI,
+CD-NOD, FCI-JCI, the Markov-blanket searches' CPDAG, and PCMCI+ read a triple with a flagged side as
+neither a collider nor a non-collider, as for a triple whose ends are undecided, when an untested
+conditioning set of that side lies within the other nodes adjacent to or undecided with one end,
+since a set that separates a pair lies within the parents of one end. FCI and FCI-JCI, which allow
+latent variables, so read every flagged side, since their separating sets can lie beyond the
+adjacencies, and PCMCI+ every flagged link. LPCMCI lists flagged links but does not read them. The
+default, `"orient"`, reads it as any other triple.
 
 On merged cohorts of three graph sizes, with about 29 to 76 true edges, that no row bridges (20
 seeds each, conditioning sets of up to 3), nearly every drawn edge is flagged. `"ambiguous"` took

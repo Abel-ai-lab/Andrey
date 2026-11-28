@@ -23,6 +23,7 @@ from andrey.api._adapt import (
     label_of,
     structure_output,
 )
+from andrey.api._local import fit_metadata
 from andrey.api._method import method_spec
 from andrey.core.ci_missing import rows_metadata, rows_tested
 
@@ -788,8 +789,10 @@ def ldecc(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, as a pair never observed together, is undecided and listed in
     ``metadata["undecided_pairs"]``; on merged cohorts, pairs measured only in different cohorts are
-    undecided. When the blanket left a candidate undecided, which may be a neighbor, the effect is
-    left undecided (see Returns). A continuous column constant on a test's rows raises
+    undecided. A drawn edge an untested conditioning set might have separated is listed in
+    ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
+    the edge is false. When the blanket left a candidate undecided, which may be a neighbor, the
+    effect is left undecided (see Returns). A continuous column constant on a test's rows raises
     ``ValueError``. Test-wise deletion is valid when values are missing completely at random, which
     means that whether a value is missing depends on no value in the data; the rows a test reads are
     then a random sample of all rows, and otherwise they are a selected sample that more rows do not
@@ -872,15 +875,12 @@ def ldecc(
         (x, v, ARROW if v in result.parents else TAIL, ARROW if v in result.children else TAIL)
         for v in result.neighbors
     ]
+    graph = edge_structure(d, edges, kind="cpdag")
     metadata = {
         "effects": [_ldecc_record(result, x, y, name)],
-        **categorical_metadata(mask, data),
-        **rows_metadata(rows, name),
-        "n_tests": tests.n,
+        **fit_metadata(mask, data, rows, tests.n, name, graph),
     }
-    return structure_output(
-        edge_structure(d, edges, kind="cpdag"), labels=labels, metadata=metadata
-    )
+    return structure_output(graph, labels=labels, metadata=metadata)
 
 
 @method_spec("local_optimal_adjustment")
@@ -1080,9 +1080,11 @@ def local_optimal_adjustment(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, as a pair never observed together, is undecided and listed in
     ``metadata["undecided_pairs"]``; on merged cohorts, pairs measured only in different cohorts are
-    undecided. When a blanket the search learned left a candidate undecided, which may be adjacent,
-    or a test the answer reads was not tested, the effect is left undecided (see Returns). A
-    continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
+    undecided. A drawn edge an untested conditioning set might have separated is listed in
+    ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
+    the edge is false. When a blanket the search learned left a candidate undecided, which may be
+    adjacent, or a test the answer reads was not tested, the effect is left undecided (see Returns).
+    A continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
     otherwise they are a selected sample that more rows do not correct.
@@ -1182,16 +1184,13 @@ def local_optimal_adjustment(
         )
         for answer in sorted(result.answers, key=lambda answer: answer.treatment != first)
     ]
+    graph = edge_structure(d, result.edges, kind="cpdag")
     metadata = {
         "effects": records,
         "blankets_learned": [name(v) for v in result.learned],
-        **categorical_metadata(mask, data),
-        **rows_metadata(rows, name),
-        "n_tests": tests.n,
+        **fit_metadata(mask, data, rows, tests.n, name, graph),
     }
-    return structure_output(
-        edge_structure(d, result.edges, kind="cpdag"), labels=labels, metadata=metadata
-    )
+    return structure_output(graph, labels=labels, metadata=metadata)
 
 
 @method_spec("locpc_cde")
@@ -1399,10 +1398,13 @@ def locpc_cde(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, as a pair never observed together, is undecided and listed in
     ``metadata["undecided_pairs"]``; on merged cohorts, pairs measured only in different cohorts are
-    undecided. A continuous column constant on a test's rows raises ``ValueError``. Test-wise
-    deletion is valid when values are missing completely at random, which means that whether a value
-    is missing depends on no value in the data; the rows a test reads are then a random sample of
-    all rows, and otherwise they are a selected sample that more rows do not correct.
+    undecided. A drawn edge an untested conditioning set might have separated is listed in
+    ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
+    the edge is false. A continuous column constant on a test's rows raises ``ValueError``.
+    Test-wise deletion is valid when values are missing completely at random, which means that
+    whether a value is missing depends on no value in the data; the rows a test reads are then a
+    random sample of all rows, and otherwise they are a selected sample that more rows do not
+    correct.
 
     **Limitations.** Measured against its authors' code on the random graphs of [1]_ with 10 to 200
     variables and 5,000 rows, linear-Gaussian with Fisher's z test and binary with the G-square
@@ -1502,15 +1504,12 @@ def locpc_cde(
         name=name,
         reason=answer.reason,
     )
+    structure = to_structure(graph.marks, kind="cpdag")
     metadata = {
         "effects": [record],
         "hop": answer.hop,
         "visited": [name(v) for v in graph.visited],
         "double_bar": [[name(a), name(b)] for a, b in sorted(graph.double_bar)],
-        **categorical_metadata(mask, data),
-        **rows_metadata(rows, name),
-        "n_tests": tests.n,
+        **fit_metadata(mask, data, rows, tests.n, name, structure),
     }
-    return structure_output(
-        to_structure(graph.marks, kind="cpdag"), labels=labels, metadata=metadata
-    )
+    return structure_output(structure, labels=labels, metadata=metadata)
