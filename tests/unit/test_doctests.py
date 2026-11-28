@@ -74,11 +74,7 @@ def test_every_public_module_with_examples_is_covered():
     for info in pkgutil.walk_packages(andrey.__path__, "andrey.", onerror=lambda _: None):
         if any(part.startswith("_") for part in info.name.split(".")):
             continue
-        try:
-            module = importlib.import_module(info.name)
-        except ImportError:
-            # An optional dependency can make a public module unavailable in this environment.
-            continue
+        module = importlib.import_module(info.name)
         if (
             any(test.name == info.name and test.examples for test in finder.find(module))
             and info.name not in covered
