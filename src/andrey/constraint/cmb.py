@@ -110,7 +110,7 @@ class _Run:
         self.learned: list[int] = []
         self.done: dict[int, Identities] = {}
         self.visiting: set[int] = set()  # variables whose run is open
-        self.answers: dict[tuple[int, int, tuple[int, ...]], bool] = {}
+        self.answers: dict[tuple[int, int, tuple[int, ...]], float] = {}
 
     def local(self, x: int) -> tuple[list[int], list[int]]:
         """``x``'s parents and children, in rank order, and its Markov blanket."""
@@ -120,14 +120,24 @@ class _Run:
             self.learned.append(x)
         return sorted(pc, key=lambda v: self.search.ranks[v]), mb
 
-    def independent(self, x: int, y: int, given: frozenset[int]) -> bool:
-        """Whether the test finds ``x`` and ``y`` independent given ``given``: a p-value above
-        ``alpha``."""
+    def pvalue(self, x: int, y: int, given: frozenset[int]) -> float:
+        """The p-value of ``x`` and ``y`` given ``given``, asked once; ``NaN`` when the query was
+        not tested (:func:`~andrey.core.ci_missing.not_tested`)."""
         cond = tuple(sorted(given))
         key = (x, y, cond)
         if key not in self.answers:
-            self.answers[key] = bool(self.search.scan(x, [y], cond)[1][0] > self.search.alpha)
+            self.answers[key] = float(self.search.scan(x, [y], cond)[1][0])
         return self.answers[key]
+
+    def independent(self, x: int, y: int, given: frozenset[int]) -> bool:
+        """Whether the test finds ``x`` and ``y`` independent given ``given``: a p-value above
+        ``alpha``. A query not tested is not independent."""
+        return bool(self.pvalue(x, y, given) > self.search.alpha)
+
+    def dependent(self, x: int, y: int, given: frozenset[int]) -> bool:
+        """Whether the test finds ``x`` and ``y`` dependent given ``given``: a p-value at or below
+        ``alpha``. A query not tested is not dependent."""
+        return bool(self.pvalue(x, y, given) <= self.search.alpha)
 
     def causal_search(self, t: int, pc: list[int], z: frozenset[int], node: Identities) -> None:
         """Algorithm 2: label ``t``'s parents and children ``pc`` from each pair's tests given
@@ -138,17 +148,20 @@ class _Run:
         for x, y in itertools.combinations(pc, 2):
             given = z - {x, y, t}
             # A pair whose test with t would condition on more than max_depth variables runs no
-            # test and decides nothing.
+            # test and decides nothing. A query not tested is neither independent nor dependent,
+            # so a pair needing one stays inconclusive.
             capped = depth is not None and len(given) + 1 > depth
             apart = not capped and self.independent(x, y, given)
             apart_given_t = not capped and self.independent(x, y, given | {t})
-            if apart and not apart_given_t:  # C2: x -> t <- y
+            linked = not capped and self.dependent(x, y, given)
+            linked_given_t = not capped and self.dependent(x, y, given | {t})
+            if apart and linked_given_t:  # C2: x -> t <- y
                 node.put(x, PARENT)
                 node.put(y, PARENT)
                 node.separated.setdefault((x, y), given)
                 if (x, y) in node.inconclusive:
                     node.inconclusive.remove((x, y))
-            elif apart_given_t and not apart:  # C3: at least one of the two is a child
+            elif apart_given_t and linked:  # C3: at least one of the two is a child
                 node.put(y, CHILD if node.codes[x] == PARENT else UNDECIDED)
                 node.put(x, CHILD if node.codes[y] == PARENT else UNDECIDED)
                 if (x, y) not in node.undecided:
@@ -256,7 +269,9 @@ def cmb(
     ``x`` the same way. A lower code is never replaced by a higher one, and a direction ``decided``
     gives (``decided[u, v]``: ``u -> v``) is fixed before any test. Tests are asked once, the
     lower-ranked member of the pair first; a pair whose test with the target would condition on
-    more than the search's ``max_depth`` variables runs neither test and decides nothing.
+    more than the search's ``max_depth`` variables runs neither test and decides nothing. On data
+    with missing values, a query not tested (:func:`~andrey.core.ci_missing.not_tested`) finds the
+    pair neither independent nor dependent, so a pair whose C2 or C3 needs it is inconclusive.
 
     References
     ----------

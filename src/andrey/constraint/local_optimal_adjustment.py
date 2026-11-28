@@ -134,7 +134,8 @@ class ColumnView:
     """A conditional-independence test read over a subset of its columns: column ``k`` of the view
     is column ``columns[k]`` of ``test``. Every answer is ``test``'s answer to the same query, so a
     view over a test that keeps its answers reads them, and the view of a test with batched or
-    partial-correlation calls has them too.
+    partial-correlation calls has them too. The view of a test that deletes rows per test also
+    counts the sets a search leaves untested in the test's columns (``count_not_tested``).
     """
 
     statistic_pvalue: Callable[..., Any] | None = None
@@ -143,6 +144,7 @@ class ColumnView:
     pvalues_given: Callable[..., Any] | None = None
     batched_call: Callable[..., Any] | None = None
     _bounded_pvalue: Callable[..., Any] | None = None
+    count_not_tested: Callable[..., Any] | None = None
 
     def __init__(self, test: Any, columns: Sequence[int]) -> None:
         self.test = test
@@ -172,6 +174,10 @@ class ColumnView:
         if (bounded := getattr(test, "_bounded_pvalue", None)) is not None:
             self._bounded_pvalue = lambda x, y, s, **kw: bounded(
                 int(c[x]), int(c[y]), cols(s), **kw
+            )
+        if (counts := getattr(test, "count_not_tested", None)) is not None:
+            self.count_not_tested = lambda x, y, queries, held=None: counts(
+                int(c[x]), int(c[y]), queries, None if held is None else [cols(h) for h in held]
             )
 
     def __call__(self, x: int, y: int, condition_set: Iterable[int] = ()) -> float:

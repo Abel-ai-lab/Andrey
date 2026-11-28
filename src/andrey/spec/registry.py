@@ -4645,6 +4645,7 @@ _SEPARATING_SEARCHES = frozenset(
     (
         *("pc", "fci", "cdnod", "fci_jci", "iamb", "inter_iamb", "gs", "fast_iamb", "mmpc"),
         *("hiton_pc", "hiton_mb", "mmmb", "pcmb", "pcmci", "pcmciplus", "lpcmci"),
+        *("mb_by_mb", "cmb", "mmb_by_mmb", "ldecc", "local_optimal_adjustment", "locpc_cde"),
     )
 )
 # The shared keys: the name, the seed of a seeded fit, the changes before each later start, the

@@ -394,6 +394,13 @@ names its pull request.
   tested as neither dependence nor independence and leave the effect undecided when their answer
   read one; `locpc_cde` leaves an undecided pair out of its graph, as `pc` does, and the effect
   undecided when its search met one. ([#1233])
+- `cmb` reads a query not tested as neither independence nor dependence: a collider or a child is
+  read only from a dependence a test found, so a pair that needs a query not tested stays
+  inconclusive, where `cmb` read the query as a dependence. `local_optimal_adjustment`'s Step 4
+  search counts in `metadata["not_tested"]` the sets beside an undecided candidate, as the other
+  blanket searches do. `mb_by_mb`, `cmb`, `mmb_by_mmb`, `ldecc`, `local_optimal_adjustment`, and
+  `locpc_cde` list in `metadata["possibly_separable"]` the drawn edges a set that was not tested
+  might have separated. ([#1387])
 
 ## [0.19.0] - 2026-11-24
 
@@ -3369,3 +3376,4 @@ First alpha release.
 [#1081]: https://github.com/Abel-ai-lab/Andrey/pull/1081
 [#1086]: https://github.com/Abel-ai-lab/Andrey/pull/1086
 [#1233]: https://github.com/Abel-ai-lab/Andrey/pull/1233
+[#1387]: https://github.com/Abel-ai-lab/Andrey/pull/1387

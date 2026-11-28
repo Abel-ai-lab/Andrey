@@ -613,6 +613,102 @@ def test_a_local_facade_lists_the_pair_no_test_decided(name):
     assert "x1 and x2" in notice and "No pair is undecided" not in notice
 
 
+#: The facades that draw edges, each on ``_cohorts(0)``, where ``A`` and ``B`` never share a row.
+EDGE_FACADES = {
+    "mb_by_mb": lambda df: andrey.mb_by_mb(df, target="B", blanket="iamb"),
+    "mb_by_mb_gs": lambda df: andrey.mb_by_mb(df, target="B", blanket="gs"),
+    "cmb": lambda df: andrey.cmb(df, target="B"),
+    "mmb_by_mmb": lambda df: andrey.mmb_by_mmb(df, target="B", blanket="iamb"),
+    "ldecc": lambda df: andrey.ldecc(df, treatment="S1", outcome="B"),
+    "local_optimal_adjustment": lambda df: andrey.local_optimal_adjustment(
+        df, variables=["S1", "B"]
+    ),
+    "locpc_cde": lambda df: andrey.locpc_cde(df, treatment="S1", outcome="B"),
+}
+
+
+@pytest.mark.parametrize("name", list(EDGE_FACADES))
+def test_a_local_facade_flags_the_edge_a_set_not_tested_might_have_separated(name):
+    """B and S1 are adjacent, tested dependent, and a set holding the undecided A, never tested,
+    might separate them: the facade lists the edge, and lists only edges it draws."""
+    out = EDGE_FACADES[name](_cohorts(0))
+    flagged = out.metadata["possibly_separable"]
+    assert ["B", "S1"] in flagged
+    assert all(_adjacent(out, a, b) for a, b in flagged)
+
+
+@pytest.mark.parametrize("name", list(EDGE_FACADES))
+def test_a_local_facade_flags_no_edge_on_complete_data(name):
+    out = EDGE_FACADES[name](_cohorts(0).fillna(0.0))
+    assert "possibly_separable" not in out.metadata and "not_tested" not in out.metadata
+
+
+@pytest.mark.parametrize("method", ["mb_by_mb", "cmb", "mmb_by_mmb"])
+def test_a_target_list_flags_each_edge_as_its_separate_call_does(method):
+    """Each target keeps a search of its own with missing values, so a target's flagged edges,
+    undecided pairs, and counts are those of a call for that target alone."""
+    targets = ["B", "S1", "A", "S3"]
+    blanket = {"mb_by_mb": "iamb", "cmb": "hiton_mb", "mmb_by_mmb": "iamb"}[method]
+    fit = partial(getattr(andrey, method), _cohorts(0), blanket=blanket)
+    outs = fit(target=targets)
+    for out, target in zip(outs, targets, strict=True):
+        one = fit(target=target)
+        assert out.structure == one.structure
+        assert dict(out.metadata) == dict(one.metadata)
+    assert outs[0].metadata["possibly_separable"] == [["B", "S1"]]
+
+
+def _three_cohorts(n: int = 400) -> pd.DataFrame:
+    """``x -> t <- y``, ``x`` and ``y`` independent: cohort 1 observes ``x`` and ``t``, cohort 2
+    ``y`` and ``t``, cohort 3 ``x`` and ``y``, so no row observes all three."""
+    rng = np.random.default_rng(0)
+    x, y, noise = rng.normal(size=(3, 3 * n))
+    df = pd.DataFrame({"t": x + y + 0.5 * noise, "x": x, "y": y})
+    df.loc[: n - 1, "y"] = np.nan
+    df.loc[n : 2 * n - 1, "x"] = np.nan
+    df.loc[2 * n :, "t"] = np.nan
+    return df
+
+
+@pytest.mark.parametrize("blanket", ["hiton_mb", "mmmb", "pcmb"])
+def test_cmb_reads_no_collider_from_a_query_not_tested(blanket):
+    """``x`` and ``y`` test independent, and no row can test them given ``t``: the collider needs
+    that dependence, so neither is a parent of ``t``, where each was read as one."""
+    out = andrey.cmb(_three_cohorts(), target="t", blanket=blanket)
+    assert out.metadata["parents"] == [] and out.metadata["children"] == []
+    assert sorted(out.metadata["undirected"]) == ["x", "y"]
+    assert out.metadata["possibly_separable"] == [["t", "x"], ["t", "y"]]
+
+
+def _outcome_with_undecided_causes(n: int = 500) -> pd.DataFrame:
+    """``u -> t <- w``, ``t -> o <- p``: ``u`` and ``w`` are never observed with ``o``, so the
+    outcome's searches leave both undecided, and ``t`` is an ancestor of ``o`` with no sibling, so
+    LOAD reaches its Step 4."""
+    rng = np.random.default_rng(0)
+    u, w, p = rng.normal(size=(3, 2 * n))
+    t = 0.8 * u + 0.8 * w + rng.normal(size=2 * n)
+    df = pd.DataFrame({"t": t, "o": 0.8 * t + 0.8 * p + rng.normal(size=2 * n), "u": u, "w": w})
+    df["p"] = p
+    df.loc[: n - 1, "o"] = np.nan
+    df.loc[n:, ["u", "w"]] = np.nan
+    return df
+
+
+def test_load_counts_the_sets_beside_an_undecided_candidate_in_its_step_4_search():
+    """Step 4 learns the outcome's blanket over a view of the test; ``u`` and ``w`` are undecided
+    there, and a set holding one, never tested, might separate the outcome from each member of its
+    blanket, ``t`` and ``p``: 52 sets not tested, 2 more than Steps 1 to 3 count."""
+    from andrey.constraint.local_optimal_adjustment import local_optimal_adjustment
+
+    df = _outcome_with_undecided_causes()
+    search = local_search(df.to_numpy(), alpha=0.05, indep_test="fisherz")
+    with rows_tested():
+        assert local_optimal_adjustment(search, (0, 1), "gs").possible_descendants == []
+    out = andrey.local_optimal_adjustment(df, variables=["t", "o"])
+    assert out.metadata["undecided_pairs"] == [["o", "u"], ["o", "w"]]
+    assert out.metadata["not_tested"] == 52
+
+
 @pytest.mark.parametrize("k", [0, 2])
 def test_load_and_ldecc_leave_the_effect_undecided_when_no_test_decided_a_pair(k):
     """A and B share fewer rows than a test needs, so B's blanket leaves A undecided and no test
