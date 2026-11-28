@@ -2219,9 +2219,6 @@ EXPERIMENTAL_INDEP_TESTS: tuple[str, ...] = (
     "normal_scores",
     "degen_gauss",
     "cond_gauss",
-    "gcm",
-    "wgcm",
-    "pcm",
 )
 #: The shipped tests of continuous data: the partial-correlation and the nonlinear tests.
 CONTINUOUS_INDEP_TESTS: tuple[str, ...] = tuple(
