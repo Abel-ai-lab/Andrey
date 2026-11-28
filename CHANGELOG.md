@@ -12,6 +12,17 @@ names its pull request.
 
 ### Breaking
 
+- Andrey needs scikit-learn 1.9 or later (it was 1.5), and the `torch` extra needs PyTorch 2.5 or
+  later (it was 2.2). An environment that pins an older version of either must upgrade it before it
+  installs this release. ([#1336])
+- Andrey needs NumPy 2.0 or later (it was 1.26), SciPy 1.14 (1.13), pandas 2.2.2 (2.2), statsmodels
+  0.14.2 (0.14), networkx 3.3 (3), typer 0.26 (0.12.4), threadpoolctl 3.5 (3), and, for the `viz`
+  extra, matplotlib 3.8.4 (3.7). Each is the oldest version on which the tests pass with every
+  direct dependency at its oldest allowed version. Below them, NoGAM raises on an empty system
+  (SciPy), the tests' d-separation oracle is missing (networkx 3.3 adds `is_d_separator`), the
+  command words its usage errors differently under the current click (typer), and pandas,
+  statsmodels, and matplotlib do not work with NumPy 2. An environment that pins an older version of
+  any of them must upgrade it before it installs this release. ([#1353])
 - `andrey.data.generate` and `andrey.data.Ensemble` are removed, as their warning said they would be
   in 0.16.0. A loop over `SCM.sample` draws the same datasets:
   `[scm.sample(n=500, seed=seed) for scm in scms for seed in range(10)]` replaces
@@ -78,6 +89,260 @@ names its pull request.
 - For contributors, a test lists every module-level cache and checks each cache whose result can
   change while its key does not, and registry-driven tests check that a wrong type of a parameter of
   column labels, of `knowledge`, of `targets`, and of `bootstrap` and `markov_check` raises. ([#1259])
+- `pc`, `fci`, `mmpc`, and `mmhc` return the same results with less memory where the empty set
+  separates many pairs, as on a sparse graph. The skeleton search, which `fci_jci`, `cdnod`, `gfci`,
+  `boss_fci`, `grasp_fci`, and `rsmax2` share, holds the pairs the empty set separates as one
+  boolean matrix, and their p-values as the matrix of marginal p-values it already computes, only
+  where that takes less memory than a separating set and a p-value for each pair; each MMPC run
+  holds the candidates the empty set separates from its target the same way. Where it separates
+  few pairs, the search keeps a separating set and a p-value for each, as before. On a sparse graph
+  of 2,000 variables and 300 rows, the peak memory `pc` adds falls to about a third. ([#1277])
+- `ges`, `gfci`, and `ages` return the same results with less memory, because GES's forward phase
+  keeps the screening delta and bound of each candidate it scored in two arrays of floats, 16 bytes
+  for each candidate, where it kept a set and two dictionaries. On a sparse graph of 1,000
+  variables, a serial `ges` adds about a quarter of the memory it added before, and with
+  `n_jobs=4` each worker holds less than half as much. ([#1278])
+- `boss`, `grasp`, `boss_fci`, and `grasp_fci` take less memory on large graphs: without
+  knowledge, each variable's grow-shrink tree no longer stores a list of every other variable,
+  which took memory quadratic in the number of variables; the trees of a search share one tuple of
+  the variables. Results are unchanged, bit for bit. ([#1274])
+- The move scan of `hc`, `tabu`, `mmhc`, and `rsmax2` holds one table less, quadratic in the number
+  of variables: it no longer keeps the deltas of removing each edge in a second table, and reads
+  each from the table of single-edge moves, where it already sits. A fit's peak memory falls only
+  where the scan sets it, as with many variables and few rows. Results are unchanged, bit for bit.
+  ([#1370])
+- With more than one worker, the skeleton search of `pc`, `fci`, `fci_jci`, `gfci`, `cdnod`, and
+  `rsmax2` with `restrict="pc"` sends each worker the adjacency of a conditioning-size pass at one
+  bit per entry instead of one byte, and a worker rebuilds its neighbor lists from it a row at a
+  time, so a worker holds an eighth of the bytes it held for the pass. `pc` no longer copies its
+  adjacency for each pass. Results are unchanged, bit for bit. ([#1378])
+- With more than one worker on Linux, the workers of GES, of the skeleton and possible-d-separation
+  searches (PC, FCI, FCI-JCI, GFCI, CD-NOD, and RSMAX2 with `restrict="pc"`), and of a list of
+  targets (IAMB, Inter-IAMB, and MMPC) read one shared copy of the covariance or correlation matrix
+  in `/dev/shm` instead of a copy each, and starting them no longer holds a copy per worker in the
+  caller. The copy has no name in `/dev/shm`, so its memory goes back when the last worker exits,
+  even when a fit is killed. Where `/dev/shm` cannot hold the matrix, each worker gets its own copy
+  as before. The results are the same bit for bit. For contributors, the benchmark harness's `poll`
+  route caps on the process tree's Pss, which counts a shared page once, once the tree's RSS sum
+  passes the cap, and records it as `tree_peak_pss_mb`; the tree's sums leave out a child started by
+  `vfork` that has not yet called exec. ([#1276])
+- Methods that check their data for copied columns, those with a partial-correlation test or the
+  linear-Gaussian BIC among them, return the same results while the check holds less memory on data
+  with many columns. It reads the correlation matrix in blocks of rows instead of making three
+  temporary copies of it, and the BIC's check keeps the whole correlation matrix only when the data
+  have more rows than columns, for its eigenvalue test. On 4,000 variables and 300 rows, the BIC's
+  check peaks at about 17 MB instead of 488 MB, and an `hc` fit at about 537 MB instead of 637 MB.
+  ([#1275])
+- The grow step of `iamb` and `inter_iamb`, and so of `calm` and `rsmax2` with `restrict="iamb"`,
+  reads the p-values of a scan as one array where the test answers a scan at once, so with
+  `fisherz`, `student_t`, or `normal_scores` on complete data these searches run faster on hundreds
+  of variables, with the same output bit for bit. ([#1289])
+- `pc`, `fci`, `cdnod`, `fci_jci`, `rsmax2`, and the other methods that run the PC family's skeleton
+  search with `fisherz`, `student_t`, or `normal_scores` on complete data build the queries of the
+  conditioning-size-1 pass from arrays, and the scans of conditioning sets of two or more variables
+  list the sets of a small neighborhood at once, so they run faster on many variables, with the
+  same output bit for bit. The size-1 pass holds a boolean matrix of the variables' adjacency.
+  ([#1287])
+- `resit`, `camuv`, `loci`, `anm`, `pnl`, `rcd`, `bottom_up_parce_lingam`, `gin`, `cpcm`,
+  `score_matching`, `das`, `nogam`, `skewd` with `criterion="independence"`, and the queries of
+  `indep_test="kci"` without a conditioning set build their Gaussian kernel matrices faster, with the
+  same output bit for bit. ([#1290])
+- For contributors, git and CI enforce LF line endings: `.gitattributes` stores text files with LF,
+  and `ruff format --check` fails a Python file that has CRLF. ([#1293])
+- `bdeu` and `discrete_bic` count each family's table faster, and `bdeu` scores a batch of tables
+  together, so `exact_search`, `hc`, `tabu`, `ges`, `xges`, `lges`, `boss`, `grasp`, `boss_fci`,
+  `grasp_fci`, `gfci`, `mmhc`, `rsmax2`, and `gies` run faster with either score, with the same
+  scores and graphs bit for bit. ([#1284])
+- `pc`, `fci`, `cdnod`, and `fci_jci` with `fisherz` or `student_t` on data with missing values
+  build the conditioning-size-0 pass from arrays, and so does the search for the separating sets of
+  the pairs that knowledge makes non-adjacent, so they run faster on many variables, with the same
+  output bit for bit and the same counts of the queries not tested. ([#1296])
+- `lges` runs faster, with the same output bit for bit: it keeps each target's SafeInsert verdicts
+  for the whole fit, builds the sets that extend the common neighbors of a source once for all the
+  sources that share them, reads one reachability search per clique, and scores each base once.
+  The turning scan of `gies` and `lges` builds the sort key of a turn only for a turn that improves
+  the score. ([#1302])
+- `nogam` runs faster: each fold of its cross-validated kernel regressions is assembled from slices
+  of the kernel, the kernels are built in place, and the repeated non-finite checks of the Cholesky
+  steps are skipped, with the same output bit for bit. ([#1298])
+- `iamb` and `inter_iamb` on data with missing values and `fisherz` or `student_t`, the default
+  test, ask the test-wise deletion test for each grow scan at once and read its p-values as one
+  array, so these searches run faster on tens of variables, with the same output bit for bit.
+  ([#1299])
+- `fci`, `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and the PAG of `GraphStructure.to_pag` apply
+  FCI's orientation rules R4, R5, and R6 from column and row reads and lists of each node's `o-o`
+  neighbors, and `fci`, `fci_jci`, and `gfci` search possible-d-sep sets over sets of each node's
+  arrowheads and neighbors, so they run faster on many variables, with the same output bit for bit.
+  ([#1303])
+- `camuv` keeps each residual its sink tests fit, so it fits each variable on each set of
+  regressors once, with the same output bit for bit. ([#1306])
+- `iamb` and `inter_iamb` on data with missing values and `chisq` or `gsq` code each column once and
+  answer each grow scan against one conditioning set together, reading its p-values as one array,
+  so these searches run faster on tens of variables, with the same output bit for bit.
+  `make_indep_test` with `chisq` or `gsq` on data with missing values raises for an unknown
+  `degrees_of_freedom` when it builds the test, not at its first query. ([#1307])
+- `ages` runs faster, with the same output bit for bit: its backward phases share the covariance
+  inverses, each remove's penalty-free score change, and each target's Delete candidates across the
+  penalties of the solution path. The consistent DAG extension of a PDAG, the objective that `ges`,
+  `gies`, `lges`, `xges`, and `ages` report, and the neighborhoods the `ges`, `gies`, `lges`, and
+  `ages` scans read take each row's nodes of a graph from one `np.nonzero`. ([#1311])
+- `pcmci` and `pcmciplus` on data with missing values stop the scan that picks each candidate's
+  conditions once it has the ones the PC1 rounds keep, so they run faster on tens of variables,
+  with the same output bit for bit. ([#1315])
+- A process that imports Andrey starts a fit sooner, with the same output bit for bit: `scipy.stats`
+  and the basis cache of the functional causal models are imported where they are used, a table is
+  read as a DataFrame only once pandas is imported, so a fit on an array never imports it, and the
+  forkserver preloads the method registry that a worker's first fit reads, so a bootstrap on worker
+  processes starts its workers sooner. With a CPU build of torch, the automatic backend choice
+  rules CUDA out from the build's version file, so a `direct_lingam` fit and a fit with
+  `indep_test="kci"` or `indep_test="cmiknn"` that stay on NumPy no longer import torch. A torch
+  already imported is asked, and so is a `cuda` pin. ([#1314])
+- `iamb`, `inter_iamb`, and `mmpc` with a list of `target` on data with missing values answer every
+  target with one search, so a run that several targets share is made once, and each result counts
+  the rows of the runs its target reads, as a call for that target alone counts them. These lists
+  run faster, with the same output bit for bit. ([#1317])
+- `jpcmciplus` runs faster as the number of system variables grows, with the same output bit for
+  bit: its test over the stacked design keeps the node counts and the design columns each lagged
+  node adds to a conditioning set, and forms each conditioning set once per query, instead of
+  reading them again for every column of every query. ([#1322])
+- `boss` runs faster, with the same output bit for bit: it scores each batch of added parents with
+  fewer temporary arrays and keeps each vertex's penalty and rounding terms for the fit. `grasp`,
+  `boss_fci`, `grasp_fci`, and `gfci` score their added parents the same way and return the same
+  output bit for bit. ([#1320])
+- `iamb`, `inter_iamb`, and `mmpc` with `structure="cpdag"` build the conditioning sets of their
+  collider test as int arrays and hand them as they are to a test that answers a set of queries at
+  once, so they run faster, with the same output bit for bit and the same queries. ([#1327])
+- Every fit reads its data with fewer passes and builds its result with NumPy, so a fit on many rows
+  starts its search sooner and a bootstrap on a few variables builds each resample's graph sooner,
+  with the same output bit for bit. The input check takes each column's maximum and minimum first
+  and runs the full finiteness pass only for data that holds `NaN` or `inf`, the constant-column
+  test reads the same extremes, and the check for whole-valued columns tests the first rows before
+  the rest. The graph's sparse store is built with `np.nonzero`, its partner marks are looked up
+  with one `searchsorted` in `validate` and in the check that halves a `dag` or `cpdag` store, and
+  a store loaded with its entries out of order or repeated takes the earlier code. ([#1325])
+- `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`, `notears`, `dagma`, and `calm` on
+  data with missing values and `missing="em"` run faster, with the same output bit for bit: the
+  rows are grouped by which columns they observe once per fit, not in each of its E-steps, and the
+  groups of one row that miss the same number of columns are solved together, so a fit whose rows
+  mostly differ in their pattern, as with values missing completely at random, spends much less time
+  in the E-step. ([#1329])
+- `direct_lingam`, `multi_group_direct_lingam`, `varma_lingam`, and `longitudinal_lingam` search the
+  causal order faster with `measure="skew"` or `"tanh"`, and return the same output bit for bit
+  with every measure. With `"skew"`, each column's sign comes from the mean of `x * x * x` when that
+  mean is clear of the rounding of either computation, and from `np.mean(x**3, axis=0)` on every
+  column when any column's mean is not. Every measure residualizes the columns that remain after
+  each pick with the picked column's variance taken once per step, which is what `compute_residual`
+  computes column by column. ([#1331])
+- The `gcm` test and the `pcm` test with `regression="boosting"` tune their boosted trees faster:
+  each cross-validation fold grows only through the round where its early stop cuts it, and the
+  repeated input checks of the many small fits are skipped, so the methods that take them as
+  `indep_test` run faster, with the same output bit for bit. ([#1309])
+- `dagma`, and `notears` with `robust=True`, take each Adam step from the gradient of the loss and
+  of the penalty alone, without computing their values, and `dagma` forms `s * I` once per stage.
+  `notears`, with and without `robust=True`, and `dynotears` compute the matrix exponential of the
+  acyclicity constraint through SciPy's own kernels on SciPy 1.15 and later, after a check at import
+  that they return the bytes of `scipy.linalg.expm`, which computes it for any other SciPy, for a
+  diagonal or triangular matrix, and for any error. These fits run faster, with the same output bit
+  for bit. ([#1339])
+- The shrink step of `iamb` and `inter_iamb`, and so of `calm` and `rsmax2` with `restrict="iamb"`,
+  asks every member it has not visited in one call where the test answers many queries at once: with
+  `fisherz`, `student_t`, or `normal_scores` on complete data, it drops the first member found
+  independent and asks the members after it again given the smaller blanket, so these searches run
+  faster, with the same output bit for bit and the same queries. For contributors, `DEVELOPMENT.md`
+  says that tests a speed change computes ahead and discards do not count. ([#1347])
+- The partial-correlation tests, `fisherz`, `student_t`, and `normal_scores`, settle each submatrix
+  of a stack of queries as not singular from the largest and smallest entries of its inverse,
+  without the absolute value of the whole stack, so the collider test of `iamb`, `inter_iamb`, and
+  `mmpc` with `structure="cpdag"` runs faster, with the same output bit for bit and the same
+  queries. ([#1352])
+- `calm` runs faster, with the same output bit for bit: each Adam step of its optimizer is applied
+  as the in-place tensor operations of `torch.optim.Adam`, so the first fit in a process no
+  longer builds an optimizer, which imports `torch._dynamo` and its dependencies. ([#1343])
+- `direct_lingam`, `ica_lingam`, `multi_group_direct_lingam`, and `longitudinal_lingam` run faster,
+  with the same output bit for bit: the least-squares fits of their adaptive Lasso weights and
+  refits solve a finite float64 design with the steps of scikit-learn's `LinearRegression`
+  (centering, `scipy.linalg.lstsq` with its `tol` as `cond`, and its intercept) without the
+  estimator's input checks, and any other input still goes through it. `bottom_up_parce_lingam`,
+  `varma_lingam`, and `rcd` fit the same way and return the same output bit for bit. ([#1359])
+- `iamb`, `inter_iamb`, and `mmpc` without a target, and the restrict phase of `mmhc` and `rsmax2`
+  that reads their sets, make the search of every variable on the `andrey.config(n_jobs=...)`
+  worker processes with `fisherz`, `student_t`, or `normal_scores` on complete data, so they run
+  faster on many variables with more than one worker, with the same sets and graph bit for bit at
+  any number of workers. A fit uses the workers only when the data hold at least
+  `ANDREY_BLANKET_PARALLEL_MIN_WORK` target and candidate pairs, `d * (d - 1)` for `d` variables;
+  `andrey calibrate --method blanket` measures the value for a machine, and a fit with more than
+  one worker warns once when it nears the default. ([#1371])
+- `calm`, `anm`, `loci`, and `pnl`, and the separating sets, collider votes, and orientation rules
+  of `gfci`, `boss_fci`, and `grasp_fci`, run on one BLAS thread, and on one torch thread where
+  torch computes, in `calm` and under `backend="cpu"`, so each returns the result it gives on one
+  thread whatever the machine's thread count, and `pnl` returns the same bits with one worker and
+  with several. KCI from 2,000 rows keeps every thread in the GFCI family, as it does in `pc`. On a
+  machine with several BLAS threads their results can change in the last digits, and `calm` can
+  return another graph, as with `missing="em"` or `use_moral_graph=False`. They use less CPU time
+  there, and `anm` and the GFCI family with KCI can take longer in wall-clock time on a machine with
+  free cores. ([#1369])
+- For contributors, the `check-test-changes` job of a pull request into a release or topic branch
+  runs `scripts/check_test_changes.py`, which flags a removed assertion or `pytest.raises` check, a
+  looser tolerance or bound, a `skip`, `skipif`, `xfail`, or `release` marker added to a test that
+  existed, a warning filter that lets a warning pass, a deleted test or `parametrize` case, and a
+  re-recorded baseline file in `tests/` and `qa/`. The job runs the script as the base branch has it
+  and flags a change to the script or to its workflow job, it is a required check, `.github/` and
+  the script have code owners, and it fails until a maintainer sets the label
+  `test-change-approved`. ([#1358])
+- The `gcm` and `wgcm` tests, and the `pcm` test with `regression="boosting"`, grow the boosted
+  trees of their cross-validation folds in a lean loop over scikit-learn's decision trees, not in a
+  gradient-boosting fit per fold, so the methods that take them as `indep_test` run faster, with the
+  same output bit for bit on every platform: each prediction keeps the arithmetic it had, and the
+  loop uses scikit-learn's compiled staged prediction only after a check at its first use that it
+  returns the bytes of the fits it replaces. ([#1373])
+- For contributors, `qa/identity.py --checkpoints` records a digest of each algorithm's state at its
+  stages, for the constraint-based, score-based, Markov blanket, structural EM, and continuous
+  searches, and `--compare` of two such manifests names, for each fit that differs, the first stage
+  and piece where the builds part, or the output parts that differ when every stage is equal, and
+  groups the differences by fingerprint. A run without the mode has the rows it had, and the fits
+  `GES-em` and `NOTEARS-em` add structural EM to the corpus, so record both manifests of a compare
+  with one version of the gate. ([#1362])
+- `rpcmci` solves the regime-learning linear program of each iteration through the HiGHS bindings
+  that SciPy bundles, in place of `scipy.optimize.linprog`, so a fit runs faster with the same
+  weights, objective, and PCMCI results bit for bit. The bindings are private to SciPy: Andrey uses
+  them only after a check at import that they return the bytes of `linprog` on small programs of the
+  same form, and `linprog` solves the program with SciPy before 1.15 and wherever the check fails.
+  ([#1383])
+- `rpcmci` runs its starts on the `andrey.config(n_jobs=...)` worker processes, so it runs faster
+  with more than one worker, with the same result bit for bit at any number of workers, whichever
+  worker finishes first. A fit uses the workers only when `n_starts * n_regimes * T` for a series
+  of `T` time steps reaches `ANDREY_RPCMCI_PARALLEL_MIN_WORK`; `andrey calibrate --method rpcmci`
+  measures the value for a machine, and a fit with more than one worker warns once when it nears
+  the default. ([#1384])
+- For contributors, the `check-test-changes` job also flags a `conftest.py` that sets
+  `collect_ignore` or `collect_ignore_glob`, a `__test__ = False` added to a module or a function, a
+  string `skipif` or `xfail` condition made `True`, a `pytest.raises` widened from `Exception` to
+  `BaseException`, a `test_*` function that becomes a fixture, a `parametrize` with no case added,
+  an `xfail` that gains `run=False`, a new `setup_module`, `setup_class`, `setup_method`, or
+  `setup_function` that skips, and a function of `qa/` that is deleted or emptied. ([#1381])
+- `lpcmci` runs faster where a link's search set is large, with `fisherz` or `student_t` on complete
+  data: a search of subsets of four or more nodes reads each subset's partial correlation from the
+  factors of its parent subset, kept between rounds, instead of inverting its correlation
+  submatrix, and asks the test again for the subsets that decide what the search records, so the
+  output is the same bit for bit. A search whose factors would hold more than 1 GiB, or whose
+  correlation block is near singular, inverts as before; in a bootstrap's worker processes the
+  workers share the 1 GiB. For contributors, `qa/identity.py` counts the tests the lattice answers
+  and fits LPCMCI on a series whose searches reach it. ([#1360])
+- `resit` and the exact search of `cpcm_graph` (3 or 4 variables) run their regressions on the
+  `andrey.config(n_jobs=...)` worker processes, so they run faster with more than one worker, with
+  the same graph, causal order, and scores bit for bit at any number of workers. A `resit` fit uses
+  the workers only when its causal order holds at least `ANDREY_RESIT_PARALLEL_MIN_WORK`
+  regressions times rows; the exact search sends the fits of the columns under the `"gaussian"`,
+  `"gamma"`, or `"gumbel"` family, the families whose fits cost more than starting the workers, and
+  only when those fits times rows reach `ANDREY_CPCM_PARALLEL_MIN_WORK`.
+  `andrey calibrate --method resit` and `--method cpcm` measure the values for a machine, and a fit
+  with more than one worker warns once when it nears a default. ([#1385])
+- `indep_test="kci"` runs faster, with the same output bit for bit: a query keeps the kernel of its
+  first variable with the conditioning set for the queries that share it, as it kept the second
+  variable's, and the skeleton searches of `pc`, `fci`, and the methods built on them evaluate a
+  stack of queries one conditioning set at a time, so each matrix is built once for the stack. The
+  test keeps up to 256 MB of each of three kinds of matrix, 768 MB in all instead of 512 MB.
+  ([#1337])
 
 ### Fixed
 
@@ -95,6 +360,33 @@ names its pull request.
 - The limit to one BLAS thread that a fit runs under reaches a library imported before the fit starts
   and after the first fit of the process, such as torch's OpenMP pool, which it missed because the
   pools were found once per process. ([#1259])
+- On macOS with Apple's Accelerate, `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`,
+  `notears`, `dagma`, and `calm` with `missing="em"` return the same bits as before the E-step
+  grouped the rows by pattern. A stack of one-row patterns gave another bit in the E-step's
+  log-likelihood for rows that observe one column, and in the expected mean and covariance for rows
+  that miss one, because Accelerate sums a dot product by the memory alignment of its operand; such
+  patterns are solved alone. ([#1341])
+- A saved graph (JSON or npz) with a column index below 0 or at least `n_nodes`, from a hand edit or
+  damage, raises a `ValueError` on `StructureOutput.load` that gives the allowed range and the
+  smallest and largest index found. A `dag`, `cpdag`, or `undirected` graph used to reach SciPy's
+  transpose, which can crash the process, and the other kinds loaded and failed at the first read
+  with an `IndexError`. ([#1364])
+- `direct_lingam` and `multi_group_direct_lingam` no longer change their causal order when a column
+  is shifted by a constant, as `measure="skew"` did on columns whose skewness is zero or near it,
+  such as exchangeable or balanced binary ones. The order search now centers each column once;
+  before, its standardization and residuals took the offset's rounding, which could decide the sign
+  of such a skewness. ([#1351])
+- `indep_test="cmiknn"` gives the same p-values on every NumPy version and CPU. Its local shuffles
+  took each row's nearest rows in the conditioning set in the order `np.argpartition` returned
+  them, which differs between NumPy versions and CPUs, so a p-value with a non-empty conditioning
+  set differed with it. The rows now go in the order of their distance, then their random tie
+  key, then their index, which is the order NumPy 2 returned at the default `k_perm` on the CPUs
+  tried, so those p-values do not change. `ica_lingam` zeroes weights of equal magnitude in
+  row-major order; it took them in the order of NumPy's default sort. ([#1366])
+- The worker processes that answer a list of targets of `iamb`, `inter_iamb`, and `mmpc` read the
+  `ANDREY_SHARED_SCAN_MIN_WORK` that the caller has. A value set after the first pool started did
+  not reach them, so their p-values could differ in the last bits from a call for one target.
+  ([#1371])
 
 ## [0.19.0] - 2026-11-24
 
@@ -3036,3 +3328,55 @@ First alpha release.
 [#1257]: https://github.com/Abel-ai-lab/Andrey/pull/1257
 [#1259]: https://github.com/Abel-ai-lab/Andrey/pull/1259
 [#1267]: https://github.com/Abel-ai-lab/Andrey/pull/1267
+[#1274]: https://github.com/Abel-ai-lab/Andrey/pull/1274
+[#1275]: https://github.com/Abel-ai-lab/Andrey/pull/1275
+[#1276]: https://github.com/Abel-ai-lab/Andrey/pull/1276
+[#1277]: https://github.com/Abel-ai-lab/Andrey/pull/1277
+[#1278]: https://github.com/Abel-ai-lab/Andrey/pull/1278
+[#1284]: https://github.com/Abel-ai-lab/Andrey/pull/1284
+[#1287]: https://github.com/Abel-ai-lab/Andrey/pull/1287
+[#1289]: https://github.com/Abel-ai-lab/Andrey/pull/1289
+[#1290]: https://github.com/Abel-ai-lab/Andrey/pull/1290
+[#1293]: https://github.com/Abel-ai-lab/Andrey/pull/1293
+[#1296]: https://github.com/Abel-ai-lab/Andrey/pull/1296
+[#1298]: https://github.com/Abel-ai-lab/Andrey/pull/1298
+[#1299]: https://github.com/Abel-ai-lab/Andrey/pull/1299
+[#1302]: https://github.com/Abel-ai-lab/Andrey/pull/1302
+[#1303]: https://github.com/Abel-ai-lab/Andrey/pull/1303
+[#1306]: https://github.com/Abel-ai-lab/Andrey/pull/1306
+[#1307]: https://github.com/Abel-ai-lab/Andrey/pull/1307
+[#1309]: https://github.com/Abel-ai-lab/Andrey/pull/1309
+[#1311]: https://github.com/Abel-ai-lab/Andrey/pull/1311
+[#1314]: https://github.com/Abel-ai-lab/Andrey/pull/1314
+[#1315]: https://github.com/Abel-ai-lab/Andrey/pull/1315
+[#1317]: https://github.com/Abel-ai-lab/Andrey/pull/1317
+[#1320]: https://github.com/Abel-ai-lab/Andrey/pull/1320
+[#1322]: https://github.com/Abel-ai-lab/Andrey/pull/1322
+[#1325]: https://github.com/Abel-ai-lab/Andrey/pull/1325
+[#1327]: https://github.com/Abel-ai-lab/Andrey/pull/1327
+[#1329]: https://github.com/Abel-ai-lab/Andrey/pull/1329
+[#1331]: https://github.com/Abel-ai-lab/Andrey/pull/1331
+[#1336]: https://github.com/Abel-ai-lab/Andrey/pull/1336
+[#1337]: https://github.com/Abel-ai-lab/Andrey/pull/1337
+[#1339]: https://github.com/Abel-ai-lab/Andrey/pull/1339
+[#1341]: https://github.com/Abel-ai-lab/Andrey/pull/1341
+[#1343]: https://github.com/Abel-ai-lab/Andrey/pull/1343
+[#1347]: https://github.com/Abel-ai-lab/Andrey/pull/1347
+[#1351]: https://github.com/Abel-ai-lab/Andrey/pull/1351
+[#1352]: https://github.com/Abel-ai-lab/Andrey/pull/1352
+[#1353]: https://github.com/Abel-ai-lab/Andrey/pull/1353
+[#1358]: https://github.com/Abel-ai-lab/Andrey/pull/1358
+[#1359]: https://github.com/Abel-ai-lab/Andrey/pull/1359
+[#1360]: https://github.com/Abel-ai-lab/Andrey/pull/1360
+[#1362]: https://github.com/Abel-ai-lab/Andrey/pull/1362
+[#1364]: https://github.com/Abel-ai-lab/Andrey/pull/1364
+[#1366]: https://github.com/Abel-ai-lab/Andrey/pull/1366
+[#1369]: https://github.com/Abel-ai-lab/Andrey/pull/1369
+[#1370]: https://github.com/Abel-ai-lab/Andrey/pull/1370
+[#1371]: https://github.com/Abel-ai-lab/Andrey/pull/1371
+[#1378]: https://github.com/Abel-ai-lab/Andrey/pull/1378
+[#1373]: https://github.com/Abel-ai-lab/Andrey/pull/1373
+[#1383]: https://github.com/Abel-ai-lab/Andrey/pull/1383
+[#1381]: https://github.com/Abel-ai-lab/Andrey/pull/1381
+[#1384]: https://github.com/Abel-ai-lab/Andrey/pull/1384
+[#1385]: https://github.com/Abel-ai-lab/Andrey/pull/1385
