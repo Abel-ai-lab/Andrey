@@ -1276,6 +1276,106 @@ def test_the_guard_returns_and_raises_as_the_absolute_value_bound_did(monkeypatc
     assert outcomes == {(False, False), (False, True), (True, True)}
 
 
+def _near_collinear_corr(kind: str, columns: int = 9) -> np.ndarray:
+    """The sample correlation of ``columns`` series whose pairs are mostly highly correlated (double
+    random walks), or of independent columns."""
+    noise = np.random.default_rng(5).standard_normal((300, columns))
+    series = np.cumsum(np.cumsum(noise, axis=0), axis=0) if kind == "walk" else noise
+    return np.corrcoef(series, rowvar=False)
+
+
+def _every_second_order_query(columns: int) -> np.ndarray:
+    """Every ``[x, y, s1, s2]`` of distinct columns with ``x < y`` and ``s1 < s2``."""
+    rows = [
+        [x, y, s1, s2]
+        for x, y in combinations(range(columns), 2)
+        for s1, s2 in combinations([c for c in range(columns) if c not in (x, y)], 2)
+    ]
+    return np.array(rows)
+
+
+@pytest.mark.parametrize("kind", ["walk", "independent"])
+@pytest.mark.parametrize("loop_rows", [0, ci.SECOND_ORDER_LOOP_ROWS, 10**6])
+def test_the_closed_form_screens_settle_what_the_bound_settles(kind, loop_rows, monkeypatch):
+    # The screens of the second-order closed form (the floor on 1 - r12^2 and the reach of the
+    # bound from r12, r_x1 and r_y1) only skip blocks the bound would not settle: whichever way a
+    # stack is cut into the candidates it computes one at a time and those it computes together,
+    # each block settles exactly when the plain-float restatement of the bound says, with its bits.
+    monkeypatch.setattr(ci, "SECOND_ORDER_LOOP_ROWS", loop_rows)
+    corr = _near_collinear_corr(kind)
+    rows = _every_second_order_query(len(corr))
+    lo, hi, s1, s2 = rows.T
+    r, settled = ci._second_order(corr, lo, hi, s1, s2)
+    for i, row in enumerate(rows.tolist()):
+        want = _second_order_reference(corr, *row)
+        assert settled[i] == (want is not None)
+        assert ci._second_order_float(corr, *row) == want
+        if want is not None:
+            assert r[i] == want
+    assert settled.all() if kind == "independent" else 0 < settled.sum() < len(rows) / 2
+
+
+def test_a_stack_of_two_conditioners_is_certified_row_by_row(monkeypatch):
+    # Blocks of a correlation matrix with a smallest eigenvalue of 1e-10 (past the closed form's
+    # reach, accepted by the eigenvalue test and above its pass certificate) are inverted without
+    # the eigenvalue test; one at 3e-12 is handed to it, alone and whatever the stack around it.
+    k = 4
+    corr = np.zeros((3 * k, 3 * k))
+    for block, smallest in enumerate((0.5, 1e-10, 3e-12)):
+        corr[block * k : (block + 1) * k, block * k : (block + 1) * k] = _equicorrelation(
+            k, smallest
+        )
+    test = FisherZ.from_corr(corr, 200)
+    healthy, certified, handed = ([b * k + j for j in range(k)] for b in range(3))
+    seen = _eigenvalue_checks(monkeypatch)
+
+    def stack(*queries):
+        rows = np.array(queries)
+        return test.statistic_pvalues(rows[:, 0], rows[:, 1], rows[:, 2:])
+
+    for rows in (1, 2, ci.SECOND_ORDER_LOOP_ROWS, ci.SECOND_ORDER_LOOP_ROWS + 1, 60):
+        stack(*([certified] * rows + [healthy]))
+        assert seen == []
+        stack(*([handed] * rows + [certified, healthy]))
+        assert len(seen) == 1
+        np.testing.assert_array_equal(
+            seen.pop(), corr[np.ix_(handed, handed)][None].repeat(rows, 0)
+        )
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("columns", [4, 5, 8])
+def test_a_block_the_bound_rejects_is_inverted_once_and_checked_on_that_inverse(
+    test_class, columns, monkeypatch
+):
+    # A submatrix just outside the inverse bound takes one inversion, and the eigenvalue test reads
+    # that submatrix; a block inside the bound takes no eigenvalue test. Likewise for the one-query
+    # calls of two conditioners, which neither the closed form nor a factor settles.
+    limit = 1.0 / (ci.BOUND_MARGIN * ci.SINGULAR_RTOL * columns * columns)
+    edge = 1.0 / (columns * limit)
+    seen = _eigenvalue_checks(monkeypatch)
+    inversions = []
+    invert = np.linalg.inv
+    monkeypatch.setattr(np.linalg, "inv", lambda a: inversions.append(a.shape) or invert(a))
+    for scale, handed in ((1.1, 0), (0.9, 1)):
+        corr = _equicorrelation(columns, scale * edge)
+        test = test_class.from_corr(corr, 100)
+        calls = [lambda: test._invert_one(corr)]
+        if columns == 4:
+            calls += [
+                lambda: test.statistic_pvalue(0, 1, [2, 3]),
+                lambda: test.statistic_pvalues(np.array([0]), np.array([1]), np.array([[2, 3]])),
+            ]
+        for call in calls:
+            seen.clear()
+            inversions.clear()
+            call()
+            assert len(seen) == handed
+            assert len(inversions) == 1
+        if handed:
+            np.testing.assert_array_equal(seen[0], corr[None])
+
+
 # ---- independently verifiable known value ------------------------------------------------
 
 

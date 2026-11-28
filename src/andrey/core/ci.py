@@ -10,9 +10,10 @@ correlation of columns ``x`` and ``y`` given ``condition_set``. Empty and single
 conditioning sets -- the bulk of a constraint-based search -- use the closed-form (first-order)
 partial correlation and need no matrix at all; a set of two takes the second-order closed form, and
 larger sets the Cholesky factor of the correlation submatrix. A submatrix whose factor shows it well
-conditioned is answered without the eigenvalue check, and one whose factor shows it singular raises
-at once; any other goes to its inverse, which the eigenvalues check for singularity. numpy float64
-is the oracle. A query is canonicalized (``x``, ``y`` ordered, the
+conditioned is answered without the eigenvalue check (in a stack of sets of two, the factor of a
+block the closed form leaves does the same), and one of three or more conditioners whose factor
+shows it singular raises at once; any other goes to its inverse, which the eigenvalues check for
+singularity. numpy float64 is the oracle. A query is canonicalized (``x``, ``y`` ordered, the
 conditioning set sorted unique) so its p-value does not depend on argument order, and nothing is
 memoized: a test object holds the correlation matrix and the sample size, whatever it is asked.
 The scalar path, the batched path (:meth:`~PartialCorrelationTest.batched_call`), the all-pairs
@@ -136,11 +137,17 @@ SINGULAR_MESSAGE = "correlation matrix is singular; cannot run a partial-correla
 # the partial correlation to it.
 SECOND_ORDER_LIMIT = 1e3
 # A block whose conditioners [s1, s2] have 1 - r12^2 at most this is not settled by the closed form:
-# its bound on the inverse is above twice SECOND_ORDER_LIMIT.
-SECOND_ORDER_FLOOR = 1.0 / SECOND_ORDER_LIMIT
-# The smallest eigenvalue of a settled block is at most each of its variances given s1 (1 - r_x1^2,
-# 1 - r_y1^2) and given s1 and s2, and above 5 / SECOND_ORDER_LIMIT, since g is at least 2; a block
-# with a variance at most half of that is not settled, and the closed form stops there.
+# the bound on the smallest eigenvalue of its Schur complement, det / trace, is at most 1 / 2, so
+# the bound on its inverse, at least 5 g + 2 with g = 2 / (1 - r12^2), is above SECOND_ORDER_LIMIT.
+SECOND_ORDER_FLOOR = 10.0 / SECOND_ORDER_LIMIT
+# With ax = 1 - r_x1^2 and ay = 1 - r_y1^2, the variances of x and y given s1 bound the variances
+# given s1 and s2, so det / trace is at most h = ax ay / (ax + ay) and the bound on the inverse is
+# at least g + (1 + 2 g) / h, which needs r12, r_x1 and r_y1 only. A block at which that is not
+# below this, SECOND_ORDER_LIMIT with a margin for rounding, is not settled.
+SECOND_ORDER_REACH = SECOND_ORDER_LIMIT * (1.0 + 1e-9)
+# The bound on the smallest eigenvalue of a settled block is at most each of its variances given s1
+# and s2, and above 5 / SECOND_ORDER_LIMIT, since g is at least 2; a block with a variance at most
+# half of that is not settled, and the scalar closed form stops there.
 SECOND_ORDER_VARIANCE = 2.5 / SECOND_ORDER_LIMIT
 # Stacks of at most this many conditioning sets of size 2 take the closed form one query at a time:
 # up to about 30 queries the vector form's fixed cost per call is the larger.
@@ -358,18 +365,22 @@ class PartialCorrelationTest:
     def _invert_one(self, matrix: np.ndarray, certified: bool = False) -> np.ndarray:
         """:meth:`_invert` of the one ``(k, k)`` submatrix ``matrix``, with the bits of a stack of
         one: the same ``np.linalg.inv`` call and the same bound as :func:`_invert_nonsingular`. A
-        matrix the bound does not settle, or that ``np.linalg.inv`` rejects, takes :meth:`_invert`,
-        unless ``certified`` says it passes the eigenvalue test and the bound is all that is left
-        to settle. The inverse serves a submatrix that the closed form and the Cholesky factor do
-        not settle (:meth:`_second_or_higher_order`).
+        matrix the bound does not settle takes the eigenvalue test on its own inverse, unless
+        ``certified`` says it passes that test; a matrix ``np.linalg.inv`` rejects takes
+        :meth:`_invert`. The inverse serves a submatrix that the closed form and the Cholesky
+        factor do not settle (:meth:`_second_or_higher_order`).
         """
         try:
             inv = np.linalg.inv(matrix)
         except np.linalg.LinAlgError:
             return self._invert(matrix[None])[0]
         size = matrix.shape[0]
-        within = abs(inv).max() < 1.0 / (BOUND_MARGIN * SINGULAR_RTOL * size * size)
-        return inv if within or certified else self._invert(matrix[None])[0]
+        if not (certified or abs(inv).max() < 1.0 / (BOUND_MARGIN * SINGULAR_RTOL * size * size)):
+            try:
+                _raise_if_singular(matrix[None])
+            except SingularCorrelationError as error:
+                self._raise_singular(error)
+        return inv
 
     def batched_call(self, x: int, y: int, condition_sets: Iterable[Iterable[int]]) -> list[float]:
         """Return p-values for one ``(x, y)`` pair over many conditioning sets.
@@ -522,10 +533,13 @@ class PartialCorrelationTest:
         corr = self._corr
         size = conds.shape[1]
         if len(lo) == 1:  # the scalar path has the bits of a stack of one and fewer fixed costs
-            return np.array([self._second_or_higher_order(lo[0], hi[0], conds[0].tolist())])
+            return np.array(
+                [self._second_or_higher_order(lo.item(0), hi.item(0), conds[0].tolist())]
+            )
+        r: np.ndarray | None = None
+        rest: np.ndarray | None = None  # the rows the closed form or the factor leaves; None: all
         certified = None
         if size == 2 and len(lo) <= SECOND_ORDER_LOOP_ROWS:
-            r = np.empty(len(lo), dtype=np.float64)
             unsettled = []
             for i, (x, y, s1, s2) in enumerate(
                 zip(lo.tolist(), hi.tolist(), conds[:, 0].tolist(), conds[:, 1].tolist())
@@ -534,33 +548,46 @@ class PartialCorrelationTest:
                 if closed is None:
                     unsettled.append(i)
                 else:
+                    if r is None:
+                        r = np.empty(len(lo), dtype=np.float64)
                     r[i] = closed
-            rest = np.array(unsettled, dtype=np.intp)
+            if r is not None:
+                rest = np.array(unsettled, dtype=np.intp)
+        elif size == 2:
+            r, settled = _second_order(corr, lo, hi, conds[:, 0], conds[:, 1])
+            if settled.any():
+                rest = np.flatnonzero(~settled)
         else:
-            if size == 2:
-                r, settled = _second_order(corr, lo, hi, conds[:, 0], conds[:, 1])
-            else:
-                order = np.empty((len(lo), size + 2), dtype=np.intp)
-                order[:, :size] = conds
-                order[:, size] = lo
-                order[:, size + 1] = hi
-                r, settled, nonsingular, singular = _cholesky_partial_correlations(
-                    corr[order[:, :, None], order[:, None, :]]
-                )
-                if singular:
-                    self._raise_singular()
+            order = np.empty((len(lo), size + 2), dtype=np.intp)
+            order[:, :size] = conds
+            order[:, size] = lo
+            order[:, size + 1] = hi
+            r, settled, nonsingular, singular = _cholesky_partial_correlations(
+                corr[order[:, :, None], order[:, None, :]]
+            )
+            if singular:
+                self._raise_singular()
             rest = np.flatnonzero(~settled)
-            if size > 2:
-                certified = nonsingular[rest]
-        if len(rest):
-            var = np.empty((len(rest), size + 2), dtype=np.intp)
             if len(rest) == len(lo):
-                var[:, 0], var[:, 1], var[:, 2:] = lo, hi, conds
+                certified, rest = nonsingular, None
             else:
-                var[:, 0], var[:, 1], var[:, 2:] = lo[rest], hi[rest], conds[rest]
-            inv = self._invert(corr[var[:, :, None], var[:, None, :]], certified)
-            r[rest] = -inv[:, 0, 1] / np.sqrt(np.abs(inv[:, 0, 0] * inv[:, 1, 1]))
-        return r
+                certified = nonsingular[rest]
+        if rest is not None and not len(rest):
+            return cast(np.ndarray, r)
+        var = np.empty((len(lo) if rest is None else len(rest), size + 2), dtype=np.intp)
+        if rest is None:
+            var[:, 0], var[:, 1], var[:, 2:] = lo, hi, conds
+        else:
+            var[:, 0], var[:, 1], var[:, 2:] = lo[rest], hi[rest], conds[rest]
+        blocks = corr[var[:, :, None], var[:, None, :]]
+        if size == 2:
+            certified = _certified_nonsingular(blocks)
+        inv = self._invert(blocks, certified)
+        left = -inv[:, 0, 1] / np.sqrt(np.abs(inv[:, 0, 0] * inv[:, 1, 1]))
+        if rest is None:
+            return left
+        cast(np.ndarray, r)[rest] = left
+        return cast(np.ndarray, r)
 
     def statistic_pvalues_given(
         self, x: int, ys: Sequence[int], condition_set: Iterable[int]
@@ -2345,23 +2372,38 @@ def _second_order(
     ``Var(y | s1, s2)`` (the argument of ``_schur_partial_correlations``). A block whose inverse has
     a 2-norm below ``SECOND_ORDER_LIMIT`` has a smallest eigenvalue far above the threshold of
     :func:`_invert_nonsingular`, so it passes the eigenvalue test; a NaN or a nonpositive variance
-    fails the comparison. Unsettled entries of the result are not to be read. A stack in which
-    no block has ``1 - r12^2`` above ``SECOND_ORDER_FLOOR`` and both ``1 - r_x1^2`` and
-    ``1 - r_y1^2`` above ``SECOND_ORDER_VARIANCE`` settles none, and is answered from that alone.
-    :func:`_second_order_float` computes the same bits one query at a time.
+    fails the comparison. Unsettled entries of the result are not to be read. The blocks whose
+    ``1 - r12^2`` is above ``SECOND_ORDER_FLOOR`` and whose bound on the inverse from ``r12``,
+    ``r_x1`` and ``r_y1`` alone is below ``SECOND_ORDER_REACH`` are the only ones that can settle;
+    when there are at most ``SECOND_ORDER_LOOP_ROWS`` of them, they are the only ones computed, one
+    at a time by :func:`_second_order_float`, which has the same bits.
     """
     r12 = corr[s1, s2]
     with np.errstate(all="ignore"):
         d1 = 1.0 - r12 * r12
-        if not (d1 > SECOND_ORDER_FLOOR).any():
-            return np.empty(len(d1), dtype=np.float64), np.zeros(len(d1), dtype=bool)
         rx1, ry1 = corr[lo, s1], corr[hi, s1]
         ax = 1.0 - rx1 * rx1
         ay = 1.0 - ry1 * ry1
-        if not (
-            (d1 > SECOND_ORDER_FLOOR) & (ax > SECOND_ORDER_VARIANCE) & (ay > SECOND_ORDER_VARIANCE)
-        ).any():
-            return np.empty(len(d1), dtype=np.float64), np.zeros(len(d1), dtype=bool)
+        g = 2.0 / d1
+        reach = (d1 > SECOND_ORDER_FLOOR) & (
+            g + (1.0 + 2.0 * g) * (ax + ay) / (ax * ay) < SECOND_ORDER_REACH
+        )
+        candidates = np.flatnonzero(reach)
+        if len(candidates) <= SECOND_ORDER_LOOP_ROWS:
+            r = np.empty(len(d1), dtype=np.float64)
+            settled = np.zeros(len(d1), dtype=bool)
+            for i, x, y, a, b in zip(
+                candidates.tolist(),
+                lo[candidates].tolist(),
+                hi[candidates].tolist(),
+                s1[candidates].tolist(),
+                s2[candidates].tolist(),
+            ):
+                closed = _second_order_float(corr, x, y, a, b)
+                if closed is not None:
+                    r[i] = closed
+                    settled[i] = True
+            return r, settled
         rxy, rx2, ry2 = corr[lo, hi], corr[lo, s2], corr[hi, s2]
         rxy1 = (rxy - rx1 * ry1) / np.sqrt(ax * ay)
         rx21 = (rx2 - rx1 * r12) / np.sqrt(ax * d1)
@@ -2372,7 +2414,6 @@ def _second_order(
         pxx = ax * bx
         pyy = ay * by
         smallest = pxx * pyy * (1.0 - r * r) / (pxx + pyy)
-        g = 2.0 / d1
         bound = g + (1.0 + 2.0 * g) / smallest
         settled = (
             (d1 > 0.0)
@@ -2393,15 +2434,18 @@ def _second_order_float(corr: np.ndarray, x: int, y: int, s1: int, s2: int) -> f
     d1 = 1.0 - r12 * r12
     if not d1 > SECOND_ORDER_FLOOR:
         return None
-    rx, ry = corr[x], corr[y]
-    rx1, ry1 = rx.item(s1), ry.item(s1)
+    rx1 = corr.item(x, s1)
+    ry1 = corr.item(y, s1)
     ax = 1.0 - rx1 * rx1
     ay = 1.0 - ry1 * ry1
-    if not (ax > SECOND_ORDER_VARIANCE and ay > SECOND_ORDER_VARIANCE):
+    if not (ax > 0.0 and ay > 0.0):
         return None
-    rxy1 = (rx.item(y) - rx1 * ry1) / math.sqrt(ax * ay)
-    rx21 = (rx.item(s2) - rx1 * r12) / math.sqrt(ax * d1)
-    ry21 = (ry.item(s2) - ry1 * r12) / math.sqrt(ay * d1)
+    g = 2.0 / d1
+    if not g + (1.0 + 2.0 * g) * (ax + ay) / (ax * ay) < SECOND_ORDER_REACH:
+        return None
+    rxy1 = (corr.item(x, y) - rx1 * ry1) / math.sqrt(ax * ay)
+    rx21 = (corr.item(x, s2) - rx1 * r12) / math.sqrt(ax * d1)
+    ry21 = (corr.item(y, s2) - ry1 * r12) / math.sqrt(ay * d1)
     bx = 1.0 - rx21 * rx21
     by = 1.0 - ry21 * ry21
     pxx = ax * bx
@@ -2412,7 +2456,6 @@ def _second_order_float(corr: np.ndarray, x: int, y: int, s1: int, s2: int) -> f
     smallest = pxx * pyy * (1.0 - r * r) / (pxx + pyy)
     if not smallest > 0.0:
         return None
-    g = 2.0 / d1
     if not g + (1.0 + 2.0 * g) / smallest < SECOND_ORDER_LIMIT:
         return None
     return r
@@ -2492,6 +2535,17 @@ def _cholesky_partial_correlations(
             len(shifts) == 2 and not passed[1].all() and _certifies_singular(unsettled[~passed[1]])
         )
         return r, settled, certified, singular
+
+
+def _certified_nonsingular(blocks: np.ndarray) -> np.ndarray:
+    """Which blocks of the ``(N, k, k)`` stack ``blocks`` are certified to pass the eigenvalue test
+    of :func:`_invert_nonsingular`: those whose factor less ``NONSINGULAR_MARGIN * SINGULAR_RTOL *
+    k I`` exists, in any order of the columns (the last pivot is NaN for a matrix that has none), as
+    :func:`_cholesky_partial_correlations` certifies an unsettled block. Each entry depends on its
+    own block only."""
+    k = blocks.shape[-1]
+    with np.errstate(all="ignore"):
+        return _cholesky_lower(blocks - _shift(k, NONSINGULAR_MARGIN))[:, k - 1, k - 1] > 0.0
 
 
 def _certifies_singular(blocks: np.ndarray) -> bool:
