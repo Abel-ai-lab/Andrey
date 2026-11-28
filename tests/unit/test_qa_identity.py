@@ -1804,7 +1804,7 @@ def test_regime_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> No
     rows, findings = identity.run(["RPCMCI"], seeds=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
-    assert started == [2, 2]  # one pool for each of the two series
+    assert started == [2] * len(identity.datasets("RPCMCI"))  # one pool for each series
 
 
 @pytest.mark.parametrize(
