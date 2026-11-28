@@ -492,6 +492,7 @@ variable.
    gies
    gnies
    xges
+   lges
    ages
    hc
    tabu
@@ -532,6 +533,7 @@ variable.
    pcmciplus
    lpcmci
    jpcmciplus
+   rpcmci
    granger
    dynotears
 ```
@@ -561,6 +563,26 @@ defines the path, and takes no `knowledge`, `max_parents`, `missing`, or `env`. 
 partially directed graph tagged `cpdag`, and `metadata["path_penalties"]` lists the path. The
 [0.17.0](benchmarks/0.17.0.md#ages) release card measures it on the paper's 10-variable
 simulation against pcalg.
+
+LGES, less greedy equivalence search (Ejaz and Bareinboim 2025), {py:func}`~andrey.lges`, is GES
+with fewer edge additions: it adds no edge between two variables when one graph of the current class
+scores better without it (SafeInsert) and, by default (`insertion="conservative"`), also when any
+valid addition of the edge worsens the score (ConservativeInsert); `insertion="safe"` skips that
+second check, and the paper proves that the search recovers the true class as the rows grow only
+under it. It also deletes and reverses edges as GES and GIES do, and returns a CPDAG. `schedule`
+picks the order of these moves: `"lges"`, the default, is the paper's main method, LGES (its
+Algorithm 1), which deletes and reverses edges before each single addition; `"lges0_released"` is
+its LGES-0 variant (Algorithm 8) with the phases in the order of the authors' code: additions,
+deletions, then reversals, once. The
+[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges) compares it with
+GES, BOSS, and PC. Choosing an option:
+
+| Option | Favors | Gives up |
+|---|---|---|
+| `schedule="lges"` (default) | Accuracy on denser graphs | Time |
+| `schedule="lges0_released"` | Time | Accuracy on denser graphs |
+| `insertion="conservative"` (default) | Fewer errors | The proof of recovery |
+| `insertion="safe"` | The paper's proof that the search recovers the true class as the rows grow | Accuracy, and against GES at its default score, speed and accuracy in most of the settings measured |
 
 CAM, the causal additive model (Buhlmann, Peters, and Ernest 2014), fits each variable as a sum of
 smooth functions of its parents plus noise, with the paper's settings: boosting preselects each
@@ -775,49 +797,6 @@ links in `metadata["context_links"]` and the dummies' links in `metadata["index_
 `metadata["time_index_edges"]`. The [0.15.0](benchmarks/0.15.0.md#j-pcmci) release card
 measures it against tigramite, the package of its authors.
 
-### Experimental methods
-
-A new method ships as experimental: it passes recovery tests but is not supported, because it has
-no published benchmark yet or did not pass one (its **Limitations** say which), its API may change
-without deprecation, and it warns with {py:class}`~andrey.ExperimentalWarning` on its first call
-in a process.
-
-```{eval-rst}
-.. currentmodule:: andrey
-
-.. autosummary::
-   :toctree: api
-   :nosignatures:
-
-   lges
-   rpcmci
-```
-
-LGES, less greedy equivalence search (Ejaz and Bareinboim 2025), {py:func}`~andrey.lges`, is GES
-with fewer edge additions: it adds no edge between two variables when one graph of the current class
-scores better without it (SafeInsert) and, by default (`insertion="conservative"`), also when any
-valid addition of the edge worsens the score (ConservativeInsert); `insertion="safe"` skips that
-second check, and the paper proves that the search recovers the true class as the rows grow only
-under it. It also deletes and reverses edges as GES and GIES do, and returns a CPDAG. `schedule`
-picks the order of these moves: `"lges"`, the default, is the paper's main method, LGES (its
-Algorithm 1), which deletes and reverses edges before each single addition; `"lges0_released"` is
-its LGES-0 variant (Algorithm 8) with the phases in the order of the authors' code: additions,
-deletions, then reversals, once. With the standard BIC, its default, each schedule returns the
-CPDAGs of the authors' code run in its order on the paper's linear-Gaussian simulation when both
-read the same graph of each class; it is experimental until it is benchmarked in that setting.
-
-Choosing an option, on that simulation (the authors' generator; 10 to 100 variables at mean degree
-1, 2, 3, 4, and 6; 1,000 and 10,000 rows; 20 graphs per setting). A schedule is better in a setting
-when its mean error is lower and it is lower on more graphs than higher; for the schedules, each
-insertion rule counts as a setting of its own.
-
-| Option | Favors | Gives up | Measured |
-|---|---|---|---|
-| `schedule="lges"` (default) | Accuracy on denser graphs | Time | Better in 15 of 16 settings at mean degree 3 and 12 of 16 at degree 4; where both ran in one process (the conservative rule at mean degree 1 and 3; the safe fits there ran first and carry about 0.25 s of start-up), median fits took 1.0 to 1.33 times as long as LGES-0's; at mean degree 2, 4, and 6, timed in separate runs, so small differences are noise, 0.9 to 1.8 times |
-| `schedule="lges0_released"` | Time | Accuracy on denser graphs | Better in 1 of 16 settings at mean degree 3; at mean degree 1 and 2 about as many errors as LGES (mean errors summed over 32 settings, 459 against 457), better in 12, LGES in 5, with 15 ties |
-| `insertion="conservative"` (default) | Fewer errors at the sample sizes measured | The proof of recovery | 6,789 errors over the 480 graphs of mean degree 1 to 3, under `schedule="lges"`; the lower mean error in 31 of 38 settings, the higher in 3 |
-| `insertion="safe"` | The paper's proof that the search recovers the true class as the rows grow | Accuracy on finite data | 9,029 errors on those graphs |
-
 Regime-PCMCI (Saggioro et al. 2020), {py:func}`~andrey.rpcmci`, takes one time series whose lagged
 links switch between a few persistent regimes. Each start draws random regime weights, then
 alternates PCMCI on each regime's time steps with a linear program that reassigns the steps to the
@@ -826,8 +805,16 @@ the lowest-objective start returns each step's regime and one lagged graph per r
 {py:class}`~andrey.RegimeOutput`. SciPy's HiGHS solver solves the linear program exactly, so it
 needs no further package. With `andrey.config(n_jobs=...)` above 1, the starts run on that many
 worker processes once `n_starts * n_regimes * T` for a series of `T` steps reaches
-`ANDREY_RPCMCI_PARALLEL_MIN_WORK`, with the same result at any number of workers. It is
-experimental until its benchmark in the paper's setting is published.
+`ANDREY_RPCMCI_PARALLEL_MIN_WORK`, with the same result at any number of workers. The
+[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci) compares it
+with PCMCI on the whole series.
+
+### Experimental methods
+
+A new method ships as experimental: it passes recovery tests but is not supported, because it has
+no published benchmark yet or did not pass one (its **Limitations** say which), its API may change
+without deprecation, and it warns with {py:class}`~andrey.ExperimentalWarning` on its first call
+in a process. No method is experimental now.
 
 A method becomes supported once it has:
 
@@ -854,9 +841,9 @@ A method becomes supported once it has:
 | `"rcot"` | Random-feature approximation of the kernel test; time linear in the rows | Supported |
 | `"cmiknn"` | Nearest-neighbor conditional mutual information, with a local permutation null | Supported |
 | `"gpdc"` | Gaussian-process regression, then a distance-correlation test of the residuals | Supported |
-| `"gcm"` | Generalized covariance measure: the normalized covariance of the residuals of boosted-tree regressions | Experimental |
-| `"wgcm"` | Weighted generalized covariance measure: the GCM with weights on the conditioning set, for a covariance that changes sign | Experimental |
-| `"pcm"` | Projected covariance measure: whether one variable improves an additive-model prediction of the other | Experimental |
+| `"gcm"` | Generalized covariance measure: the normalized covariance of the residuals of boosted-tree regressions | Supported |
+| `"wgcm"` | Weighted generalized covariance measure: the GCM with weights on the conditioning set, for a covariance that changes sign | Supported |
+| `"pcm"` | Projected covariance measure: whether one variable improves an additive-model prediction of the other | Supported |
 
 `normal_scores` ranks each column over every row its test reads, and its model is one distribution.
 Ranked over the rows of several environments, a column mixes their distributions, and its scores
@@ -866,7 +853,7 @@ always read several environments, do not offer it, and `gfci`, `boss_fci`, and `
 each environment would not help: they center and scale every column in each environment, so no
 variable would depend on the environment.
 
-The nonlinear tests, the last four, detect nonlinear dependence that partial correlation misses,
+The nonlinear tests, the last seven, detect nonlinear dependence that partial correlation misses,
 at a far higher cost per test. They are benchmarked and checked in the release quality gate. Inside
 the search, KCI uses every BLAS thread from 2,000 rows and the other tests use one. On every thread,
 a p-value repeats for a fixed thread count and can differ in the last digits between thread counts.
@@ -902,16 +889,18 @@ the wGCM paper's 7 alternative cells, under the GCM's tuning only:
 | `regression="linear"` | Time: one fit | The level, where a nonlinear conditional mean leaves a covariance in the residuals | Not measured against the other two |
 | `regression="forest"` | Nonlinear conditional means without tuning | Time: 500 trees per regression | Not measured against the other two |
 
-Choosing the regression of `"pcm"`, on the paper's Section 6.1 null (seven conditioning variables)
-and Section 6.2 null (an interaction in the conditional means), rejections of a true independence
-at 0.05; each of the additive default's cells has 500 draws:
+Choosing an option of `"pcm"`. The
+[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests)
+has the settings and numbers:
 
-| Setting | Favors | Gives up | Measured |
-|---|---|---|---|
-| `regression="additive"` (default) | The level where the conditional means are additive | Interactions, and time as the rows grow | 0.4% of the 6.1 null at 250 rows and 0.2% at 500; 97.6% of the 6.2 null at 500 rows; about 7 s per query on nine columns at 250 rows, 29 s at 500, and 6 minutes at 1,000 |
-| `regression="forest"` | Interactions | The 6.1 null | 34.4% of the 6.2 null at 500 rows, where no regression measured held the level (additive 97.6%), and 4.0% of 50 draws at 10,000; 99.9% of the 6.1 null at 250 rows and 97.3% at 500 |
-| `regression="boosting"` | Nonlinear conditional means of several variables | The 6.1 null | 97.7% of the 6.1 null at 250 rows |
-| `regression="linear"` | Time: one fit | The level, where a nonlinear conditional mean leaves a covariance in the residuals | Not measured |
+| Setting | Favors | Gives up |
+|---|---|---|
+| `regression="additive"` (default) | The level where the conditional means are additive | Time as the rows grow |
+| `regression="forest"` | The level where the conditional means have interactions and there are many rows | The level where the means are additive, and time at a few hundred rows |
+| `regression="boosting"` | The regression of `"gcm"` | The level: it rejects true independence too often in the measured designs |
+| `regression="linear"` | Time | The level wherever the conditional means are not linear |
+| `n_splits=6` (default) | The level | Time, and power on a pure interaction at a few hundred rows |
+| `n_splits=1` | Time, and power on a pure interaction at a few hundred rows | The level |
 
 {py:meth}`CMIknn.statistic <andrey.core.ci_cmiknn.CMIknn.statistic>` returns the conditional
 mutual information estimate the test's p-value is built on, a dependence measure of its own.
