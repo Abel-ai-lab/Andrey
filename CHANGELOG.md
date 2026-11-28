@@ -356,6 +356,25 @@ names its pull request.
   stack of queries one conditioning set at a time, so each matrix is built once for the stack. The
   test keeps up to 256 MB of each of three kinds of matrix, 768 MB in all instead of 512 MB.
   ([#1337])
+- `lges` is supported, and the [0.20.0 release card][card-0200-lges] compares it with `ges`, `boss`,
+  and `pc`. `insertion="conservative"` stays the default, and `insertion="safe"` is a supported
+  option that favors the paper's proof that LGES recovers the true class as the rows grow and gives
+  up accuracy, and against `ges` at its default score speed and accuracy in most of the settings
+  measured. ([#1389])
+- `rpcmci` is supported, and the [0.20.0 release card][card-0200-regime-pcmci] compares it with
+  `pcmci` on the whole series. It does better when the regimes differ in the direction, the lag, or
+  the sign of a link, and poorly when they differ only in the strength of a link. ([#1389])
+- `indep_test="gcm"`, `"wgcm"`, and `"pcm"` are supported, and the
+  [0.20.0 release card][card-0200-tests] compares them with `"kci"` and with each other. With no
+  conditioning variable `"wgcm"` is the GCM, so it misses a dependence between uncorrelated
+  variables and `pc` with it removes such an edge at its first step. `regression="boosting"` in
+  `"pcm"` rejects true independence too often in the measured designs, and `"kci"` rejects it in
+  most draws when a conditioning variable nearly determines the outcome's mean. Each option of
+  `"pcm"` says what it favors and what it gives up. ([#1389])
+- For contributors, the quality gate checks `lges`, `rpcmci` (on the five two-variable models of its
+  paper, scored by the missing and extra lagged links over its regimes), and `pc` with `"gcm"`,
+  `"wgcm"` (on `anm_er` only), and `"pcm"`, and `qa/identity.py` fits `lges` and `rpcmci` as it
+  fits the other supported methods. ([#1389])
 
 ### Fixed
 
@@ -3300,6 +3319,9 @@ First alpha release.
 [card-0190-cpcm]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
+[card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
+[card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
+[card-0200-tests]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests
 [card-0180-dagma]: https://andrey.abel.ai/docs/benchmarks/0.18.0.html#dagma
 [#1142]: https://github.com/Abel-ai-lab/Andrey/pull/1142
 [#1102]: https://github.com/Abel-ai-lab/Andrey/pull/1102
@@ -3395,3 +3417,4 @@ First alpha release.
 [#1381]: https://github.com/Abel-ai-lab/Andrey/pull/1381
 [#1384]: https://github.com/Abel-ai-lab/Andrey/pull/1384
 [#1385]: https://github.com/Abel-ai-lab/Andrey/pull/1385
+[#1389]: https://github.com/Abel-ai-lab/Andrey/pull/1389
