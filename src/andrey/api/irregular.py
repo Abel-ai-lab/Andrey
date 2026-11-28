@@ -233,17 +233,20 @@ def anm(
     depend on the units of either variable. The regression is a Gaussian process with a scaled RBF
     kernel plus a white-noise term, its hyperparameters fitted by maximum marginal likelihood. The
     HSIC test uses Gaussian kernels and a gamma approximation of its null distribution. The fit is
-    deterministic. Each direction is fitted on its rows sorted by its cause, then its effect, so the
+    deterministic and runs on one BLAS thread, so the machine's thread count does not change its
+    result. Each direction is fitted on its rows sorted by its cause, then its effect, so the
     result does not depend on the order of the rows, and a table whose rows stay the same when its
     two columns swap gives no edge.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Both tests use test-wise
     deletion, keeping rows where both columns are observed; ``metadata["rows_tested"]`` gives their
     count as both ``min`` and ``median``. Fewer than 2 such rows, or a column constant on them,
-    raises ``ValueError``. Test-wise deletion is valid when values are missing completely at random,
-    which means that whether a value is missing depends on no value in the data; the rows a test
-    reads are then a random sample of all rows, and otherwise they are a selected sample that more
-    rows do not correct.
+    raises ``ValueError``. Which column is the effect is what the fit asks, so values missing at
+    random given the other column are not enough: a gap in one column that depends on the other
+    selects the rows on the effect when the other is the effect. Test-wise deletion is valid when
+    values are missing completely at random, which means that whether a value is missing depends on
+    no value in the data; the rows a test reads are then a random sample of all rows, and otherwise
+    they are a selected sample that more rows do not correct.
 
     **Limitations.** On cause-effect pairs with a nonlinear additive-noise mechanism it named the
     true direction on nearly every pair with many rows, and less often with few rows. Each
@@ -276,7 +279,10 @@ def anm(
     """
     from andrey.irregular.anm import anm as _native
 
-    return fit_pair("anm", data, _native, alpha, standardize=True)
+    # One BLAS thread: a threaded product rounds differently from a serial one, so the result
+    # would depend on the machine's thread count.
+    with one_blas_thread():
+        return fit_pair("anm", data, _native, alpha, standardize=True)
 
 
 @method_spec("pnl")
@@ -391,20 +397,20 @@ def pnl(
     rounding.
 
     On the CPU, ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``) fits the two
-    directions on two threads, each limited to one BLAS thread; with one worker the BLAS threads
-    are not limited. On a machine with several cores the fits then round differently, so the
-    p-values and statistics with one worker and with several can differ in their last digits, and
-    the direction can differ when the two p-values nearly tie. Each thread holds three ``n x n``
-    float64 matrices; when the threads asked for would hold more than 4 GiB, fewer run, with a
-    ``PerformanceWarning``.
+    directions on two threads. The fits and the tests run on one BLAS thread with any number of
+    workers, so the p-values and statistics do not depend on the worker count or on the machine's
+    BLAS thread count. Each thread holds three ``n x n`` float64 matrices; when the threads asked
+    for would hold more than 4 GiB, fewer run, with a ``PerformanceWarning``.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Both tests use test-wise
     deletion, keeping rows where both columns are observed; ``metadata["rows_tested"]`` gives their
     count as both ``min`` and ``median``. Fewer than 2 such rows, or a column constant on them,
-    raises ``ValueError``. Test-wise deletion is valid when values are missing completely at random,
-    which means that whether a value is missing depends on no value in the data; the rows a test
-    reads are then a random sample of all rows, and otherwise they are a selected sample that more
-    rows do not correct.
+    raises ``ValueError``. Which column is the effect is what the fit asks, so values missing at
+    random given the other column are not enough: a gap in one column that depends on the other
+    selects the rows on the effect when the other is the effect. Test-wise deletion is valid when
+    values are missing completely at random, which means that whether a value is missing depends on
+    no value in the data; the rows a test reads are then a random sample of all rows, and otherwise
+    they are a selected sample that more rows do not correct.
 
     **Limitations.** On post-nonlinear cause-effect pairs with Laplace noise it named the true
     direction on every pair with many rows, and less often with few rows. Each HSIC test builds
@@ -549,7 +555,8 @@ def loci(
     makes it strictly concave [1]_. Projected Newton steps [4]_ maximize it until the mean
     objective changes by less than ``1e-6`` in a full step, or for at most 100 steps; the paper
     takes a closed-form step in ``w_1`` and L-BFGS steps in ``w_2`` in turn, which approach the
-    same maximum in many more steps. The fit draws no random numbers, so it is deterministic. Each
+    same maximum in many more steps. The fit draws no random numbers, so it is deterministic, and
+    it runs on one BLAS thread, so the machine's thread count does not change its result. Each
     direction is fitted on its rows sorted by its cause, then its effect, so the result does not
     depend on the order of the rows, and a table whose rows stay the same when its two columns swap
     gives no edge.
@@ -557,10 +564,12 @@ def loci(
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Both fits use test-wise
     deletion, keeping rows where both columns are observed; ``metadata["rows_tested"]`` gives their
     count as both ``min`` and ``median``. Fewer than 2 such rows, or a column constant on them,
-    raises ``ValueError``. Test-wise deletion is valid when values are missing completely at random,
-    which means that whether a value is missing depends on no value in the data; the rows a test
-    reads are then a random sample of all rows, and otherwise they are a selected sample that more
-    rows do not correct.
+    raises ``ValueError``. Which column is the effect is what the fit asks, so values missing at
+    random given the other column are not enough: a gap in one column that depends on the other
+    selects the rows on the effect when the other is the effect. Test-wise deletion is valid when
+    values are missing completely at random, which means that whether a value is missing depends on
+    no value in the data; the rows a test reads are then a random sample of all rows, and otherwise
+    they are a selected sample that more rows do not correct.
 
     **Limitations.** Under ``criterion="independence"`` it named the true direction on most
     location-scale and additive-noise pairs, those of [5]_ included, but its time and memory grow
@@ -609,15 +618,18 @@ def loci(
 
     X, labels, rows = _pair_matrix("loci", data, standardize=True)
     (x, y), (y_backward, x_backward) = direction_tables(X)
-    ll_forward, residual_forward = fit_direction(x, y)
-    ll_backward, residual_backward = fit_direction(y_backward, x_backward)
-    extra = {"log_likelihoods": {"forward": ll_forward, "backward": ll_backward}, **rows}
-    if criterion == "likelihood":
-        return likelihood_output(ll_forward, ll_backward, labels=labels, extra=extra)
-    # The paper leaves the HSIC test's bandwidth, null approximation, and variance open; the
-    # comment in hsic_median_statistic_log_p names the source of each choice.
-    stat_forward, log_p_forward = hsic_median_statistic_log_p(x, residual_forward)
-    stat_backward, log_p_backward = hsic_median_statistic_log_p(y_backward, residual_backward)
+    # One BLAS thread: a threaded product rounds differently from a serial one, so the result
+    # would depend on the machine's thread count.
+    with one_blas_thread():
+        ll_forward, residual_forward = fit_direction(x, y)
+        ll_backward, residual_backward = fit_direction(y_backward, x_backward)
+        extra = {"log_likelihoods": {"forward": ll_forward, "backward": ll_backward}, **rows}
+        if criterion == "likelihood":
+            return likelihood_output(ll_forward, ll_backward, labels=labels, extra=extra)
+        # The paper leaves the HSIC test's bandwidth, null approximation, and variance open; the
+        # comment in hsic_median_statistic_log_p names the source of each choice.
+        stat_forward, log_p_forward = hsic_median_statistic_log_p(x, residual_forward)
+        stat_backward, log_p_backward = hsic_median_statistic_log_p(y_backward, residual_backward)
     return pairwise_output(
         math.exp(log_p_forward),
         math.exp(log_p_backward),
@@ -992,10 +1004,13 @@ def skewd(
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Both fits use test-wise
     deletion, keeping rows where both columns are observed; ``metadata["rows_tested"]`` gives their
     count as both ``min`` and ``median``. Fewer than 8 such rows (one for each cross-validation
-    fold), or a column constant on them, raises ``ValueError``. Test-wise deletion is valid when
-    values are missing completely at random, which means that whether a value is missing depends on
-    no value in the data; the rows a test reads are then a random sample of all rows, and otherwise
-    they are a selected sample that more rows do not correct.
+    fold), or a column constant on them, raises ``ValueError``. Which column is the effect is what
+    the fit asks, so values missing at random given the other column are not enough: a gap in one
+    column that depends on the other selects the rows on the effect when the other is the effect.
+    Test-wise deletion is valid when values are missing completely at random, which means that
+    whether a value is missing depends on no value in the data; the rows a test reads are then a
+    random sample of all rows, and otherwise they are a selected sample that more rows do not
+    correct.
 
     **Limitations.** It was ahead of :func:`~andrey.loci`, its model with Gaussian noise, only on
     the most skewed location-scale pairs; on most other pair sets LOCI was as accurate, in a
@@ -1194,10 +1209,11 @@ def rcd(
     ``weighted_adjacency``. With no hidden common causes, use :func:`~andrey.direct_lingam`; with
     nonlinear effects, :func:`~andrey.camuv`, and with Gaussian noise, :func:`~andrey.fci`.
 
-    **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: the causal order compares the
-    residuals of every variable over the same rows, so a row with a missing value has no place in
-    it. Drop the incomplete rows yourself, which suits values missing completely at random, or use
-    :func:`~andrey.pc` or :func:`~andrey.fci`, whose tests delete rows per test.
+    **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: its regressions on common
+    ancestors, and the tests of their residuals, read every row of every variable, so a row with a
+    missing value has no place in it. Drop the incomplete rows yourself, which suits values missing
+    completely at random, or use :func:`~andrey.pc` or :func:`~andrey.fci`, whose tests delete rows
+    per test.
 
     **Limitations.** On linear data with uniform noise in which some nodes are hidden it made fewer
     errors than the empty graph on small sparse graphs, but on denser graphs only on small ones with
