@@ -11,8 +11,10 @@ direct scipy computation.
 
 from __future__ import annotations
 
+import math
 import re
 import sys
+import warnings
 from itertools import combinations
 
 import numpy as np
@@ -143,6 +145,109 @@ def test_many_query_path_error_paths(test_class):
         test_class(X).statistic_pvalues(one, one + 1, np.array([[0, 4]]))
     with pytest.raises(ValueError, match="degrees of freedom"):
         test_class(X[:3]).statistic_pvalues(one, one + 1, np.array([[0, 3]]))
+
+
+def _loop_until_separated(test, x, y, conditions, alpha):
+    """The p-values of scalar calls that stop at the first one above ``alpha``: the reference."""
+    out = []
+    for a, b, condition_set in zip(x.tolist(), y.tolist(), conditions.tolist(), strict=True):
+        out.append(test(a, b, condition_set))
+        if out[-1] > alpha:
+            break
+    return out
+
+
+def _stack(rows):
+    """The arrays of ``(x, y, condition_set)`` rows whose sets share one size."""
+    size = len(rows[0][2])
+    x = np.array([row[0] for row in rows], dtype=np.intp)
+    y = np.array([row[1] for row in rows], dtype=np.intp)
+    return x, y, np.array([row[2] for row in rows], dtype=np.intp).reshape(len(rows), size)
+
+
+def _outcome(run):
+    """What ``run`` returns, or the type and message of the error it raises, and every warning."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            value = run()
+        except Exception as error:
+            value = (type(error), str(error))
+    return value, [str(w.message) for w in caught]
+
+
+@pytest.mark.parametrize("test_class", [FisherZ, StudentT, NormalScores])
+@pytest.mark.parametrize("size", [0, 1, 2, 3])
+@pytest.mark.parametrize("alpha", [-1.0, 0.0, 0.05, 0.5, 1.0])
+def test_pvalues_until_separated_is_the_scalar_loops_prefix_bit_for_bit(test_class, size, alpha):
+    """The p-values up to and including the first above ``alpha``, or all of them when none is, are
+    the scalar loop's, bit for bit, for conditioning sets of each size, from a first query that
+    separates to none that does."""
+    test = test_class(sample_scm(graph="erdos_renyi", d=12, n=250, seed=4, density=3.0).data)
+    rng = np.random.default_rng(size)
+    rows = []
+    for _ in range(40):
+        y, *cond = (int(v) for v in rng.permutation(np.arange(1, 12))[: 1 + size])
+        rows.append((0, y, cond))
+    x, y, conditions = _stack(rows)
+    got = test.pvalues_until_separated(x, y, conditions, alpha)
+    want = _loop_until_separated(test, x, y, conditions, alpha)
+    assert got.tolist() == want
+    assert len(want) == {-1.0: 1, 1.0: len(rows)}.get(alpha, len(want))
+
+
+@pytest.mark.parametrize("test_class", [FisherZ, StudentT, NormalScores])
+def test_a_p_value_equal_to_alpha_does_not_end_the_prefix(test_class):
+    """Orthogonal columns give every query the p-value 1 exactly, which ``alpha`` 1 does not
+    exceed, so all the queries answer; the float below 1 ends the prefix at the first."""
+    columns = [  # four rows of an 8 x 8 Hadamard matrix, with no constant row
+        [1, -1, 1, -1, 1, -1, 1, -1],
+        [1, 1, -1, -1, 1, 1, -1, -1],
+        [1, -1, -1, 1, 1, -1, -1, 1],
+        [1, 1, 1, 1, -1, -1, -1, -1],
+    ]
+    test = test_class(np.array(columns, dtype=float).T)
+    x, y, conditions = _stack([(0, 1, [2]), (0, 3, [2]), (0, 2, [1])])
+    assert test.pvalues_until_separated(x, y, conditions, 1.0).tolist() == [1.0, 1.0, 1.0]
+    below = float(np.nextafter(1.0, 0.0))
+    assert test.pvalues_until_separated(x, y, conditions, below).tolist() == [1.0]
+
+
+@pytest.mark.parametrize("test_class", [FisherZ, StudentT, NormalScores])
+@pytest.mark.parametrize("alpha", [-1.0, 1.0])
+def test_a_stack_with_a_singular_row_answers_as_the_scalar_loop_does(test_class, alpha):
+    """A stacked call that raises on a singular row is replaced by scalar calls that stop at the
+    first separating query: the rows before it answer, and the error is that of a row the scalar
+    loop reaches (column 4 repeats column 1, so a set of columns 1 and 4 is singular)."""
+    X = np.random.default_rng(2).standard_normal((200, 5))
+    X[:, 4] = X[:, 1]
+    test = test_class(X)
+    x, y, conditions = _stack([(0, 2, [1, 3]), (0, 2, [1, 4]), (0, 3, [2, 1])])
+    got = _outcome(lambda: test.pvalues_until_separated(x, y, conditions, alpha).tolist())
+    want = _outcome(lambda: _loop_until_separated(test, x, y, conditions, alpha))
+    assert got == want
+    # With alpha -1 the first row separates and the singular row is never asked; with 1, none does.
+    assert isinstance(got[0], list) == (alpha == -1.0)
+    if alpha != -1.0:
+        assert got[0][0] is ci.SingularCorrelationError
+
+
+@pytest.mark.parametrize("alpha", [-1.0, 0.05, 1.0])
+def test_a_stack_that_divides_by_zero_answers_as_the_scalar_loop_does(alpha):
+    """NormalScores' first-order query of a copy divides by zero: a scalar call raises
+    ``ZeroDivisionError``, and the stack gives NaN with a warning. The stacked answer is the scalar
+    loop's, the first row alone and without a warning when it separates (column 0 repeats column 2,
+    so the second row, ``0`` and ``1`` given ``2``, divides by zero)."""
+    X = np.random.default_rng(1).standard_normal((150, 4))
+    X[:, 0] = X[:, 2] - 3.0
+    test = NormalScores(X)
+    x, y, conditions = _stack([(0, 2, [1]), (0, 1, [2])])
+    assert _outcome(lambda: test(0, 1, [2]))[0][0] is ZeroDivisionError
+    got = _outcome(lambda: test.pvalues_until_separated(x, y, conditions, alpha).tolist())
+    want = _outcome(lambda: _loop_until_separated(test, x, y, conditions, alpha))
+    assert got == want
+    assert got[1] == []
+    assert isinstance(got[0], list) == (alpha == -1.0)
 
 
 @pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
@@ -580,15 +685,72 @@ def _eigenvalue_checks(monkeypatch) -> list[np.ndarray]:
     return seen
 
 
+def _second_order_reference(corr, lo, hi, s1, s2):
+    """The second-order partial correlation of ``lo`` and ``hi`` given ``s1`` and ``s2`` by the
+    first-order recursion in plain floats, or ``None`` when the bound on the inverse of the block,
+    ``g + (1 + 2 g) / lambda``, is not below 1e3."""
+    c = corr.tolist()
+    d1 = 1.0 - c[s1][s2] * c[s1][s2]
+    ax, ay = 1.0 - c[lo][s1] * c[lo][s1], 1.0 - c[hi][s1] * c[hi][s1]
+    if not (d1 > 0.0 and ax > 0.0 and ay > 0.0):
+        return None
+    rxy1 = (c[lo][hi] - c[lo][s1] * c[hi][s1]) / math.sqrt(ax * ay)
+    rx21 = (c[lo][s2] - c[lo][s1] * c[s1][s2]) / math.sqrt(ax * d1)
+    ry21 = (c[hi][s2] - c[hi][s1] * c[s1][s2]) / math.sqrt(ay * d1)
+    bx, by = 1.0 - rx21 * rx21, 1.0 - ry21 * ry21
+    if not (bx > 0.0 and by > 0.0):
+        return None
+    r = (rxy1 - rx21 * ry21) / math.sqrt(bx * by)
+    pxx, pyy = ax * bx, ay * by
+    smallest = pxx * pyy * (1.0 - r * r) / (pxx + pyy)
+    if not smallest > 0.0:
+        return None
+    g = 2.0 / d1
+    return r if g + (1.0 + 2.0 * g) / smallest < 1e3 else None
+
+
+def _partial_correlation_reference(corr, lo, hi, cond):
+    """The partial correlation of one canonical query as the shipped arithmetic gives it, restated
+    from its documentation on public NumPy: the second-order recursion for two conditioners, else
+    the last row of the Cholesky factor of ``[*S, lo, hi]``, settled when the factor of the block
+    less ``BOUND_MARGIN * SINGULAR_RTOL * k`` on the diagonal exists; a block neither settles takes
+    the inverse."""
+    if len(cond) == 2:
+        r = _second_order_reference(corr, lo, hi, *cond)
+        if r is not None:
+            return r
+    else:
+        order = [*cond, lo, hi]
+        block = corr[np.ix_(order, order)]
+        try:
+            low = np.linalg.cholesky(block)
+            tau = ci.BOUND_MARGIN * ci.SINGULAR_RTOL * len(order)
+            shifted = np.linalg.cholesky(block - tau * np.eye(len(order)))
+        except np.linalg.LinAlgError:
+            pass
+        else:
+            if shifted[-1, -1] > 0.0 and low[-1, -1] > 0.0:
+                l21, l22 = low[-1, -2].item(), low[-1, -1].item()
+                return l21 / math.sqrt(l21 * l21 + l22 * l22)
+    order = [lo, hi, *cond]
+    inv = np.linalg.inv(corr[np.ix_(order, order)])
+    return -inv[0, 1] / math.sqrt(abs(inv[0, 0] * inv[1, 1]))
+
+
 def _eigenvalues_first(corr, x, y, conditions):
-    """Whether the eigenvalue test rejects some query row, else the rows' partial correlations."""
+    """Whether the eigenvalue test rejects some query row, else the rows' partial correlations as
+    :func:`_partial_correlation_reference` gives them, each from its own row."""
     var = np.column_stack([np.minimum(x, y), np.maximum(x, y), np.sort(conditions, axis=1)])
     stack = corr[var[:, :, None], var[:, None, :]]
     w = np.linalg.eigvalsh(stack)
     if (w[:, 0] <= w[:, -1] * 1e-12).any():
         return True, None
-    inv = np.linalg.inv(stack)
-    r = -inv[:, 0, 1] / np.sqrt(np.abs(inv[:, 0, 0] * inv[:, 1, 1]))
+    r = np.array(
+        [
+            _partial_correlation_reference(corr, int(row[0]), int(row[1]), row[2:].tolist())
+            for row in var
+        ]
+    )
     return False, np.clip(r, -ci.ONE_MINUS_EPS, ci.ONE_MINUS_EPS)
 
 
@@ -714,6 +876,504 @@ def test_guard_decides_by_eigenvalues_whatever_the_inversion_returns(monkeypatch
     monkeypatch.setattr(np.linalg, "inv", lambda a: exact_inv(a + 1e-14 * np.eye(a.shape[-1])))
     with pytest.raises(ValueError, match="singular"):
         ci._invert_nonsingular(singular)
+
+
+# ---- the inverse-free partial correlations -----------------------------------------------
+
+
+def _scm_queries(size: int, n: int, seed: int, d: int = 30):
+    """``n`` canonical queries of ``size`` conditioners over ``d`` columns: ``(lo, hi, conds)``."""
+    rng = np.random.default_rng(seed)
+    rows = np.array([rng.permutation(d)[: size + 2] for _ in range(n)])
+    lo, hi = np.minimum(rows[:, 0], rows[:, 1]), np.maximum(rows[:, 0], rows[:, 1])
+    return lo, hi, np.sort(rows[:, 2:], axis=1)
+
+
+@pytest.fixture(scope="module")
+def scm_columns():
+    return andrey.data.sample_scm(graph="erdos_renyi", d=30, n=800, seed=3, density=4.0).data
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("size", [2, 3, 4, 6, 9])
+def test_inverse_free_partial_correlations_match_the_inverse_within_rounding(
+    test_class, size, scm_columns
+):
+    # The second-order recursion and the Cholesky factor give the partial correlation the inverse
+    # gives, to rounding: the settled blocks of well-conditioned data have an inverse of 2-norm
+    # below 1e3, so the difference stays within about 1e3 times the unit roundoff. No decision at
+    # the usual levels changes.
+    test = test_class(scm_columns)
+    lo, hi, conds = _scm_queries(size, 3000, size)
+    r, p = test._canonical_statistic_pvalues(lo, hi, conds)
+    var = np.column_stack([lo, hi, conds])
+    inv = np.linalg.inv(test._corr[var[:, :, None], var[:, None, :]])
+    want = np.clip(
+        -inv[:, 0, 1] / np.sqrt(np.abs(inv[:, 0, 0] * inv[:, 1, 1])), -ci.ONE_MINUS_EPS, 1.0
+    )
+    assert np.abs(r - want).max() < 1e-12
+    want_p = np.asarray(test._pvalue(want, test._degrees_of_freedom(size)))
+    assert np.abs(p - want_p).max() < 1e-10
+    for alpha in (0.01, 0.05, 0.1):
+        assert ((p > alpha) == (want_p > alpha)).all()
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("size", [2, 3, 5])
+def test_every_path_and_every_cut_returns_the_same_bits(test_class, size, scm_columns, monkeypatch):
+    # One query has one answer: alone, in a stack of any size, or in any batch, whichever side of
+    # the row loop's limit the stack falls, and whether or not NumPy's private Cholesky gufunc
+    # serves the factors.
+    test = test_class(scm_columns)
+    lo, hi, conds = _scm_queries(size, 70, 10 + size)
+    r, p = test._canonical_statistic_pvalues(lo, hi, conds)
+    for rows in (1, 2, ci.SECOND_ORDER_LOOP_ROWS, ci.SECOND_ORDER_LOOP_ROWS + 1, 33):
+        for start in range(0, 70, rows):
+            cut = slice(start, start + rows)
+            got_r, got_p = test._canonical_statistic_pvalues(lo[cut], hi[cut], conds[cut])
+            np.testing.assert_array_equal(got_r, r[cut])
+            np.testing.assert_array_equal(got_p, p[cut])
+    for i in range(0, 70, 3):
+        assert test.statistic_pvalue(lo[i], hi[i], conds[i].tolist()) == (r[i], p[i])
+    np.testing.assert_array_equal(test.statistic_pvalues(hi, lo, conds[:, ::-1])[1], p)
+    sets = [c for c in conds.tolist() if 0 not in c and 1 not in c]
+    assert len(sets) > 20
+    pair = test.batched_call(0, 1, sets)
+    assert pair == [test(0, 1, c) for c in sets]
+    np.testing.assert_array_equal(
+        pair,
+        test._canonical_pvalues(np.zeros(len(sets), int), np.ones(len(sets), int), np.array(sets)),
+    )
+    monkeypatch.setattr(ci, "_CHOLESKY_LO", None)
+    for rows in (1, 70):
+        for start in range(0, 70, rows):
+            cut = slice(start, start + rows)
+            np.testing.assert_array_equal(
+                test._canonical_statistic_pvalues(lo[cut], hi[cut], conds[cut])[0], r[cut]
+            )
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("size", [2, 3, 4])
+def test_a_block_the_certificates_reject_takes_the_inverse_whatever_its_neighbors(test_class, size):
+    # Three diagonal blocks of a correlation matrix: healthy, one whose smallest eigenvalue lies
+    # between the eigenvalue threshold and the certificates' (accepted by the guard, but settled by
+    # neither the recursion nor the Cholesky factor), and healthy again. The rejected block's
+    # partial correlation is the inverse's bits, on the scalar path and in any stack, and a healthy
+    # block's bits do not depend on whether a rejected one is in its stack.
+    k = size + 2
+    corr = np.zeros((3 * k, 3 * k))
+    for block, smallest in enumerate((0.5, 1e-10, 0.4)):
+        corr[block * k : (block + 1) * k, block * k : (block + 1) * k] = _equicorrelation(
+            k, smallest
+        )
+    test = test_class.from_corr(corr, 200)
+    queries = [[b * k + j for j in range(k)] for b in range(3)]
+    rows = np.array(queries)
+    x, y, conditions = rows[:, 0], rows[:, 1], rows[:, 2:]
+    r, p = test.statistic_pvalues(x, y, conditions)
+    for i, query in enumerate(queries):
+        alone = test.statistic_pvalues(x[i : i + 1], y[i : i + 1], conditions[i : i + 1])
+        assert (alone[0][0], alone[1][0]) == (r[i], p[i])
+        assert test.statistic_pvalue(query[0], query[1], query[2:]) == (r[i], p[i])
+    inv = np.linalg.inv(corr[np.ix_(queries[1], queries[1])])
+    want = -inv[0, 1] / math.sqrt(abs(inv[0, 0] * inv[1, 1]))
+    assert r[1] == np.clip(want, -ci.ONE_MINUS_EPS, ci.ONE_MINUS_EPS)
+    for i in (0, 2):
+        assert r[i] == _partial_correlation_reference(corr, *queries[i][:2], queries[i][2:])
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("size", [2, 3])
+@pytest.mark.parametrize("smallest", [1e-3, 1e-6, 1e-8, 1e-10, 1e-12, 1e-13])
+def test_singular_decisions_are_the_eigenvalues_on_every_path(test_class, size, smallest):
+    # The recursion and the Cholesky factor settle only blocks the eigenvalue test accepts, so a
+    # block raises exactly when its smallest eigenvalue is at most 1e-12 of its largest -- on the
+    # scalar path, alone in a stack, and next to healthy blocks -- as it did with the inverse.
+    k = size + 2
+    corr = np.zeros((2 * k, 2 * k))
+    corr[:k, :k] = _equicorrelation(k, 0.5)
+    corr[k:, k:] = _equicorrelation(k, smallest)
+    test = test_class.from_corr(corr, 200)
+    healthy, edge = list(range(k)), list(range(k, 2 * k))
+    w = np.linalg.eigvalsh(corr[k:, k:])
+    singular = w[0] <= w[-1] * 1e-12
+
+    def stack(*queries):
+        rows = np.array(queries)
+        return test.statistic_pvalues(rows[:, 0], rows[:, 1], rows[:, 2:])
+
+    for queries in ([edge], [healthy, edge], [edge, healthy, healthy]):
+        if singular:
+            with pytest.raises(ci.SingularCorrelationError):
+                stack(*queries)
+        else:
+            stack(*queries)
+    if singular:
+        with pytest.raises(ci.SingularCorrelationError):
+            test.statistic_pvalue(edge[0], edge[1], edge[2:])
+    else:
+        test.statistic_pvalue(edge[0], edge[1], edge[2:])
+    stack(healthy, healthy)
+
+
+def _decision_by_eigenvalues(block: np.ndarray) -> bool:
+    """Whether the eigenvalue test finds ``block`` singular: its smallest eigenvalue is at most
+    ``SINGULAR_RTOL`` times its largest."""
+    w = np.linalg.eigvalsh(block)
+    return bool(w[0] <= w[-1] * ci.SINGULAR_RTOL)
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("size", [3, 4, 6, 30, 31])
+@pytest.mark.parametrize(
+    "smallest", [1e-3, 1e-8, 1e-10, 3e-11, 1e-11, 3e-12, 1e-12, 5e-13, 2e-13, 1e-13, 1e-14, 1e-16]
+)
+def test_the_certificates_never_move_a_singular_decision_from_the_eigenvalues(
+    test_class, size, smallest
+):
+    # Sweeps the smallest eigenvalue across the three shifts of the factor (the bound's, the pass
+    # certificate's and the singular certificate's) for blocks of three or more conditioners, and
+    # asks the scalar path, the stack alone, and the stack beside healthy blocks for the same
+    # decision as the eigenvalue test, with the error of the inverse path.
+    k = size + 2
+    corr = np.zeros((2 * k, 2 * k))
+    corr[:k, :k] = _equicorrelation(k, 0.5)
+    corr[k:, k:] = _equicorrelation(k, smallest)
+    test = test_class.from_corr(corr, 400)
+    healthy, edge = list(range(k)), list(range(k, 2 * k))
+    singular = _decision_by_eigenvalues(corr[k:, k:])
+    refused = None
+    if singular:
+        with pytest.raises(ci.SingularCorrelationError) as reference:
+            test._invert(corr[np.ix_(edge, edge)][None])
+        refused = reference.value
+
+    def stack(*queries):
+        rows = np.array(queries)
+        return test.statistic_pvalues(rows[:, 0], rows[:, 1], rows[:, 2:])
+
+    for call in (
+        lambda: stack(edge),
+        lambda: stack(healthy, edge),
+        lambda: stack(edge, healthy, healthy),
+        lambda: test.statistic_pvalue(edge[0], edge[1], edge[2:]),
+    ):
+        if singular:
+            with pytest.raises(ci.SingularCorrelationError) as info:
+                call()
+            assert str(info.value) == str(refused)
+            assert getattr(info.value, "groups", None) == getattr(refused, "groups", None)
+        else:
+            assert np.isfinite(np.asarray(call()[0])).all()
+    assert np.isfinite(stack(healthy, healthy)[0]).all()
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("size", [3, 5])
+def test_a_block_with_a_missing_correlation_gets_what_the_inverse_path_gives(test_class, size):
+    # A NaN fails every shifted factor, as a singular block does, but it is not certified singular:
+    # the block is left to the inverse and the eigenvalue test, which either way raise or return
+    # what they did before the factor (here, on every path, the same as a stack of the inverse).
+    k = size + 2
+    corr = _equicorrelation(k, 0.5)
+    corr[0, 2] = corr[2, 0] = np.nan
+    test = test_class.from_corr(corr, 400)
+    query = list(range(k))
+    reference = _inverted_or_error(ci._invert_nonsingular, corr[None])
+    for call in (
+        lambda: test.statistic_pvalue(query[0], query[1], query[2:]),
+        lambda: test.statistic_pvalues(
+            np.array([query[0]]), np.array([query[1]]), np.array([query[2:]])
+        ),
+    ):
+        try:
+            got = call()
+        except (ValueError, np.linalg.LinAlgError) as error:
+            assert isinstance(reference, tuple)
+            assert isinstance(error, reference[0])
+        else:
+            assert not isinstance(reference, tuple)
+            assert np.isnan(np.asarray(got[0])).all()
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+def test_a_block_that_is_not_a_correlation_matrix_is_left_to_the_eigenvalue_test(test_class):
+    # The singular certificate needs a largest eigenvalue of at least 1, as a diagonal of 1 gives.
+    # A matrix scaled to a diagonal of 1e-3 and a smallest eigenvalue of 1e-14 of it is singular
+    # by the eigenvalue test on every path, and one scaled to 1e-3 with a smallest eigenvalue of
+    # 1e-10 of it is not, though both fail the shifted factor of 1e-13.
+    k = 5
+    for scaled, smallest in ((1e-3, 1e-14), (1e-3, 1e-10)):
+        corr = scaled * _equicorrelation(k, smallest)
+        test = test_class.from_corr(corr, 400)
+        singular = _decision_by_eigenvalues(corr)
+        for call in (
+            lambda: test.statistic_pvalue(0, 1, (2, 3, 4)),
+            lambda: test.statistic_pvalues(
+                np.array([0, 0]), np.array([1, 1]), np.array([[2, 3, 4]] * 2)
+            ),
+        ):
+            if singular:
+                with pytest.raises(ci.SingularCorrelationError):
+                    call()
+            else:
+                call()
+
+
+def test_the_public_cholesky_route_gives_the_gufunc_its_bits(monkeypatch):
+    # The factors of a stack in which a matrix is not positive definite: NaN for that matrix alone,
+    # on either route, and the other matrices' factors are the same bits as when they are alone.
+    gufunc = ci._private_cholesky()
+    rng = np.random.default_rng(0)
+    good = [np.cov(rng.standard_normal((30, k)), rowvar=False) for k in (4, 4, 4)]
+    stack = np.stack(
+        [
+            good[0],
+            np.array([[1.0, 2.0], [2.0, 1.0]]).repeat(2, 0).repeat(2, 1) - 3 * np.eye(4),
+            good[2],
+        ]
+    )
+    want = np.stack(
+        [np.linalg.cholesky(good[0]), np.full((4, 4), np.nan), np.linalg.cholesky(good[2])]
+    )
+    with np.errstate(all="ignore"):
+        for private in (gufunc, None):
+            monkeypatch.setattr(ci, "_CHOLESKY_LO", private)
+            np.testing.assert_array_equal(ci._cholesky_lower(stack), want)
+            np.testing.assert_array_equal(ci._cholesky_lower(stack[0]), want[0])
+            assert np.isnan(ci._cholesky_lower(stack[1])).all()
+
+
+def _absolute_value_bound(inv: np.ndarray, limit: float) -> np.ndarray:
+    """Which matrices of the stack the inverse bound leaves to the eigenvalue test, by the largest
+    magnitude of each inverse read as the absolute value of its entries."""
+    return ~(np.abs(inv).max(axis=(1, 2)) < limit)
+
+
+def _absolute_value_invert(stack: np.ndarray) -> np.ndarray:
+    """``_invert_nonsingular`` with the bound of :func:`_absolute_value_bound`."""
+    try:
+        inv = np.linalg.inv(stack)
+    except np.linalg.LinAlgError:
+        inv = None
+    if inv is None:
+        ci._raise_if_singular(stack)
+        return np.linalg.inv(stack)
+    size = stack.shape[-1]
+    limit = 1.0 / (ci.BOUND_MARGIN * ci.SINGULAR_RTOL * size * size)
+    unsettled = _absolute_value_bound(inv, limit)
+    if unsettled.any():
+        ci._raise_if_singular(stack[unsettled])
+    return inv
+
+
+def _crafted_inverses(size: int, limit: float) -> np.ndarray:
+    """A stack of ``(size, size)`` matrices of small entries and one entry that is NaN, infinite,
+    a zero of either sign, at the limit, one step either side of it, or huge, of either sign,
+    placed in each corner, and elsewhere. The other entries are all positive, all negative, or of
+    both signs."""
+    below, above = np.nextafter(limit, 0.0), np.nextafter(limit, np.inf)
+    values = [limit, below, above, 3.0 * limit, 1e300, 0.0, np.nan, np.inf]
+    values += [-value for value in values[:-2]] + [-np.inf, -0.0]
+    places = [(0, 0), (0, size - 1), (size - 1, 0), (size - 1, size - 1), (1, 2), (size // 2, 1)]
+    rng = np.random.default_rng(size)
+    stack = []
+    for value in values:
+        for i, j in places:
+            for others in (
+                np.full((size, size), 0.1 * limit),
+                np.full((size, size), -0.1 * limit),
+                rng.uniform(-0.5, 0.5, (size, size)) * limit,
+            ):
+                matrix = others.copy()
+                matrix[i, j] = value
+                stack.append(matrix)
+    return np.array(stack)
+
+
+@pytest.mark.parametrize("size", [3, 4, 5, 9, 14])
+def test_the_inverse_bound_leaves_the_rows_the_absolute_value_bound_leaves(size):
+    # The bound settles a matrix by the larger of the maximum and the negated minimum of its
+    # inverse. It must leave a matrix to the eigenvalue test under the same condition as the
+    # largest absolute value does: an entry at the limit or beyond it, of either sign, and a NaN
+    # or an infinity anywhere; a zero of either sign and an entry one step inside the limit settle
+    # it.
+    limit = 1.0 / (ci.BOUND_MARGIN * ci.SINGULAR_RTOL * size * size)
+    crafted = _crafted_inverses(size, limit)
+    rng = np.random.default_rng(size)
+    random = rng.standard_normal((400, size, size)) * 10.0 ** rng.integers(-3, 12, (400, 1, 1))
+    holes = rng.random(random.shape)
+    random[holes < 0.002] = np.nan
+    random[(holes > 0.002) & (holes < 0.004)] = np.inf
+    random[(holes > 0.004) & (holes < 0.006)] = -np.inf
+    random[(holes > 0.006) & (holes < 0.008)] = -0.0
+    for inv in (crafted, random, crafted[:1], random[:1]):
+        np.testing.assert_array_equal(ci._unsettled(inv, limit), _absolute_value_bound(inv, limit))
+    unsettled = ci._unsettled(crafted, limit)
+    assert unsettled.any() and not unsettled.all()
+
+
+def _healthy_and_singular_stacks() -> list[np.ndarray]:
+    """Stacks of correlation submatrices of sizes 2 to 14 of data whose column 7 combines columns 3
+    and 5 up to noise of relative size 1e-1 down to none, and whose column 11 copies column 2 when
+    there is none. Each stack holds random sets of columns and sets that hold the combining columns,
+    and is followed by its first matrix alone; an empty stack follows the data. Further stacks come
+    from data with fewer rows than columns.
+    """
+    rng = np.random.default_rng(11)
+    stacks = []
+    for noise in (None, 1e-1, 1e-4, 1e-5, 1e-6, 1e-9, 1e-12, 0.0):
+        X = rng.standard_normal((300, 16))
+        if noise is not None:
+            combined = X[:, 3] + 2.0 * X[:, 5]
+            X[:, 7] = combined + noise * np.std(combined) * rng.standard_normal(300)
+        if noise == 0.0:
+            X[:, 11] = 3.0 * X[:, 2] + 1.0
+        corr = np.corrcoef(X, rowvar=False)
+        for size in (2, 3, 4, 5, 8, 14):
+            index = [rng.permutation(16)[:size] for _ in range(40)]
+            if size >= 3:
+                others = [c for c in range(16) if c not in (3, 5, 7)]
+                index += [[3, 5, 7, *rng.permutation(others)[: size - 3]] for _ in range(4)]
+            index = np.array(index)
+            stacks.append(corr[index[:, :, None], index[:, None, :]])
+            stacks.append(stacks[-1][:1])
+        stacks.append(np.empty((0, 4, 4)))
+    fewer = np.corrcoef(rng.standard_normal((6, 10)), rowvar=False)
+    for size in (3, 5, 6, 7, 9):
+        index = np.array([rng.permutation(10)[:size] for _ in range(30)])
+        stacks.append(fewer[index[:, :, None], index[:, None, :]])
+    return stacks
+
+
+def _inverted_or_error(invert, stack):
+    """The inverse of ``stack`` by ``invert``, or the type and message of what it raises."""
+    try:
+        return invert(stack)
+    except (ValueError, np.linalg.LinAlgError) as error:
+        return type(error), str(error)
+
+
+def test_the_guard_returns_and_raises_as_the_absolute_value_bound_did(monkeypatch):
+    # Every stack gives the same bits, or the same error, and hands the same rows to the
+    # eigenvalue test, as the guard did when it read the largest absolute value of the inverse.
+    outcomes = set()
+    for stack in _healthy_and_singular_stacks():
+        handed = _eigenvalue_checks(monkeypatch)
+        got = _inverted_or_error(ci._invert_nonsingular, stack)
+        got_handed, handed[:] = list(handed), []
+        want = _inverted_or_error(_absolute_value_invert, stack)
+        assert len(handed) == len(got_handed)
+        for a, b in zip(handed, got_handed, strict=True):
+            np.testing.assert_array_equal(a, b)
+        if isinstance(got, tuple):
+            assert got == want
+        else:
+            assert got.tobytes() == want.tobytes()
+        outcomes.add((isinstance(got, tuple), bool(got_handed)))
+    # settled by the bound alone; handed to the eigenvalues and accepted; handed and rejected
+    assert outcomes == {(False, False), (False, True), (True, True)}
+
+
+def _near_collinear_corr(kind: str, columns: int = 9) -> np.ndarray:
+    """The sample correlation of ``columns`` series whose pairs are mostly highly correlated (double
+    random walks), or of independent columns."""
+    noise = np.random.default_rng(5).standard_normal((300, columns))
+    series = np.cumsum(np.cumsum(noise, axis=0), axis=0) if kind == "walk" else noise
+    return np.corrcoef(series, rowvar=False)
+
+
+def _every_second_order_query(columns: int) -> np.ndarray:
+    """Every ``[x, y, s1, s2]`` of distinct columns with ``x < y`` and ``s1 < s2``."""
+    rows = [
+        [x, y, s1, s2]
+        for x, y in combinations(range(columns), 2)
+        for s1, s2 in combinations([c for c in range(columns) if c not in (x, y)], 2)
+    ]
+    return np.array(rows)
+
+
+@pytest.mark.parametrize("kind", ["walk", "independent"])
+@pytest.mark.parametrize("loop_rows", [0, ci.SECOND_ORDER_LOOP_ROWS, 10**6])
+def test_the_closed_form_screens_settle_what_the_bound_settles(kind, loop_rows, monkeypatch):
+    # The screens of the second-order closed form (the floor on 1 - r12^2 and the reach of the
+    # bound from r12, r_x1 and r_y1) only skip blocks the bound would not settle: whichever way a
+    # stack is cut into the candidates it computes one at a time and those it computes together,
+    # each block settles exactly when the plain-float restatement of the bound says, with its bits.
+    monkeypatch.setattr(ci, "SECOND_ORDER_LOOP_ROWS", loop_rows)
+    corr = _near_collinear_corr(kind)
+    rows = _every_second_order_query(len(corr))
+    lo, hi, s1, s2 = rows.T
+    r, settled = ci._second_order(corr, lo, hi, s1, s2)
+    for i, row in enumerate(rows.tolist()):
+        want = _second_order_reference(corr, *row)
+        assert settled[i] == (want is not None)
+        assert ci._second_order_float(corr, *row) == want
+        if want is not None:
+            assert r[i] == want
+    assert settled.all() if kind == "independent" else 0 < settled.sum() < len(rows) / 2
+
+
+def test_a_stack_of_two_conditioners_is_certified_row_by_row(monkeypatch):
+    # Blocks of a correlation matrix with a smallest eigenvalue of 1e-10 (past the closed form's
+    # reach, accepted by the eigenvalue test and above its pass certificate) are inverted without
+    # the eigenvalue test; one at 3e-12 is handed to it, alone and whatever the stack around it.
+    k = 4
+    corr = np.zeros((3 * k, 3 * k))
+    for block, smallest in enumerate((0.5, 1e-10, 3e-12)):
+        corr[block * k : (block + 1) * k, block * k : (block + 1) * k] = _equicorrelation(
+            k, smallest
+        )
+    test = FisherZ.from_corr(corr, 200)
+    healthy, certified, handed = ([b * k + j for j in range(k)] for b in range(3))
+    seen = _eigenvalue_checks(monkeypatch)
+
+    def stack(*queries):
+        rows = np.array(queries)
+        return test.statistic_pvalues(rows[:, 0], rows[:, 1], rows[:, 2:])
+
+    for rows in (1, 2, ci.SECOND_ORDER_LOOP_ROWS, ci.SECOND_ORDER_LOOP_ROWS + 1, 60):
+        stack(*([certified] * rows + [healthy]))
+        assert seen == []
+        stack(*([handed] * rows + [certified, healthy]))
+        assert len(seen) == 1
+        np.testing.assert_array_equal(
+            seen.pop(), corr[np.ix_(handed, handed)][None].repeat(rows, 0)
+        )
+
+
+@pytest.mark.parametrize("test_class", PARTIAL_CORRELATION_TESTS)
+@pytest.mark.parametrize("columns", [4, 5, 8])
+def test_a_block_the_bound_rejects_is_inverted_once_and_checked_on_that_inverse(
+    test_class, columns, monkeypatch
+):
+    # A submatrix just outside the inverse bound takes one inversion, and the eigenvalue test reads
+    # that submatrix; a block inside the bound takes no eigenvalue test. Likewise for the one-query
+    # calls of two conditioners, which neither the closed form nor a factor settles.
+    limit = 1.0 / (ci.BOUND_MARGIN * ci.SINGULAR_RTOL * columns * columns)
+    edge = 1.0 / (columns * limit)
+    seen = _eigenvalue_checks(monkeypatch)
+    inversions = []
+    invert = np.linalg.inv
+    monkeypatch.setattr(np.linalg, "inv", lambda a: inversions.append(a.shape) or invert(a))
+    for scale, handed in ((1.1, 0), (0.9, 1)):
+        corr = _equicorrelation(columns, scale * edge)
+        test = test_class.from_corr(corr, 100)
+        calls = [lambda: test._invert_one(corr)]
+        if columns == 4:
+            calls += [
+                lambda: test.statistic_pvalue(0, 1, [2, 3]),
+                lambda: test.statistic_pvalues(np.array([0]), np.array([1]), np.array([[2, 3]])),
+            ]
+        for call in calls:
+            seen.clear()
+            inversions.clear()
+            call()
+            assert len(seen) == handed
+            assert len(inversions) == 1
+        if handed:
+            np.testing.assert_array_equal(seen[0], corr[None])
 
 
 # ---- independently verifiable known value ------------------------------------------------
