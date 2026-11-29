@@ -997,3 +997,27 @@ def test_the_searches_on_the_torch_cpu_run_on_one_torch_thread(monkeypatch, meth
     finally:
         torch.set_num_threads(before)
     assert seen and set(seen) == {1}
+
+
+def test_calls_load_torchs_linalg_one_thread_at_a_time(monkeypatch):
+    import time
+    import types
+    from concurrent.futures import ThreadPoolExecutor
+
+    from andrey.core import backend
+
+    inside, most = [0], [0]
+
+    def eigh(_):
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        time.sleep(0.05)
+        inside[0] -= 1
+
+    stub = types.SimpleNamespace(
+        float64=None, eye=lambda *a, **k: None, linalg=types.SimpleNamespace(eigh=eigh)
+    )
+    monkeypatch.setattr(backend, "torch", lambda: stub)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda _: native._load_linalg("cpu"), range(4)))
+    assert most[0] == 1

@@ -535,15 +535,20 @@ def search_pool(workers: int, device: str = "numpy") -> Generator[Run]:
             yield lambda searches: _lockstep(searches, device, pool.map)
 
 
+_linalg_lock = threading.Lock()
+
+
 def _load_linalg(device: str) -> None:
     """Load PyTorch's linear-algebra library for ``device`` in this thread. Its first call loads the
     library lazily, and two threads making that first call at once fail ("lazy wrapper should be
     called at most once"); the fits of several directions or models run :func:`_lockstep` on
-    threads of their own."""
+    threads of their own, and several calls of the method may run on threads of the caller's. A
+    lock lets one thread at a time make the call."""
     from andrey.core import backend
 
     torch = backend.torch()
-    torch.linalg.eigh(torch.eye(2, dtype=torch.float64, device=device))
+    with _linalg_lock:
+        torch.linalg.eigh(torch.eye(2, dtype=torch.float64, device=device))
 
 
 def torch_threads(device: str) -> contextlib.AbstractContextManager:
