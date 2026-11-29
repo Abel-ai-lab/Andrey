@@ -95,18 +95,20 @@ def ges(
         without ``env``. ``None``, the default, fits ``data`` as one environment.
     score_func : str or None, default=None
         Local score objective: ``"bic"``, the linear-Gaussian BIC, for continuous data.
-        ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column [13]_ [14]_. ``"bdeu"`` is the BDeu score [3]_ and ``"discrete_bic"`` the multinomial
-        BIC [7]_, for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate
-        Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian) [5]_ are BIC scores for mixed
-        data, continuous and categorical columns. ``"degen_gauss"`` favors time and accuracy on
-        smaller graphs; ``"cond_gauss"`` favors accuracy on larger graphs and gives up time.
-        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. See Notes. ``metadata["score_func"]`` names the score the fit used: the one picked
-        from the declared column types when this is ``None``.
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column [13]_ [14]_. It
+        favors such data, where ``"bic"`` does no better than the empty graph; it gives up accuracy
+        on linear data with heavy-tailed noise, where it adds false edges, and on Gaussian data with
+        few rows, where it misses some edges. ``"bdeu"`` is the BDeu score [3]_ and
+        ``"discrete_bic"`` the multinomial BIC [7]_, for categorical data coded by whole numbers.
+        ``"degen_gauss"`` (degenerate Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian)
+        [5]_ are BIC scores for mixed data, continuous and categorical columns. ``"degen_gauss"``
+        favors time and accuracy on smaller graphs; ``"cond_gauss"`` favors accuracy on larger
+        graphs and gives up time. ``None`` picks from the declared column types: ``"bdeu"`` when
+        every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column is
+        declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text
+        type, never by its values. See Notes. ``metadata["score_func"]`` names the score the fit
+        used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
@@ -298,9 +300,8 @@ def ges(
     ``ebic_gamma=0.0`` by a constant per variable, so it finds the same graph. Moves are scored in
     this process.
 
-    **Monotone transformations.** ``"normal_scores"`` is experimental: no benchmark has compared it
-    with a reference yet. It replaces each column by its normal scores, ``Phi^-1(rank / (n + 1))``
-    with tied values sharing their average rank, the transformation of
+    **Monotone transformations.** ``"normal_scores"`` replaces each column by its normal scores,
+    ``Phi^-1(rank / (n + 1))`` with tied values sharing their average rank, the transformation of
     ``indep_test="normal_scores"``, and scores them with ``"bic"``, ``penalty_discount`` and
     ``ebic_gamma`` included. Its model is the nonparanormal, or Gaussian copula [13]_: each column
     is an unknown strictly increasing function of a latent variable, and the latent variables follow
@@ -314,11 +315,12 @@ def ges(
     to estimate the same latent correlation, and prove GES and its restricted hybrid ARGES
     consistent with it in high dimensions. With GES it is a published variant of their score, with
     the normal-score estimate in place of theirs; with the other searches it is the analogous
-    construction, not a result they prove. Ties lose information: a column with few distinct values
-    has few distinct scores, and a column whose ranks repeat another's, such as ``x`` and
-    ``exp(x)``, is a copy and raises as copies do. Ranks see a dependence only through its monotone
-    part. It reads one distribution, so it takes no ``env`` and no ``missing="em"``, and continuous
-    columns only: a declared categorical column raises.
+    construction, not a result they prove. Its accuracy was measured against ground truth and
+    against ``"bic"`` on the data before the transformation, not against another package. Ties lose
+    information: a column with few distinct values has few distinct scores, and a column whose ranks
+    repeat another's, such as ``x`` and ``exp(x)``, is a copy and raises as copies do. Ranks see a
+    dependence only through its monotone part. It reads one distribution, so it takes no ``env`` and
+    no ``missing="em"``, and continuous columns only: a declared categorical column raises.
 
     **Several environments.** With ``env``, the environment index joins the data as a last variable
     that no Insert gives a parent: the background knowledge Joint Causal Inference gives a context
@@ -1268,15 +1270,14 @@ def xges(
         continuous data. ``"bdeu"`` is the BDeu score and ``"discrete_bic"`` the multinomial BIC,
         for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) are BIC scores for mixed data, continuous and
-        categorical columns. ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
-        transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
-        consistency result for this score covers GES, so with this search it is the analogous
-        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        categorical columns. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
+        score covers GES, so with this search it is the analogous construction, not a proven result.
+        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
         declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
@@ -1554,7 +1555,7 @@ def lges(
     penalty_discount: float = 1.0,
     ebic_gamma: float = 0.0,
     equivalent_sample_size: float = 1.0,
-    insertion: str = "safe",
+    insertion: str = "conservative",
     schedule: str = "lges",
     categorical: Sequence[str | int] | None = None,
 ) -> StructureOutput:
@@ -1577,13 +1578,13 @@ def lges(
         continuous data. ``"bdeu"`` is the BDeu score and ``"discrete_bic"`` the multinomial BIC,
         for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) are BIC scores for mixed data, continuous and
-        categorical columns. ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
-        transformation of each column, as :func:`~andrey.ges` describes, with its limits. ``None``
-        picks from the declared column types: ``"bdeu"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. ``metadata["score_func"]`` names the score used, including the choice for ``None``.
+        categorical columns. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column, as :func:`~andrey.ges` describes, with its limits. ``None`` picks from the declared
+        column types: ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are,
+        else ``"bic"``. A column is declared categorical by ``categorical`` or by a DataFrame's
+        ``category``, ``bool``, or text type, never by its values. ``metadata["score_func"]`` names
+        the score used, including the choice for ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0``,
@@ -1603,14 +1604,17 @@ def lges(
         variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
-    insertion : {"safe", "conservative"}, default="safe"
-        Which pairs of variables an edge addition leaves out (see Notes). ``"safe"`` (SafeInsert)
-        leaves out a pair when one graph of the current class scores better without the edge; the
-        paper proves that LGES then recovers the true class as the rows grow (its Corollary 1; Notes
-        cover LGES-0) [1]_. ``"conservative"`` (ConservativeInsert) also leaves out a pair when any
-        valid addition of the edge worsens the score; it made fewer errors in the paper's
-        simulations, with no such proof. ``"safe"`` favors the proof of recovery; it gives up
-        accuracy. ``"conservative"`` favors fewer errors; it gives up that proof.
+    insertion : {"conservative", "safe"}, default="conservative"
+        Which pairs of variables an edge addition leaves out (see Notes). ``"conservative"``
+        (ConservativeInsert) leaves out a pair when one graph of the current class scores better
+        without the edge, or when any valid addition of the edge worsens the score. ``"safe"``
+        (SafeInsert) leaves out a pair only in the first case [1]_. ``"conservative"`` favors fewer
+        errors at the sample sizes measured: it adds fewer wrong edges and reverses fewer, more so
+        the more variables there are and the fewer rows, and it takes no longer; it gives up the
+        proof of recovery. ``"safe"`` favors that proof: the paper proves that LGES recovers the
+        true class as the rows grow (its Corollary 1; Notes cover LGES-0); it gives up accuracy on
+        finite data. On small graphs with many rows, and on dense small graphs, the two make about
+        as many errors.
     schedule : {"lges", "lges0_released"}, default="lges"
         The order of the search's phases (see Notes). ``"lges"`` is the paper's main method, LGES
         (its Algorithm 1): before each single edge addition it deletes, then reverses, edges until
@@ -1684,13 +1688,14 @@ def lges(
     the current class and, for each pair ``(x, y)`` of non-adjacent variables, compares the score of
     ``y`` given its parents in ``G`` with the score given those parents and ``x``. When the edge
     worsens the score, the score holds ``y`` independent of ``x`` given those parents, and the step
-    adds no edge between ``x`` and ``y`` (SafeInsert). With ``insertion="conservative"`` it also
-    adds no edge between them when any valid addition ``x -> y`` of GES worsens the score
-    (ConservativeInsert). Of the additions left, the step takes the one that improves the score
-    most, as GES does. ``G`` is the DAG that orients the class by removing, while one is left, the
-    first sink whose neighbors are adjacent to each other, in the order of the columns' ranks
-    (:doc:`column-order guide </docs/guides/column-order>`), so the result does not depend on the
-    column order; moves whose score changes are equal after rounding are taken in that order too.
+    adds no edge between ``x`` and ``y`` (SafeInsert). By default (``insertion="conservative"``) it
+    also adds no edge between them when any valid addition ``x -> y`` of GES worsens the score
+    (ConservativeInsert); ``insertion="safe"`` skips that check. Of the additions left, the step
+    takes the one that improves the score most, as GES does. ``G`` is the DAG that orients the
+    class by removing, while one is left, the first sink whose neighbors are adjacent to each
+    other, in the order of the columns' ranks (:doc:`column-order guide
+    </docs/guides/column-order>`), so the result does not depend on the column order; moves whose
+    score changes are equal after rounding are taken in that order too.
 
     The two schedules order these moves differently. LGES (``schedule="lges"``, the paper's
     Algorithm 1) repeats: deletions until none improves the score, reversals until none improves it,
@@ -1727,8 +1732,8 @@ def lges(
     **Limitations.** Not benchmarked yet. With ``schedule="lges0_released"`` and
     ``andrey.config(tie_break="position")`` it returned the CPDAG of its authors' code on every
     dataset of its paper's simulation. The paper proves that it recovers the true class as the rows
-    grow only under ``insertion="safe"``. Each addition step checks every pair of non-adjacent
-    variables in one process. The
+    grow only under ``insertion="safe"``, not under the default. Each addition step checks every
+    pair of non-adjacent variables in one process. The
     `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#lges>`__ has the
     comparison.
 
@@ -1827,15 +1832,15 @@ def hc(
         conditional Gaussian BICs for mixed data, as for :func:`~andrey.ges`. On mixed data
         ``"degen_gauss"`` favors time and ``"cond_gauss"`` gives up time, with neither ahead at
         every size. On categorical data ``"bdeu"`` favors accuracy, at about the time of
-        ``"discrete_bic"``. ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
-        transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
-        consistency result for this score covers GES, so with this search it is the analogous
-        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
-        one picked from the declared column types when this is ``None``.
+        ``"discrete_bic"``. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
+        score covers GES, so with this search it is the analogous construction, not a proven result.
+        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
@@ -2189,15 +2194,14 @@ def tabu(
         ``"bdeu"`` or ``"discrete_bic"``, the BDeu score or the multinomial BIC for categorical data
         coded by whole numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or
         conditional Gaussian BIC for mixed data; each as for :func:`~andrey.ges`.
-        ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
-        score covers GES, so with this search it is the analogous construction, not a proven result.
-        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column, as
+        :func:`~andrey.ges` describes, with its limits; the consistency result for this score covers
+        GES, so with this search it is the analogous construction, not a proven result. ``None``
+        picks from the declared column types: ``"bdeu"`` when every column is categorical,
         ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
         ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
         declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
@@ -2539,16 +2543,15 @@ def exact_search(
         Local score: ``"bic"``, the linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"``, the BDeu
         score or the multinomial BIC for categorical data coded by whole numbers; or
         ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian BIC for mixed
-        data, as for :func:`~andrey.ges`. ``"normal_scores"``, experimental, is ``"bic"`` on each
-        column's normal scores, for continuous data that are Gaussian only after an unknown
-        increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits;
-        the consistency result for this score covers GES, so with this search it is the analogous
+        data, as for :func:`~andrey.ges`. ``"normal_scores"`` is ``"bic"`` on each column's normal
+        scores, for continuous data that are Gaussian only after an unknown increasing
+        transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
+        consistency result for this score covers GES, so with this search it is the analogous
         construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
         when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
         is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
-        declared column types when this is ``None``.
+        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
+        one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is

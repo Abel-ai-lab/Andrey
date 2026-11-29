@@ -121,9 +121,9 @@ work that cannot change the result, and uses GPU code where that helps.
 
 No. The default install uses NumPy on the CPU. The `torch` extra adds a PyTorch backend, which
 CALM needs. A CUDA GPU speeds up covariance and correlation, the entropy terms of DirectLiNGAM and
-the methods built on it, the KCI and CMIknn tests, and the tests of PNL;
-[Configuration](configuration.md#gpu-dispatch) says when each moves. Apple GPUs are not supported
-in the alpha.
+the methods built on it, the KCI and CMIknn tests, the tests of PNL, and, when you ask for it, the
+searches of SkewD; [Configuration](configuration.md#gpu-dispatch) says when each moves. Apple GPUs
+are not supported in the alpha.
 
 ### What do the optional extras add?
 
@@ -212,10 +212,10 @@ takes it except {{ no_knowledge_methods }}. It can also say that one variable ca
 directly or not (`required_paths`), that it does not (`forbidden_paths`), or that two variables
 share a hidden common cause (`confounded`). PC, GES, BOSS, and most searches that return a CPDAG
 honor the paths, the FCI family and LPCMCI honor all three, and DirectLiNGAM honors the paths. They
-are supported in every method that honors them except six: required paths are experimental in Tabu
-search, MMHC, and RSMAX2, and forbidden paths in IAMB, Inter-IAMB, and MMPC, where our measurements
-did not pass; a method given a part it does not honor raises an error naming the methods that do. A
-path claim says less than an edge, so when you know the edge itself, state it as `required`.
+are supported in every method that honors them except four: required paths are experimental in Tabu
+search, and forbidden paths in IAMB, Inter-IAMB, and MMPC, where our measurements did not pass; a
+method given a part it does not honor raises an error naming the methods that do. A path claim says
+less than an edge, so when you know the edge itself, state it as `required`.
 [Background knowledge](guides/getting-started.md#background-knowledge) shows each part.
 
 ### How sure is each edge?
