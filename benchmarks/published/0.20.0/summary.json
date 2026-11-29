@@ -4212,7 +4212,7 @@
       "family": "temporal",
       "solution": "andrey.rpcmci.numpy",
       "setting": "partial correlation, alpha_level=0.01, pc_alpha=0.2, tau_max=3, the true number of regimes, max_transitions=40, max_iter=20, switch_threshold=0.5; five single starts, the pick the start of the lowest objective by Andrey's rule",
-      "comparator": "Tigramite 5.2.10.1",
+      "comparator": "tigramite 5.2.10.1",
       "comparator_solution": "tigramite.rpcmci.RPCMCI",
       "comparator_setting": "RPCMCI(cond_ind_test=ParCorr(), seed=0).run_rpcmci(max_anneal=5) with the same settings, one call per series",
       "lane": "rpcmci",

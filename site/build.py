@@ -666,6 +666,8 @@ PACKAGE_NAMES = {
     "CausalNex 0.12.2": "CausalNex",
     "graphical-model-learning 0.1a8": "graphical-model-learning",
     "LOCI authors' code, LOCI-H": "LOCI authors' code",
+    "LGES authors' code, Algorithm 1": "LGES authors' code",
+    "LGES authors' code, released entry point": "LGES authors' code",
 }
 # The summary lanes that measure each graph size at several sample sizes.
 GRID_LANES = {"nonlinear", "boss_grasp_fci"}
@@ -2791,6 +2793,8 @@ RESEARCH_CODE = {
     "authors' R RESIT",
     "CPCM authors' R code",
     "SkewD authors' recorded outputs",
+    "LGES authors' code, Algorithm 1",
+    "LGES authors' code, released entry point",
 }
 # Families whose graphs beat the empty graph by link F1 (cross-variable links in the window graph,
 # or adjacencies for LPCMCI), not by errors: a lag window can hold far more errors than the empty
