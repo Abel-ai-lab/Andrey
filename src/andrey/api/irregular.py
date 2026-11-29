@@ -234,9 +234,10 @@ def anm(
     kernel plus a white-noise term, its hyperparameters fitted by maximum marginal likelihood. The
     HSIC test uses Gaussian kernels and a gamma approximation of its null distribution. The fit is
     deterministic and runs on one BLAS thread, so the machine's thread count does not change its
-    result. Each direction is fitted on its rows sorted by its cause, then its effect, so the
-    result does not depend on the order of the rows, and a table whose rows stay the same when its
-    two columns swap gives no edge.
+    result; on a machine with several BLAS threads it can take longer in wall time than a
+    multithreaded run, while it uses less CPU time. Each direction is fitted on its rows sorted by
+    its cause, then its effect, so the result does not depend on the order of the rows, and a table
+    whose rows stay the same when its two columns swap gives no edge.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Both tests use test-wise
     deletion, keeping rows where both columns are observed; ``metadata["rows_tested"]`` gives their
