@@ -5,6 +5,7 @@
   "theme": "LGES and Regime-PCMCI against their authors' code, on their papers' simulations",
   "build": "LGES: Andrey 0.20.0 pre-release of 26 November 2026 (commit d9e6efdde), the same graph as the pre-release of 27 November (commit 5bf71fec6) on all 640 datasets; Regime-PCMCI: the pre-release of 27 November (commit 5bf71fec6)",
   "verdict_rule": "LGES: per setting (variables, average degree, rows; 20 datasets, 10 where the authors' code ran on 10): D = SHD(Andrey) - SHD(authors' code) per dataset, on the datasets both finished; worse when the 95% percentile-bootstrap interval of mean D (10,000 resamples) lies entirely above 0, better when entirely below, a tie otherwise; a worse setting counts only when it is worse again on fresh seeds (replication). Regime-PCMCI: per model, D per series on the 3 series of the start-paired check, reported, not gated (under 10 pairs)",
+  "card_verdict_rule": "card_verdict: the release card's verdict on the row's comparison, 'better', 'tie', or 'worse', and null where the card judges none. On the LGES rows it is the row's verdict, where a worse setting counts only when it is worse again on fresh seeds; on the Regime-PCMCI rows it is null, since the card reports their 3 series per model and does not judge them",
   "fit_protocol": "LGES: the methods of one dataset back to back in one process on one core with one BLAS thread; the authors' code stopped at 1,800 s, 3,600 s at 150 variables, a stop being a timeout never scored as a graph. Regime-PCMCI: Andrey one start per call, Tigramite one call of five starts per series, no cap reached. No times are published in this summary",
   "error_metric": "LGES: SHD of the CPDAG against the true CPDAG; the empty graph's SHD is the number of true edges. Regime-PCMCI: the lagged-link errors summed over the regimes under the relabeling of the best regime accuracy; the empty graph's is the number of true links. andrey_shd, comparator_shd, and empty_shd are medians over the paired datasets and the _mean fields their means",
   "complete_definition": "true when every fit ran; the timeouts of the authors' code are in each row's coverage",
@@ -100,6 +101,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -153,6 +155,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -206,6 +209,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -259,6 +263,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -312,6 +317,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -365,6 +371,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -418,6 +425,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -471,6 +479,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -524,6 +533,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -577,6 +587,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -630,6 +641,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -683,6 +695,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -736,6 +749,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -789,6 +803,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -842,6 +857,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -895,6 +911,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -948,6 +965,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1001,6 +1019,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1054,6 +1073,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1126,6 +1146,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1179,6 +1200,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1232,6 +1254,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1285,6 +1308,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1338,6 +1362,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -1391,6 +1416,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1444,6 +1470,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1497,6 +1524,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1550,6 +1578,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1603,6 +1632,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -1656,6 +1686,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1709,6 +1740,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1762,6 +1794,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1815,6 +1848,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1868,6 +1902,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -1921,6 +1956,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -1974,6 +2010,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2027,6 +2064,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2080,6 +2118,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2152,6 +2191,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2205,6 +2245,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2258,6 +2299,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2311,6 +2353,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -2364,6 +2407,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -2417,6 +2461,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2470,6 +2515,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2523,6 +2569,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2576,6 +2623,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -2629,6 +2677,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -2682,6 +2731,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2735,6 +2785,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2788,6 +2839,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -2841,6 +2893,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -2894,6 +2947,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -2947,6 +3001,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3000,6 +3055,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3053,6 +3109,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3106,6 +3163,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -3178,6 +3236,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3231,6 +3290,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3284,6 +3344,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3337,6 +3398,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -3390,6 +3452,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -3443,6 +3506,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3496,6 +3560,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3549,6 +3614,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3602,6 +3668,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -3655,6 +3722,7 @@
           ],
           "above_zero": true,
           "verdict": "worse",
+          "card_verdict": "worse",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -3753,6 +3821,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3806,6 +3875,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3859,6 +3929,7 @@
           ],
           "above_zero": false,
           "verdict": "better",
+          "card_verdict": "better",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -3912,6 +3983,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -3965,6 +4037,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -4018,6 +4091,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -4071,6 +4145,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -4124,6 +4199,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 20,
             "andrey_short": 0,
@@ -4177,6 +4253,7 @@
           ],
           "above_zero": false,
           "verdict": "tie",
+          "card_verdict": "tie",
           "coverage": {
             "datasets": 10,
             "andrey_short": 0,
@@ -4276,6 +4353,7 @@
             "applies": true,
             "pass": true
           },
+          "card_verdict": null,
           "cell": "Regime-PCMCI|arrow direction"
         },
         {
@@ -4330,6 +4408,7 @@
             "applies": false,
             "pass": null
           },
+          "card_verdict": null,
           "cell": "Regime-PCMCI|causal effect"
         },
         {
@@ -4384,6 +4463,7 @@
             "applies": true,
             "pass": true
           },
+          "card_verdict": null,
           "cell": "Regime-PCMCI|lag"
         },
         {
@@ -4438,6 +4518,7 @@
             "applies": true,
             "pass": true
           },
+          "card_verdict": null,
           "cell": "Regime-PCMCI|sign X1"
         },
         {
@@ -4492,6 +4573,7 @@
             "applies": true,
             "pass": true
           },
+          "card_verdict": null,
           "cell": "Regime-PCMCI|sign X1X2"
         },
         {
@@ -4546,6 +4628,7 @@
             "applies": true,
             "pass": true
           },
+          "card_verdict": null,
           "cell": "Regime-PCMCI|three regimes"
         }
       ]
