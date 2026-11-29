@@ -67,6 +67,13 @@ _INDEP_TEST = concept_param(
     doc=_PARTIAL_CORRELATION + "; normal_scores = fisherz on each column's normal scores, for data "
     "whose columns are monotone transformations of Gaussian variables. " + _OTHER_TESTS,
 )
+#: indep_test of lpcmci, where normal_scores is experimental.
+_LPCMCI_INDEP_TEST = concept_param(
+    "indep_test",
+    doc=_PARTIAL_CORRELATION + "; normal_scores = experimental here, fisherz on each column's "
+    "normal scores: its graph did not always equal the graph of fisherz on the normal scores of "
+    "the data. " + _OTHER_TESTS,
+)
 #: indep_test of a method whose tests always read several environments: no normal_scores.
 _POOLED_INDEP_TEST = concept_param(
     "indep_test",
@@ -77,6 +84,8 @@ _POOLED_INDEP_TEST = concept_param(
 _DEGREES_OF_FREEDOM = concept_param("degrees_of_freedom")
 _CATEGORICAL = concept_param("categorical")
 _COLLIDER_RULE = concept_param("collider_rule")
+#: The rule of a method whose default stays "sepsets" until the rule is measured in it.
+_COLLIDER_RULE_SEPSETS = concept_param("collider_rule", default="sepsets")
 _POSSIBLY_SEPARABLE = concept_param("possibly_separable")
 _LINKS_POSSIBLY_SEPARABLE = concept_param(
     "possibly_separable",
@@ -116,7 +125,7 @@ _OTHER_SCORES = (
     + _DECLARED.format(every="bdeu", fallback="bic")
 )
 _SCORE_DOC = (
-    "Local score: bic = linear-Gaussian BIC; normal_scores = experimental, bic on each column's "
+    "Local score: bic = linear-Gaussian BIC; normal_scores = bic on each column's "
     "normal scores, for continuous data whose columns are monotone transformations of Gaussian "
     "variables, with no env and no missing values; " + _OTHER_SCORES
 )
@@ -320,7 +329,7 @@ _add(
             _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _ALPHA,
-            _COLLIDER_RULE,
+            _COLLIDER_RULE_SEPSETS,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
             concept_param(
@@ -396,7 +405,7 @@ _add(
             _POOLED_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _COLLIDER_ORDER,
-            _COLLIDER_RULE,
+            _COLLIDER_RULE_SEPSETS,
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
             ParamSpec(
@@ -463,7 +472,7 @@ _add(
             _ALPHA,
             _POOLED_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
-            _COLLIDER_RULE,
+            _COLLIDER_RULE_SEPSETS,
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
@@ -695,6 +704,44 @@ _add(
             _CATEGORICAL,
         ),
         references=("Chickering 2002",),
+    )
+)
+_add(
+    REGISTRY["ges"].model_copy(
+        update={
+            "name": "fges",
+            "summary": "Fast greedy equivalence search: GES arranged for large sparse graphs. Its "
+            "first forward phase adds an edge only between variables whose one-edge graph scores "
+            "better than the empty graph, a second pass covers the unshielded noncolliders, and a "
+            "third pass scans every pair. one_edge_faithfulness=true skips the third pass, which "
+            "saves time and memory and can miss an edge between variables that are independent "
+            "in the data and linked through canceling paths. Takes the scores, penalties, "
+            "max_parents, and knowledge of ges. The score is in metadata['score'].",
+            "data": DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
+            "output": OutputSpec(
+                structure_type="graph",
+                graph_kind="cpdag",
+                doc="score in metadata['score']; metadata['categorical'] lists the categorical "
+                "columns a mixed-data setting read",
+            ),
+            "status": "experimental",
+            "params": (
+                *REGISTRY["ges"].params,
+                ParamSpec(
+                    name="one_edge_faithfulness",
+                    type="bool",
+                    default=False,
+                    doc="Assume one-edge faithfulness: no edge between two variables whose "
+                    "one-edge graph does not improve the score over the empty graph, unless the "
+                    "pass that covers the unshielded noncolliders adds it. true favors time and "
+                    "memory on large sparse graphs and gives up the edges the one-edge screen "
+                    "skips; false, the default, adds a third forward and backward pass over every "
+                    "pair on the graph the first two reached, as GES scans it, and favors the "
+                    "graphs GES finds.",
+                ),
+            ),
+            "references": ("Ramsey et al. 2017", "Chickering 2002"),
+        }
     )
 )
 _add(
@@ -1071,7 +1118,7 @@ _add(
     MethodSpec(
         name="exact_search",
         family="score",
-        summary="Globally optimal score search over DAGs (A* or dynamic programming). Exact but "
+        summary="Globally optimal score search over DAGs (A*). Exact but "
         "exponential in the number of variables; keep to about 20 or fewer. Returns the CPDAG of "
         "the best-scoring equivalence class. BIC by default, BDeu when every column is "
         "categorical, conditional Gaussian when some are; score_func=bdeu or "
@@ -1093,8 +1140,8 @@ _add(
                 name="search_method",
                 type="str",
                 default="astar",
-                doc="Exact search strategy: A* or dynamic programming.",
-                choices=("astar", "dp"),
+                doc="Exact search strategy: A* search, the only one.",
+                choices=("astar",),
             ),
             _SCORE_FUNC,
             _PENALTY_DISCOUNT,
@@ -1156,6 +1203,7 @@ _add(
             concept_param("standardize"),
             concept_param(
                 "w_threshold",
+                default=0.0,
                 doc="An edge is kept when its weight magnitude reaches this value, at least 0.",
             ),
             ParamSpec(
@@ -1481,7 +1529,7 @@ _add(
             ParamSpec(
                 name="restrict",
                 type="str",
-                default="mmpc",
+                default="iamb",
                 doc="The restrict phase: mmpc = each variable in the other's MMPC parents and "
                 "children; iamb and inter_iamb = each in the other's Markov blanket and not "
                 "separated by a subset of the smaller blanket (their skeleton); pc = PC's "
@@ -1491,7 +1539,7 @@ _add(
             ParamSpec(
                 name="maximize",
                 type="str",
-                default="hc",
+                default="tabu",
                 doc="The maximize phase: hc = hill climbing; tabu = tabu search.",
                 choices=MAXIMIZES,
             ),
@@ -1695,7 +1743,7 @@ for _name, _summary, _own, _refs in (
                 _INDEP_TEST,
                 _DEGREES_OF_FREEDOM,
                 _ALPHA,
-                _COLLIDER_RULE,
+                _COLLIDER_RULE_SEPSETS,
                 _CATEGORICAL,
                 _PERMUTATION_FCI_EDGE_REMOVAL,
                 concept_param("confounded_index"),
@@ -2139,7 +2187,7 @@ _add(
         summary="SkewD-MV for nonlinear effects with skew-normal location-scale noise on a few "
         "variables: PC's Markov equivalence class, then the class's DAG whose skew-normal "
         "location-scale models of each variable given its parents have the largest likelihood. "
-        "Returns a DAG. No torch.",
+        "Returns a DAG.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
         output=OutputSpec(
             structure_type="graph",
@@ -2851,7 +2899,7 @@ _add(
                 doc="Preliminary rounds before the final one; each passes the parents it found "
                 "to the next as conditions.",
             ),
-            _INDEP_TEST,
+            _LPCMCI_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
@@ -3567,6 +3615,7 @@ _KNOWLEDGE_HOW: dict[str, str] = {
     "grasp_fci": "The GRaSP phase searches as grasp does; the test phase starts from the "
     "adjacencies GRaSP found and never removes a required pair. " + _PAG_MARKS + _ENV_FREE,
     "ges": _MOVE_RULE + _CLASS_RULE + " " + _ENV_FREE,
+    "fges": _MOVE_RULE + _CLASS_RULE,
     "gies": _MOVE_RULE + _CLASS_RULE,
     "gnies": _MOVE_RULE + _CLASS_RULE,
     "xges": _MOVE_RULE + _CLASS_RULE,
@@ -3778,27 +3827,30 @@ for _name in EM_METHODS:
 #: The path and confounder parts a method honors as supported: the method ran in the lanes of
 #: benchmarks/knowledge_paths.py, and the part passed them, against the same fit without the claims
 #: and, where a reference package takes the same knowledge, against it. A part a method honors
-#: beyond the edge parts and does not list here is experimental: tabu, mmhc, and rsmax2 made more
-#: errors than their reference given the required edges, on repeated seeds, and iamb, inter_iamb,
-#: and mmpc with forbidden paths alone were farther from the class the claims leave at 50
-#: variables, over two seed groups pooled. In pc, cdnod, iamb, inter_iamb, and mmpc the parts were
-#: measured with the rule for a graph with no consistent extension, on which a claim acts on an
-#: edge and most claims are dropped.
+#: beyond the edge parts and does not list here is experimental. tabu with required paths and iamb,
+#: inter_iamb, and mmpc with forbidden paths are supported with a gap their docstrings state: with
+#: the plain BIC, tabu can end on a lower-scoring graph on a dataset whose ties break another way,
+#: and on a graph with no consistent extension the class the claims define moves further than the
+#: graph does. mmhc and rsmax2 are supported in both parts: with the plain BIC and most true edges
+#: required, their fits keep a few more false edges than the reference's, because their candidate
+#: search tests every subset of the current members. In pc, cdnod, iamb, inter_iamb, and mmpc the
+#: parts were measured with the rule for a graph with no consistent extension, on which a claim acts
+#: on an edge and most claims are dropped.
 _SUPPORTED_PARTS: dict[str, tuple[KnowledgePart, ...]] = {
     "pc": PATH_PARTS,
     "cdnod": PATH_PARTS,
     "ges": PATH_PARTS,
     "xges": PATH_PARTS,
     "hc": PATH_PARTS,
-    "tabu": ("forbidden_paths",),
-    "mmhc": ("forbidden_paths",),
-    "rsmax2": ("forbidden_paths",),
+    "tabu": PATH_PARTS,
+    "mmhc": PATH_PARTS,
+    "rsmax2": PATH_PARTS,
     "boss": PATH_PARTS,
     "grasp": PATH_PARTS,
     "exact_search": PATH_PARTS,
-    "iamb": ("required_paths",),
-    "inter_iamb": ("required_paths",),
-    "mmpc": ("required_paths",),
+    "iamb": PATH_PARTS,
+    "inter_iamb": PATH_PARTS,
+    "mmpc": PATH_PARTS,
     "fci": _PAG_PARTS,
     "fci_jci": _PAG_PARTS,
     "gfci": _PAG_PARTS,
@@ -3871,7 +3923,7 @@ _METADATA: dict[str, tuple[str, ...]] = {
     "iamb": ("target", "markov_blanket"),
     "inter_iamb": ("target", "markov_blanket"),
     "mmpc": ("target", "parents_and_children"),
-    **dict.fromkeys(("gies", "xges", "lges", "mmhc", "rsmax2"), ("score",)),
+    **dict.fromkeys(("fges", "gies", "xges", "lges", "mmhc", "rsmax2"), ("score",)),
     **dict.fromkeys(
         ("ges", "hc", "tabu", "boss", "grasp"), ("score", "index_edges", "changing_variables")
     ),

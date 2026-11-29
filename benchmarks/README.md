@@ -42,6 +42,9 @@ Packages:
   separate environment; see below and [UT-IGSP](comparisons/ut-igsp.md)
 - [tigramite](https://github.com/jakobrunge/tigramite) - GPL-licensed; uses a separate environment
   and is compared by its outputs only; see below
+- [LGES](https://github.com/CausalAILab/lges), the authors' code - uses a separate environment; see
+  below
+- GeneralisedCovarianceMeasure, weightedGCM, and the PCM authors' code (R) - see below
 - [CausalNex](https://github.com/mckinsey/causalnex) - uses a separate environment; see below and
   [DYNOTEARS](comparisons/dynotears.md)
 
@@ -96,8 +99,8 @@ export ANDREY_BENCH_XGES_PYTHON=$PWD/benchmarks/.venv-xges/bin/python
 ```
 
 tigramite (GPL-3.0), the reference for the CMIknn and GPDC conditional-independence tests and for
-Regime-PCMCI (`rpcmci_agreement.py`), also fits in an environment of its own, so it and its
-dependencies stay out of bench-env:
+Regime-PCMCI (`rpcmci_agreement.py` and `rpcmci_cpu.py`), also fits in an environment of its own, so
+it and its dependencies stay out of bench-env:
 
 ```shell
 benchmarks/start_tigramite.sh
@@ -196,6 +199,23 @@ benchmarks/start_skewd.sh
 export ANDREY_BENCH_SKEWD_PYTHON=$PWD/benchmarks/.venv-skewd/bin/python
 export ANDREY_BENCH_SKEWD=$PWD/benchmarks/.skewd
 ```
+
+The authors' LGES code, the reference for LGES (`lges_cpu.py`), is MIT-licensed and runs unmodified
+too: `start_lges.sh` checks out a pinned commit into the git-ignored `benchmarks/.lges` and builds
+an environment from the lock file `requirements-lges.txt` (NumPy 1, sempler, and torch). The driver
+draws its datasets with the authors' generator in that environment and scores every graph with their
+metrics:
+
+```shell
+benchmarks/start_lges.sh
+export ANDREY_BENCH_LGES=$PWD/benchmarks/.lges
+export ANDREY_BENCH_LGES_PYTHON=$PWD/benchmarks/.venv-lges/bin/python
+```
+
+The R libraries of the GCM, wGCM, and PCM tests (`regression_ci_draws.py`, and the agreement check
+`regression_ci_agreement.py`) come from `start_regression_ci_r.sh`, which prints the exports
+`ANDREY_BENCH_R_LIBS_GCM` and `ANDREY_BENCH_R_LIBS_WGCM` the draws driver reads; its PCM cells fit
+Andrey alone.
 
 The Tübingen lane (`tuebingen_pairs.py`) runs the authors' code of QCCD, HECI, and GRCI beside
 Andrey's pairwise methods, each unmodified and read from a folder outside the repository.

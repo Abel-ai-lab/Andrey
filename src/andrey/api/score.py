@@ -92,21 +92,36 @@ def ges(
         ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
         string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
         row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment.
+        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
+        fewer errors and more correctly oriented edges than pooling the rows, when each environment
+        shifts a few variables; it gives up accuracy when one index holds many environments read as
+        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
+        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
+        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
+        When the environments together shift every variable, the index identifies no direction
+        beyond the pooled graph's, and the result can direct edges the data leave open.
     score_func : str or None, default=None
         Local score objective: ``"bic"``, the linear-Gaussian BIC, for continuous data.
-        ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column [13]_ [14]_. ``"bdeu"`` is the BDeu score [3]_ and ``"discrete_bic"`` the multinomial
-        BIC [7]_, for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate
-        Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian) [5]_ are BIC scores for mixed
-        data, continuous and categorical columns. ``"degen_gauss"`` favors time and accuracy on
-        smaller graphs; ``"cond_gauss"`` favors accuracy on larger graphs and gives up time.
-        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. See Notes. ``metadata["score_func"]`` names the score the fit used: the one picked
-        from the declared column types when this is ``None``.
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column [13]_ [14]_. It
+        favors such data, where ``"bic"`` does no better than the empty graph; it gives up accuracy
+        on linear data with heavy-tailed noise, where it adds false edges, and on Gaussian data with
+        few rows, where it misses some edges. ``"bdeu"`` is the BDeu score [3]_ and
+        ``"discrete_bic"`` the multinomial BIC [7]_, for categorical data coded by whole numbers.
+        ``"bdeu"`` favors fewer errors than ``"discrete_bic"`` with few rows, mostly by adding fewer
+        false edges, and on a larger benchmark network at every sample size measured; it gives up
+        some true edges on random and small networks with few or moderate rows, where it misses more
+        edges and orients fewer. ``"discrete_bic"`` favors fewer missed edges and more correctly
+        oriented ones there; it gives up more false edges, and on the larger network accuracy
+        altogether. With many rows the two give about the same graph on small networks.
+        ``"degen_gauss"`` (degenerate Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian)
+        [5]_ are BIC scores for mixed data, continuous and categorical columns. ``"degen_gauss"``
+        favors time and accuracy on smaller graphs; ``"cond_gauss"`` favors accuracy on larger
+        graphs and gives up time. ``None`` picks from the declared column types: ``"bdeu"`` when
+        every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column is
+        declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text
+        type, never by its values. See Notes. ``metadata["score_func"]`` names the score the fit
+        used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
@@ -298,9 +313,8 @@ def ges(
     ``ebic_gamma=0.0`` by a constant per variable, so it finds the same graph. Moves are scored in
     this process.
 
-    **Monotone transformations.** ``"normal_scores"`` is experimental: no benchmark has compared it
-    with a reference yet. It replaces each column by its normal scores, ``Phi^-1(rank / (n + 1))``
-    with tied values sharing their average rank, the transformation of
+    **Monotone transformations.** ``"normal_scores"`` replaces each column by its normal scores,
+    ``Phi^-1(rank / (n + 1))`` with tied values sharing their average rank, the transformation of
     ``indep_test="normal_scores"``, and scores them with ``"bic"``, ``penalty_discount`` and
     ``ebic_gamma`` included. Its model is the nonparanormal, or Gaussian copula [13]_: each column
     is an unknown strictly increasing function of a latent variable, and the latent variables follow
@@ -314,11 +328,12 @@ def ges(
     to estimate the same latent correlation, and prove GES and its restricted hybrid ARGES
     consistent with it in high dimensions. With GES it is a published variant of their score, with
     the normal-score estimate in place of theirs; with the other searches it is the analogous
-    construction, not a result they prove. Ties lose information: a column with few distinct values
-    has few distinct scores, and a column whose ranks repeat another's, such as ``x`` and
-    ``exp(x)``, is a copy and raises as copies do. Ranks see a dependence only through its monotone
-    part. It reads one distribution, so it takes no ``env`` and no ``missing="em"``, and continuous
-    columns only: a declared categorical column raises.
+    construction, not a result they prove. Its accuracy was measured against ground truth and
+    against ``"bic"`` on the data before the transformation, not against another package. Ties lose
+    information: a column with few distinct values has few distinct scores, and a column whose ranks
+    repeat another's, such as ``x`` and ``exp(x)``, is a copy and raises as copies do. Ranks see a
+    dependence only through its monotone part. It reads one distribution, so it takes no ``env`` and
+    no ``missing="em"``, and continuous columns only: a declared categorical column raises.
 
     **Several environments.** With ``env``, the environment index joins the data as a last variable
     that no Insert gives a parent: the background knowledge Joint Causal Inference gives a context
@@ -383,7 +398,8 @@ def ges(
     .. [2] Ramsey, J., Glymour, M., Sanchez-Romero, R., and Glymour, C. (2017). A million variables
        and more: the Fast Greedy Equivalence Search algorithm for learning high-dimensional
        graphical causal models, with an application to functional magnetic resonance images.
-       International Journal of Data Science and Analytics 3(2), 121-129.
+       International Journal of Data Science and Analytics 3(2), 121-129. The pseudocode is in
+       Supplement 1 of the article.
     .. [3] Heckerman, D., Geiger, D., and Chickering, D. M. (1995). Learning Bayesian networks:
        the combination of knowledge and statistical data. Machine Learning 20(3), 197-243.
     .. [4] Andrews, B., Ramsey, J., and Cooper, G. F. (2019). Learning high-dimensional directed
@@ -629,6 +645,242 @@ def ages(
         graph, penalties, taken = _ages(X, penalty_discount=penalty_discount)
     metadata = {"path_penalties": penalties, "path_aggregated": taken}
     return structure_output(graph, labels=labels, metadata=metadata)
+
+
+@method_spec("fges")
+def fges(
+    data: npt.ArrayLike,
+    *,
+    score_func: str | None = None,
+    penalty_discount: float = 1.0,
+    ebic_gamma: float = 1.0,
+    equivalent_sample_size: float = 1.0,
+    max_parents: int | None = None,
+    categorical: Sequence[str | int] | None = None,
+    one_edge_faithfulness: bool = False,
+    knowledge: Knowledge | None = None,
+) -> StructureOutput:
+    """Learn a CPDAG from observational data with fast greedy equivalence search (FGES).
+
+    FGES is GES [1]_ arranged for large sparse graphs [2]_: its first forward phase adds an edge
+    between two variables only when the graph of that single edge scores better than the empty
+    graph, a second pass covers the unshielded noncolliders that phase left, and by default a third
+    pass scans every pair. It returns the same kind of result as :func:`~andrey.ges`, from the same
+    scores and the same search.
+
+    Parameters
+    ----------
+    data : array-like of shape (n_samples, n_variables)
+        Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
+        become the structure's ``labels``.
+    score_func : str or None, default=None
+        Local score objective: ``"bic"``, the linear-Gaussian BIC, for continuous data.
+        ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column. ``"bdeu"`` is the BDeu score [3]_ and ``"discrete_bic"`` the multinomial BIC [6]_,
+        for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) [4]_
+        and ``"cond_gauss"`` (conditional Gaussian) [5]_ are BIC scores for mixed data, continuous
+        and categorical columns. ``None`` picks from the declared column types: ``"bdeu"`` when
+        every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column is
+        declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text
+        type, never by its values. See Notes. ``metadata["score_func"]`` names the score the fit
+        used: the one picked from the declared column types when this is ``None``.
+    penalty_discount : float, default=1.0
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
+        linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
+        the standard BIC. Must be finite and non-negative. BDeu ignores it; for the multinomial BIC
+        it weighs ``log(n)`` per free parameter of a variable's conditional probability table.
+    ebic_gamma : float, default=1.0
+        Weight on the extended-BIC term [7]_ of the linear-Gaussian BIC: each variable's score adds
+        ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
+        parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
+        standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
+        with another score raises ``ValueError``. See Notes.
+    equivalent_sample_size : float, default=1.0
+        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
+        variable's conditional distributions is worth. A larger value weighs the prior more
+        against the data, and the graph can change with it. Must be finite and positive. Only
+        ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
+    max_parents : int or None, default=None
+        A cap on every node's parents, at least ``0``: no DAG the returned CPDAG represents gives a
+        node more than ``max_parents`` parents, and some DAG reaches each node's count. A move whose
+        CPDAG would break the cap, in either phase, is skipped for the next best move. A cap can
+        stop the search short of the lowest-scoring graph, which GES otherwise finds. ``None`` sets
+        no cap; the forward phase then keeps its gate of ``n_variables / 2``. See Notes.
+    categorical : sequence of str or int, optional
+        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
+        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
+        never a column by its values. ``[]`` marks none. A categorical score reads every column as
+        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
+        or by its type. See *Data types* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
+    one_edge_faithfulness : bool, default=False
+        Whether to assume one-edge faithfulness [2]_: no edge is added between two variables whose
+        one-edge graph does not improve the score over the empty graph, unless the pass that covers
+        the unshielded noncolliders adds it. ``False``, the default, drops the assumption: a third
+        forward and backward pass scans every pair on the graph the first two passes reached, as
+        GES does, so such an edge can still be added. It favors the graphs GES finds and gives up
+        part of the time and memory ``True`` saves. ``True`` favors time and memory on large sparse
+        graphs and gives up the edges the one-edge screen skips. See Notes.
+    knowledge : Knowledge or None, default=None
+        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
+        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
+        removes a required one, and the search starts from the required edges. The result directs
+        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
+        :class:`~andrey.Knowledge` describes.
+
+    Returns
+    -------
+    StructureOutput
+        Wraps a ``cpdag`` :class:`~andrey.core.GraphStructure`; ``metadata["algorithm"]`` is
+        ``"fges"`` and ``metadata["score"]`` the score of the result; lower is better. For BIC, it
+        is the sum over variables of ``n * log(residual variance) + penalty_discount * log(n) *
+        n_parents + 2 * ebic_gamma * log C(n_variables - 1, n_parents)``; for BDeu, ``-2`` times the
+        log of the structure prior times the marginal likelihood; for the multinomial BIC and the
+        mixed-data scores, see Notes. Directed marks
+        (``->``) are oriented edges, undirected (``--``) the ones the equivalence class leaves open.
+        Under a mixed-data setting, ``metadata["categorical"]`` lists the categorical columns it
+        read, by name or 0-based position. ``metadata["tie_break"]`` is the tie-break rule the fit
+        ran under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its
+        score used, under their parameter names.
+
+    Raises
+    ------
+    TypeError
+        If an argument has the wrong type, such as a string for a number; the message names the
+        method, the argument, what it accepts, and the value. Also if ``categorical`` is not a list
+        of column names and positions, or ``knowledge`` is neither ``None`` nor a
+        :class:`~andrey.Knowledge`.
+    ValueError
+        If an argument lies outside its range or is not one of its choices; the message names the
+        method, the argument, what it accepts, and the value. Also if ``data`` is not a 2-D numeric
+        matrix with at least two rows and no ``NaN`` or ``inf``, or if a column is constant; if a
+        given ``max_parents`` is below the parents some graph of the required edges of
+        ``knowledge`` gives a node; with a categorical score, if ``data`` holds a number that is not
+        whole; or, with a mixed-data score, if ``categorical`` names a column ``data`` lacks, or if
+        a categorical column holds a number that is not whole. Also if a continuous score meets
+        a column declared categorical, by ``categorical`` or by its type. With the BIC score, also
+        if a column repeats another up to scale and shift given more than two rows or, with more
+        rows than columns, is a linear function of other columns. One message names every group of
+        copies and says to keep one column per group. Also if ``knowledge`` names a column ``data``
+        lacks or contradicts itself, as :class:`~andrey.Knowledge` lists.
+
+    Warns
+    -----
+    DataTypeWarning
+        When a mixed-data score finds no declared categorical column and so runs as the
+        linear-Gaussian form, or when a setting reads columns that look like category codes as
+        numbers. Each message warns once per process.
+    ExperimentalWarning
+        On the first call in a process: the method is not supported (see Limitations), and its
+        API may change without deprecation.
+
+    Notes
+    -----
+    **When to use.** FGES makes the assumptions of GES: i.i.d. observational data, no unmeasured
+    common causes, and, with the BIC score on continuous data, linear relations with Gaussian noise.
+    It takes the scores, penalties, ``max_parents``, and background knowledge of :func:`~andrey.ges`
+    (see it for the scores and how to choose ``penalty_discount``) and returns the equivalence
+    class. Use it instead of GES on sparse graphs with many variables, where it takes less time.
+    When time and memory decide and the graph is large and sparse, use
+    ``one_edge_faithfulness=True``, which skips the pass over every pair. When unmeasured common
+    causes are plausible, use :func:`~andrey.fci`.
+
+    **How it works.** FGES scores the one-edge graph of every pair against the empty graph under
+    the plain BIC (the likelihood and the ``penalty_discount`` penalty, without the extended-BIC
+    term of ``ebic_gamma``, as in [2]_). A pair whose one-edge graph does not improve that score by
+    the margin a move needs gets no edge in the first forward phase, in either direction. That
+    phase and a backward phase are the search of :func:`~andrey.ges` otherwise: each target scans
+    only the sources that pass, with the same cached candidates and worker processes, and the
+    backward phase considers every edge. The second pass is steps fGES.9-11 of the pseudocode in
+    Supplement 1 of [2]_. For each target ``y``, the candidate sources are the nodes ``m`` not
+    adjacent to ``y`` that share a neighbor ``n`` with it unless ``m -> n <- y``: the ends of a
+    path ``m *-* n *-* y`` that is not a collider. They are recomputed from the graph after each
+    applied move, and a target whose sources changed is scanned again. The pass runs a forward
+    phase over these candidates without the marginal screen, then the backward phase again, so a
+    pair that was married to orient a collider can be divorced. Unless
+    ``one_edge_faithfulness=True``, a third forward and backward pass scans every pair on the graph
+    the second pass returned, as GES does, which drops the assumption; [2]_ reports that this mode
+    runs considerably longer. The paper [2]_ also gives FGES a parallel and cached scoring scheme,
+    which GES here shares, and fixes the BIC penalty at 4 times the standard one for continuous
+    data; ``penalty_discount`` keeps the default of ``1.0`` that every method shares.
+
+    **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``. The score sums one term per
+    variable over every row; terms over different rows do not sum to one dataset's score, so the
+    search cannot delete rows per test as conditional-independence searches do. Drop the incomplete
+    rows yourself, which suits values missing completely at random, or use :func:`~andrey.pc` or
+    :func:`~andrey.fci`, whose tests delete rows per test.
+
+    **Limitations.** By default FGES makes no more errors than :func:`~andrey.ges`, and often
+    fewer on denser graphs, in less time. Its time and memory still grow with the number of
+    variables much as GES's do, because the third pass scans every pair, so very large graphs can
+    exceed practical time for this implementation. ``one_edge_faithfulness=True`` trades accuracy
+    for speed and memory: it takes less time and holds less memory on large sparse graphs, but a
+    pair whose variables show no link on their own is not added in the first phase, so an edge
+    whose effect shows only once other variables are in the graph can be missed. With the standard
+    BIC at a large ``penalty_discount``, as in [2]_, it makes more errors than GES; under the
+    default score it can make fewer on sparse graphs and more on denser graphs. The
+    `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#fges>`__ has the
+    measurements.
+
+    References
+    ----------
+    .. [1] Chickering, D. M. (2002). Optimal structure identification with greedy search. JMLR 3,
+       507-554.
+    .. [2] Ramsey, J., Glymour, M., Sanchez-Romero, R., and Glymour, C. (2017). A million variables
+       and more: the Fast Greedy Equivalence Search algorithm for learning high-dimensional
+       graphical causal models, with an application to functional magnetic resonance images.
+       International Journal of Data Science and Analytics 3(2), 121-129. The pseudocode is in
+       Supplement 1 of the article.
+    .. [3] Heckerman, D., Geiger, D., and Chickering, D. M. (1995). Learning Bayesian networks:
+       the combination of knowledge and statistical data. Machine Learning 20(3), 197-243.
+    .. [4] Andrews, B., Ramsey, J., and Cooper, G. F. (2019). Learning high-dimensional directed
+       acyclic graphs with mixed data-types. Proceedings of Machine Learning Research 104, 4-21.
+    .. [5] Andrews, B., Ramsey, J., and Cooper, G. F. (2018). Scoring Bayesian networks of mixed
+       variables. International Journal of Data Science and Analytics 6(1), 3-18.
+    .. [6] Schwarz, G. (1978). Estimating the dimension of a model. Annals of Statistics 6(2),
+       461-464.
+    .. [7] Chen, J., and Chen, Z. (2008). Extended Bayesian information criteria for model
+       selection with large model spaces. Biometrika 95(3), 759-771.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from andrey import fges
+    >>> rng = np.random.default_rng(0)
+    >>> x = rng.standard_normal(500)
+    >>> y = rng.standard_normal(500)
+    >>> z = x + y + 0.5 * rng.standard_normal(500)
+    >>> fges(pd.DataFrame({"x": x, "y": y, "z": z})).structure.oriented_edges()
+    [('x', 'z', 'directed'), ('y', 'z', 'directed')]
+    """
+    from andrey.search.fges import fges as _fges
+
+    assert score_func is not None  # method_spec picks it from the column types
+    X, mask, labels, constraints = fit_inputs(
+        data, "score_func", score_func, categorical, knowledge, method="fges"
+    )
+    with copies_named(labels):
+        cpdag, score = _fges(
+            X,
+            score_func=score_func,
+            penalty_discount=penalty_discount,
+            ebic_gamma=ebic_gamma,
+            equivalent_sample_size=equivalent_sample_size,
+            max_parents=max_parents,
+            categorical=mask,
+            constraints=constraints,
+            one_edge_faithfulness=one_edge_faithfulness,
+        )
+    return structure_output(
+        cpdag,
+        labels=labels,
+        metadata={
+            "score": json_safe(score),
+            **categorical_metadata(mask, data),
+        },
+    )
 
 
 @method_spec("gies")
@@ -1268,15 +1520,14 @@ def xges(
         continuous data. ``"bdeu"`` is the BDeu score and ``"discrete_bic"`` the multinomial BIC,
         for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) are BIC scores for mixed data, continuous and
-        categorical columns. ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
-        transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
-        consistency result for this score covers GES, so with this search it is the analogous
-        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        categorical columns. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
+        score covers GES, so with this search it is the analogous construction, not a proven result.
+        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
         declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
@@ -1312,14 +1563,14 @@ def xges(
         or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
-        How missing values (``NaN``) are handled. ``"em"``, experimental, fits the method by
-        structural expectation-maximization (EM) over the expected covariance of the data, which
-        assumes values missing completely at random or at random given observed values. ``None``
-        refuses missing values. On data with missing values, ``metadata["missing"]`` records the
-        handling used and ``metadata["em"]`` the EM record, with the rows dropped for observing no
-        value and the fewest rows two columns share; two columns that share no observed row raise
-        ``ValueError``. ``"em"`` favors the partly observed rows, which dropping the incomplete rows
-        loses; it gives up time: each round runs the search again. See **Missing values.** in Notes.
+        How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
+        expectation-maximization (EM) over the expected covariance of the data, which assumes values
+        missing completely at random or at random given observed values. ``None`` refuses missing
+        values. On data with missing values, ``metadata["missing"]`` records the handling used and
+        ``metadata["em"]`` the EM record, with the rows dropped for observing no value and the
+        fewest rows two columns share; two columns that share no observed row raise ``ValueError``.
+        ``"em"`` favors the partly observed rows, which dropping the incomplete rows loses; it gives
+        up time: each round runs the search again. See **Missing values.** in Notes.
     n_em_iterations : int, default=10
         The rounds of structural EM that ``missing="em"`` runs on data with missing values, at
         least 1. Each round runs the search once, increasing runtime. A fit whose last round changed
@@ -1417,7 +1668,7 @@ def xges(
     **Missing values.** With ``missing=None``, a ``NaN`` in ``data`` raises ``ValueError``. The
     score sums one term per variable over every row; terms over different rows do not sum to one
     dataset's score, so the search cannot delete rows per test as conditional-independence searches
-    do. ``missing="em"``, experimental, runs structural EM [5]_ [6]_ with the linear-Gaussian BIC,
+    do. ``missing="em"`` runs structural EM [5]_ [6]_ with the linear-Gaussian BIC,
     which reads the data only through their covariance: under a linear-Gaussian model of the current
     graph, each row's missing values are Gaussian given its observed ones, and their conditional
     means and covariances give the expected covariance of the data (the E-step); the search runs on
@@ -1454,6 +1705,15 @@ def xges(
     that fits its child exactly. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every setting.
+    With ``missing="em"`` it made fewer errors than mean imputation, and than dropping the
+    incomplete rows wherever enough rows remain to fit, and no more than the same search inside the
+    structural EM of Gao et al. [6]_, in every setting measured. With few rows and about half of
+    the values missing it was no better than the empty graph on denser graphs, as that EM was, and
+    test-wise deletion in :func:`~andrey.pc` made fewer errors in some settings, mostly on sparse
+    graphs.
+    The
+    `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#missing-data>`__ has
+    the settings.
 
     References
     ----------
@@ -1568,13 +1828,13 @@ def lges(
         continuous data. ``"bdeu"`` is the BDeu score and ``"discrete_bic"`` the multinomial BIC,
         for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) are BIC scores for mixed data, continuous and
-        categorical columns. ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
-        transformation of each column, as :func:`~andrey.ges` describes, with its limits. ``None``
-        picks from the declared column types: ``"bdeu"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. ``metadata["score_func"]`` names the score used, including the choice for ``None``.
+        categorical columns. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column, as :func:`~andrey.ges` describes, with its limits. ``None`` picks from the declared
+        column types: ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are,
+        else ``"bic"``. A column is declared categorical by ``categorical`` or by a DataFrame's
+        ``category``, ``bool``, or text type, never by its values. ``metadata["score_func"]`` names
+        the score used, including the choice for ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0``,
@@ -1815,7 +2075,14 @@ def hc(
         ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
         string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
         row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment.
+        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
+        fewer errors and more correctly oriented edges than pooling the rows, when each environment
+        shifts a few variables; it gives up accuracy when one index holds many environments read as
+        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
+        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
+        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
+        When the environments together shift every variable, the index identifies no direction
+        beyond the pooled graph's, and the result can direct edges the data leave open.
     score_func : str or None, default=None
         Local score objective: ``"bic"``, a covariance-based Gaussian BIC for continuous data;
         ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the multinomial BIC, for categorical data
@@ -1823,15 +2090,15 @@ def hc(
         conditional Gaussian BICs for mixed data, as for :func:`~andrey.ges`. On mixed data
         ``"degen_gauss"`` favors time and ``"cond_gauss"`` gives up time, with neither ahead at
         every size. On categorical data ``"bdeu"`` favors accuracy, at about the time of
-        ``"discrete_bic"``. ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
-        transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
-        consistency result for this score covers GES, so with this search it is the analogous
-        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
-        one picked from the declared column types when this is ``None``.
+        ``"discrete_bic"``. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        continuous data that are Gaussian only after an unknown increasing transformation of each
+        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
+        score covers GES, so with this search it is the analogous construction, not a proven result.
+        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
@@ -2179,21 +2446,27 @@ def tabu(
         ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
         string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
         row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment.
+        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
+        fewer errors and more correctly oriented edges than pooling the rows, when each environment
+        shifts a few variables; it gives up accuracy when one index holds many environments read as
+        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
+        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
+        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
+        When the environments together shift every variable, the index identifies no direction
+        beyond the pooled graph's, and the result can direct edges the data leave open.
     score_func : str or None, default=None
         Local score objective: ``"bic"``, a covariance-based Gaussian BIC for continuous data;
         ``"bdeu"`` or ``"discrete_bic"``, the BDeu score or the multinomial BIC for categorical data
         coded by whole numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or
         conditional Gaussian BIC for mixed data; each as for :func:`~andrey.ges`.
-        ``"normal_scores"``, experimental, is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
-        score covers GES, so with this search it is the analogous construction, not a proven result.
-        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column, as
+        :func:`~andrey.ges` describes, with its limits; the consistency result for this score covers
+        GES, so with this search it is the analogous construction, not a proven result. ``None``
+        picks from the declared column types: ``"bdeu"`` when every column is categorical,
         ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
         ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
         declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
@@ -2433,9 +2706,14 @@ def tabu(
     errors than the empty graph on sparse graphs of moderate size, where :func:`~andrey.ges` reached
     hundreds of variables, on denser graphs only on small ones, and on dense graphs at no size. With
     fewer rows than columns the BIC is unreliable, and the search never selects a parent set that
-    fits its child exactly. The
-    `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
-    every setting.
+    fits its child exactly. Required paths bring the graph closer to the true graph than the same
+    search without them on small sparse linear-Gaussian graphs. At the standard BIC, the result
+    depends on how ties between equally scoring moves break: on a given dataset the search can end
+    at a lower-scoring graph with more errors than another tie order finds, and over many datasets
+    the default order-free ties are as accurate. The `0.10.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has every setting, and the
+    `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html>`__ the comparison for
+    required paths.
 
     References
     ----------
@@ -2519,32 +2797,30 @@ def exact_search(
     """Learn the CPDAG of the globally optimal DAGs for a decomposable score by exact search.
 
     The optimum is identified up to its Markov equivalence class, so the search returns the class's
-    CPDAG, as the other score searches do; A* (``search_method="astar"``) [1]_ and dynamic
-    programming (``"dp"``) [2]_ find the same DAG of that class, which ``metadata["dag"]`` keeps.
-    Runtime is exponential in the variable count, so keep the problem small (roughly <= 20
-    variables).
+    CPDAG, as the other score searches do; A* [1]_ finds one DAG of that class, which
+    ``metadata["dag"]`` keeps. Runtime is exponential in the variable count, so keep the problem
+    small (roughly <= 20 variables).
 
     Parameters
     ----------
     data : array-like of shape (n_samples, n_variables)
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
-    search_method : {"astar", "dp"}, default="astar"
-        Exact search strategy: A* search or dynamic programming.
+    search_method : {"astar"}, default="astar"
+        Exact search strategy: A* search over the order graph, the only one.
     score_func : str or None, default=None
         Local score: ``"bic"``, the linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"``, the BDeu
         score or the multinomial BIC for categorical data coded by whole numbers; or
         ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian BIC for mixed
-        data, as for :func:`~andrey.ges`. ``"normal_scores"``, experimental, is ``"bic"`` on each
-        column's normal scores, for continuous data that are Gaussian only after an unknown
-        increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits;
-        the consistency result for this score covers GES, so with this search it is the analogous
+        data, as for :func:`~andrey.ges`. ``"normal_scores"`` is ``"bic"`` on each column's normal
+        scores, for continuous data that are Gaussian only after an unknown increasing
+        transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
+        consistency result for this score covers GES, so with this search it is the analogous
         construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
         when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
         is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
-        declared column types when this is ``None``.
+        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
+        one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
@@ -2574,14 +2850,14 @@ def exact_search(
         or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
-        How missing values (``NaN``) are handled. ``"em"``, experimental, fits the method by
-        structural expectation-maximization (EM) over the expected covariance of the data, which
-        assumes values missing completely at random or at random given observed values. ``None``
-        refuses missing values. On data with missing values, ``metadata["missing"]`` records the
-        handling used and ``metadata["em"]`` the EM record, with the rows dropped for observing no
-        value and the fewest rows two columns share; two columns that share no observed row raise
-        ``ValueError``. ``"em"`` favors the partly observed rows, which dropping the incomplete rows
-        loses; it gives up time: each round runs the search again. See **Missing values.** in Notes.
+        How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
+        expectation-maximization (EM) over the expected covariance of the data, which assumes values
+        missing completely at random or at random given observed values. ``None`` refuses missing
+        values. On data with missing values, ``metadata["missing"]`` records the handling used and
+        ``metadata["em"]`` the EM record, with the rows dropped for observing no value and the
+        fewest rows two columns share; two columns that share no observed row raise ``ValueError``.
+        ``"em"`` favors the partly observed rows, which dropping the incomplete rows loses; it gives
+        up time: each round runs the search again. See **Missing values.** in Notes.
     n_em_iterations : int, default=10
         The rounds of structural EM that ``missing="em"`` runs on data with missing values, at
         least 1. Each round runs the search once, increasing runtime. A fit whose last round changed
@@ -2686,7 +2962,7 @@ def exact_search(
     **Missing values.** With ``missing=None``, a ``NaN`` in ``data`` raises ``ValueError``. The
     score sums one term per variable over every row; terms over different rows do not sum to one
     dataset's score, so the search cannot delete rows per test as conditional-independence searches
-    do. ``missing="em"``, experimental, runs structural EM [8]_ [9]_ with the linear-Gaussian BIC,
+    do. ``missing="em"`` runs structural EM [8]_ [9]_ with the linear-Gaussian BIC,
     which reads the data only through their covariance: under a linear-Gaussian model of the current
     graph, each row's missing values are Gaussian given its observed ones, and their conditional
     means and covariances give the expected covariance of the data (the E-step); the search runs on
@@ -2717,11 +2993,20 @@ def exact_search(
 
     **Limitations.** At ``ebic_gamma=0.0`` on linear-Gaussian data it made fewer errors than the
     empty graph at every size and density it finished, but it scores every possible parent set of
-    every variable, so its run time at least doubles with each added variable, and under ``"dp"`` so
-    does its memory. With fewer rows than columns the BIC is unreliable, and the search never
+    every variable, so its run time at least doubles with each added variable, and its memory about
+    doubles. With fewer rows than columns the BIC is unreliable, and the search never
     selects a parent set that fits its child exactly. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every setting.
+    With ``missing="em"`` it made fewer errors than mean imputation, and than dropping the
+    incomplete rows wherever enough rows remain to fit, and no more than the same search inside the
+    structural EM of Gao et al. [9]_, in every setting measured. With few rows and about half of
+    the values missing it was no better than the empty graph on denser graphs, as that EM was, and
+    test-wise deletion in :func:`~andrey.pc` made fewer errors in some settings, mostly on sparse
+    graphs.
+    The
+    `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#missing-data>`__ has
+    the settings.
 
     References
     ----------
@@ -2822,7 +3107,7 @@ def calm(
     screen_alpha: float = 0.01,
     use_moral_graph: bool = True,
     standardize: bool = False,
-    w_threshold: float = 0.3,
+    w_threshold: float = 0.0,
     gate_threshold: float = 0.5,
     max_iter: int = 25,
     subproblem_iter: int = 3000,
@@ -2859,12 +3144,18 @@ def calm(
         Significance level of the Fisher-Z tests that estimate the moral graph, in ``(0, 1)``.
         Only pairs the screen keeps can become edges; smaller values keep fewer.
     use_moral_graph : bool, default=True
-        With ``False`` every pair is a candidate edge, and ``screen_alpha`` has no effect.
+        With ``False`` every pair is a candidate edge, and ``screen_alpha`` has no effect. ``True``
+        favors fewer extra edges, a lower distance on dense graphs and on standardized columns, and
+        time on sparse graphs; it gives up missed edges on columns that are not standardized, where
+        ``False`` finds more of the true edges.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units;
-        the weights are then those of the scaled columns.
-    w_threshold : float, default=0.3
-        An edge is kept when its weight magnitude reaches this value, at least ``0``.
+        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        weights are then those of the scaled columns. ``True`` favors fewer extra edges; it gives up
+        missed edges, and whether the distance falls depends on how dense the graph is and on the
+        moral screen.
+    w_threshold : float, default=0.0
+        An edge is kept when its weight magnitude reaches this value, at least ``0``. The default
+        keeps every edge whose gate reaches ``gate_threshold``, as the paper does [1]_.
     gate_threshold : float, default=0.5
         An edge is kept when its gate probability reaches this value, in ``[0, 1]``.
     max_iter : int, default=25
@@ -2894,14 +3185,14 @@ def calm(
         :doc:`column-order guide </docs/guides/column-order>`). ``metadata["seed"]`` records the
         seed used.
     missing : {"em"} or None, default=None
-        How missing values (``NaN``) are handled. ``"em"``, experimental, fits the method by
-        structural expectation-maximization (EM) over the expected covariance of the data, which
-        assumes values missing completely at random or at random given observed values. ``None``
-        refuses missing values. On data with missing values, ``metadata["missing"]`` records the
-        handling used and ``metadata["em"]`` the EM record, with the rows dropped for observing no
-        value and the fewest rows two columns share; two columns that share no observed row raise
-        ``ValueError``. ``"em"`` favors the partly observed rows, which dropping the incomplete rows
-        loses; it gives up time: each round runs the search again. See **Missing values.** in Notes.
+        How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
+        expectation-maximization (EM) over the expected covariance of the data, which assumes values
+        missing completely at random or at random given observed values. ``None`` refuses missing
+        values. On data with missing values, ``metadata["missing"]`` records the handling used and
+        ``metadata["em"]`` the EM record, with the rows dropped for observing no value and the
+        fewest rows two columns share; two columns that share no observed row raise ``ValueError``.
+        ``"em"`` favors the partly observed rows, which dropping the incomplete rows loses; it gives
+        up time: each round runs the search again. See **Missing values.** in Notes.
     n_em_iterations : int, default=10
         The rounds of structural EM that ``missing="em"`` runs on data with missing values, at
         least 1. Each round runs the search once, increasing runtime. A fit whose last round changed
@@ -2997,15 +3288,14 @@ def calm(
     The fit runs on one BLAS thread and one torch thread, so the machine's thread count does not
     change its weights; its platform and its torch version still can.
 
-    The defaults are a shorter schedule than the paper's [1]_, which starts ``rho`` at ``1e-5``,
-    runs 40,000 steps per round at learning rate ``0.001``, and keeps every edge whose gate
-    reaches ``0.5``. ``rho_init=1e-5, subproblem_iter=40000, lr=0.001, w_threshold=0.0`` with a
-    larger ``max_iter`` runs that schedule.
+    The defaults are a shorter schedule than the paper's [1]_, which starts ``rho`` at ``1e-5`` and
+    runs 40,000 steps per round at learning rate ``0.001``. ``rho_init=1e-5, subproblem_iter=40000,
+    lr=0.001`` with a larger ``max_iter`` runs that schedule.
 
     **Missing values.** With ``missing=None``, a ``NaN`` in ``data`` raises ``ValueError``: the loss
     requires complete rows for every variable. The loss reads the data only through their
     covariance, and so does the screen, whose Fisher-Z tests read the expected correlations over
-    every row, so ``missing="em"``, experimental, runs structural EM [7]_ [8]_, which Gao et al.
+    every row, so ``missing="em"`` runs structural EM [7]_ [8]_, which Gao et al.
     [8]_ run with NOTEARS: under a linear-Gaussian model of the current graph, each row's missing
     values are Gaussian given its observed ones, and their conditional means and covariances give
     the expected covariance of the data (the E-step); the fit runs on it, with all of its settings,
@@ -3046,6 +3336,14 @@ def calm(
     ``standardize=True``. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every setting.
+    With ``missing="em"``, which has no reference to compare with, it made fewer errors than the
+    empty graph in the settings measured, by a thin margin with about half of the values missing;
+    with about half of the values missing at random, only a second set of datasets showed it, not
+    the first.
+    It made fewer errors than mean imputation with few values missing and as many with more, and
+    more than test-wise deletion in :func:`~andrey.pc` with many missing. The
+    `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#missing-data>`__ has
+    the settings.
 
     References
     ----------

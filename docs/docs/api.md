@@ -143,24 +143,26 @@ last round changed it logs a warning. A row that observes no value is dropped fi
 `metadata["em"]` records how many (`rows_dropped`) and the fewest rows that observe both columns of
 a pair (`min_shared_rows`); two columns that share no observed row raise a `ValueError`. It takes
 `score_func="bic"` only and no `env`, and it assumes values missing completely at random or at
-random given observed values. `missing="mvpc"` is supported, and so is `missing="em"` in `ges`,
-`hc`, `tabu`, `boss`, `grasp`, and `notears`: in the [missing-data
-comparison](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/missing-data.md),
-none was less accurate than its reference implementation in a setting that repeated on fresh
-datasets. For `ges`, `boss`, and `grasp` the reference estimates one covariance by EM before its
-search, a simpler method than structural EM, and the comparison is at `ebic_gamma=0.0`, up to 50
-variables, at two settings of the sample size the reference's score counts. In the benchmark the
-last round still changed the graph in 2 to 6% of the fits, and in 20% of `grasp`'s, most often with
-50 variables and 100 rows. In `xges`, `exact_search`, `dagma`, and `calm` it is experimental, as no
-reference implementation exists to compare them with; the benchmark reports their results beside the
-baselines. An unlisted value raises a `ValueError` naming the accepted values. A column with no
-observed value, or a constant one over its observed values, raises a `ValueError` before the fit. A
-test needs, where its variables are observed, `|S| + 4` rows for `"fisherz"` and `"normal_scores"`,
-`|S| + 3` for `"student_t"` and `"cond_gauss"`, 4 for `"gcm"` and for `"wgcm"` with `variant="fix"`,
-17 for `"wgcm"`'s default `variant="est"`, 12 for `"pcm"`, and 2 for most other tests; a test with
-fewer is not tested. `cdnod` and `fci_jci` need a complete `env`. Every other method raises a
-`ValueError` that names it and says what to do instead, as the
-[Missing values](guides/missing-values.md) guide describes; each method's Notes say why.
+random given observed values.
+`missing="mvpc"` is supported, and so is `missing="em"` in every method that takes it: in the
+[missing-data comparison](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/missing-data.md),
+none was less accurate than its reference in a setting that repeated on fresh datasets. For `ges`,
+`boss`, and `grasp` the reference estimates one covariance by EM before its search, a simpler method
+than structural EM, and the comparison is at `ebic_gamma=0.0`, up to 50 variables, at two settings
+of the sample size the reference's score counts. The reference of `xges`, `exact_search`, and
+`dagma` is the same search as the M-step of MissDAG's EM (Gao et al., 2022). `calm` has no
+reference, as its search is too slow to run inside another structural EM loop; it was judged
+against the empty graph and its fit on the complete data. In the benchmark of `ges`, `hc`, `tabu`,
+`boss`, `grasp`, and `notears` the last round still changed the graph in 2 to 6% of the fits, and
+in 20% of `grasp`'s, most often with 50 variables and 100 rows. An unlisted value raises a
+`ValueError` naming the accepted values. A column with no observed value, or a constant one over its
+observed values, raises a `ValueError` before the fit. A test needs, where its variables are
+observed, `|S| + 4` rows for `"fisherz"` and `"normal_scores"`, `|S| + 3` for `"student_t"` and
+`"cond_gauss"`, 4 for `"gcm"` and for `"wgcm"` with `variant="fix"`, 17 for `"wgcm"`'s default
+`variant="est"`, 12 for `"pcm"`, and 2 for most other tests; a test with fewer is not tested.
+`cdnod` and `fci_jci` need a complete `env`. Every other method raises a `ValueError` that names it
+and says what to do instead, as the [Missing values](guides/missing-values.md) guide describes; each
+method's Notes say why.
 
 % concept: n_em_iterations
 `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`, `notears`, `dagma`, and `calm` take
@@ -205,40 +207,41 @@ and 21.7% of the same true independences were rejected. Their time and power wer
 
 % concept: knowledge
 `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`,
-`ges`, `gies`, `gnies`, `xges`, `hc`, `tabu`, `mmhc`, `rsmax2`, `boss`, `grasp`, `igsp`, `ut_igsp`,
-`exact_search`, `calm`, `notears`, `dagma`, `cam`, `resit`, `score_matching`, `nogam`, `das`,
-`direct_lingam`, `ica_lingam`, `multi_group_direct_lingam`, `varma_lingam`, `longitudinal_lingam`,
-`pcmci`, `pcmciplus`, `jpcmciplus`, `lpcmci`, `granger`, `dynotears`, `rcd`,
+`ges`, `fges`, `gies`, `gnies`, `xges`, `hc`, `tabu`, `mmhc`, `rsmax2`, `boss`, `grasp`, `igsp`,
+`ut_igsp`, `exact_search`, `calm`, `notears`, `dagma`, `cam`, `resit`, `score_matching`, `nogam`,
+`das`, `direct_lingam`, `ica_lingam`, `multi_group_direct_lingam`, `varma_lingam`,
+`longitudinal_lingam`, `pcmci`, `pcmciplus`, `jpcmciplus`, `lpcmci`, `granger`, `dynotears`, `rcd`,
 `bottom_up_parce_lingam`, and `camuv` take `knowledge`, a {py:class}`~andrey.Knowledge` of required
 and forbidden edges, the pairs allowed to be adjacent, and temporal tiers; each method's `knowledge`
-parameter says how it honors them. Every
-required edge is in the result, whatever its weight, test, or score says. For the time-series
-methods, an edge `(cause, effect, lag)` is the link from `cause` at time `t - lag` to `effect` at
-time `t`. Three more parts state causal paths and hidden common causes: `required_paths` and
-`forbidden_paths` list the pairs `(cause, effect)` with and without a directed path from `cause` to
-`effect`, and `confounded` the pairs with a hidden common cause. `pc`, `cdnod`, `ges`, `xges`, `hc`,
-`tabu`, `mmhc`, `rsmax2`, `boss`, `grasp`, `exact_search`, and `iamb`, `inter_iamb`, and `mmpc` with
-`structure="cpdag"` and no `target` honor `required_paths` and `forbidden_paths`:
-the result is the MPDAG of the DAGs of the class found that meet them (Fang et al. 2025), and
-`metadata["ancestor_clauses"]` lists the claims no MPDAG can show. `fci`, `fci_jci`, `gfci`,
-`boss_fci`, `grasp_fci`, and `lpcmci` honor all three: on a pair the tests keep, a
-required path makes the edge `a -> b` and a forbidden path puts an arrowhead at the cause, before
-Zhang's rules (Richardson and Spirtes 2002; Zhang 2008), and no test removes a `confounded` pair.
-These marks and checks assume no selection bias. `lpcmci` takes each claim with its lag.
-`direct_lingam` and `multi_group_direct_lingam` honor `required_paths` and `forbidden_paths` as the
-order search's prior knowledge (Shimizu et al. 2011, Section 3.4).
+parameter says how it honors them. Every required edge is in the result, whatever its weight, test,
+or score says. For the time-series methods, an edge `(cause, effect, lag)` is the link from `cause`
+at time `t - lag` to `effect` at time `t`. Three more parts state causal paths and hidden common
+causes: `required_paths` and `forbidden_paths` list the pairs `(cause, effect)` with and without a
+directed path from `cause` to `effect`, and `confounded` the pairs with a hidden common cause. `pc`,
+`cdnod`, `ges`, `xges`, `hc`, `tabu`, `mmhc`, `rsmax2`, `boss`, `grasp`, `exact_search`, and `iamb`,
+`inter_iamb`, and `mmpc` with `structure="cpdag"` and no `target` honor `required_paths` and
+`forbidden_paths`: the result is the MPDAG of the DAGs of the class found that meet them (Fang et
+al. 2025), and `metadata["ancestor_clauses"]` lists the claims no MPDAG can show. `fci`, `fci_jci`,
+`gfci`, `boss_fci`, `grasp_fci`, and `lpcmci` honor all three: on a pair the tests keep, a required
+path makes the edge `a -> b` and a forbidden path puts an arrowhead at the cause, before Zhang's
+rules (Richardson and Spirtes 2002; Zhang 2008), and no test removes a `confounded` pair. These
+marks and checks assume no selection bias. `lpcmci` takes each claim with its lag. `direct_lingam`
+and `multi_group_direct_lingam` honor `required_paths` and `forbidden_paths` as the order search's
+prior knowledge (Shimizu et al. 2011, Section 3.4).
 
 These parts are supported wherever [true claims measured no
 worse](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/knowledge-paths.md)
 than the same fit without them and than a reference package given the same knowledge: in every
-method that honors them except six. `required_paths` is experimental in `tabu`, `mmhc`, and
-`rsmax2`, where a reference package given the required edges those paths imply made fewer errors,
-and `forbidden_paths` is experimental in `iamb`, `inter_iamb`, and `mmpc`, where the graph found at
-50 variables often has no consistent extension: a claim there acts only on an edge, the fits we
-measured dropped about 96% of the forbidden paths on such a graph, and with forbidden paths alone
-the CPDAG was 0.65 to 1.95 edges farther from the class the claims define. An
-experimental part warns with
-{py:class}`~andrey.ExperimentalWarning`, and its meaning may change without deprecation. A CPDAG
+method that honors them. `tabu` supports `required_paths`, and `iamb`, `inter_iamb`, and `mmpc`
+support `forbidden_paths`, each with a difference. With the plain BIC (`ebic_gamma=0`), `tabu` can
+end at a lower-scoring graph with more errors where ties between equally scoring moves break another
+way, and over many datasets the default order-free ties are as accurate. The blanket methods return
+a graph with no consistent extension more often than `pc` on larger graphs: a claim there acts only
+on an edge, so the class the claims define can move farther than the graph does, though the graph
+itself moves toward it. `mmhc` and `rsmax2` support both parts with one difference: with the plain
+BIC (`ebic_gamma=0`) and most true edges given as required, a few more false edges can stay than in
+a reference package's fit; with the default score no such difference was measured. The [0.20.0
+release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html) has the comparisons. A CPDAG
 method reads the claims on the graph it found, so where that graph is wrong, a true claim can direct
 an edge the wrong way, and a required path cannot restore an edge the search left out. A path claim
 says less than an edge and so directs less: when you know the edge itself, state it as `required`.
@@ -295,7 +298,12 @@ may cause both the environment index and a data variable; `gfci`, `boss_fci`, an
 it only with `env`. `True`, the default (Mooij, Magliacane, and Claassen 2020's FCI-JCI1), leaves
 the index end of an edge a circle until a rule orients it. `False` assumes the environment is set
 from outside, as in a randomized experiment (FCI-JCI123), so every edge the index keeps points out
-of it.
+of it. `False` favors finding which variables the environments act on directly, when they are
+assigned from outside; it gives up correct marks at the index when a hidden variable drives both the
+environment and a variable, where it reports the environment as a cause of that variable. `True`
+favors correct marks at the index when a hidden variable may drive both; it gives up the direct
+targets of randomized environments, whose edges it leaves partly undetermined. The graph over the
+data variables is the same or nearly so.
 
 % concept: fdr_method
 `pcmci`, `pcmciplus`, `jpcmciplus`, `rpcmci`, and `granger` take `fdr_method`, tigramite's name for
@@ -337,15 +345,20 @@ the R package bnlearn. With a `target`, each returns that variable's set, whatev
 
 % concept: collider_rule
 `pc`, `cdnod`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci` take `collider_rule`, which
-decides whether the middle node of an unshielded triple `x - z - y` is a collider. `"sepsets"`, the
-default, reads the separating set that removed the edge `x - y`. `"conservative"` (Ramsey, Zhang,
-and Spirtes 2006) and `"majority"` (Colombo and Maathuis 2014) test `x` and `y` again given every
-subset of either one's neighbors and, if at least one subset separates them, make `z` a collider
-when none, or fewer than half, of the separating subsets contain it. A triple the vote cannot decide
-is ambiguous: no rule orients through it, and `metadata["ambiguous_triples"]` lists it. Each
-method's Notes give every outcome. `pcmciplus` and `jpcmciplus` take the same three rules for their
-same-step colliders, with `"majority"` as their default, as in tigramite, since their orientations
-do not depend on the order of the variables.
+decides whether the middle node of an unshielded triple `x - z - y` is a collider. `"sepsets"` reads
+the separating set that removed the edge `x - y`; it orients the most edges, with the most false
+arrowheads. `"conservative"` (Ramsey, Zhang, and Spirtes 2006) and `"majority"` (Colombo and
+Maathuis 2014) test `x` and `y` again given every subset of either one's neighbors and, if at least
+one subset separates them, make `z` a collider when none, or fewer than half, of the separating
+subsets contain it. `"conservative"` gives the fewest false arrowheads and leaves more edges
+undirected; `"majority"` lies between the two, with far fewer false arrowheads than `"sepsets"`. A
+triple the vote cannot decide is ambiguous: no rule orients through it, and
+`metadata["ambiguous_triples"]` lists it. Each method's Notes give every outcome. The default is
+`"majority"` in `pc` and `fci`, where the rules were compared on simulated data, and `"sepsets"` in
+`cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, until the rules are compared in them.
+`pcmciplus` and `jpcmciplus` take the same three rules for their same-step colliders, with
+`"majority"` as their default, as in tigramite, since their orientations do not depend on the order
+of the variables.
 
 % concept: edge_removal
 `gfci`, `boss_fci`, and `grasp_fci` take `edge_removal`: which edges of the score search's CPDAG
@@ -361,16 +374,16 @@ the defaults on sparse graphs. It did not shorten the fit in our runs. Each meth
 details.
 
 % concept: max_parents
-`ges`, `gies`, `gnies`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`, `mmhc`, `rsmax2`,
-`gfci`, `boss_fci`, `grasp_fci`, `cam`, `das`, and `icp` take `max_parents`, a cap on every node's
-parents: no DAG the returned graph represents gives a node more than that many parents. `None`, the
-default, sets no cap, except in `das`, whose default is its paper's 20. `ges`, `gies`, `gnies`,
-`xges`, `hc`, `tabu`, and the score phase of `mmhc` and `rsmax2` take no move past the cap, `boss`
-and `grasp` grow no parent set past it, `exact_search` scores only the parent sets within it,
-`cam`'s order search adds no edge past it, and `das`'s edge screen keeps no candidate past it.
-`icp` tests only the sets of at most that many variables, and its guarantee then needs the target
-to have no more parents. `gfci`, `boss_fci`, and `grasp_fci` cap their GES, BOSS, or GRaSP phase;
-the PAG their tests then orient can put more arrowheads at a node.
+`ges`, `fges`, `gies`, `gnies`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`, `mmhc`,
+`rsmax2`, `gfci`, `boss_fci`, `grasp_fci`, `cam`, `das`, and `icp` take `max_parents`, a cap on
+every node's parents: no DAG the returned graph represents gives a node more than that many parents.
+`None`, the default, sets no cap, except in `das`, whose default is its paper's 20. `ges`, `fges`,
+`gies`, `gnies`, `xges`, `hc`, `tabu`, and the score phase of `mmhc` and `rsmax2` take no move past
+the cap, `boss` and `grasp` grow no parent set past it, `exact_search` scores only the parent sets
+within it, `cam`'s order search adds no edge past it, and `das`'s edge screen keeps no candidate
+past it. `icp` tests only the sets of at most that many variables, and its guarantee then needs the
+target to have no more parents. `gfci`, `boss_fci`, and `grasp_fci` cap their GES, BOSS, or GRaSP
+phase; the PAG their tests then orient can put more arrowheads at a node.
 
 % concept: seed
 `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`,
@@ -424,17 +437,17 @@ block with `andrey.config(n_jobs=...)`, or with the `ANDREY_*` variables of
 [Configuration](configuration.md); `bootstrap` follows them too.
 
 % concept: penalty_discount
-`ges`, `gies`, `gnies`, `xges`, `lges`, `ages`, `hc`, `tabu`, `boss`, `grasp`, `exact_search`,
-`gfci`, `boss_fci`, `grasp_fci`, `mmhc`, and `rsmax2` take `penalty_discount`, the multiplier on the
-BIC penalty per parameter, as in Ramsey et al. (2017): larger values give sparser graphs, and `1.0`,
-the default, with `ebic_gamma=0.0` is the standard BIC. Every score but `"bdeu"` has this penalty,
-and `metadata["penalty_discount"]` records the value the score used. `ages` reads it as the lowest
-penalty of its solution path.
+`ges`, `fges`, `gies`, `gnies`, `xges`, `lges`, `ages`, `hc`, `tabu`, `boss`, `grasp`,
+`exact_search`, `gfci`, `boss_fci`, `grasp_fci`, `mmhc`, and `rsmax2` take `penalty_discount`, the
+multiplier on the BIC penalty per parameter, as in Ramsey et al. (2017): larger values give sparser
+graphs, and `1.0`, the default, with `ebic_gamma=0.0` is the standard BIC. Every score but `"bdeu"`
+has this penalty, and `metadata["penalty_discount"]` records the value the score used. `ages` reads
+it as the lowest penalty of its solution path.
 
 % concept: ebic_gamma
-`ges`, `gies`, `gnies`, `xges`, `lges`, `hc`, `tabu`, `boss`, `grasp`, `exact_search`, `gfci`,
-`boss_fci`, `grasp_fci`, `mmhc`, and `rsmax2` take `ebic_gamma`, the weight of the extended BIC,
-from 0 to 1 (Chen and Chen 2008): their linear-Gaussian BIC adds `2 * ebic_gamma * log
+`ges`, `fges`, `gies`, `gnies`, `xges`, `lges`, `hc`, `tabu`, `boss`, `grasp`, `exact_search`,
+`gfci`, `boss_fci`, `grasp_fci`, `mmhc`, and `rsmax2` take `ebic_gamma`, the weight of the extended
+BIC, from 0 to 1 (Chen and Chen 2008): their linear-Gaussian BIC adds `2 * ebic_gamma * log
 C(n_variables - 1, n_parents)` to each variable's score, a penalty that grows with the number of
 variables. `gfci`, `boss_fci`, `grasp_fci`, and `lges` default to `ebic_gamma=0.0`, the standard
 BIC, and the others to `1.0`; {py:func}`~andrey.ges` describes the choice, and
@@ -444,14 +457,15 @@ named or picked by `None`, raises a `ValueError`; `metadata["ebic_gamma"]` recor
 `"bic"` or `"normal_scores"` fit used. `gnies`, which has one score, always adds it.
 
 % concept: equivalent_sample_size
-`ges`, `gies`, `xges`, `lges`, `hc`, `tabu`, `boss`, `grasp`, `exact_search`, `gfci`, `boss_fci`,
-`grasp_fci`, `mmhc`, and `rsmax2` take `equivalent_sample_size`, the equivalent sample size of the
-BDeu score (Heckerman, Geiger and Chickering 1995; Buntine 1991): the number of rows its uniform
-prior over each variable's conditional distributions is worth, a positive number. The default is
-`1.0`. A larger value weighs the prior more against the data, and the learned graph can change with
-it (Silander, Kontkanen and Myllymaki 2007), so compare fits at one value. Only `score_func="bdeu"`
-reads it, so passing `equivalent_sample_size` with another score, named or picked by `None`, raises
-a `ValueError`; `metadata["equivalent_sample_size"]` records the value a `"bdeu"` fit used.
+`ges`, `fges`, `gies`, `xges`, `lges`, `hc`, `tabu`, `boss`, `grasp`, `exact_search`, `gfci`,
+`boss_fci`, `grasp_fci`, `mmhc`, and `rsmax2` take `equivalent_sample_size`, the equivalent sample
+size of the BDeu score (Heckerman, Geiger and Chickering 1995; Buntine 1991): the number of rows its
+uniform prior over each variable's conditional distributions is worth, a positive number. The
+default is `1.0`. A larger value weighs the prior more against the data, and the learned graph can
+change with it (Silander, Kontkanen and Myllymaki 2007), so compare fits at one value. Only
+`score_func="bdeu"` reads it, so passing `equivalent_sample_size` with another score, named or
+picked by `None`, raises a `ValueError`; `metadata["equivalent_sample_size"]` records the value a
+`"bdeu"` fit used.
 
 ```{eval-rst}
 .. currentmodule:: andrey
@@ -547,7 +561,9 @@ NOTEARS (Zheng et al. 2018), {py:func}`~andrey.notears`, and DAGMA (Bello et al.
 with an `l1` penalty under a smooth acyclicity constraint, with NumPy and SciPy only. They return a
 DAG with the coefficient of each edge. Their fits read the columns' units, so their results depend
 on the data's scale (Reisach, Seiler, and Weichwald 2021). `robust=True` follows the first fit with
-a refit under the Gaussian likelihood (Deng et al. 2024). The
+a refit under the Gaussian likelihood (Deng et al. 2024). It favors fewer missed edges where the
+noise variances differ across variables; it gives up extra edges, time, and, where the variances are
+equal, accuracy, and the graph still depends on the columns' units. The
 [0.17.0](benchmarks/0.17.0.md#notears) release card measures NOTEARS from 10 to 100 variables
 against the authors' code, and the [0.18.0](benchmarks/0.18.0.md#dagma) release card measures both
 on measured data.
@@ -666,7 +682,11 @@ it to apply) makes it refuse a class that needs more, before it fits any. Both f
 skewed location-scale data and give up time: at the defaults a pair took a median of 15 to 22 CPU
 minutes per set and a graph of 6 or 10 variables 18 to 49, by the size, the CPU, and the seeds,
 where LOCI and CAM take a median under a second. `andrey.config(n_jobs)` runs their searches on that
-many threads with the same result bit for bit, which cuts the wall time. `optimizer="lbfgs"` runs
+many threads with the same result bit for bit, which cuts the wall time.
+`andrey.config(backend="cuda")` runs their CMA-ES searches together on a GPU, in float64: it favors
+time, with one worker, as more workers only compete for the GPU, and gives up bit identity with
+NumPy, as the log-likelihoods differ in their last digits or more, while the decisions were the
+same in every case we measured. `optimizer="lbfgs"` runs
 each search with L-BFGS-B and the analytic gradient instead of the paper's CMA-ES: on the paper's
 simulations it decided worse in no setting by a paired bootstrap, at a median of 5.8 to 14.9 times
 less time per pair and 2.4 times less per graph, and its penalized likelihood was lower in 306 of
@@ -688,8 +708,11 @@ and answers each in turn. On the command line, `'target=[a,b]'` names the column
 position, and the JSON result holds `multi: true` and `results`, one entry per target in the list's
 order, in place of `structure` and `metadata`. MMHC learns a skeleton with MMPC's
 conditional-independence tests, then runs hill climbing that joins only the skeleton's pairs. RSMAX2
-generalizes it: its restrict phase keeps the pairs of the skeleton of MMPC, IAMB, or Inter-IAMB, or
-of PC's skeleton, and its maximize phase runs hill climbing or tabu search among them.
+generalizes it: its restrict phase keeps the pairs of the skeleton of IAMB, the default, MMPC, or
+Inter-IAMB, or of PC's skeleton, and its maximize phase runs tabu search, the default, or hill
+climbing among them. MMHC is the MMPC skeleton with hill climbing, which `rsmax2` ran by default
+before 0.20. On linear-Gaussian data, IAMB makes fewer errors than MMPC and takes longer on many
+variables, and tabu search makes fewer errors than hill climbing with every restrict phase.
 
 FCI, GFCI, BOSS-FCI, GRaSP-FCI, and FCI-JCI use uncovered paths for their R5, R9, and R10 tail
 orientations: nodes two steps apart on each path must be non-adjacent. R5 considers every circle
@@ -738,8 +761,12 @@ IGSP (Wang et al. 2017; Yang, Katcoff, and Uhler 2018) learns from an observatio
 interventional settings whose intervention targets are all known, as GIES does, where a setting is
 the rows of one environment of `env`: it searches variable orders for the DAG with the fewest edges,
 then the fewest I-contradicting edges, the edges whose direction the settings' invariance tests
-contradict. Its default level for both tests, `alpha=None`, is one over the number of observational
-rows, as for UT-IGSP, `0.001` at 1,000 rows. Of the levels its authors swept, from `1e-4` to `0.05`,
+contradict. Its invariance test, `invariance_test=None`, is `"gaussian"` under `"fisherz"` and
+`"student_t"`, which finds an intervention that changes a variable's mechanism whether or not it
+moves the mean, and `"indicator"` under the other tests; `"indicator"` with `"fisherz"` or
+`"student_t"` raises a `ValueError`, as it sees only a shift of the mean. Its default level for both
+tests, `alpha=None`, is one over the number of observational rows, as for UT-IGSP, `0.001` at 1,000
+rows. Of the levels its authors swept, from `1e-4` to `0.05`,
 `1e-3` had the fewest errors on one set of datasets simulated as in its papers; on fresh datasets,
 against the authors' reference implementation at `1e-3`, it and one over the observational rows were
 each worse in none of 114 comparisons and had fewer errors in 17, with interval ends that are
@@ -814,7 +841,25 @@ with PCMCI on the whole series.
 A new method ships as experimental: it passes recovery tests but is not supported, because it has
 no published benchmark yet or did not pass one (its **Limitations** say which), its API may change
 without deprecation, and it warns with {py:class}`~andrey.ExperimentalWarning` on its first call
-in a process. No method is experimental now.
+in a process.
+
+```{eval-rst}
+.. currentmodule:: andrey
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   fges
+```
+
+FGES, fast greedy equivalence search (Ramsey et al. 2017), {py:func}`~andrey.fges`, is GES for large
+sparse graphs: its first forward phase adds an edge only between variables whose one-edge graph
+scores better than the empty graph, a second pass covers the unshielded noncolliders, and a third
+pass scans every pair, which drops the one-edge assumption. `one_edge_faithfulness=True` keeps the
+assumption and skips the third pass: it favors time and memory on large sparse graphs and gives up
+the edges the one-edge screen skips. It is experimental until its large-graph benchmark is
+published.
 
 A method becomes supported once it has:
 
@@ -834,9 +879,10 @@ A method becomes supported once it has:
 |---|---|---|
 | `"fisherz"` | Partial correlation with Fisher's z-transform: linear effects, Gaussian noise | Supported |
 | `"student_t"` | Partial correlation with a Student-t p-value, exact for Gaussian data at any size | Supported |
-| `"normal_scores"` | Fisher's z-transform of the partial correlation of each column's normal scores: monotone effects, any marginals | Experimental |
+| `"normal_scores"` | Fisher's z-transform of the partial correlation of each column's normal scores: monotone effects, any marginals | Supported; experimental in `lpcmci` |
 | `"chisq"`, `"gsq"` | Pearson's chi-square and G-square on category codes | Supported |
-| `"degen_gauss"`, `"cond_gauss"` | Degenerate and conditional Gaussian likelihood ratios on mixed data | Experimental |
+| `"degen_gauss"` | Degenerate Gaussian likelihood ratio on mixed data: each categorical column as indicators of latent Gaussian variables | Supported in `pc` and `fci`; experimental in the other methods |
+| `"cond_gauss"` | Conditional Gaussian likelihood ratio on mixed data: each joint category its own Gaussian | Supported in `pc` and `fci`, with one gap; experimental in the other methods |
 | `"kci"` | Kernel conditional-independence test, with a gamma approximation of its null | Supported |
 | `"rcot"` | Random-feature approximation of the kernel test; time linear in the rows | Supported |
 | `"cmiknn"` | Nearest-neighbor conditional mutual information, with a local permutation null | Supported |
@@ -844,6 +890,24 @@ A method becomes supported once it has:
 | `"gcm"` | Generalized covariance measure: the normalized covariance of the residuals of boosted-tree regressions | Supported |
 | `"wgcm"` | Weighted generalized covariance measure: the GCM with weights on the conditioning set, for a covariance that changes sign | Supported |
 | `"pcm"` | Projected covariance measure: whether one variable improves an additive-model prediction of the other | Supported |
+
+`"student_t"` favors exact p-values when the rows barely exceed the conditioning set; otherwise it
+gives the graphs of `"fisherz"`. `"normal_scores"` favors columns that are monotone transformations
+of Gaussian variables and data with heavy-tailed noise; it gives up some adjacencies on Gaussian
+data with few rows. In `lpcmci` it is experimental: its graph did not always equal the graph of
+`"fisherz"` on the normal scores of the data.
+
+On mixed data, `"degen_gauss"` favors data whose categorical variables stand for latent Gaussian
+variables, where it finds more of the true edges and orients more of them than `"cond_gauss"`; it
+gives up more false edges and false arrowheads, and accuracy on conditional Gaussian data and on
+data whose categorical variables have only categorical parents. `"cond_gauss"` favors data from the
+conditional Gaussian model and data whose categorical variables have only categorical parents, and
+on every kind of mixed data measured it is more accurate than reading the category codes as numbers
+with `"fisherz"`; it gives up some true edges and orientations to `"degen_gauss"` on data whose
+categorical variables stand for latent Gaussian variables. The one gap of `"cond_gauss"`: no
+reference implementation of its test could be run on data like its paper's, so there it was compared
+with the empty graph and with `"fisherz"` on the category codes, not with a reference. The [0.20.0
+release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html) has the comparisons.
 
 `normal_scores` ranks each column over every row its test reads, and its model is one distribution.
 Ranked over the rows of several environments, a column mixes their distributions, and its scores
@@ -858,6 +922,16 @@ at a far higher cost per test. They are benchmarked and checked in the release q
 the search, KCI uses every BLAS thread from 2,000 rows and the other tests use one. On every thread,
 a p-value repeats for a fixed thread count and can differ in the last digits between thread counts.
 By name, a test runs with its default settings.
+
+Of the four nonlinear tests, `"kci"` favors finding the true edges, with more correct orientations,
+a lower distance than `"gpdc"` on non-monotone dependence, and time over `"cmiknn"` and `"gpdc"`; it
+gives up some extra edges and false arrowheads to `"rcot"` and `"cmiknn"` there. `"rcot"` favors
+fewer extra edges and false arrowheads than `"kci"` on non-monotone dependence; it gives up missed
+edges there, and to `"gpdc"` on additive dependence. `"cmiknn"` favors fewer extra edges and false
+arrowheads on larger non-monotone graphs; it gives up missed edges and correct orientations on every
+kind measured, and the most time. `"gpdc"` favors finding more of the true edges than `"cmiknn"`
+and, on larger graphs, than `"rcot"` on additive dependence; it gives up accuracy on non-monotone
+dependence, where its graphs have more extra and missed edges than `"kci"`'s, and time to `"kci"`.
 {py:func}`~andrey.core.ci.make_indep_test` passes keyword settings to the test it builds; to run
 other settings in a search, register a variant with {py:func}`~andrey.core.ci.register_indep_test`
 and select it by its new name:
@@ -970,7 +1044,8 @@ likewise rebuilt for each query.
 
 ### Rank-based score
 
-`score_func="normal_scores"` is experimental; {{ rank_score_names }} take it. It replaces each
+`score_func="normal_scores"` is supported; {{ rank_score_names }} take it, `lges` with its own
+status. It replaces each
 column by its normal scores, the transformation of `indep_test="normal_scores"`, and scores them
 with the linear-Gaussian BIC, `penalty_discount` and `ebic_gamma` included. Its model is the
 nonparanormal, or Gaussian copula, model of Liu, Lafferty, and Wasserman: each column is an unknown
@@ -981,7 +1056,9 @@ transformation of any column leaves the score, and so the graph, unchanged; on d
 Gaussian already, it ranks graphs almost as `"bic"` does. Neither option sets the other:
 `indep_test="normal_scores"` alone keeps the default score, `"bic"`. In a method that takes both,
 pass both, and the test and the score read one model; then a strictly increasing transformation of
-any column leaves the graph unchanged.
+any column leaves the graph unchanged. The score favors such data, where `"bic"` does no better
+than the empty graph; it gives up accuracy on linear data with heavy-tailed noise, where it adds
+false edges, and on Gaussian data with few rows, where it misses some edges.
 
 We estimate the latent correlations by the correlations of the normal scores. Nandy, Hauser and
 Maathuis estimate them from Spearman's or Kendall's rank correlation, transformed, which estimates
@@ -989,7 +1066,8 @@ the same latent correlation under the model, and prove GES and its restricted hy
 consistent in high dimensions with that score; Harris and Drton prove the same for PC with a
 rank-based test. With `ges`, the score is a published variant, with our estimate in place of
 theirs. With the other searches and hybrids, it is the analogous construction, not a result those
-papers prove.
+papers prove. Its accuracy was measured against ground truth and against `"bic"` on the data before
+the transformation, not against another package.
 
 Ties lose information: a column with few distinct values has few distinct scores, and a column
 whose ranks repeat another's, such as `x` and `exp(x)`, is a copy and raises a `ValueError`, as

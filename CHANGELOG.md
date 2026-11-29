@@ -15,14 +15,15 @@ names its pull request.
 - Andrey needs scikit-learn 1.9 or later (it was 1.5), and the `torch` extra needs PyTorch 2.5 or
   later (it was 2.2). An environment that pins an older version of either must upgrade it before it
   installs this release. ([#1336])
-- Andrey needs NumPy 2.0 or later (it was 1.26), SciPy 1.14 (1.13), pandas 2.2.2 (2.2), statsmodels
-  0.14.2 (0.14), networkx 3.3 (3), typer 0.26 (0.12.4), threadpoolctl 3.5 (3), and, for the `viz`
-  extra, matplotlib 3.8.4 (3.7). Each is the oldest version on which the tests pass with every
-  direct dependency at its oldest allowed version. Below them, NoGAM raises on an empty system
-  (SciPy), the tests' d-separation oracle is missing (networkx 3.3 adds `is_d_separator`), the
-  command words its usage errors differently under the current click (typer), and pandas,
-  statsmodels, and matplotlib do not work with NumPy 2. An environment that pins an older version of
-  any of them must upgrade it before it installs this release. ([#1353])
+- Andrey needs NumPy 2.0 or later (it was 1.26, which is outside the scientific Python support
+  window), SciPy 1.14 (1.13), pandas 2.2.2 (2.2), statsmodels 0.14.2 (0.14), networkx 3.3 (3), typer
+  0.26 (0.12.4), threadpoolctl 3.5 (3), and, for the `viz` extra, matplotlib 3.8.4 (3.7). Each but
+  NumPy is the oldest version on which the tests pass with every direct dependency at its oldest
+  allowed version. Below them, NoGAM raises on an empty system (SciPy), the tests' d-separation
+  oracle is missing (networkx 3.3 adds `is_d_separator`), the command words its usage errors
+  differently under the current click (typer), and pandas, statsmodels, and matplotlib do not work
+  with NumPy 2. An environment that pins an older version of any of them must upgrade it before it
+  installs this release. ([#1353])
 - `andrey.data.generate` and `andrey.data.Ensemble` are removed, as their warning said they would be
   in 0.16.0. A loop over `SCM.sample` draws the same datasets:
   `[scm.sample(n=500, seed=seed) for scm in scms for seed in range(10)]` replaces
@@ -31,8 +32,66 @@ names its pull request.
   `"safe"` (SafeInsert) at the sample sizes measured, under both schedules, by adding and reversing
   fewer edges. `insertion="safe"` gives the former default; the paper's proof that LGES recovers
   the true class as the rows grow covers only that value. ([#1239])
+- `pc` and `fci` default to `collider_rule="majority"`, where they defaulted to `"sepsets"`. In the
+  options study, the majority rule made fewer errors overall than the separating sets in most
+  settings measured, with far fewer false arrowheads. It runs extra tests per unshielded triple, and
+  it can leave a triple ambiguous, which `metadata["ambiguous_triples"]` then lists. For the former
+  behavior, pass `collider_rule="sepsets"`. `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`
+  keep `"sepsets"` until the rule is measured in them. ([#1266])
+- `calm`'s `w_threshold` defaults to 0.0, not 0.3: with no weight threshold, an edge is kept wherever
+  its gate reaches `gate_threshold`, as in the paper and the authors' code. A fit can keep more
+  edges than before, with `missing="em"` and on complete data. `w_threshold=0.3` gives the old
+  behavior. ([#1286])
+- `rsmax2` defaults to `restrict="iamb"` and `maximize="tabu"`, where it defaulted to `"mmpc"` and
+  `"hc"`. In the options study, on linear-Gaussian data, `"iamb"` made fewer errors than `"mmpc"` in
+  most settings and `"tabu"` fewer than `"hc"` with every restrict phase; `"iamb"` takes longer than
+  `"mmpc"` on many variables. The restrict phase of `"iamb"` reads the data alone, so `knowledge`
+  reaches only the score search, which still honors it. For the former behavior, pass
+  `restrict="mmpc", maximize="hc"`, which is also `mmhc`. ([#1288])
+- `igsp` and `ut_igsp` raise `ValueError` for `invariance_test="indicator"` with
+  `indep_test="fisherz"` or `"student_t"`, whose partial correlations against an indicator see only
+  a shift of a variable's mean. `"gaussian"`, the default under these tests, gives about the same
+  graph where interventions shift the mean, and also finds those that change a noise variance or
+  weights. Pass `invariance_test="gaussian"` or leave it out; `"indicator"` stays for the
+  categorical, mixed-data, and nonlinear tests. ([#1288])
+- `exact_search` no longer takes `search_method="dp"`: the dynamic program returned the same DAG as
+  A*, the default, so the option is gone, and a call that passes it raises `ValueError`. Leave
+  `search_method` out, or pass `"astar"`. ([#1288])
+
+  | Method | Removed name or value | Name now |
+  | --- | --- | --- |
+  | `exact_search` | `search_method="dp"` | none: A* is the only search, and it returns the same DAG |
+
+### Added
+
+- `skewd` and `skewd_mv` run their CMA-ES searches on a GPU with `andrey.config(backend="cuda")`,
+  or with PyTorch on the CPU with `backend="cpu"`; the paper's CMA-ES is unchanged, and `"auto"`
+  and `optimizer="lbfgs"` keep NumPy. A `cuda` or `cpu` pin set for other operations now moves
+  these searches too. The GPU favors time, with one worker, as more workers only compete for it; it
+  gives up bit identity with NumPy, as the log-likelihoods differ in their last digits or more, and
+  the decisions were NumPy's in every case measured. ([#1251])
+- `missing="em"` is supported in `xges`, `exact_search`, `dagma`, and `calm`, so no method that takes
+  it is experimental. The first three were measured against the same search as the M-step of
+  MissDAG's EM, and `calm`, which has no such reference, against the empty graph and its fit on the
+  complete data; the 0.20.0 release card has the numbers. ([#1286])
+
+### Added
+
+- `fges`, fast greedy equivalence search (Ramsey et al. 2017), is experimental. It is GES arranged
+  for large sparse graphs: a first forward phase that adds an edge only between variables whose
+  one-edge graph scores better than the empty graph, a pass that covers the unshielded noncolliders,
+  and, by default, a pass over every pair, which drops the one-edge assumption.
+  `one_edge_faithfulness=True` skips that last pass: it favors time and memory on large sparse
+  graphs and gives up the edges the one-edge screen skips. ([#1324])
 
 ### Changed
+
+- `score_func="normal_scores"` is supported in `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`,
+  `grasp`, `mmhc`, `rsmax2`, `gfci`, `boss_fci`, and `grasp_fci`, and in `lges` with its own status,
+  and `indep_test="normal_scores"` in `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `iamb`,
+  `inter_iamb`, `mmpc`, `mmhc`, `rsmax2`, `pcmci`, and `pcmciplus`; in `lpcmci` the test stays
+  experimental. These options, `collider_rule`, `collider_order`, and `"student_t"` say what each
+  value favors and what it gives up. ([#1266])
 
 - Each method's Limitations paragraph says in a few sentences where it does better or worse and
   against which methods, without numbers, and links the release card that holds the measurements;
@@ -180,6 +239,31 @@ names its pull request.
   ([#1303])
 - `camuv` keeps each residual its sink tests fit, so it fits each variable on each set of
   regressors once, with the same output bit for bit. ([#1306])
+- `env` is supported in `ges`, `hc`, `tabu`, `boss`, `grasp`, `gfci`, `boss_fci`, and `grasp_fci`.
+  The entries of these methods say what the environment index favors and gives up against pooling
+  the rows, among them when one index holds many environments. `confounded_index` keeps `True`, and
+  the entries of `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci` say what each value favors and gives
+  up. The entries of `collider_rule` in `gfci` and `pcmciplus`, `alpha` in `anm`, `pnl`, `loci`, and
+  `skewd`, `restrict` and `maximize` in `rsmax2`, `invariance_test` in `igsp` and `ut_igsp`,
+  `"bdeu"` and `"discrete_bic"` in `ges`, `robust` in `notears` and `dagma`, `standardize` and
+  `use_moral_graph` in `calm`, `prune`, `criterion`, and `structural_ma` in `varma_lingam`,
+  `time_dummy` in `jpcmciplus`, `fdr_method` in `rpcmci`, and the nonlinear tests `"kci"`, `"rcot"`,
+  `"cmiknn"`, and `"gpdc"` among themselves do the same, without numbers; the sentences of
+  `time_dummy` and `fdr_method` that no measurement supported are gone. For contributors, the
+  quality gate fits `rsmax2` at its defaults, and the knowledge-paths lane runs it with MMPC and
+  hill climbing, the search of its reference. ([#1288])
+- `indep_test="degen_gauss"` and `"cond_gauss"` are supported in `pc` and `fci`. On mixed data,
+  `"degen_gauss"` finds more of the true edges and orients more of them when the categorical
+  variables stand for latent Gaussian variables, and `"cond_gauss"` is more accurate on conditional
+  Gaussian data and where the categorical variables have only categorical parents, and more accurate
+  than reading the category codes as numbers on every kind of mixed data measured. `"cond_gauss"`
+  has one gap, named in the `pc` and `fci` entries: no reference implementation of its test could be
+  run on data like its paper's. `required_paths` is supported in `tabu`, and `forbidden_paths` in
+  `iamb`, `inter_iamb`, and `mmpc`, so a fit with them no longer warns `ExperimentalWarning`; each
+  entry states the difference a check found. With the plain BIC, `tabu` given the same required
+  edges as bnlearn's `tabu` can end at a lower-scoring graph, depending on how ties break; the
+  blanket methods return a graph with no consistent extension more often than `pc` on larger graphs,
+  where a claim acts only on an edge. ([#1288])
 - `iamb` and `inter_iamb` on data with missing values and `chisq` or `gsq` code each column once and
   answer each grow scan against one conditioning set together, reading its p-values as one array,
   so these searches run faster on tens of variables, with the same output bit for bit.
@@ -356,6 +440,30 @@ names its pull request.
   stack of queries one conditioning set at a time, so each matrix is built once for the stack. The
   test keeps up to 256 MB of each of three kinds of matrix, 768 MB in all instead of 512 MB.
   ([#1337])
+- The `anm` docstring and the configuration page say that `anm` runs on one BLAS thread, so the
+  machine's BLAS thread count does not change its results, and that on a machine with several BLAS
+  threads it can take longer in wall time than a multithreaded run, while it uses less CPU time. The
+  configuration page also says that on a network file system, such as the shared disk of a cluster,
+  the first fit in a process and the first start of worker processes take longer in wall time, and
+  advises keeping the Python environment on a local disk. ([#1392])
+- `direct_lingam`'s `measure` states what each value favors and gives up, as measured in the
+  settings its paper claims. ([#1237])
+- `required_paths` is supported in `mmhc` and `rsmax2`, so a fit with it no longer warns
+  `ExperimentalWarning`; `forbidden_paths` already was. Their restrict phase has read the knowledge
+  since 0.17.0, and a rerun on the 0.20.0 branch passes every check of the 0.17.0 rule with the
+  default score. With the plain BIC (`ebic_gamma=0`) and most true edges given as required, a few
+  more false edges can stay than in bnlearn's fit, because the candidate search tests every subset
+  of the current members, as the MMPC paper defines. The docstrings say so, the [comparison
+  page][kp-paths] has the status, and `benchmarks/published/0.20.0/knowledge-paths.json` holds the
+  rows. For contributors, the lane's `mmhc_bic` and `rsmax2_bic` run these methods with the plain
+  BIC beside bnlearn's. ([#1249])
+- The collider vote of `pc`, `fci`, `fci_jci`, `cdnod`, `gfci`, `boss_fci`, and `grasp_fci` with
+  `collider_rule="conservative"` or `"majority"` and `fisherz`, `student_t`, `normal_scores`, or
+  `degen_gauss`, and the separating sets that `gfci`, `boss_fci`, and `grasp_fci` search for the
+  pairs their score search leaves non-adjacent, evaluate the conditioning subsets of every pair
+  together instead of one pair at a time, so these searches run faster on many variables, with the
+  same output bit for bit and the same queries. A test that raises, or deletes rows per test, still
+  votes pair by pair. ([#1338])
 - `lges` is supported, and the [0.20.0 release card][card-0200-lges] compares it with `ges`, `boss`,
   and `pc`. `insertion="conservative"` stays the default, and `insertion="safe"` is a supported
   option that favors the paper's proof that LGES recovers the true class as the rows grow and gives
@@ -419,6 +527,11 @@ names its pull request.
   `ANDREY_SHARED_SCAN_MIN_WORK` that the caller has. A value set after the first pool started did
   not reach them, so their p-values could differ in the last bits from a call for one target.
   ([#1371])
+- `pc(missing="mvpc")` with `collider_rule="conservative"` or `"majority"` decides each unshielded
+  triple with the tests of the skeleton search, the corrected ones for a pair the correction
+  retests. The vote ran the test-wise deletion tests, which find a pair dependent through the
+  selection the correction removed, so no subset separated it and the collider of Figure 1b of the
+  MVPC paper stayed unoriented; it is now oriented, as under `collider_rule="sepsets"`. ([#1266])
 
 ## [0.19.0] - 2026-11-24
 
@@ -3354,15 +3467,17 @@ First alpha release.
 [#1224]: https://github.com/Abel-ai-lab/Andrey/pull/1224
 [#1232]: https://github.com/Abel-ai-lab/Andrey/pull/1232
 [#1235]: https://github.com/Abel-ai-lab/Andrey/pull/1235
-[#1239]: https://github.com/Abel-ai-lab/Andrey/pull/1239
+[#1237]: https://github.com/Abel-ai-lab/Andrey/pull/1237
 [#1241]: https://github.com/Abel-ai-lab/Andrey/pull/1241
 [#1243]: https://github.com/Abel-ai-lab/Andrey/pull/1243
 [#1245]: https://github.com/Abel-ai-lab/Andrey/pull/1245
 [#1247]: https://github.com/Abel-ai-lab/Andrey/pull/1247
+[#1251]: https://github.com/Abel-ai-lab/Andrey/pull/1251
 [#1254]: https://github.com/Abel-ai-lab/Andrey/pull/1254
 [#1256]: https://github.com/Abel-ai-lab/Andrey/pull/1256
 [#1257]: https://github.com/Abel-ai-lab/Andrey/pull/1257
 [#1259]: https://github.com/Abel-ai-lab/Andrey/pull/1259
+[#1266]: https://github.com/Abel-ai-lab/Andrey/pull/1266
 [#1267]: https://github.com/Abel-ai-lab/Andrey/pull/1267
 [#1274]: https://github.com/Abel-ai-lab/Andrey/pull/1274
 [#1275]: https://github.com/Abel-ai-lab/Andrey/pull/1275
@@ -3370,7 +3485,9 @@ First alpha release.
 [#1277]: https://github.com/Abel-ai-lab/Andrey/pull/1277
 [#1278]: https://github.com/Abel-ai-lab/Andrey/pull/1278
 [#1284]: https://github.com/Abel-ai-lab/Andrey/pull/1284
+[#1286]: https://github.com/Abel-ai-lab/Andrey/pull/1286
 [#1287]: https://github.com/Abel-ai-lab/Andrey/pull/1287
+[#1288]: https://github.com/Abel-ai-lab/Andrey/pull/1288
 [#1289]: https://github.com/Abel-ai-lab/Andrey/pull/1289
 [#1290]: https://github.com/Abel-ai-lab/Andrey/pull/1290
 [#1293]: https://github.com/Abel-ai-lab/Andrey/pull/1293
@@ -3388,6 +3505,7 @@ First alpha release.
 [#1317]: https://github.com/Abel-ai-lab/Andrey/pull/1317
 [#1320]: https://github.com/Abel-ai-lab/Andrey/pull/1320
 [#1322]: https://github.com/Abel-ai-lab/Andrey/pull/1322
+[#1324]: https://github.com/Abel-ai-lab/Andrey/pull/1324
 [#1325]: https://github.com/Abel-ai-lab/Andrey/pull/1325
 [#1327]: https://github.com/Abel-ai-lab/Andrey/pull/1327
 [#1329]: https://github.com/Abel-ai-lab/Andrey/pull/1329
@@ -3417,4 +3535,8 @@ First alpha release.
 [#1381]: https://github.com/Abel-ai-lab/Andrey/pull/1381
 [#1384]: https://github.com/Abel-ai-lab/Andrey/pull/1384
 [#1385]: https://github.com/Abel-ai-lab/Andrey/pull/1385
+[#1392]: https://github.com/Abel-ai-lab/Andrey/pull/1392
+[#1239]: https://github.com/Abel-ai-lab/Andrey/pull/1239
+[#1249]: https://github.com/Abel-ai-lab/Andrey/pull/1249
+[#1338]: https://github.com/Abel-ai-lab/Andrey/pull/1338
 [#1389]: https://github.com/Abel-ai-lab/Andrey/pull/1389
