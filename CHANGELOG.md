@@ -396,6 +396,13 @@ names its pull request.
   page][kp-paths] has the status, and `benchmarks/published/0.20.0/knowledge-paths.json` holds the
   rows. For contributors, the lane's `mmhc_bic` and `rsmax2_bic` run these methods with the plain
   BIC beside bnlearn's. ([#1249])
+- The collider vote of `pc`, `fci`, `fci_jci`, `cdnod`, `gfci`, `boss_fci`, and `grasp_fci` with
+  `collider_rule="conservative"` or `"majority"` and `fisherz`, `student_t`, `normal_scores`, or
+  `degen_gauss`, and the separating sets that `gfci`, `boss_fci`, and `grasp_fci` search for the
+  pairs their score search leaves non-adjacent, evaluate the conditioning subsets of every pair
+  together instead of one pair at a time, so these searches run faster on many variables, with the
+  same output bit for bit and the same queries. A test that raises, or deletes rows per test, still
+  votes pair by pair. ([#1338])
 
 ### Fixed
 
@@ -3445,3 +3452,4 @@ First alpha release.
 [#1392]: https://github.com/Abel-ai-lab/Andrey/pull/1392
 [#1239]: https://github.com/Abel-ai-lab/Andrey/pull/1239
 [#1249]: https://github.com/Abel-ai-lab/Andrey/pull/1249
+[#1338]: https://github.com/Abel-ai-lab/Andrey/pull/1338
