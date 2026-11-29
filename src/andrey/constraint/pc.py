@@ -15,7 +15,10 @@ import numpy as np
 
 from andrey.constraint._parallel_skeleton import skeleton_pool
 from andrey.constraint._skeleton import (
+    MaskedMapping,
+    PValues,
     Removal,
+    SeparatingSets,
     adjacent_pairs,
     check_collider_rule,
     first_order_removals,
@@ -29,7 +32,7 @@ from andrey.constraint._skeleton import (
     vote_triples,
 )
 from andrey.constraint.mvpc import IndicatorTest, PermutationCorrection, candidate_edges
-from andrey.core import ARROW, NULL, TAIL, GraphStructure, backend
+from andrey.core import ARROW, NULL, TAIL, GraphStructure, _checkpoint, backend
 from andrey.core.ci import CITest, make_indep_test, pins_blas
 from andrey.core.ci_missing import (
     counts_its_tests,
@@ -176,7 +179,12 @@ def pc(
     )
     if _trace is None:
         cpdag = meek(pdag, rule4=rule4, ambiguous=ambiguous, in_column_order=in_column_order)
-        return to_structure(undirect_conflicts(cpdag), kind="cpdag")
+        if (take := _checkpoint.TAKE.get()) is not None:
+            take("pc.meek", cpdag=cpdag)
+        cpdag = undirect_conflicts(cpdag)
+        if (take := _checkpoint.TAKE.get()) is not None:
+            take("pc.conflicts", cpdag=cpdag)
+        return to_structure(cpdag, kind="cpdag")
     firings: list[dict] = []
     cpdag = meek(
         pdag, rule4=rule4, ambiguous=ambiguous, in_column_order=in_column_order, _trace=firings
@@ -188,8 +196,8 @@ def pc(
 def correct_skeleton(
     X: np.ndarray,
     skeleton: np.ndarray,
-    sepsets: dict[tuple[int, int], tuple[int, ...]],
-    pvalues: dict[tuple[int, int], float],
+    sepsets: SeparatingSets,
+    pvalues: PValues,
     deletion: CITest,
     *,
     indep_test: str,
@@ -431,6 +439,8 @@ def orient_colliders(
                         after=pdag.copy(),
                     )
                 )
+    if (take := _checkpoint.TAKE.get()) is not None:
+        take("pc.colliders", pdag=pdag)
     return pdag
 
 
@@ -510,7 +520,7 @@ def adjacency_search(
     warn_expensive: bool = False,
     trace: list[dict] | None = None,
     undecided: set[tuple[int, int]] | None = None,
-) -> tuple[np.ndarray, dict[tuple[int, int], tuple[int, ...]], dict[tuple[int, int], float]]:
+) -> tuple[np.ndarray, SeparatingSets, PValues]:
     """The stable adjacency search of PC, CD-NOD, RSMAX2's PC restrict, FCI, FCI-JCI, and GFCI:
     the skeleton, and for every removed pair its separating set and p-value.
 
@@ -538,7 +548,11 @@ def adjacency_search(
     When the test exposes the vectorized marginal and first-order paths, the size-0 and size-1
     passes take them (all-pairs marginal threshold, then the surviving pairs' first-order tests in
     batches) in place of the dense scalar scan -- same removals, same separating sets, same
-    p-values. With ``workers > 1`` and a FisherZ or StudentT test, an ``|S| >= 2`` pass of at least
+    p-values. The pairs the size-0 pass then removes are held as one boolean matrix, and their
+    p-values as the marginal p-value matrix (:class:`~andrey.constraint._skeleton.MaskedMapping`),
+    where that takes fewer bytes than a dict entry per pair, as when most pairs are marginally
+    independent; the returns read as the dicts the search fills either way. With ``workers > 1``
+    and a FisherZ or StudentT test, an ``|S| >= 2`` pass of at least
     :data:`~andrey.constraint._parallel_skeleton.MIN_POOL_QUERIES` tests, or the
     ``ANDREY_SKELETON_PARALLEL_MIN_WORK`` that overrides it, fans out across worker processes; the
     per-chunk removals are concatenated in pair order, so the result, a raised error included, is
@@ -571,8 +585,8 @@ def adjacency_search(
         np.ones((n_vars, n_vars), dtype=bool) if support is None else np.array(support, dtype=bool)
     )
     np.fill_diagonal(support, False)
-    sepsets: dict[tuple[int, int], tuple[int, ...]] = {}
-    pvalues: dict[tuple[int, int], float] = {}
+    sepsets: SeparatingSets = {}
+    pvalues: PValues = {}
 
     can_prescreen = prescreen_capable(test)
     pool = skeleton_pool(test, workers) if trace is None else None
@@ -587,11 +601,14 @@ def adjacency_search(
             testable = support if keep is None else support & ~keep
             removals: list[Removal] | None
             if can_prescreen and size == 0:
-                upper = np.triu(testable, 1)
-                removals = [
-                    (x, y, (), p)
-                    for x, y, p in marginal_removals(test, upper, alpha, trace, record_pvalues)
-                ]
+                separated, pmat = marginal_removals(test, np.triu(testable, 1), alpha, trace)
+                support &= ~(separated | separated.T)
+                separated.flags.writeable = False
+                sepsets = MaskedMapping(separated).compact()
+                if record_pvalues:
+                    pvalues = MaskedMapping(separated, pmat).compact()
+                del separated, pmat  # the mappings keep what they hold
+                removals = []
             elif can_prescreen and size == 1:
                 removals = first_order_removals(
                     test, adjacent_pairs(testable), neighbors, alpha, trace, record_pvalues
@@ -616,9 +633,7 @@ def adjacency_search(
                 removals = (
                     None
                     if pool is None
-                    else pool.scan(
-                        pairs, neighbors, support.copy(), size, alpha, record_pvalues, weights
-                    )
+                    else pool.scan(pairs, neighbors, support, size, alpha, record_pvalues, weights)
                 )
                 if removals is None:
                     # Pin BLAS to one thread for a test built on matrix algebra: its p-values then
@@ -633,6 +648,8 @@ def adjacency_search(
                 sepsets[(x, y)] = separating
                 if p is not None:
                     pvalues[(x, y)] = p
+            if (take := _checkpoint.TAKE.get()) is not None:
+                take("skeleton.size", size, adjacency=support, sepsets=sepsets, pvalues=pvalues)
             size += 1
 
     if undecided is not None:
@@ -653,4 +670,12 @@ def adjacency_search(
             sepsets[(x, y)] = separating
             if p is not None:
                 pvalues[(x, y)] = p
+    if (take := _checkpoint.TAKE.get()) is not None:
+        take(
+            "skeleton.end",
+            adjacency=support,
+            sepsets=sepsets,
+            pvalues=pvalues,
+            undecided=undecided,
+        )
     return np.where(support, np.int8(TAIL), np.int8(NULL)), sepsets, pvalues
