@@ -46,6 +46,9 @@ whose Reproduce table lists the driver.
 | [Categorical data](comparisons/categorical.md) | `discrete_cpu.py` | PC, GES, BOSS, GRaSP, hill climbing | causal-learn, bnlearn, pgmpy | 0.6.0, 0.8.0 |
 | [Missing data](comparisons/missing-data.md) | `missing_cpu.py` | PC with MVPC; GES, XGES, BOSS, GRaSP, hill climbing, Tabu search, exact search, NOTEARS, DAGMA, and CALM with structural EM; test-wise PC, listwise deletion, and mean imputation | the MVPC authors' R code, MissDAG, bnlearn's `structural.em`, Tetrad's EM covariance policy | 0.16.0, 0.17.0 |
 | [Datasets with overlapping variables](overlapping_variables/README.md) | `overlapping_variables/` (`run.py`, `summary.py`) | PC, FCI, PCMCI, and PCMCI+ on cohorts that measure overlapping variable sets, with a test without enough rows skipped; PC and FCI also with `possibly_separable="ambiguous"` | the same searches with such a test answered p = 1 or p = 0, with columns dropped until every pair shares rows, and on the complete data | 0.19.0 |
+| LGES | `lges_cpu.py` | LGES with `insertion="safe"` and `"conservative"`, each under the paper's Algorithm 1 and the released code's phase order; GES, BOSS, and PC as context | the authors' LGES code (the released code, and the paper's Algorithm 1 over its step functions) | 0.20.0 |
+| Regime-PCMCI | `rpcmci_cpu.py`, `rpcmci_agreement.py` | Regime-PCMCI; PCMCI on the whole series and given the true regimes as context | tigramite (RPCMCI, start by start) | 0.20.0 |
+| GCM, wGCM, and PCM tests | `regression_ci_draws.py`, `regression_ci_agreement.py` | the GCM, wGCM (`"est"` and `"fix"`), and PCM tests, with KCI as context | GeneralisedCovarianceMeasure and weightedGCM (R), the PCM authors' code | 0.20.0 |
 | [Path and confounder claims](comparisons/knowledge-paths.md) | `knowledge_paths.py` | The 22 methods that honor them, from PC to multi-group DirectLiNGAM, with `required_paths`, `forbidden_paths`, and `confounded`, against the same fit without them | enumeration of every small graph; Tetrad, pcalg, tigramite, lingam, bnlearn, and causal-learn given the same knowledge | |
 | [Mixed data](comparisons/mixed.md) | `mixed_cpu.py` | PC, GES, hill climbing | Tetrad, bnlearn | 0.6.0 |
 | [Nonlinear conditional-independence tests](comparisons/nonlinear-ci.md) | `nonlinear_ci_cpu.py`, `nonlinear_ci_queries.py` | PC and FCI with KCI, RCoT, CMIknn, GPDC | causal-learn, tigramite, pcalg with RCIT | 0.8.0 |
@@ -63,9 +66,9 @@ whose Reproduce table lists the driver.
 `start.sh` builds the benchmark environment; `start_r.sh`, `start_cam_r.sh`, `start_resit_r.sh`,
 `start_mvpc_r.sh`, `start_missdag.sh`, `start_xges.sh`, `start_tigramite.sh`, `start_lingam.sh`,
 `start_lingam_ts.sh`, `start_causalnex.sh`, `start_utigsp.sh`, `start_loci.sh`, `start_skewd.sh`,
-`start_stein.sh`, `start_notears.sh`, `start_qccd.sh`, `start_heci.sh`, `start_grci.sh`, and
-`start_regression_ci_r.sh` build the separate environments some comparisons need
-([setup](README.md#setup)).
+`start_stein.sh`, `start_lges.sh`, `start_notears.sh`, `start_qccd.sh`, `start_heci.sh`,
+`start_grci.sh`, and `start_regression_ci_r.sh` build the separate environments some comparisons
+need ([setup](README.md#setup)).
 
 ## Release cards
 
@@ -119,7 +122,9 @@ reproduces. The path and confounder claims are in no release
 summary: [`published/0.16.0/knowledge-paths.json`](published/0.16.0/knowledge-paths.json) holds the
 rows of the first eight methods and
 [`published/0.17.0/knowledge-paths.json`](published/0.17.0/knowledge-paths.json) those of the other
-14, which their [comparison page](comparisons/knowledge-paths.md) presents. The missing-data lanes'
+14, which their [comparison page](comparisons/knowledge-paths.md) presents.
+[`published/0.20.0/knowledge-paths.json`](published/0.20.0/knowledge-paths.json) holds the rerun of
+`mmhc` and `rsmax2`, whose rows replace theirs in the 0.17.0 file. The missing-data lanes'
 rows are in [`published/0.16.0/missing-data.json`](published/0.16.0/missing-data.json) and, for GES,
 BOSS, and GRaSP with EM against Tetrad's EM covariance policy, in
 [`published/0.17.0/missing-data-em.json`](published/0.17.0/missing-data-em.json), which holds the

@@ -37,9 +37,16 @@ setting wins:
 - `ANDREY_DEVICE`: another name for `ANDREY_BACKEND`; if you set both, `ANDREY_BACKEND` takes
   precedence, but both values must be valid.
 
-A GPU speeds up covariance, correlation, entropy, the KCI and CMIknn tests, and the independence
-tests of `pnl`. GES, hill climbing, and the other searches run on the CPU. An operation without the
-requested backend uses `auto`, without a warning.
+A GPU speeds up covariance, correlation, entropy, the KCI and CMIknn tests, the independence tests
+of `pnl`, and, when you set `cuda`, the CMA-ES searches of `skewd` and `skewd_mv`. GES, hill
+climbing, and the other searches run on the CPU. An operation without the requested backend uses
+`auto`, without a warning.
+
+SkewD's searches on `cuda` favor time, with one worker, as more workers only compete for the GPU.
+They give up bit identity with NumPy: the GPU rounds differently, so the log-likelihoods differ from
+NumPy's in their last digits, or more where the rounding moves a chosen penalty; the decisions were
+the same in every case we measured. `cpu` runs the same searches with PyTorch on the CPU, and
+`optimizer="lbfgs"` keeps them on NumPy.
 
 ## Parallel search
 
@@ -53,17 +60,29 @@ requested backend uses `auto`, without a warning.
   complete data, and FCI-JCI with `fisherz` and `student_t`; the pairs are still searched one at a
   time, in the serial order, and every graph is the serial one. IAMB, Inter-IAMB, and MMPC split a
   list of two or more targets over them with the `fisherz`, `student_t`, and `normal_scores` tests
-  on complete data, with the same results for any number of workers. `andrey.bootstrap` fits one
-  resample per worker, with the same result at any number. `1` (the default) and `0` run serially;
-  `-1` uses every usable core. `pnl` with one worker leaves the BLAS threads unlimited and with
-  several limits each thread to one, so on a machine with several cores its p-values and statistics
-  can differ in the last digits between one worker and several. Each `pnl` thread holds three n x n
-  float64 matrices; when the threads you ask for would hold more than 4 GiB, fewer run, with a
-  `PerformanceWarning`. `skewd` runs its two directions and their searches on the threads,
-  and `skewd_mv` its conditional models and their searches; every search draws from its own random
-  stream, so the results are the same bit for bit with any number of workers. Unlike `pnl`, both run
-  on one BLAS thread with any number of workers, so their results do not depend on the BLAS thread
-  count either; the limit applies to the whole process while a fit runs.
+  on complete data, with the same results for any number of workers, and with those tests and no
+  target they send the search of every variable to them, as do MMHC and RSMAX2 for a restrict phase
+  that reads those sets, only when the data hold enough variables to repay them. `rpcmci` runs its
+  starts on them, one per task, only when the fit holds enough starts and time steps to repay them,
+  with the same result for any number of workers, whichever worker finishes first. A fit on a
+  backend pinned to a `cuda` or `mps` device the machine has, or on `auto` once a CUDA runtime is
+  running in the calling process, runs its starts in the calling process. `resit` sends the
+  regressions and tests of its causal order and of its edge removal to them, and the exact search of
+  `cpcm_graph` (up to 4 variables) its fits of every variable on every set of the others, with the
+  same results bit for bit, only when the fit has enough regressions to repay them.
+  `andrey.bootstrap` fits one resample per worker, with the same result at any number. `1` (the
+  default) and `0` run serially; `-1` uses every usable core. `pnl` runs on one BLAS thread with any
+  number of workers, so its p-values and statistics do not depend on the worker count or on the
+  machine's BLAS thread count. Each `pnl` thread holds three n x n float64 matrices; when the
+  threads you ask for would hold more than 4 GiB, fewer run, with a `PerformanceWarning`. `skewd`
+  runs its two directions and their searches on the threads, and `skewd_mv` its conditional models
+  and their searches; every search draws from its own random stream, so on NumPy and on a GPU the
+  results are the same bit for bit with any number of workers. Like `pnl`, both run on one BLAS
+  thread with any number of workers, so their results do not depend on the BLAS thread count
+  either; the limit applies to the whole process while a fit runs. `anm` runs on one BLAS thread
+  too, so the machine's BLAS thread count does not change its results; on a machine with several
+  BLAS threads it can take longer in wall time than a multithreaded run, while it uses less CPU
+  time.
 - `ANDREY_GES_PARALLEL_MIN_WORK`: a GES pass uses the workers only when it expects to evaluate more
   candidates than this. The default is `10000`; `0` always uses them.
 - `ANDREY_SKELETON_PARALLEL_MIN_WORK`: a conditioning-size pass of the skeleton search of PC, FCI,
@@ -74,17 +93,47 @@ requested backend uses `auto`, without a warning.
   GFCI uses the workers only when its candidate set has at least this many subsets, counted over
   every size it tests. The default is `250000`, measured on an AMD EPYC server running Linux with 4
   and 8 workers; `0` always uses them.
+- `ANDREY_BLANKET_PARALLEL_MIN_WORK`: a full-graph fit of IAMB, Inter-IAMB, and MMPC, and the
+  restrict phase of MMHC and RSMAX2 that reads their sets, sends the search of every variable to the
+  workers only when the data hold at least this many target and candidate pairs, `d * (d - 1)` for
+  `d` variables. The default is `350000`, measured on an Intel Xeon Gold 6542Y server running Linux
+  with 2, 4, and 8 workers; `0` always uses them. The pruning of spouses and the collider tests of
+  the fit stay in the calling process.
+- `ANDREY_RPCMCI_PARALLEL_MIN_WORK`: `rpcmci` runs its starts on the workers only when
+  `n_starts * n_regimes * T` for a series of `T` time steps is at least this. The default is
+  `150000`, measured on an AMD EPYC 9534 server running Linux with 2, 4, and 8 workers; `0` always
+  uses them. A start costs more than in proportion to `T`, so the workers repay themselves from
+  about 27,000 for a series of 2,400 steps and from about 108,000 for one of 150 steps, with 2
+  workers and less with more. The default is above both, so no fit runs slower than on one process,
+  and a long series gains from a smaller value. More variables or lags make a start cost more, so
+  the workers repay themselves sooner.
+- `ANDREY_RESIT_PARALLEL_MIN_WORK`: `resit` sends the regressions and tests of its causal order and
+  edge removal to the workers only when the regressions of the causal order times the rows reach
+  this value, `(d * (d + 1) / 2 - 1) * n` for `d` variables and `n` rows. The default is `50000`,
+  measured on an AMD EPYC 9534 server running Linux with 2, 4, and 8 workers; `0` always uses them
+  with more than 2 variables. The choice of each sink and of each removed edge stays in the calling
+  process.
+- `ANDREY_CPCM_PARALLEL_MIN_WORK`: the exact search of `cpcm_graph`, 3 or 4 variables, sends the
+  fits of every column under the `"gaussian"`, `"gamma"`, or `"gumbel"` family on every set of the
+  others to the workers only when those fits times the rows reach this value,
+  `d * (2 ** (d - 1) - 1) * n` for `d` variables of those families and `n` rows. The default is
+  `8000`, measured on an AMD EPYC 9534 server running Linux with 2, 4, and 8 workers; `0` always
+  uses them. The fits under any other family cost less than starting the workers and stay in the
+  calling process, as do the scores and the search, and above 4 variables the search uses no
+  workers.
 - `ANDREY_RCOT_PARALLEL_MIN_WORK`: with `rcot`, a conditioning-size pass of the skeleton search uses
   the workers only when its tests times the data's rows reach this value, since an RCoT test costs
   far more than a Fisher's z test and its cost grows with the rows. The default is `2000000`,
   measured on an Intel Core i7-7820X running Linux with 4 workers; `0` always uses them.
 
-The cutoffs matter only with more than one worker. `andrey calibrate` measures all four for your
+The cutoffs matter only with more than one worker. `andrey calibrate` measures all eight for your
 machine and prints the values to set; `andrey calibrate --method skeleton` measures the skeleton's
-alone, `--method rcot` RCoT's, and `--method possible_dsep` the possible-d-separation search's.
-With more than one worker and a default cutoff, a fit warns once when a pass or a
-possible-d-separation search reaches a tenth of it; setting the variable, to any value, silences
-the warning.
+alone, `--method rcot` RCoT's, `--method possible_dsep` the possible-d-separation search's,
+`--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method rpcmci` the starts
+of Regime-PCMCI, `--method resit` RESIT's, and `--method cpcm` the exact search of CPCM. With more
+than one worker and a default cutoff, a fit warns once when a pass, a possible-d-separation search,
+a full-graph search, the starts of a Regime-PCMCI fit, or the regressions of RESIT or of the CPCM
+search reach a tenth of it; setting the variable, to any value, silences the warning.
 
 The workers start from a forkserver, whose socket goes in your temporary directory (`TMPDIR`). If
 that directory is on a file system that rejects the socket, as some cluster file systems do, we
@@ -92,17 +141,29 @@ start the forkserver with its socket in `/dev/shm`, or `/tmp`, and warn once; if
 the workers start with `fork` or `spawn`. The results do not change. Set `TMPDIR` to a directory on
 a local file system to silence the warning.
 
+On a network file system, such as the shared disk of a cluster, the first fit in a process and the
+first start of worker processes take longer in wall time: Andrey loads a method's modules the first
+time you call it, the forkserver loads its modules from the disk when the first pool starts, and a
+worker reads from the disk any module it still needs. Keep the Python environment on a local disk,
+or expect a slower first call. The results do not change.
+
+On Linux, workers started from the forkserver read one shared copy of the covariance or correlation
+matrix in `/dev/shm`, where GES, the skeleton and possible-d-separation searches, or a list of
+targets need one, rather than a copy each. The copy has no name there, so its memory goes back when
+the last worker that reads it exits, even when the fit is killed. If `/dev/shm` cannot hold the
+matrix, each worker gets its own copy. The results do not change.
+
 ## Scan dispatch
 
 - `ANDREY_SHARED_SCAN_MIN_WORK`: with `fisherz`, `student_t`, or `normal_scores` on complete data, a
   grow scan of `iamb` or `inter_iamb` (also as the restrict phase of `rsmax2` with `restrict="iamb"`
   or `"inter_iamb"`) of two or more candidates against one conditioning set of two or more variables
   uses one Cholesky factor of the set's correlation block only when its candidates times the block
-  size (the set plus two) reach this value; otherwise each candidate inverts its submatrix. The
-  default is `128`, measured on an AMD EPYC 7713 server running Linux on one core, where the factor
-  was slower below about 64 and faster from 128 for every set size sampled. The two paths agree to
-  about 1e-10 relative in the p-value; the per-query path is the exact one, and `0` factors every
-  such scan.
+  size (the set plus two) reach this value; otherwise each candidate is tested on its own
+  submatrix. The default is `128`, measured on an AMD EPYC 7713 server running Linux on one core,
+  where the factor was slower below about 64 and faster from 128 for every set size sampled. The
+  two paths agree to about 1e-10 relative in the p-value; the per-query path is the exact one, and
+  `0` factors every such scan.
 - `ANDREY_LINGAM_PRUNE_MIN_WORK`: a step of the `pwling` order search (DirectLiNGAM and the methods
   built on it) stops scoring a candidate that can no longer be picked only when its rows times
   ordered pairs of candidates reach this value (default `100000`, about the break-even on one core
@@ -163,7 +224,8 @@ columns, is summed over every row; this bounds the rounding, which no speed sett
   by default. A threshold you set wins.
 
 Under `auto`, an operation that runs once per fit uses the GPU only when PyTorch and the device are
-already running in the process, so a CPU fit never pays to start a GPU.
+already running in the process, so a CPU fit never pays to start a GPU. The searches of `skewd` and
+`skewd_mv` have no threshold: `auto` keeps them on NumPy, and only `cuda` or `cpu` moves them.
 `andrey.core.backend.dispatch_stats()` counts which backend each operation ran on.
 
 ## Reproducibility

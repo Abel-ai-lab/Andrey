@@ -231,17 +231,19 @@ order search's prior knowledge (Shimizu et al. 2011, Section 3.4).
 These parts are supported wherever [true claims measured no
 worse](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/knowledge-paths.md)
 than the same fit without them and than a reference package given the same knowledge: in every
-method that honors them except six. `required_paths` is experimental in `tabu`, `mmhc`, and
-`rsmax2`, where a reference package given the required edges those paths imply made fewer errors,
-and `forbidden_paths` is experimental in `iamb`, `inter_iamb`, and `mmpc`, where the graph found at
-50 variables often has no consistent extension: a claim there acts only on an edge, the fits we
-measured dropped about 96% of the forbidden paths on such a graph, and with forbidden paths alone
-the CPDAG was 0.65 to 1.95 edges farther from the class the claims define. An
-experimental part warns with
-{py:class}`~andrey.ExperimentalWarning`, and its meaning may change without deprecation. A CPDAG
-method reads the claims on the graph it found, so where that graph is wrong, a true claim can direct
-an edge the wrong way, and a required path cannot restore an edge the search left out. A path claim
-says less than an edge and so directs less: when you know the edge itself, state it as `required`.
+method that honors them except four. `required_paths` is experimental in `tabu`, where a reference
+package given the required edges those paths imply made fewer errors, and `forbidden_paths` is
+experimental in `iamb`, `inter_iamb`, and `mmpc`, where the graph found at 50 variables often has no
+consistent extension: a claim there acts only on an edge, the fits we measured dropped about 96% of
+the forbidden paths on such a graph, and with forbidden paths alone the CPDAG was 0.65 to 1.95 edges
+farther from the class the claims define. An experimental part warns with
+{py:class}`~andrey.ExperimentalWarning`, and its meaning may change without deprecation. `mmhc` and
+`rsmax2` support both parts with one difference: with the plain BIC (`ebic_gamma=0`) and most true
+edges given as required, a few more false edges can stay than in a reference package's fit; with the
+default score no such difference was measured. A CPDAG method reads the claims on the graph it
+found, so where that graph is wrong, a true claim can direct an edge the wrong way, and a required
+path cannot restore an edge the search left out. A path claim says less than an edge and so directs
+less: when you know the edge itself, state it as `required`.
 
 Knowledge that no graph meets, such as required paths that form a cycle with the required edges,
 raises `ValueError` before the search. A claim the rest of the knowledge allows can still be one the
@@ -579,8 +581,11 @@ fits the same kind of model with the noise of any distribution, with the paper's
 a causal order from the sink up, each sink the variable whose additive-model residual an HSIC test
 finds most independent of the remaining variables, then removes each parent whose removal leaves
 the residual independent of the variable's predecessors at `alpha=0.05`. It returns a DAG and a
-causal order. The [0.13.0](benchmarks/0.13.0.md#resit) release card measures it from 5 to 20
-variables against the authors' code and lingam; its accuracy claim holds up to 10 variables.
+causal order. With `andrey.config(n_jobs=...)` above 1, its regressions and tests run on that many
+worker processes once the fit holds `ANDREY_RESIT_PARALLEL_MIN_WORK` regressions of the causal
+order times rows, with the same result bit for bit. The [0.13.0](benchmarks/0.13.0.md#resit)
+release card measures it from 5 to 20 variables against the authors' code and lingam; its accuracy
+claim holds up to 10 variables.
 
 SCORE (Rolland et al. 2022), {py:func}`~andrey.score_matching`, fits the model of CAM, nonlinear
 effects with additive Gaussian noise, without a regression in its order search: under that model a
@@ -624,7 +629,10 @@ variable's values mapped through its fitted distribution function are independen
 in the causal direction. {py:func}`~andrey.cpcm` decides a pair by an HSIC test of that residual in
 each direction; {py:func}`~andrey.cpcm_graph` returns the DAG whose residuals a dHSIC test finds
 most jointly independent, with a penalty of 2 per edge, by exact search up to 4 variables and
-RESIT's order with greedy edge removal above. A column outside its family's support raises
+RESIT's order with greedy edge removal above. With `n_jobs` above 1 the exact search over 3 or 4
+variables fits the residuals of the columns under the Gaussian, gamma, or Gumbel family on worker
+processes once it holds `ANDREY_CPCM_PARALLEL_MIN_WORK` such fits times rows, with the same result
+bit for bit. A column outside its family's support raises
 `ValueError`: a non-integer under `"poisson"`, a value of 0 or less under `"exponential"`, or a
 value of 1 or less under `"pareto"`. The [0.19.0](benchmarks/0.19.0.md#cpcm) release card measures
 both against the authors' code on the paper's pairs and on graphs of 4 to 8 variables.
@@ -643,7 +651,11 @@ it to apply) makes it refuse a class that needs more, before it fits any. Both f
 skewed location-scale data and give up time: at the defaults a pair took a median of 15 to 22 CPU
 minutes per set and a graph of 6 or 10 variables 18 to 49, by the size, the CPU, and the seeds,
 where LOCI and CAM take a median under a second. `andrey.config(n_jobs)` runs their searches on that
-many threads with the same result bit for bit, which cuts the wall time. `optimizer="lbfgs"` runs
+many threads with the same result bit for bit, which cuts the wall time.
+`andrey.config(backend="cuda")` runs their CMA-ES searches together on a GPU, in float64: it favors
+time, with one worker, as more workers only compete for the GPU, and gives up bit identity with
+NumPy, as the log-likelihoods differ in their last digits or more, while the decisions were the
+same in every case we measured. `optimizer="lbfgs"` runs
 each search with L-BFGS-B and the analytic gradient instead of the paper's CMA-ES: on the paper's
 simulations it decided worse in no setting by a paired bootstrap, at a median of 5.8 to 14.9 times
 less time per pair and 2.4 times less per graph, and its penalized likelihood was lower in 306 of
@@ -657,11 +669,13 @@ IAMB and Inter-IAMB, the moral graph. A list of targets returns results in that 
 a call for that target alone. The three share one search and test setup across targets; MMPC learns
 a variable's set once for shared symmetry checks. With `andrey.config(n_jobs=...)` above 1 and a
 partial-correlation `indep_test` (`"fisherz"`, `"student_t"`, `"normal_scores"`), they split the
-targets over that many worker processes, with the same results for any number of workers. With
-missing values, each target has a search of its own in the calling process. `icp` also takes a list
-of targets and answers each in turn. On the command line, `'target=[a,b]'` names the columns by
-header or position, and the JSON result holds `multi: true` and `results`, one entry per target in
-the list's order, in place of `structure` and `metadata`. MMHC learns a skeleton with MMPC's
+targets over that many worker processes, with the same results for any number of workers; without a
+target, the search of every variable goes to the workers when the data hold at least
+`ANDREY_BLANKET_PARALLEL_MIN_WORK` target and candidate pairs. With missing values, they answer
+every target in the calling process. `icp` also takes a list of targets
+and answers each in turn. On the command line, `'target=[a,b]'` names the columns by header or
+position, and the JSON result holds `multi: true` and `results`, one entry per target in the list's
+order, in place of `structure` and `metadata`. MMHC learns a skeleton with MMPC's
 conditional-independence tests, then runs hill climbing that joins only the skeleton's pairs. RSMAX2
 generalizes it: its restrict phase keeps the pairs of the skeleton of MMPC, IAMB, or Inter-IAMB, or
 of PC's skeleton, and its maximize phase runs hill climbing or tabu search among them.
@@ -792,15 +806,16 @@ in a process.
 
 LGES, less greedy equivalence search (Ejaz and Bareinboim 2025), {py:func}`~andrey.lges`, is GES
 with fewer edge additions: it adds no edge between two variables when one graph of the current class
-scores better without it (SafeInsert), and with `insertion="conservative"` also when any valid
-addition of the edge worsens the score (ConservativeInsert). It also deletes and reverses edges as
-GES and GIES do, and returns a CPDAG. `schedule` picks the order of these moves: `"lges"`, the
-default, is the paper's main method, LGES (its Algorithm 1), which deletes and reverses edges before
-each single addition; `"lges0_released"` is its LGES-0 variant (Algorithm 8) with the phases in the
-order of the authors' code: additions, deletions, then reversals, once. With the standard BIC, its
-default, each schedule returns the CPDAGs of the authors' code run in its order on the paper's
-linear-Gaussian simulation when both read the same graph of each class; it is experimental until it
-is benchmarked in that setting.
+scores better without it (SafeInsert) and, by default (`insertion="conservative"`), also when any
+valid addition of the edge worsens the score (ConservativeInsert); `insertion="safe"` skips that
+second check, and the paper proves that the search recovers the true class as the rows grow only
+under it. It also deletes and reverses edges as GES and GIES do, and returns a CPDAG. `schedule`
+picks the order of these moves: `"lges"`, the default, is the paper's main method, LGES (its
+Algorithm 1), which deletes and reverses edges before each single addition; `"lges0_released"` is
+its LGES-0 variant (Algorithm 8) with the phases in the order of the authors' code: additions,
+deletions, then reversals, once. With the standard BIC, its default, each schedule returns the
+CPDAGs of the authors' code run in its order on the paper's linear-Gaussian simulation when both
+read the same graph of each class; it is experimental until it is benchmarked in that setting.
 
 Choosing an option, on that simulation (the authors' generator; 10 to 100 variables at mean degree
 1, 2, 3, 4, and 6; 1,000 and 10,000 rows; 20 graphs per setting). A schedule is better in a setting
@@ -811,8 +826,8 @@ insertion rule counts as a setting of its own.
 |---|---|---|---|
 | `schedule="lges"` (default) | Accuracy on denser graphs | Time | Better in 15 of 16 settings at mean degree 3 and 12 of 16 at degree 4; where both ran in one process (the conservative rule at mean degree 1 and 3; the safe fits there ran first and carry about 0.25 s of start-up), median fits took 1.0 to 1.33 times as long as LGES-0's; at mean degree 2, 4, and 6, timed in separate runs, so small differences are noise, 0.9 to 1.8 times |
 | `schedule="lges0_released"` | Time | Accuracy on denser graphs | Better in 1 of 16 settings at mean degree 3; at mean degree 1 and 2 about as many errors as LGES (mean errors summed over 32 settings, 459 against 457), better in 12, LGES in 5, with 15 ties |
-| `insertion="safe"` (default) | The paper's proof that the search recovers the true class as the rows grow | Accuracy | 9,029 errors over the 480 graphs of mean degree 1 to 3, under `schedule="lges"` |
-| `insertion="conservative"` | Fewer errors | That proof | 6,789 errors on those graphs; the lower mean error in 31 of 38 settings, the higher in 3 |
+| `insertion="conservative"` (default) | Fewer errors at the sample sizes measured | The proof of recovery | 6,789 errors over the 480 graphs of mean degree 1 to 3, under `schedule="lges"`; the lower mean error in 31 of 38 settings, the higher in 3 |
+| `insertion="safe"` | The paper's proof that the search recovers the true class as the rows grow | Accuracy on finite data | 9,029 errors on those graphs |
 
 Regime-PCMCI (Saggioro et al. 2020), {py:func}`~andrey.rpcmci`, takes one time series whose lagged
 links switch between a few persistent regimes. Each start draws random regime weights, then
@@ -820,8 +835,10 @@ alternates PCMCI on each regime's time steps with a linear program that reassign
 regime whose linear model predicts them best, with at most `max_transitions` switches per regime;
 the lowest-objective start returns each step's regime and one lagged graph per regime in a
 {py:class}`~andrey.RegimeOutput`. SciPy's HiGHS solver solves the linear program exactly, so it
-needs no further package. It is experimental until its benchmark in the paper's setting is
-published.
+needs no further package. With `andrey.config(n_jobs=...)` above 1, the starts run on that many
+worker processes once `n_starts * n_regimes * T` for a series of `T` steps reaches
+`ANDREY_RPCMCI_PARALLEL_MIN_WORK`, with the same result at any number of workers. It is
+experimental until its benchmark in the paper's setting is published.
 
 A method becomes supported once it has:
 
@@ -1646,7 +1663,7 @@ and `rc_params` return plain data and need no import.
 | `andrey --help --json` | Every method contract and the shared CLI contract |
 | `andrey config` | Current settings, backend availability, the platform, and the optional extras |
 | `andrey config --help` | Environment variables, defaults, effects, and precedence |
-| `andrey calibrate` | Measured worker-pool cutoffs (GES, skeleton, RCoT, possible-d-separation) for this machine, as settings to export |
+| `andrey calibrate` | Measured worker-pool cutoffs (GES, skeleton, RCoT, possible-d-separation, full-graph IAMB, Inter-IAMB, and MMPC, Regime-PCMCI, RESIT, and the CPCM exact search) for this machine, as settings to export |
 | `andrey --skill` | The agent guide (`SKILL.md`): methods, settings, how to run and read results |
 
 In `--help --json`, each parameter carries its bounds as JSON Schema's `minimum` and `maximum`, or

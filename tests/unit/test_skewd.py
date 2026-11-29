@@ -18,9 +18,24 @@ from andrey import skewd, skewd_mv
 from andrey.api.irregular import _pair_matrix
 from andrey.core.orient import ARROW, NULL, TAIL, dag2cpdag
 from andrey.fcm import skewd as native
+from tests.release import release_cases
 
 SHORT_PAIR = {"tuning_iter": 1, "max_iter": 5}
 SHORT_GRAPH = {**SHORT_PAIR, "indep_test": "fisherz"}
+# A fit with the default optimizer, CMA-ES, takes about ten seconds even at this budget, so a test
+# of a property that holds for every optimizer runs on L-BFGS-B in pull requests and on both at the
+# release gates (the ``release`` mark).
+FAST = {"optimizer": "lbfgs"}
+OPTIMIZERS = release_cases(native.OPTIMIZERS, {"cmaes"})
+
+
+@pytest.fixture(autouse=True)
+def default_backend(monkeypatch):
+    """Fit on the default backend whatever ``ANDREY_BACKEND`` or ``ANDREY_DEVICE`` pins: a pinned
+    ``cpu`` or ``cuda`` moves the searches to PyTorch, which the tests of that path ask for in
+    ``andrey.config``."""
+    monkeypatch.delenv("ANDREY_BACKEND", raising=False)
+    monkeypatch.delenv("ANDREY_DEVICE", raising=False)
 
 
 def _marks(d: int, lines=(), arrows=()) -> np.ndarray:
@@ -203,12 +218,14 @@ def _chain(n: int = 150, seed: int = 0) -> np.ndarray:
 
 
 @pytest.mark.parametrize("criterion", ["independence", "likelihood"])
-def test_skewd_reads_no_units_and_repeats(criterion):
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_skewd_reads_no_units_and_repeats(criterion, optimizer):
     # The columns are standardized first, so a change of units (exact products) changes nothing.
     data = pd.DataFrame(_pair(), columns=["x", "y"])
-    first = skewd(data, criterion=criterion, **SHORT_PAIR)
-    assert skewd(data, criterion=criterion, **SHORT_PAIR).metadata == first.metadata
-    scaled = skewd(data * np.array([2.0**-30, 2.0**20]), criterion=criterion, **SHORT_PAIR)
+    kwargs = {"criterion": criterion, "optimizer": optimizer, **SHORT_PAIR}
+    first = skewd(data, **kwargs)
+    assert skewd(data, **kwargs).metadata == first.metadata
+    scaled = skewd(data * np.array([2.0**-30, 2.0**20]), **kwargs)
     assert scaled.structure.oriented_edges() == first.structure.oriented_edges()
     assert scaled.metadata == first.metadata
 
@@ -223,31 +240,35 @@ def test_skewd_reads_the_same_table_in_any_units_up_to_rounding():
         np.testing.assert_allclose(scaled, base, rtol=0, atol=1e-13)
 
 
-def test_the_likelihood_criterion_points_from_the_larger_likelihood_of_the_same_fits():
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_the_likelihood_criterion_points_from_the_larger_likelihood_of_the_same_fits(optimizer):
     data = _pair()
-    by_test = skewd(data, criterion="independence", **SHORT_PAIR)
-    by_likelihood = skewd(data, criterion="likelihood", **SHORT_PAIR)
+    short = {"optimizer": optimizer, **SHORT_PAIR}
+    by_test = skewd(data, criterion="independence", **short)
+    by_likelihood = skewd(data, criterion="likelihood", **short)
     fits = by_likelihood.metadata["log_likelihoods"]
     assert fits == by_test.metadata["log_likelihoods"]
     cause = 0 if fits["forward"] > fits["backward"] else 1
     assert by_likelihood.structure.oriented_edges() == [(cause, 1 - cause, "directed")]
-    reverse = skewd(data[:, ::-1], criterion="likelihood", **SHORT_PAIR)
+    reverse = skewd(data[:, ::-1], criterion="likelihood", **short)
     assert reverse.structure.oriented_edges() == [(1 - cause, cause, "directed")]
 
 
 def test_skewd_decides_by_the_likelihood_by_default():
     data = _pair()
-    default = skewd(data, **SHORT_PAIR)
-    assert default.metadata == skewd(data, criterion="likelihood", **SHORT_PAIR).metadata
+    default = skewd(data, **FAST, **SHORT_PAIR)
+    assert default.metadata == skewd(data, criterion="likelihood", **FAST, **SHORT_PAIR).metadata
     assert "p_values" not in default.metadata
     with pytest.raises(ValueError, match="criterion='independence'"):
-        skewd(data, alpha=0.05, **SHORT_PAIR)
+        skewd(data, alpha=0.05, **FAST, **SHORT_PAIR)
 
 
-def test_skewd_swapped_columns_swap_the_directions():
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_skewd_swapped_columns_swap_the_directions(optimizer):
     data = pd.DataFrame(_pair(), columns=["x", "y"])
-    first = skewd(data, criterion="likelihood", **SHORT_PAIR)
-    swapped = skewd(data[["y", "x"]], criterion="likelihood", **SHORT_PAIR)
+    short = {"criterion": "likelihood", "optimizer": optimizer, **SHORT_PAIR}
+    first = skewd(data, **short)
+    swapped = skewd(data[["y", "x"]], **short)
     assert swapped.structure.oriented_edges() == first.structure.oriented_edges()
     assert swapped.metadata["log_likelihoods"]["forward"] == pytest.approx(
         first.metadata["log_likelihoods"]["backward"]
@@ -257,18 +278,20 @@ def test_skewd_swapped_columns_swap_the_directions():
     )
 
 
-def test_skewd_mv_reads_no_units_ignores_column_order_and_repeats():
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_skewd_mv_reads_no_units_ignores_column_order_and_repeats(optimizer):
     data = pd.DataFrame(_chain(), columns=["x", "y", "z"])
-    first = skewd_mv(data, **SHORT_GRAPH)
+    short = {"optimizer": optimizer, **SHORT_GRAPH}
+    first = skewd_mv(data, **short)
     assert {frozenset(edge[:2]) for edge in first.structure.oriented_edges()} == {
         frozenset("xy"),
         frozenset("yz"),
     }
     assert first.metadata["candidates"] == 3  # the chain's class: one DAG per root
-    assert skewd_mv(data, **SHORT_GRAPH).metadata == first.metadata
-    scaled = skewd_mv(data * np.array([2.0**-30, 2.0**20, 2.0**-10]), **SHORT_GRAPH)
+    assert skewd_mv(data, **short).metadata == first.metadata
+    scaled = skewd_mv(data * np.array([2.0**-30, 2.0**20, 2.0**-10]), **short)
     assert scaled.structure.oriented_edges() == first.structure.oriented_edges()
-    reordered = skewd_mv(data[["z", "x", "y"]], **SHORT_GRAPH)
+    reordered = skewd_mv(data[["z", "x", "y"]], **short)
     assert sorted(reordered.structure.oriented_edges()) == sorted(first.structure.oriented_edges())
 
 
@@ -301,28 +324,30 @@ def test_skewd_needs_a_complete_row_for_each_cross_validation_fold():
         skewd(data, **SHORT_PAIR)
 
 
-def test_skewd_mv_reads_columns_whose_moments_overflow():
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_skewd_mv_reads_columns_whose_moments_overflow(optimizer):
     # Every value is near 1e308 in magnitude, so a plain mean or variance overflows.
     data = pd.DataFrame(_chain(), columns=["x", "y", "z"])
-    huge = skewd_mv((data + 4.0) * 1e307, **SHORT_GRAPH)
-    assert (
-        huge.structure.oriented_edges() == skewd_mv(data, **SHORT_GRAPH).structure.oriented_edges()
-    )
+    short = {"optimizer": optimizer, **SHORT_GRAPH}
+    huge = skewd_mv((data + 4.0) * 1e307, **short)
+    plain = skewd_mv(data, **short)
+    assert huge.structure.oriented_edges() == plain.structure.oriented_edges()
 
 
-def test_skewd_mv_breaks_ties_without_overflowing_on_two_huge_columns():
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_skewd_mv_breaks_ties_without_overflowing_on_two_huge_columns(optimizer):
     # The tie ranks standardize the raw columns they compare: values near 1e308 overflow the sums.
     data = pd.DataFrame(_chain(), columns=["x", "y", "z"])[["x", "y"]]
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
-        huge = skewd_mv((data + 4.0) * 1e307, **SHORT_GRAPH)
-    assert (
-        huge.structure.oriented_edges() == skewd_mv(data, **SHORT_GRAPH).structure.oriented_edges()
-    )
+        huge = skewd_mv((data + 4.0) * 1e307, optimizer=optimizer, **SHORT_GRAPH)
+    plain = skewd_mv(data, optimizer=optimizer, **SHORT_GRAPH)
+    assert huge.structure.oriented_edges() == plain.structure.oriented_edges()
 
 
 @pytest.mark.parametrize("missing_cell", [False, True])
-def test_a_column_that_spans_the_float_range_is_read_without_overflow(missing_cell):
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
+def test_a_column_that_spans_the_float_range_is_read_without_overflow(missing_cell, optimizer):
     # Column 0 holds both signs up to 1.7e308, so its largest value less its smallest overflows.
     data = _pair()
     huge = data.copy()
@@ -331,9 +356,9 @@ def test_a_column_that_spans_the_float_range_is_read_without_overflow(missing_ce
         data[3, 1] = huge[3, 1] = np.nan
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
-        pair = skewd(huge, criterion="independence", **SHORT_PAIR)
-        graph = skewd_mv(huge[~np.isnan(huge).any(axis=1)], **SHORT_GRAPH)
-    plain = skewd(data, criterion="independence", **SHORT_PAIR)
+        pair = skewd(huge, criterion="independence", optimizer=optimizer, **SHORT_PAIR)
+        graph = skewd_mv(huge[~np.isnan(huge).any(axis=1)], optimizer=optimizer, **SHORT_GRAPH)
+    plain = skewd(data, criterion="independence", optimizer=optimizer, **SHORT_PAIR)
     assert pair.structure.oriented_edges() == plain.structure.oriented_edges()
     assert len(graph.structure.oriented_edges()) == 1
 
@@ -746,7 +771,7 @@ def _under_sixteen_blas_threads(method: str, data, kwargs: dict, counts: tuple[i
     return outs
 
 
-@pytest.mark.parametrize("optimizer", native.OPTIMIZERS)
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
 @pytest.mark.parametrize("workers", [4, 8])
 def test_a_fit_on_workers_gives_the_serial_fit_bit_for_bit(workers, optimizer):
     # Every search draws from its own stream, spawned in a fixed order, so where the searches
@@ -770,7 +795,7 @@ def test_a_fit_on_workers_gives_the_serial_fit_bit_for_bit(workers, optimizer):
         assert np.array_equal(each.result().residual, serial.residual)
 
 
-@pytest.mark.parametrize("optimizer", native.OPTIMIZERS)
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
 def test_skewd_gives_the_same_bits_on_any_number_of_workers(optimizer):
     data = pd.DataFrame(_pair(), columns=["x", "y"])
     kwargs = {**SHORT_PAIR, "optimizer": optimizer}
@@ -796,7 +821,7 @@ def test_skewd_gives_the_same_bits_on_any_number_of_workers(optimizer):
     }
 
 
-@pytest.mark.parametrize("optimizer", native.OPTIMIZERS)
+@pytest.mark.parametrize("optimizer", OPTIMIZERS)
 def test_skewd_mv_gives_the_same_bits_on_any_number_of_workers(optimizer):
     data = pd.DataFrame(_chain(), columns=["x", "y", "z"])
     kwargs = {**SHORT_GRAPH, "optimizer": optimizer}
@@ -812,3 +837,187 @@ def test_skewd_mv_gives_the_same_bits_on_any_number_of_workers(optimizer):
     with andrey.config(n_jobs=4):
         reordered = skewd_mv(data[["z", "x", "y"]], **kwargs)
     assert sorted(reordered.structure.oriented_edges()) == sorted(first.structure.oriented_edges())
+
+
+def _fold_searches(parents: int, candidates: int) -> list:
+    rng = np.random.default_rng(6)
+    x = rng.standard_normal((150, parents))
+    y = np.tanh(x).sum(axis=1) + skewnorm.rvs(4, size=150, random_state=rng)
+    x, y = (x - x.mean(axis=0)) / x.std(axis=0), (y - y.mean()) / y.std()
+    design = native._design(x, 6)
+    rows = [np.sort(rng.choice(150, size=size, replace=False)) for size in (120, 120, 125)]
+    return [
+        search
+        for log_penalties in rng.uniform(-4, 4, size=(candidates, 2 * parents))
+        for train in rows
+        for search in native._searches(design, train, y, log_penalties, [], rng, "cmaes")
+    ]
+
+
+def test_only_a_pinned_torch_backend_moves_the_searches_off_numpy():
+    pytest.importorskip("torch")
+    assert native.search_device("cmaes") == "numpy"  # auto keeps the NumPy path
+    with andrey.config(backend="cpu"):
+        assert native.search_device("cmaes") == "cpu"
+        assert native.search_device("lbfgs") == "numpy"
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_the_batched_objective_is_the_penalized_likelihood(parents):
+    torch = pytest.importorskip("torch")
+    search = _fold_searches(parents, 1)[0]
+    rng = np.random.default_rng(2)
+    theta = search.start + 3 * rng.standard_normal((60, search.start.size))
+    theta[:5, :-1] = 1e200 * (-1.0) ** np.arange(theta.shape[1] - 1)  # overflows: infinite
+    theta = np.clip(theta, search.lower, search.upper)
+    location, scale = search.design.location[search.rows], search.design.scale[search.rows]
+    effect = search.effect[search.rows]
+    k = theta.shape[1] - 1 - scale.shape[1]
+    frame = search.frame
+    raw = theta if frame is None else np.hstack([theta[:, :k] @ frame.T, theta[:, k:]])
+    expected = native._penalized_nll(raw, location, scale, effect, search.k_alpha, search.m_kappa)
+
+    def put(a):
+        return torch.as_tensor(np.ascontiguousarray(a), dtype=torch.float64)[None]
+
+    got = native._batched_penalized_nll(
+        put(theta),
+        put(location),
+        put(scale),
+        put(effect),
+        put(search.k_alpha),
+        put(search.m_kappa),
+        None if frame is None else put(frame)[0],
+    )[0].numpy()
+    assert np.array_equal(np.isinf(got), np.isinf(expected)) and np.isinf(expected[:5]).all()
+    np.testing.assert_allclose(got, expected, rtol=1e-12)
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_lockstep_searches_follow_the_serial_searches_up_to_rounding(monkeypatch, parents):
+    # Folds of two sizes form two groups; each search keeps its own stream and stop rule, so over
+    # a short horizon the device's rounding leaves the searches where the serial ones end.
+    pytest.importorskip("torch")
+    monkeypatch.setattr(native, "GENERATIONS", 40)
+    searches = _fold_searches(parents, 2)
+
+    def fresh():
+        import dataclasses
+
+        streams = np.random.default_rng(9).spawn(len(searches))
+        return [dataclasses.replace(s, stream=r) for s, r in zip(searches, streams, strict=True)]
+
+    serial = native._serial(fresh())
+    lockstep = native._lockstep(fresh(), "cpu")
+    for (theta, value), (theta_dev, value_dev) in zip(serial, lockstep, strict=True):
+        assert value_dev == pytest.approx(value, rel=1e-9)
+        np.testing.assert_allclose(theta_dev, theta, rtol=1e-6, atol=1e-8)
+
+
+def test_a_fit_on_the_torch_path_repeats_and_reads_the_torch_device():
+    pytest.importorskip("torch")
+    from andrey.core import backend
+
+    data = pd.DataFrame(_pair(), columns=["x", "y"])
+    with andrey.config(backend="cpu"):
+        before = backend.dispatch_stats().get(("skewd", "cpu"), 0)
+        first = skewd(data, **SHORT_PAIR)
+        again = skewd(data, **SHORT_PAIR)
+        with andrey.config(n_jobs=4):
+            threaded = skewd(data, **SHORT_PAIR)
+        assert backend.dispatch_stats().get(("skewd", "cpu"), 0) == before + 3
+    assert again.metadata == first.metadata
+    assert threaded.metadata == first.metadata
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_a_group_of_many_rows_runs_in_batches_that_leave_the_results_as_they_are(
+    monkeypatch, parents
+):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(native, "GENERATIONS", 40)
+    searches = _fold_searches(parents, 2)
+
+    def fresh():
+        import dataclasses
+
+        streams = np.random.default_rng(9).spawn(len(searches))
+        return [dataclasses.replace(s, stream=r) for s, r in zip(searches, streams, strict=True)]
+
+    whole = native._lockstep(fresh(), "cpu")
+    sizes = []
+    real = native._cma_es_group
+
+    def spy(batch, device, spread=map):
+        sizes.append(len(batch))
+        return real(batch, device, spread)
+
+    monkeypatch.setattr(native, "_cma_es_group", spy)
+    monkeypatch.setattr(native, "GROUP_ELEMENTS", 125 * native.POPULATION * 2)  # two searches
+    cut = native._lockstep(fresh(), "cpu")
+    assert max(sizes) == 2 and sum(sizes) == len(searches)
+    for (theta, value), (theta_cut, value_cut) in zip(whole, cut, strict=True):
+        assert value_cut == pytest.approx(value, rel=1e-9)
+        np.testing.assert_allclose(theta_cut, theta, rtol=1e-6, atol=1e-8)
+
+
+def test_torch_threads_limit_only_the_cpu_device():
+    torch = pytest.importorskip("torch")
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        for device, inside in (("cpu", 1), ("numpy", 2), ("cuda", 2)):
+            with native.torch_threads(device):
+                assert torch.get_num_threads() == inside
+            assert torch.get_num_threads() == 2
+    finally:
+        torch.set_num_threads(before)
+
+
+@pytest.mark.parametrize("method", ["skewd", "skewd_mv"])
+def test_the_searches_on_the_torch_cpu_run_on_one_torch_thread(monkeypatch, method):
+    columns = ["x", "y"] if method == "skewd" else ["x", "y", "z"]
+    torch = pytest.importorskip("torch")
+    seen = []
+    real = native._cma_es_group
+
+    def spy(*args, **kwargs):
+        seen.append(torch.get_num_threads())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(native, "_cma_es_group", spy)
+    data = pd.DataFrame(_pair() if method == "skewd" else _chain(), columns=columns)
+    fit = skewd if method == "skewd" else skewd_mv
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        with andrey.config(backend="cpu", n_jobs=2):
+            fit(data, **(SHORT_PAIR if method == "skewd" else SHORT_GRAPH))
+        assert torch.get_num_threads() == 2  # restored
+    finally:
+        torch.set_num_threads(before)
+    assert seen and set(seen) == {1}
+
+
+def test_calls_load_torchs_linalg_one_thread_at_a_time(monkeypatch):
+    import time
+    import types
+    from concurrent.futures import ThreadPoolExecutor
+
+    from andrey.core import backend
+
+    inside, most = [0], [0]
+
+    def eigh(_):
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        time.sleep(0.05)
+        inside[0] -= 1
+
+    stub = types.SimpleNamespace(
+        float64=None, eye=lambda *a, **k: None, linalg=types.SimpleNamespace(eigh=eigh)
+    )
+    monkeypatch.setattr(backend, "torch", lambda: stub)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda _: native._load_linalg("cpu"), range(4)))
+    assert most[0] == 1
