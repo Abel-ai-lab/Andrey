@@ -27,9 +27,11 @@ null design the share rejected is the level and on an alternative the power.
   splits (``<arm>:6``) and from the first (``<arm>:1``), and KCI. The PCM paper's code is the
   reference of ``regression_ci_agreement.py``.
 
-One JSON line per draw goes to ``<out>/records.jsonl``; ``--summarize`` prints, per cell and arm,
-the share rejected and the median seconds, and for each Andrey arm beside its R arm the paired
-difference of the shares, with its 95% bootstrap interval.
+One JSON line per draw goes to ``<out>/records.jsonl``, with each R call's seconds
+(``R_<arm>_secs``) and the versions of R, the package, and xgboost the call loaded
+(``R_versions``); a run stops when the package loaded is not the one named above.
+``--summarize`` prints, per cell and arm, the share rejected and the median seconds, and for each
+Andrey arm beside its R arm the paired difference of the shares, with its 95% bootstrap interval.
 
     ANDREY_BENCH_RSCRIPT=Rscript ANDREY_BENCH_R_LIBS_GCM=<GCM library> \\
         ANDREY_BENCH_R_LIBS_WGCM=<wGCM library> \\
@@ -62,6 +64,7 @@ from andrey_bench import rundir
 ALPHA = 0.05
 R_SCRIPT = Path(__file__).with_name("regression_ci_draws.R")
 RECORDS = "records.jsonl"
+R_PINS = {"gcm": ("GeneralisedCovarianceMeasure", "0.2.0"), "wgcm": ("weightedGCM", "0.1.2")}
 
 
 class Cell(NamedTuple):
@@ -243,13 +246,23 @@ def run_r(mode: str, data: dict[int, np.ndarray], work: Path) -> dict[int, dict]
         mode,
     ]
     subprocess.run(command, check=True, env=env, capture_output=True, text=True)
+    with open(work / f"r_{mode}_versions.csv") as source:
+        loaded = {row["package"]: row["version"] for row in csv.DictReader(source)}
+    package, version = R_PINS[mode]
+    if loaded.get(package) != version:
+        raise SystemExit(
+            f"the R code loaded {package} {loaded.get(package)}, not {version}: point "
+            f"ANDREY_BENCH_R_LIBS_{mode.upper()} at the library benchmarks/start_regression_ci_r.sh "
+            "builds"
+        )
+    versions = "; ".join(f"{name} {value}" for name, value in loaded.items())
     out = {}
     with open(work / f"r_{mode}.csv") as source:
         for row in csv.DictReader(source):
             case = int(row.pop("case")[1:])
             out[case] = {
                 f"R_{k}": (float(v) if v not in ("NA", "") else None) for k, v in row.items()
-            }
+            } | {"R_versions": versions}
     return out
 
 
@@ -348,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         "arms": sorted(groups),
         "machine_id": args.machine_id,
     }
+    run_meta = json.loads(json.dumps(run_meta))
     meta_path = out / "run_meta.json"
     if args.resume and meta_path.exists() and json.loads(meta_path.read_text()) != run_meta:
         raise SystemExit(f"--resume: {meta_path} differs from these flags; pass the first run's")
@@ -417,7 +431,7 @@ def summarize(out: Path) -> int:
         rows = [r for r in records if r["cell"] == cell]
         fields = [
             k
-            for k in rows[0]
+            for k in dict.fromkeys(k for r in rows for k in r)
             if (k.startswith(("R_r_", "a_", "kci")) or k[-2:] in (":6", ":1"))
             and not k.endswith("_secs")
         ]
@@ -426,9 +440,7 @@ def summarize(out: Path) -> int:
             if not have:
                 continue
             secs_key = field.split(":")[0] + (":secs" if ":" in field else "_secs")
-            secs = [r[secs_key] for r in have if secs_key in r] or [
-                r["R_secs"] for r in have if "R_secs" in r
-            ]
+            secs = [r[secs_key] for r in have if secs_key in r]
             print(
                 f"| {cell} | {field} | {len(have)} | {np.mean([r[field] < ALPHA for r in have]):.3f} | "
                 f"{np.median(secs) if secs else float('nan'):.3g} |"

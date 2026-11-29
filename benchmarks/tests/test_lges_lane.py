@@ -7,10 +7,13 @@ each position-tie arm must equal, and how a CPDAG becomes the authors' 0/1 matri
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import lges_cpu
 import numpy as np
 import pytest
 
+from andrey_bench import rundir
 from andrey_bench.adapters import ejaz_lges
 
 
@@ -61,3 +64,18 @@ def test_the_worker_refuses_a_missing_checkout(monkeypatch):
     monkeypatch.delenv(ejaz_lges.CODE_ENV, raising=False)
     with pytest.raises(SystemExit, match=ejaz_lges.CODE_ENV):
         ejaz_lges._code()
+
+
+def test_the_provenance_names_the_environment_of_the_authors_code(tmp_path, monkeypatch):
+    seen = {}
+
+    def stop(out, **kwargs):
+        seen.update(kwargs)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(rundir, "provenance_once", stop)
+    monkeypatch.setenv(lges_cpu.LGES_ENV, str(tmp_path))
+    monkeypatch.setenv(lges_cpu.LGES_PYTHON_ENV, "/envs/lges/bin/python")
+    with pytest.raises(KeyboardInterrupt):
+        lges_cpu.main(["--out", str(tmp_path / "run"), "--cells", "10:1:300"])
+    assert seen["extra_venvs"] == {"lges": Path("/envs/lges")}

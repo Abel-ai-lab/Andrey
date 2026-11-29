@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
 import numpy as np
+import pytest
 import regression_ci_draws as ci
 
 
@@ -59,9 +61,50 @@ def test_andrey_arms_answer_the_draw_and_name_their_fields():
 
 def test_the_tables_pair_andrey_with_the_reference(tmp_path, capsys):
     rows = [{"cell": "g-a2-alt-200", "rep": r, "n": 200, "R_r_gcm": 0.01 if r < 8 else 0.5,
-             "R_secs": 1.0, "a_gcm": 0.01 if r < 9 else 0.5, "a_gcm_secs": 2.0} for r in range(10)]  # fmt: skip
+             "R_r_gcm_secs": 1.0, "a_gcm": 0.01 if r < 9 else 0.5, "a_gcm_secs": 2.0} for r in range(10)]  # fmt: skip
     (tmp_path / "records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     ci.summarize(tmp_path)
     printed = capsys.readouterr().out
     assert "| g-a2-alt-200 | a_gcm | 10 | 0.900 | 2 |" in printed
     assert "| g-a2-alt-200 | a_gcm | R_r_gcm | 10 | +0.100 [" in printed
+
+
+def test_the_tables_hold_an_arm_that_failed_on_the_first_draw(tmp_path, capsys):
+    rows = [{"cell": "g-a2-alt-200", "rep": 0, "n": 200, "a_gcm": None},
+            {"cell": "g-a2-alt-200", "rep": 1, "n": 200, "a_gcm": 0.01, "a_gcm_secs": 3.0}]  # fmt: skip
+    (tmp_path / "records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    ci.summarize(tmp_path)
+    assert "| g-a2-alt-200 | a_gcm | 1 | 1.000 | 3 |" in capsys.readouterr().out
+
+
+def test_a_run_resumes_with_the_same_flags(tmp_path):
+    args = ["--out", str(tmp_path), "--cells", "g-a2-alt-200", "--draws", "1", "--arms", "andrey"]
+    ci.main(args)
+    ci.main([*args, "--resume"])
+    assert len((tmp_path / "records.jsonl").read_text().splitlines()) == 1
+
+
+def _fake_r(tmp_path, monkeypatch, package_version):
+    def run(command, **kwargs):
+        work, mode = tmp_path / "work", command[-1]
+        assert command[-2] == str(work) and mode == "wgcm"
+        (work / "r_wgcm.csv").write_text(
+            "case,r_est012,r_est012_secs,r_fix012,r_fix012_secs\nc0,0.5,1.5,0.25,2.5\n"
+        )
+        (work / f"r_{mode}_versions.csv").write_text(
+            f"package,version\nR,4.4.1\nweightedGCM,{package_version}\nxgboost,3.2.1.1\n"
+        )
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return ci.run_r("wgcm", {0: np.zeros((5, 3))}, tmp_path / "work")
+
+
+def test_the_r_arms_record_each_calls_seconds_and_the_versions_loaded(tmp_path, monkeypatch):
+    row = _fake_r(tmp_path, monkeypatch, "0.1.2")[0]
+    assert (row["R_r_est012_secs"], row["R_r_fix012_secs"]) == (1.5, 2.5)
+    assert row["R_versions"] == "R 4.4.1; weightedGCM 0.1.2; xgboost 3.2.1.1"
+
+
+def test_the_r_arms_stop_on_a_package_other_than_the_campaigns(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="weightedGCM 0.1.3, not 0.1.2"):
+        _fake_r(tmp_path, monkeypatch, "0.1.3")

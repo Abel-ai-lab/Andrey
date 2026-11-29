@@ -77,6 +77,8 @@ SETTINGS = {
     "indep_test": "student_t",
 }
 N_STARTS, SAME_WEIGHTS = 50, 1e-9
+#: Starts of the one Tigramite call of ``best5``, seeds 0 to 4: the single starts Andrey's run covers.
+BEST_STARTS = 5
 
 #: Smallest run that touches every arm: one model, one series, one start.
 SMOKE = {"models": ["0"], "series": 1, "paired_series": 1, "starts": 1, "cap_wall_s": 1800.0}
@@ -229,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
         p.error(f"unknown arms {sorted(set(arms) - set(ARMS))}; the arms are {list(ARMS)}")
     if {"paired", "best5"} & set(arms) and TIGRAMITE_ENV not in os.environ:
         p.error(f"${TIGRAMITE_ENV} is unset: run benchmarks/start_tigramite.sh and export it")
+    if "best5" in arms and args.starts != BEST_STARTS:
+        p.error(
+            f"best5 compares Tigramite's {BEST_STARTS} starts with Andrey's: --starts must be {BEST_STARTS}"
+        )
     if (out / RECORDS).exists() and not args.resume:
         raise SystemExit(f"{out} already holds a run; pass --resume to continue it")
     for sub in ("series", "fits", "reference"):
@@ -251,7 +257,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.resume and meta_path.exists() and json.loads(meta_path.read_text()) != run_meta:
         raise SystemExit(f"--resume: {meta_path} differs from these flags; pass the first run's")
     meta_path.write_text(json.dumps(run_meta, indent=2))
-    prov = rundir.provenance_once(out, timestamp=datetime.now(timezone.utc).isoformat())
+    reference_python = os.environ.get(TIGRAMITE_ENV)
+    prov = rundir.provenance_once(
+        out,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+        extra_venvs=(
+            {"tigramite": Path(reference_python).absolute().parent.parent}
+            if reference_python and {"paired", "best5"} & set(arms)
+            else None
+        ),
+    )
     _log(f"=== Regime-PCMCI, Andrey and Tigramite -> {out} ===")
     for name, value in run_meta.items():
         _log(f"{name:14s}: {value}")
@@ -299,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
                 if (arm, m, seed, a) in done:
                     continue
                 if arm.startswith("tigramite"):
-                    anneal = 5 if arm == "tigramite_best5" else 1
+                    anneal = BEST_STARTS if arm == "tigramite_best5" else 1
                     status, secs, payload = run_tigramite(
                         series, out / "reference", a or 0, anneal, args.cap_wall_s
                     )

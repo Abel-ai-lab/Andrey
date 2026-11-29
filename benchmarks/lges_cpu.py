@@ -255,7 +255,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.resume and meta_path.exists() and json.loads(meta_path.read_text()) != run_meta:
         raise SystemExit(f"--resume: {meta_path} differs from these flags; pass the first run's")
     meta_path.write_text(json.dumps(run_meta, indent=2))
-    prov = rundir.provenance_once(out, timestamp=datetime.now(timezone.utc).isoformat())
+    prov = rundir.provenance_once(
+        out,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+        extra_venvs={"lges": Path(os.environ[LGES_PYTHON_ENV]).absolute().parent.parent},
+    )
     _log(f"=== LGES, Andrey and the authors' code -> {out} ===")
     for name, value in run_meta.items():
         if name != "andrey_arms":
