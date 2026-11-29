@@ -131,9 +131,11 @@ class Recorder:
         self.test = test
         self.largest: dict[tuple[int, int], tuple[float, float]] = {}
 
-    def conditionable(self, x: int, y: int, ordered: Iterable[int]) -> list[int]:
+    def conditionable(
+        self, x: int, y: int, ordered: Iterable[int], limit: int | None = None
+    ) -> list[int]:
         """:func:`~andrey.temporal.pcmci.conditionable` of ``test``."""
-        return conditionable(self.test, x, y, ordered)
+        return conditionable(self.test, x, y, ordered, limit)
 
     def count_not_tested(self, x: int, y: int, queries: int) -> None:
         """:func:`~andrey.temporal.pcmci.count_not_tested` of ``test``."""
@@ -657,7 +659,7 @@ def pcmciplus(
         seed=seed,
         degrees_of_freedom=degrees_of_freedom,
     )
-    with backend.one_blas_thread():  # the stacked inversions then give the same bits on any host
+    with backend.one_blas_thread():  # the stacked kernels then give the same bits on any host
         return run_phases(
             test,
             data.shape[1],
