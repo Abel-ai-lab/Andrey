@@ -12,16 +12,41 @@ names its pull request.
 
 ### Breaking
 
+- Andrey needs scikit-learn 1.9 or later (it was 1.5), and the `torch` extra needs PyTorch 2.5 or
+  later (it was 2.2). An environment that pins an older version of either must upgrade it before it
+  installs this release. ([#1336])
+- Andrey needs NumPy 2.0 or later (it was 1.26, which is outside the scientific Python support
+  window), SciPy 1.14 (1.13), pandas 2.2.2 (2.2), statsmodels 0.14.2 (0.14), networkx 3.3 (3), typer
+  0.26 (0.12.4), threadpoolctl 3.5 (3), and, for the `viz` extra, matplotlib 3.8.4 (3.7). Each but
+  NumPy is the oldest version on which the tests pass with every direct dependency at its oldest
+  allowed version. Below them, NoGAM raises on an empty system (SciPy), the tests' d-separation
+  oracle is missing (networkx 3.3 adds `is_d_separator`), the command words its usage errors
+  differently under the current click (typer), and pandas, statsmodels, and matplotlib do not work
+  with NumPy 2. An environment that pins an older version of any of them must upgrade it before it
+  installs this release. ([#1353])
 - `andrey.data.generate` and `andrey.data.Ensemble` are removed, as their warning said they would be
   in 0.16.0. A loop over `SCM.sample` draws the same datasets:
   `[scm.sample(n=500, seed=seed) for scm in scms for seed in range(10)]` replaces
   `generate(Ensemble(scms=scms, seeds=range(10), n=500))`. ([#1221])
+- `lges` defaults to `insertion="conservative"` (ConservativeInsert), which made fewer errors than
+  `"safe"` (SafeInsert) at the sample sizes measured, under both schedules, by adding and reversing
+  fewer edges. `insertion="safe"` gives the former default; the paper's proof that LGES recovers
+  the true class as the rows grow covers only that value. ([#1239])
 - `pc` and `fci` default to `collider_rule="majority"`, where they defaulted to `"sepsets"`. In the
   options study, the majority rule made fewer errors overall than the separating sets in most
   settings measured, with far fewer false arrowheads. It runs extra tests per unshielded triple, and
   it can leave a triple ambiguous, which `metadata["ambiguous_triples"]` then lists. For the former
   behavior, pass `collider_rule="sepsets"`. `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`
   keep `"sepsets"` until the rule is measured in them. ([#1266])
+
+### Added
+
+- `skewd` and `skewd_mv` run their CMA-ES searches on a GPU with `andrey.config(backend="cuda")`,
+  or with PyTorch on the CPU with `backend="cpu"`; the paper's CMA-ES is unchanged, and `"auto"`
+  and `optimizer="lbfgs"` keep NumPy. A `cuda` or `cpu` pin set for other operations now moves
+  these searches too. The GPU favors time, with one worker, as more workers only compete for it; it
+  gives up bit identity with NumPy, as the log-likelihoods differ in their last digits or more, and
+  the decisions were NumPy's in every case measured. ([#1251])
 
 ### Changed
 
@@ -108,6 +133,16 @@ names its pull request.
   knowledge, each variable's grow-shrink tree no longer stores a list of every other variable,
   which took memory quadratic in the number of variables; the trees of a search share one tuple of
   the variables. Results are unchanged, bit for bit. ([#1274])
+- The move scan of `hc`, `tabu`, `mmhc`, and `rsmax2` holds one table less, quadratic in the number
+  of variables: it no longer keeps the deltas of removing each edge in a second table, and reads
+  each from the table of single-edge moves, where it already sits. A fit's peak memory falls only
+  where the scan sets it, as with many variables and few rows. Results are unchanged, bit for bit.
+  ([#1370])
+- With more than one worker, the skeleton search of `pc`, `fci`, `fci_jci`, `gfci`, `cdnod`, and
+  `rsmax2` with `restrict="pc"` sends each worker the adjacency of a conditioning-size pass at one
+  bit per entry instead of one byte, and a worker rebuilds its neighbor lists from it a row at a
+  time, so a worker holds an eighth of the bytes it held for the pass. `pc` no longer copies its
+  adjacency for each pass. Results are unchanged, bit for bit. ([#1378])
 - With more than one worker on Linux, the workers of GES, of the skeleton and possible-d-separation
   searches (PC, FCI, FCI-JCI, GFCI, CD-NOD, and RSMAX2 with `restrict="pc"`), and of a list of
   targets (IAMB, Inter-IAMB, and MMPC) read one shared copy of the covariance or correlation matrix
@@ -229,6 +264,138 @@ names its pull request.
   each cross-validation fold grows only through the round where its early stop cuts it, and the
   repeated input checks of the many small fits are skipped, so the methods that take them as
   `indep_test` run faster, with the same output bit for bit. ([#1309])
+- `fisherz`, `student_t`, and `normal_scores` take the partial correlation of a conditioning set of
+  two from the second-order closed form, and of three or more from the Cholesky factor of the
+  correlation submatrix, in place of its inverse, so the constraint-based and time-series methods
+  that take them as `indep_test` run faster, among them `pc`, `fci`, `iamb`, `inter_iamb`, `mmpc`,
+  `pcmci`, `pcmciplus`, `lpcmci`, and `jpcmciplus`. A submatrix that its factor shows neither well
+  conditioned nor singular still takes the inverse and its eigenvalue test, so the same queries
+  raise the singular-correlation error. The partial correlations and p-values differ from the inverse's in
+  their last digits, with no decision of the identity corpus or the quality gate changed, and a
+  query has the same answer on every call path. ([#1346])
+- `dagma`, and `notears` with `robust=True`, take each Adam step from the gradient of the loss and
+  of the penalty alone, without computing their values, and `dagma` forms `s * I` once per stage.
+  `notears`, with and without `robust=True`, and `dynotears` compute the matrix exponential of the
+  acyclicity constraint through SciPy's own kernels on SciPy 1.15 and later, after a check at import
+  that they return the bytes of `scipy.linalg.expm`, which computes it for any other SciPy, for a
+  diagonal or triangular matrix, and for any error. These fits run faster, with the same output bit
+  for bit. ([#1339])
+- The shrink step of `iamb` and `inter_iamb`, and so of `calm` and `rsmax2` with `restrict="iamb"`,
+  asks every member it has not visited in one call where the test answers many queries at once: with
+  `fisherz`, `student_t`, or `normal_scores` on complete data, it drops the first member found
+  independent and asks the members after it again given the smaller blanket, so these searches run
+  faster, with the same output bit for bit and the same queries. For contributors, `DEVELOPMENT.md`
+  says that tests a speed change computes ahead and discards do not count. ([#1347])
+- The partial-correlation tests, `fisherz`, `student_t`, and `normal_scores`, settle each submatrix
+  of a stack of queries as not singular from the largest and smallest entries of its inverse,
+  without the absolute value of the whole stack, so the collider test of `iamb`, `inter_iamb`, and
+  `mmpc` with `structure="cpdag"` runs faster, with the same output bit for bit and the same
+  queries. ([#1352])
+- `calm` runs faster, with the same output bit for bit: each Adam step of its optimizer is applied
+  as the in-place tensor operations of `torch.optim.Adam`, so the first fit in a process no
+  longer builds an optimizer, which imports `torch._dynamo` and its dependencies. ([#1343])
+- `direct_lingam`, `ica_lingam`, `multi_group_direct_lingam`, and `longitudinal_lingam` run faster,
+  with the same output bit for bit: the least-squares fits of their adaptive Lasso weights and
+  refits solve a finite float64 design with the steps of scikit-learn's `LinearRegression`
+  (centering, `scipy.linalg.lstsq` with its `tol` as `cond`, and its intercept) without the
+  estimator's input checks, and any other input still goes through it. `bottom_up_parce_lingam`,
+  `varma_lingam`, and `rcd` fit the same way and return the same output bit for bit. ([#1359])
+- `iamb`, `inter_iamb`, and `mmpc` without a target, and the restrict phase of `mmhc` and `rsmax2`
+  that reads their sets, make the search of every variable on the `andrey.config(n_jobs=...)`
+  worker processes with `fisherz`, `student_t`, or `normal_scores` on complete data, so they run
+  faster on many variables with more than one worker, with the same sets and graph bit for bit at
+  any number of workers. A fit uses the workers only when the data hold at least
+  `ANDREY_BLANKET_PARALLEL_MIN_WORK` target and candidate pairs, `d * (d - 1)` for `d` variables;
+  `andrey calibrate --method blanket` measures the value for a machine, and a fit with more than
+  one worker warns once when it nears the default. ([#1371])
+- `calm`, `anm`, `loci`, and `pnl`, and the separating sets, collider votes, and orientation rules
+  of `gfci`, `boss_fci`, and `grasp_fci`, run on one BLAS thread, and on one torch thread where
+  torch computes, in `calm` and under `backend="cpu"`, so each returns the result it gives on one
+  thread whatever the machine's thread count, and `pnl` returns the same bits with one worker and
+  with several. KCI from 2,000 rows keeps every thread in the GFCI family, as it does in `pc`. On a
+  machine with several BLAS threads their results can change in the last digits, and `calm` can
+  return another graph, as with `missing="em"` or `use_moral_graph=False`. They use less CPU time
+  there, and `anm` and the GFCI family with KCI can take longer in wall-clock time on a machine with
+  free cores. ([#1369])
+- For contributors, the `check-test-changes` job of a pull request into a release or topic branch
+  runs `scripts/check_test_changes.py`, which flags a removed assertion or `pytest.raises` check, a
+  looser tolerance or bound, a `skip`, `skipif`, `xfail`, or `release` marker added to a test that
+  existed, a warning filter that lets a warning pass, a deleted test or `parametrize` case, and a
+  re-recorded baseline file in `tests/` and `qa/`. The job runs the script as the base branch has it
+  and flags a change to the script or to its workflow job, it is a required check, `.github/` and
+  the script have code owners, and it fails until a maintainer sets the label
+  `test-change-approved`. ([#1358])
+- The `gcm` and `wgcm` tests, and the `pcm` test with `regression="boosting"`, grow the boosted
+  trees of their cross-validation folds in a lean loop over scikit-learn's decision trees, not in a
+  gradient-boosting fit per fold, so the methods that take them as `indep_test` run faster, with the
+  same output bit for bit on every platform: each prediction keeps the arithmetic it had, and the
+  loop uses scikit-learn's compiled staged prediction only after a check at its first use that it
+  returns the bytes of the fits it replaces. ([#1373])
+- For contributors, `qa/identity.py --checkpoints` records a digest of each algorithm's state at its
+  stages, for the constraint-based, score-based, Markov blanket, structural EM, and continuous
+  searches, and `--compare` of two such manifests names, for each fit that differs, the first stage
+  and piece where the builds part, or the output parts that differ when every stage is equal, and
+  groups the differences by fingerprint. A run without the mode has the rows it had, and the fits
+  `GES-em` and `NOTEARS-em` add structural EM to the corpus, so record both manifests of a compare
+  with one version of the gate. ([#1362])
+- `rpcmci` solves the regime-learning linear program of each iteration through the HiGHS bindings
+  that SciPy bundles, in place of `scipy.optimize.linprog`, so a fit runs faster with the same
+  weights, objective, and PCMCI results bit for bit. The bindings are private to SciPy: Andrey uses
+  them only after a check at import that they return the bytes of `linprog` on small programs of the
+  same form, and `linprog` solves the program with SciPy before 1.15 and wherever the check fails.
+  ([#1383])
+- `rpcmci` runs its starts on the `andrey.config(n_jobs=...)` worker processes, so it runs faster
+  with more than one worker, with the same result bit for bit at any number of workers, whichever
+  worker finishes first. A fit uses the workers only when `n_starts * n_regimes * T` for a series
+  of `T` time steps reaches `ANDREY_RPCMCI_PARALLEL_MIN_WORK`; `andrey calibrate --method rpcmci`
+  measures the value for a machine, and a fit with more than one worker warns once when it nears
+  the default. ([#1384])
+- For contributors, the `check-test-changes` job also flags a `conftest.py` that sets
+  `collect_ignore` or `collect_ignore_glob`, a `__test__ = False` added to a module or a function, a
+  string `skipif` or `xfail` condition made `True`, a `pytest.raises` widened from `Exception` to
+  `BaseException`, a `test_*` function that becomes a fixture, a `parametrize` with no case added,
+  an `xfail` that gains `run=False`, a new `setup_module`, `setup_class`, `setup_method`, or
+  `setup_function` that skips, and a function of `qa/` that is deleted or emptied. ([#1381])
+- `lpcmci` runs faster where a link's search set is large, with `fisherz` or `student_t` on complete
+  data: a search of subsets of four or more nodes reads each subset's partial correlation from the
+  factors of its parent subset, kept between rounds, instead of inverting its correlation
+  submatrix, and asks the test again for the subsets that decide what the search records, so the
+  output is the same bit for bit. A search whose factors would hold more than 1 GiB, or whose
+  correlation block is near singular, inverts as before; in a bootstrap's worker processes the
+  workers share the 1 GiB. For contributors, `qa/identity.py` counts the tests the lattice answers
+  and fits LPCMCI on a series whose searches reach it. ([#1360])
+- `resit` and the exact search of `cpcm_graph` (3 or 4 variables) run their regressions on the
+  `andrey.config(n_jobs=...)` worker processes, so they run faster with more than one worker, with
+  the same graph, causal order, and scores bit for bit at any number of workers. A `resit` fit uses
+  the workers only when its causal order holds at least `ANDREY_RESIT_PARALLEL_MIN_WORK`
+  regressions times rows; the exact search sends the fits of the columns under the `"gaussian"`,
+  `"gamma"`, or `"gumbel"` family, the families whose fits cost more than starting the workers, and
+  only when those fits times rows reach `ANDREY_CPCM_PARALLEL_MIN_WORK`.
+  `andrey calibrate --method resit` and `--method cpcm` measure the values for a machine, and a fit
+  with more than one worker warns once when it nears a default. ([#1385])
+- `indep_test="kci"` runs faster, with the same output bit for bit: a query keeps the kernel of its
+  first variable with the conditioning set for the queries that share it, as it kept the second
+  variable's, and the skeleton searches of `pc`, `fci`, and the methods built on them evaluate a
+  stack of queries one conditioning set at a time, so each matrix is built once for the stack. The
+  test keeps up to 256 MB of each of three kinds of matrix, 768 MB in all instead of 512 MB.
+  ([#1337])
+- The `anm` docstring and the configuration page say that `anm` runs on one BLAS thread, so the
+  machine's BLAS thread count does not change its results, and that on a machine with several BLAS
+  threads it can take longer in wall time than a multithreaded run, while it uses less CPU time. The
+  configuration page also says that on a network file system, such as the shared disk of a cluster,
+  the first fit in a process and the first start of worker processes take longer in wall time, and
+  advises keeping the Python environment on a local disk. ([#1392])
+- `direct_lingam`'s `measure` states what each value favors and gives up, as measured in the
+  settings its paper claims. ([#1237])
+- `required_paths` is supported in `mmhc` and `rsmax2`, so a fit with it no longer warns
+  `ExperimentalWarning`; `forbidden_paths` already was. Their restrict phase has read the knowledge
+  since 0.17.0, and a rerun on the 0.20.0 branch passes every check of the 0.17.0 rule with the
+  default score. With the plain BIC (`ebic_gamma=0`) and most true edges given as required, a few
+  more false edges can stay than in bnlearn's fit, because the candidate search tests every subset
+  of the current members, as the MMPC paper defines. The docstrings say so, the [comparison
+  page][kp-paths] has the status, and `benchmarks/published/0.20.0/knowledge-paths.json` holds the
+  rows. For contributors, the lane's `mmhc_bic` and `rsmax2_bic` run these methods with the plain
+  BIC beside bnlearn's. ([#1249])
 - The collider vote of `pc`, `fci`, `fci_jci`, `cdnod`, `gfci`, `boss_fci`, and `grasp_fci` with
   `collider_rule="conservative"` or `"majority"` and `fisherz`, `student_t`, `normal_scores`, or
   `degen_gauss`, and the separating sets that `gfci`, `boss_fci`, and `grasp_fci` search for the
@@ -253,6 +420,33 @@ names its pull request.
 - The limit to one BLAS thread that a fit runs under reaches a library imported before the fit starts
   and after the first fit of the process, such as torch's OpenMP pool, which it missed because the
   pools were found once per process. ([#1259])
+- On macOS with Apple's Accelerate, `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`, `grasp`,
+  `notears`, `dagma`, and `calm` with `missing="em"` return the same bits as before the E-step
+  grouped the rows by pattern. A stack of one-row patterns gave another bit in the E-step's
+  log-likelihood for rows that observe one column, and in the expected mean and covariance for rows
+  that miss one, because Accelerate sums a dot product by the memory alignment of its operand; such
+  patterns are solved alone. ([#1341])
+- A saved graph (JSON or npz) with a column index below 0 or at least `n_nodes`, from a hand edit or
+  damage, raises a `ValueError` on `StructureOutput.load` that gives the allowed range and the
+  smallest and largest index found. A `dag`, `cpdag`, or `undirected` graph used to reach SciPy's
+  transpose, which can crash the process, and the other kinds loaded and failed at the first read
+  with an `IndexError`. ([#1364])
+- `direct_lingam` and `multi_group_direct_lingam` no longer change their causal order when a column
+  is shifted by a constant, as `measure="skew"` did on columns whose skewness is zero or near it,
+  such as exchangeable or balanced binary ones. The order search now centers each column once;
+  before, its standardization and residuals took the offset's rounding, which could decide the sign
+  of such a skewness. ([#1351])
+- `indep_test="cmiknn"` gives the same p-values on every NumPy version and CPU. Its local shuffles
+  took each row's nearest rows in the conditioning set in the order `np.argpartition` returned
+  them, which differs between NumPy versions and CPUs, so a p-value with a non-empty conditioning
+  set differed with it. The rows now go in the order of their distance, then their random tie
+  key, then their index, which is the order NumPy 2 returned at the default `k_perm` on the CPUs
+  tried, so those p-values do not change. `ica_lingam` zeroes weights of equal magnitude in
+  row-major order; it took them in the order of NumPy's default sort. ([#1366])
+- The worker processes that answer a list of targets of `iamb`, `inter_iamb`, and `mmpc` read the
+  `ANDREY_SHARED_SCAN_MIN_WORK` that the caller has. A value set after the first pool started did
+  not reach them, so their p-values could differ in the last bits from a call for one target.
+  ([#1371])
 - `pc(missing="mvpc")` with `collider_rule="conservative"` or `"majority"` decides each unshielded
   triple with the tests of the skeleton search, the corrected ones for a pair the correction
   retests. The vote ran the test-wise deletion tests, which find a pair dependent through the
@@ -3190,10 +3384,12 @@ First alpha release.
 [#1224]: https://github.com/Abel-ai-lab/Andrey/pull/1224
 [#1232]: https://github.com/Abel-ai-lab/Andrey/pull/1232
 [#1235]: https://github.com/Abel-ai-lab/Andrey/pull/1235
+[#1237]: https://github.com/Abel-ai-lab/Andrey/pull/1237
 [#1241]: https://github.com/Abel-ai-lab/Andrey/pull/1241
 [#1243]: https://github.com/Abel-ai-lab/Andrey/pull/1243
 [#1245]: https://github.com/Abel-ai-lab/Andrey/pull/1245
 [#1247]: https://github.com/Abel-ai-lab/Andrey/pull/1247
+[#1251]: https://github.com/Abel-ai-lab/Andrey/pull/1251
 [#1254]: https://github.com/Abel-ai-lab/Andrey/pull/1254
 [#1256]: https://github.com/Abel-ai-lab/Andrey/pull/1256
 [#1257]: https://github.com/Abel-ai-lab/Andrey/pull/1257
@@ -3228,4 +3424,32 @@ First alpha release.
 [#1327]: https://github.com/Abel-ai-lab/Andrey/pull/1327
 [#1329]: https://github.com/Abel-ai-lab/Andrey/pull/1329
 [#1331]: https://github.com/Abel-ai-lab/Andrey/pull/1331
+[#1336]: https://github.com/Abel-ai-lab/Andrey/pull/1336
+[#1337]: https://github.com/Abel-ai-lab/Andrey/pull/1337
+[#1339]: https://github.com/Abel-ai-lab/Andrey/pull/1339
+[#1341]: https://github.com/Abel-ai-lab/Andrey/pull/1341
+[#1343]: https://github.com/Abel-ai-lab/Andrey/pull/1343
+[#1346]: https://github.com/Abel-ai-lab/Andrey/pull/1346
+[#1347]: https://github.com/Abel-ai-lab/Andrey/pull/1347
+[#1351]: https://github.com/Abel-ai-lab/Andrey/pull/1351
+[#1352]: https://github.com/Abel-ai-lab/Andrey/pull/1352
+[#1353]: https://github.com/Abel-ai-lab/Andrey/pull/1353
+[#1358]: https://github.com/Abel-ai-lab/Andrey/pull/1358
+[#1359]: https://github.com/Abel-ai-lab/Andrey/pull/1359
+[#1360]: https://github.com/Abel-ai-lab/Andrey/pull/1360
+[#1362]: https://github.com/Abel-ai-lab/Andrey/pull/1362
+[#1364]: https://github.com/Abel-ai-lab/Andrey/pull/1364
+[#1366]: https://github.com/Abel-ai-lab/Andrey/pull/1366
+[#1369]: https://github.com/Abel-ai-lab/Andrey/pull/1369
+[#1370]: https://github.com/Abel-ai-lab/Andrey/pull/1370
+[#1371]: https://github.com/Abel-ai-lab/Andrey/pull/1371
+[#1378]: https://github.com/Abel-ai-lab/Andrey/pull/1378
+[#1373]: https://github.com/Abel-ai-lab/Andrey/pull/1373
+[#1383]: https://github.com/Abel-ai-lab/Andrey/pull/1383
+[#1381]: https://github.com/Abel-ai-lab/Andrey/pull/1381
+[#1384]: https://github.com/Abel-ai-lab/Andrey/pull/1384
+[#1385]: https://github.com/Abel-ai-lab/Andrey/pull/1385
+[#1392]: https://github.com/Abel-ai-lab/Andrey/pull/1392
+[#1239]: https://github.com/Abel-ai-lab/Andrey/pull/1239
+[#1249]: https://github.com/Abel-ai-lab/Andrey/pull/1249
 [#1338]: https://github.com/Abel-ai-lab/Andrey/pull/1338

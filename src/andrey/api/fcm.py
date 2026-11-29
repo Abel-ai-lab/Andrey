@@ -383,6 +383,14 @@ def resit(
     column changes no step; the centering also keeps a large offset from canceling the distances'
     digits. The fit draws no random numbers and runs on one BLAS thread.
 
+    **Workers.** With ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``), the regressions
+    and tests of the causal order and of the edge removal run on that many worker processes, each
+    on one BLAS thread, when the regressions of the causal order times the rows,
+    ``(n_variables * (n_variables + 1) / 2 - 1) * n_samples``, reach
+    ``ANDREY_RESIT_PARALLEL_MIN_WORK``; ``andrey calibrate --method resit`` measures the value for
+    a machine. The sinks and the removed edges are chosen in the calling process from the same
+    numbers, so the result is the same bit for bit with any number of workers.
+
     **Ties.** p-values are compared as their logarithms rounded to 9 decimal places, as
     :func:`~andrey.hc` compares its score changes per row, so two p-values that differ only in
     their rounding tie. The logarithms are computed directly, so p-values below the smallest
@@ -546,6 +554,16 @@ def cpcm_graph(
     jointly with each column scaled to unit standard deviation, then the complete DAG of the order
     loses, one at a time, the edge whose removal lowers the score most, while one does [1]_ [3]_.
     The columns are read in rank order, so the result does not depend on their order.
+
+    **Workers.** With ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``), the exact search
+    over 3 or 4 variables fits every column under ``"gaussian"``, ``"gamma"``, or ``"gumbel"`` on
+    every set of the others on that many worker processes, each on one BLAS thread, when those
+    fits times the rows, ``n_variables * (2 ** (n_variables - 1) - 1) * n_samples`` with all columns
+    under such families, reach ``ANDREY_CPCM_PARALLEL_MIN_WORK``; the fits under any other family
+    cost less than starting the workers and run in the calling process.
+    ``andrey calibrate --method cpcm`` measures the value for a machine. The scores and the search
+    run in the calling process on the same residuals, so the result is the same bit for bit with any
+    number of workers. The greedy search above 4 variables runs in the calling process.
 
     **Units.** As for :func:`~andrey.cpcm`: the result does not depend on any column's units under
     the Gaussian, Gumbel, exponential, and gamma families, of which the last two read its origin;
@@ -1522,7 +1540,8 @@ def skewd_mv(
     with the paper, and fewer than the empty graph and than :func:`~andrey.pc` (KCI),
     :func:`~andrey.cam`, :func:`~andrey.nogam`, :func:`~andrey.score_matching`, and
     :func:`~andrey.resit`, all five faster; ``andrey.config(n_jobs)`` runs its conditional models
-    and their searches on threads, which cuts the wall time.
+    and their searches on threads, and ``andrey.config(backend="cuda")`` the searches on a GPU,
+    which cuts the wall time.
 
     Each column is standardized first [1]_. PC, order-independent [2]_, gives the class. Its DAGs
     orient the undirected edges with no directed cycle and no new collider [1]_, and are every
@@ -1545,13 +1564,24 @@ def skewd_mv(
     search takes the acyclic combination with the largest sum, and a graph with none raises an
     error. The defaults, 20 candidates of the Bayesian optimization and 3,000 iterations, are those
     of the paper's runs. The columns are fitted in the order of their values' ranks, so the DAG does
-    not depend on the column order; ties follow ``andrey.config.tie_break``.
+    not depend on the column order; ties follow ``andrey.config.tie_break``. PC decides its
+    colliders by the separating sets (``collider_rule="sepsets"``).
 
     ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``) runs the conditional models, and
     the searches of each, on that many threads. Each search draws from its own random
-    stream, split from ``seed`` in a fixed order, so the DAG and its likelihoods are the same bit
-    for bit with any number of workers. The models are fitted on one BLAS thread with any number of
-    workers, so the result does not depend on the machine's BLAS thread count either.
+    stream, split from ``seed`` in a fixed order, so on NumPy and on a GPU the DAG and its
+    likelihoods are the same bit for bit with any number of workers. The models are fitted on one
+    BLAS thread with any number of workers, so the result does not depend on the machine's BLAS
+    thread count either.
+
+    ``backend="cuda"`` (``andrey.config`` or ``ANDREY_BACKEND``) runs the CMA-ES searches of each
+    conditional model together on a GPU with PyTorch, as in :func:`~andrey.skewd`, and
+    ``backend="cpu"`` runs them the same way with PyTorch on the CPU; ``"auto"``, the default, and
+    ``optimizer="lbfgs"`` keep NumPy. PC's tests follow the backend as in :func:`~andrey.pc`. The
+    GPU favors time, with one worker, as more threads only compete for the device. It gives up bit
+    identity with NumPy: the device rounds differently, so the likelihoods differ from NumPy's in
+    their last digits, or more where the rounding moves a chosen penalty; the DAGs were NumPy's in
+    every case measured.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: every fit reads every row of
     its variables, so a row with a missing value has no place in it. Drop the incomplete rows
@@ -1599,7 +1629,9 @@ def skewd_mv(
         class_size,
         fit,
         merge_components,
+        search_device,
         search_pool,
+        torch_threads,
     )
 
     X = data_matrix(data, method="skewd_mv", min_rows=MIN_ROWS)
@@ -1609,7 +1641,10 @@ def skewd_mv(
     X = X[:, order]
     X = (X - X.mean(axis=0)) / X.std(axis=0)
     assert seed is not None  # method_spec resolves it
-    skeleton = pc(X, alpha=alpha, indep_test=indep_test, seed=seed).structure
+    # The class decides colliders by the separating sets, whatever the default of pc is.
+    skeleton = pc(
+        X, alpha=alpha, indep_test=indep_test, collider_rule="sepsets", seed=seed
+    ).structure
     assert isinstance(skeleton, GraphStructure)
     marks = skeleton.to_numpy()
     components, best, fits = class_candidates(marks, max_fits)
@@ -1637,7 +1672,8 @@ def skewd_mv(
 
     # One BLAS thread: a threaded product rounds differently from a serial one, so the result
     # would depend on the machine's thread count.
-    with one_blas_thread(), search_pool(workers) as run:
+    device = search_device(optimizer)
+    with torch_threads(device), one_blas_thread(), search_pool(workers, device) as run:
         if workers > 1 and len(fits) > 1:
             from concurrent.futures import ThreadPoolExecutor
 

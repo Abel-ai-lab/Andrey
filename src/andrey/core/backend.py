@@ -25,6 +25,7 @@ import os
 import sys
 import threading
 from collections import Counter
+from collections.abc import Generator
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -601,6 +602,24 @@ def worker_count(n_jobs: int | None = None) -> int:
     return max(1, n)
 
 
+_pool_workers = 1
+
+
+def pool_workers() -> int:
+    """Return the worker processes of the pool this process belongs to, ``1`` outside a pool.
+
+    Code that holds memory in proportion to its work takes ``1 / pool_workers()`` of its cap, so a
+    pool of workers holds the cap in all.
+    """
+    return _pool_workers
+
+
+def join_pool(workers: int) -> None:
+    """Record, in a worker process, how many workers its pool has; a pool's initializer calls it."""
+    global _pool_workers
+    _pool_workers = max(1, workers)
+
+
 @lru_cache(maxsize=1)
 def _thread_pools(imported: frozenset[str]):
     """The thread pools of the libraries loaded when the modules named in ``imported`` were."""
@@ -616,6 +635,41 @@ def one_blas_thread() -> contextlib.AbstractContextManager:
     later, such as torch's, is limited too, even when other modules were removed meanwhile.
     """
     return _thread_pools(frozenset(sys.modules)).limit(limits=1)
+
+
+_torch_limit = threading.Lock()
+_torch_limit_depth = 0  # blocks inside one_torch_thread, in every thread
+_torch_limit_before = 0  # torch's thread count when the first of them began
+
+
+@contextlib.contextmanager
+def one_torch_thread() -> Generator[None]:
+    """Run torch's CPU operations on one thread inside a ``with`` block, and restore its count.
+
+    :func:`one_blas_thread` does not always reach torch's thread pool, which depends on which
+    libraries were loaded first and on ``MKL_NUM_THREADS``, so a fit that computes in torch also
+    sets torch's own count. Enter this block first, so that the count it restores is the one torch
+    had before any limit, and :func:`one_blas_thread` inside it. Torch's count belongs to the whole
+    process, so blocks that overlap in several threads share one limit: the first to begin saves the
+    count and the last to end restores it. Without torch it does nothing.
+    """
+    global _torch_limit_depth, _torch_limit_before
+    t = torch()
+    if t is None:
+        yield
+        return
+    with _torch_limit:
+        if _torch_limit_depth == 0:
+            _torch_limit_before = t.get_num_threads()
+            t.set_num_threads(1)
+        _torch_limit_depth += 1
+    try:
+        yield
+    finally:
+        with _torch_limit:
+            _torch_limit_depth -= 1
+            if _torch_limit_depth == 0:
+                t.set_num_threads(_torch_limit_before)
 
 
 # ---- tensor transfer (torch backends) -----------------------------------------------------------
