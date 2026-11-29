@@ -359,6 +359,8 @@ names its pull request.
   configuration page also says that on a network file system, such as the shared disk of a cluster,
   the first fit in a process and the first start of worker processes take longer in wall time, and
   advises keeping the Python environment on a local disk. ([#1392])
+- `direct_lingam`'s `measure` states what each value favors and gives up, as measured in the
+  settings its paper claims. ([#1237])
 
 ### Fixed
 
@@ -3335,6 +3337,7 @@ First alpha release.
 [#1224]: https://github.com/Abel-ai-lab/Andrey/pull/1224
 [#1232]: https://github.com/Abel-ai-lab/Andrey/pull/1232
 [#1235]: https://github.com/Abel-ai-lab/Andrey/pull/1235
+[#1237]: https://github.com/Abel-ai-lab/Andrey/pull/1237
 [#1241]: https://github.com/Abel-ai-lab/Andrey/pull/1241
 [#1243]: https://github.com/Abel-ai-lab/Andrey/pull/1243
 [#1245]: https://github.com/Abel-ai-lab/Andrey/pull/1245
