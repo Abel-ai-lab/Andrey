@@ -2215,10 +2215,10 @@ RANK_INDEP_TESTS: tuple[str, ...] = ("normal_scores",)
 MIXED_INDEP_TESTS: tuple[str, ...] = ("degen_gauss", "cond_gauss")
 #: The tests not yet supported, as the status column of the API reference marks them; the quality
 #: gate checks the other nonlinear tests. ``"normal_scores"`` is supported except in ``lpcmci``,
-#: whose ``indep_test`` entry says it is experimental there.
+#: whose ``indep_test`` entry says it is experimental there. ``"degen_gauss"`` and ``"cond_gauss"``
+#: are supported in ``pc`` and ``fci``, where they were measured, and experimental in the other
+#: methods.
 EXPERIMENTAL_INDEP_TESTS: tuple[str, ...] = (
-    "degen_gauss",
-    "cond_gauss",
     "gcm",
     "wgcm",
     "pcm",

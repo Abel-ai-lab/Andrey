@@ -84,18 +84,30 @@ def varma_lingam(
         The ``(p, q)`` autoregressive and moving-average lag counts, each at least ``0`` and not
         both ``0``.
     criterion : {"aic", "bic", "hqic"} or None, default=None
-        Order-selection criterion. When set, ``(p, q)`` is chosen by that information criterion
-        over ``0 <= p <= order[0]`` and ``0 <= q <= order[1]``, excluding ``(0, 0)``; ``None``
-        uses ``order`` directly.
+        Order-selection criterion. When set, ``(p, q)`` is chosen by that information criterion over
+        ``0 <= p <= order[0]`` and ``0 <= q <= order[1]``, excluding ``(0, 0)``; ``None`` uses
+        ``order`` directly. Choosing the order by a criterion favors fewer extra links, a lower
+        error of the weights, and the true order more often than fitting the largest order, when the
+        true order is lower; it gives up time, as every candidate order is fitted. ``"aic"`` keeps
+        the most lags: it favors fewer missed links and finding a high true order; it gives up extra
+        links and accuracy of the weights. ``"bic"`` keeps the fewest: it favors fewer extra links
+        and accuracy of the weights; it gives up missed links and finding a high true order.
+        ``"hqic"`` lies between them.
     prune : bool, default=False
         Re-estimate the weights on the causal order: adaptive Lasso sets small weights to zero and
         least squares refits the rest. With ``False`` every lagged weight is nonzero, so every lag
-        graph links every pair of variables, self-loops included.
+        graph links every pair of variables, self-loops included. ``True`` favors fewer extra links
+        and a lower error of the weights where the true lag graphs are sparse; it gives up missed
+        links, and, where the lag graphs are dense, accuracy. ``False`` favors keeping every link,
+        and accuracy where the lag graphs are dense; it gives up extra links and the accuracy of the
+        weights where they are sparse.
     structural_ma : bool, default=False
-        How the moving-average weights are expressed: ``True`` maps them onto the independent
-        noise terms, ``(I - B0) Theta_j (I - B0)^-1`` [1]_; ``False`` uses ``(I - B0) Theta_j``.
-        ``B0`` is the lag-0 weight matrix and ``Theta_j`` the fitted moving-average coefficients.
-        Ignored when ``prune=True``.
+        How the moving-average weights are expressed: ``True`` maps them onto the independent noise
+        terms, ``(I - B0) Theta_j (I - B0)^-1`` [1]_; ``False`` uses ``(I - B0) Theta_j``. ``B0`` is
+        the lag-0 weight matrix and ``Theta_j`` the fitted moving-average coefficients. Both values
+        give the same order, autoregressive weights, and links. ``True`` favors a lower error in the
+        moving-average weights of a model written on independent noise terms; ``False`` gives that
+        up. Ignored when ``prune=True``.
     max_iter : int, default=100
         Most iterations of the likelihood fit, at least ``1``. The optimizer's function evaluations
         are limited to 150 per iteration; each iteration spends about one per parameter, so a fit
@@ -788,14 +800,19 @@ def pcmciplus(
         is one the correction would not keep. A link the knowledge forbids is no test: it is not
         counted and keeps p-value ``1``; a required link is counted with p-value ``0``. See Notes.
     collider_rule : {"sepsets", "conservative", "majority"}, default="majority"
-        How an unshielded triple ``a - b - c`` with a same-step link ``b - c`` is judged a
-        collider ``a -> b <- c``. ``"sepsets"`` calls it a collider when ``b`` is not in the one
-        separating set the skeleton search found. ``"majority"`` and ``"conservative"`` test ``a``
-        and ``c`` again given every subset of their same-step neighbors and look at the subsets
-        that separate them: if there is at least one, ``"majority"`` calls the triple a collider
-        when fewer than half hold ``b``, and ``"conservative"`` when none does; a triple neither
-        rule can decide is ambiguous and orients nothing. The default, ``"majority"``, gives
-        orientations that do not depend on the order of the variables [1]_.
+        How an unshielded triple ``a - b - c`` with a same-step link ``b - c`` is judged a collider
+        ``a -> b <- c``. ``"sepsets"`` calls it a collider when ``b`` is not in the one separating
+        set the skeleton search found. ``"majority"`` and ``"conservative"`` test ``a`` and ``c``
+        again given every subset of their same-step neighbors and look at the subsets that separate
+        them: if there is at least one, ``"majority"`` calls the triple a collider when fewer than
+        half hold ``b``, and ``"conservative"`` when none does; a triple neither rule can decide is
+        ambiguous and orients nothing. The default, ``"majority"``, gives orientations that do not
+        depend on the order of the variables [1]_. ``"sepsets"`` gives up most same-step
+        orientations in strongly autocorrelated series, where its colliders conflict and leave the
+        links undirected: a pair the lagged phase removed has no separating set and reads as one
+        that lacks the middle node, as in the paper's rule. ``"conservative"`` and ``"majority"``
+        favor correctly oriented same-step links over ``"sepsets"`` there, with few conflicts;
+        between the two no difference held, false arrowheads included.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
         How the collider phase reads a same-step triple with a link listed in
         ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
@@ -1144,9 +1161,8 @@ def jpcmciplus(
         requires it and raises ``ValueError`` when they do not; ``False`` leaves it out, for
         datasets that are not aligned in time or to save its one column per step. The dummy of the
         dataset is always used. ``metadata["time_dummy"]`` says whether the fit used it. The dummy
-        favors a graph without the links a hidden time context adds; it gives up time and memory, a
-        column per step in the conditions of every test that takes it. Leaving it out favors long
-        series and more system variables; it gives up that stand-in for hidden time contexts.
+        favors a graph without the links a hidden time context adds, and fewer extra links on a long
+        series even when every context is observed; leaving it out gives that up.
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``0`` to ``tau_max`` are tested.
     alpha : float, default=0.01
@@ -2170,9 +2186,9 @@ def rpcmci(
         How each regime's MCI p-values are corrected for the number of links tested. ``"none"``
         keeps each p-value as tested, as the authors' code does; ``"fdr_bh"`` replaces them with
         their Benjamini-Hochberg adjusted values [3]_ over all of the regime's links together, and a
-        link is then in the graph when its adjusted p-value is at most ``alpha``. ``"none"`` favors
-        true links; it gives up control of the extra ones. ``"fdr_bh"`` favors fewer extra links; it
-        gives up some true ones.
+        link is then in the graph when its adjusted p-value is at most ``alpha``. ``"fdr_bh"``
+        favors fewer extra links, and, where many links are tested, fewer time steps in the wrong
+        regime; ``"none"`` gives that up.
     indep_test : {"student_t", "fisherz"}, default="student_t"
         The conditional-independence test behind every p-value, a partial-correlation test for
         linear effects: ``"student_t"`` takes the p-value from the Student-t distribution,

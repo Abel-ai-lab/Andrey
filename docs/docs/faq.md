@@ -212,10 +212,11 @@ takes it except {{ no_knowledge_methods }}. It can also say that one variable ca
 directly or not (`required_paths`), that it does not (`forbidden_paths`), or that two variables
 share a hidden common cause (`confounded`). PC, GES, BOSS, and most searches that return a CPDAG
 honor the paths, the FCI family and LPCMCI honor all three, and DirectLiNGAM honors the paths. They
-are supported in every method that honors them except four: required paths are experimental in Tabu
-search, and forbidden paths in IAMB, Inter-IAMB, and MMPC, where our measurements did not pass; a
-method given a part it does not honor raises an error naming the methods that do. A path claim says
-less than an edge, so when you know the edge itself, state it as `required`.
+are supported in every method that honors them. MMHC and RSMAX2 support both parts with one
+difference, Tabu search supports required paths, and IAMB, Inter-IAMB, and MMPC forbidden paths,
+each with a difference the [release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)
+describes; a method given a part it does not honor raises an error naming the methods that do. A
+path claim says less than an edge, so when you know the edge itself, state it as `required`.
 [Background knowledge](guides/getting-started.md#background-knowledge) shows each part.
 
 ### How sure is each edge?

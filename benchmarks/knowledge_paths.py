@@ -291,14 +291,16 @@ LANE_REFERENCES["pag"] += ("tetrad.grasp_fci",)
 #: ``ges`` with the plain BIC (``ebic_gamma=0``), the score of the FGES reference arm; ``hc_bic``,
 #: ``tabu_bic``, ``mmhc_bic``, and ``rsmax2_bic`` are the same score for the searches whose
 #: reference (bnlearn's ``bic-g``) scores with it. ``mmpc`` returns its skeleton by default, which
-#: takes no path claim; its variant returns the CPDAG, which does.
+#: takes no path claim; its variant returns the CPDAG, which does. ``rsmax2`` and ``rsmax2_bic`` run
+#: the MMPC restrict phase and hill climbing, the search their reference runs and ``mmhc`` is.
 VARIANTS = {
     "ges_bic": ("ges", {"ebic_gamma": 0.0}),
     "hc_bic": ("hc", {"ebic_gamma": 0.0}),
     "tabu_bic": ("tabu", {"ebic_gamma": 0.0}),
     "mmhc_bic": ("mmhc", {"ebic_gamma": 0.0}),
-    "rsmax2_bic": ("rsmax2", {"ebic_gamma": 0.0}),
+    "rsmax2_bic": ("rsmax2", {"restrict": "mmpc", "maximize": "hc", "ebic_gamma": 0.0}),
     "mmpc": ("mmpc", {"structure": "cpdag"}),
+    "rsmax2": ("rsmax2", {"restrict": "mmpc", "maximize": "hc"}),
 }
 
 
