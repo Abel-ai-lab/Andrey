@@ -3060,7 +3060,9 @@ def calm(
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every setting.
     With ``missing="em"``, which has no reference to compare with, it made fewer errors than the
-    empty graph in every setting measured, by a thin margin with about half of the values missing.
+    empty graph in the settings measured, by a thin margin with about half of the values missing;
+    with about half of the values missing at random, only a second set of datasets showed it, not
+    the first.
     It made fewer errors than mean imputation with few values missing and as many with more, and
     more than test-wise deletion in :func:`~andrey.pc` with many missing. The
     `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#missing-data>`__ has
