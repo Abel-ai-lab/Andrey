@@ -2146,7 +2146,7 @@ _add(
         summary="SkewD-MV for nonlinear effects with skew-normal location-scale noise on a few "
         "variables: PC's Markov equivalence class, then the class's DAG whose skew-normal "
         "location-scale models of each variable given its parents have the largest likelihood. "
-        "Returns a DAG. No torch.",
+        "Returns a DAG.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
         output=OutputSpec(
             structure_type="graph",
