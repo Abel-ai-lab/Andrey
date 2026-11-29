@@ -95,3 +95,17 @@ def test_public_majority_results_do_not_depend_on_the_stack_or_the_chunk(engine,
         monkeypatch.undo()
     for result in results[1:]:
         np.testing.assert_array_equal(results[0], result)
+
+
+@pytest.mark.parametrize("engine", ["fci", "gfci"])
+def test_public_majority_results_do_not_depend_on_the_chunk(engine, monkeypatch):
+    """The pair-by-pair vote, which a test with no canonical route takes, gives the same graph at
+    every chunk."""
+    monkeypatch.setattr(_skeleton, "_canonical_route", lambda test: None)
+    dataset = data.sample_scm(d=12, n=600, density=3.0, seed=3, scale="raw")
+    fit = getattr(andrey, engine)
+    results = []
+    for chunk in (2, 10**9):
+        monkeypatch.setattr(_skeleton, "_VOTE_CHUNK", chunk)
+        results.append(fit(dataset.data, collider_rule="majority").structure.to_numpy())
+    np.testing.assert_array_equal(*results)
