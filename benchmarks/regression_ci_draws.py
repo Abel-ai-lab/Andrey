@@ -32,6 +32,7 @@ One JSON line per draw goes to ``<out>/records.jsonl``, with each R call's secon
 (``R_versions``); a run stops when the package loaded is not the one named above.
 ``--summarize`` prints, per cell and arm, the share rejected and the median seconds, and for each
 Andrey arm beside its R arm the paired difference of the shares, with its 95% bootstrap interval.
+A PCM cell's ``<arm>:1`` is read from the same fit as ``<arm>:6``, so it has no time of its own.
 
     ANDREY_BENCH_RSCRIPT=Rscript ANDREY_BENCH_R_LIBS_GCM=<GCM library> \\
         ANDREY_BENCH_R_LIBS_WGCM=<wGCM library> \\
@@ -440,10 +441,10 @@ def summarize(out: Path) -> int:
             if not have:
                 continue
             secs_key = field.split(":")[0] + (":secs" if ":" in field else "_secs")
-            secs = [r[secs_key] for r in have if secs_key in r]
+            secs = [] if field.endswith(":1") else [r[secs_key] for r in have if secs_key in r]
             print(
                 f"| {cell} | {field} | {len(have)} | {np.mean([r[field] < ALPHA for r in have]):.3f} | "
-                f"{np.median(secs) if secs else float('nan'):.3g} |"
+                f"{f'{np.median(secs):.3g}' if secs else '-'} |"
             )
     print(
         "\n| Cell | Andrey arm | R arm | Draws | Difference of the shares rejected [95% interval] |\n|---|---|---|---:|---|"

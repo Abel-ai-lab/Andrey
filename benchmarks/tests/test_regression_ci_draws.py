@@ -108,3 +108,13 @@ def test_the_r_arms_record_each_calls_seconds_and_the_versions_loaded(tmp_path, 
 def test_the_r_arms_stop_on_a_package_other_than_the_campaigns(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="weightedGCM 0.1.3, not 0.1.2"):
         _fake_r(tmp_path, monkeypatch, "0.1.3")
+
+
+def test_the_first_split_p_value_has_no_time_of_its_own(tmp_path, capsys):
+    rows = [{"cell": "n61-250", "rep": r, "n": 250, "linear:6": 0.01, "linear:1": 0.02,
+             "linear:secs": 4.0} for r in range(3)]  # fmt: skip
+    (tmp_path / "records.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    ci.summarize(tmp_path)
+    printed = capsys.readouterr().out
+    assert "| n61-250 | linear:6 | 3 | 1.000 | 4 |" in printed
+    assert "| n61-250 | linear:1 | 3 | 1.000 | - |" in printed

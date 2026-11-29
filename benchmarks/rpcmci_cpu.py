@@ -77,6 +77,9 @@ SETTINGS = {
     "indep_test": "student_t",
 }
 N_STARTS, SAME_WEIGHTS = 50, 1e-9
+#: The variables that keep the reference's BLAS to one thread.
+BLAS_THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+
 #: Starts of the one Tigramite call of ``best5``, seeds 0 to 4: the single starts Andrey's run covers.
 BEST_STARTS = 5
 
@@ -143,10 +146,12 @@ def _child(conn, *args) -> None:
     from andrey.temporal.rpcmci import RegimeFitError
 
     warnings.simplefilter("ignore")
+    from threadpoolctl import threadpool_limits
+
     import andrey
 
     try:
-        with andrey.config(n_jobs=1):
+        with threadpool_limits(1), andrey.config(n_jobs=1):
             start = time.perf_counter()
             out = _andrey_fit(*args)
             seconds = time.perf_counter() - start
@@ -182,8 +187,9 @@ def run_tigramite(series: Path, work: Path, seed: int, anneal: int, cap: float):
     result = work / f"{series.stem}_a{seed}_x{anneal}.json"
     command = [os.environ[TIGRAMITE_ENV], tigramite_rpcmci.__file__, str(series), str(result)]
     command += [str(seed), str(anneal)]
+    env = {**os.environ, **{v: "1" for v in BLAS_THREADS}}
     try:
-        subprocess.run(command, check=True, timeout=cap, capture_output=True, text=True)
+        subprocess.run(command, check=True, timeout=cap, env=env, capture_output=True, text=True)
     except subprocess.TimeoutExpired:
         return "timeout", None, f"over {cap:g} s"
     except subprocess.CalledProcessError as error:

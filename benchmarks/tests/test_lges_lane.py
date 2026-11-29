@@ -94,13 +94,16 @@ def test_a_resumed_run_restores_the_stop_rule_of_the_slow_setting():
     assert timeouts[(150, 3, 10_000)] == 2 and finished == {(10, 1, 300)}
 
 
-def test_the_andrey_fits_run_on_one_worker_whatever_the_environment_says(monkeypatch):
+def test_the_andrey_fits_run_on_one_worker_and_one_blas_thread(monkeypatch):
+    import threadpoolctl
+
     import andrey
 
     seen = []
 
     def facade(X, **kwargs):
         seen.append(andrey.config.n_jobs)
+        seen.append({info["num_threads"] for info in threadpoolctl.threadpool_info()})
         raise RuntimeError("stop")
 
     class Pipe:
@@ -113,7 +116,7 @@ def test_the_andrey_fits_run_on_one_worker_whatever_the_environment_says(monkeyp
     monkeypatch.setenv("ANDREY_N_JOBS", "3")
     monkeypatch.setattr(andrey, "lges", facade, raising=False)
     lges_cpu._child(Pipe(), np.zeros((4, 2)), "rank", "lges", {})
-    assert seen == [1, "error"]
+    assert seen == [1, {1}, "error"]
 
 
 def _repo(path: Path) -> str:

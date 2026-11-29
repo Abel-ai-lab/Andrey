@@ -67,7 +67,9 @@ def test_best5_needs_the_paired_starts_it_is_summarized_against(tmp_path, monkey
     assert not (tmp_path / "records.jsonl").exists()
 
 
-def test_the_andrey_fits_run_on_one_worker_whatever_the_environment_says(monkeypatch):
+def test_the_andrey_fits_run_on_one_worker_and_one_blas_thread(monkeypatch):
+    import threadpoolctl
+
     import andrey
 
     sent = []
@@ -79,7 +81,26 @@ def test_the_andrey_fits_run_on_one_worker_whatever_the_environment_says(monkeyp
         def close(self):
             pass
 
+    def seen(*args):
+        return andrey.config.n_jobs, {i["num_threads"] for i in threadpoolctl.threadpool_info()}
+
     monkeypatch.setenv("ANDREY_N_JOBS", "3")
-    monkeypatch.setattr(rpcmci_cpu, "_andrey_fit", lambda *args: andrey.config.n_jobs)
+    monkeypatch.setattr(rpcmci_cpu, "_andrey_fit", seen)
     rpcmci_cpu._child(Pipe(), "pcmci")
-    assert sent[0][0] == "ok" and sent[0][2] == 1
+    assert sent[0][0] == "ok" and sent[0][2] == (1, {1})
+
+
+def test_the_reference_runs_on_one_blas_thread(tmp_path, monkeypatch):
+    import subprocess
+
+    seen = {}
+
+    def run(command, **kwargs):
+        seen.update(kwargs["env"])
+        raise subprocess.TimeoutExpired(command, 1)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setenv(rpcmci_cpu.TIGRAMITE_ENV, "/envs/tigramite/bin/python")
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "8")
+    status = rpcmci_cpu.run_tigramite(tmp_path / "m0_s0.npz", tmp_path, 0, 1, 1.0)[0]
+    assert status == "timeout" and {seen[v] for v in rpcmci_cpu.BLAS_THREADS} == {"1"}

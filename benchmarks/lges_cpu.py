@@ -155,11 +155,13 @@ def stop_state(records: list[dict]) -> tuple[collections.Counter, set[tuple]]:
 def _child(conn, X, tie: str, facade: str, kwargs: dict) -> None:
     import warnings
 
+    from threadpoolctl import threadpool_limits
+
     import andrey
 
     warnings.simplefilter("ignore")
     try:
-        with andrey.config(tie_break=tie, n_jobs=1):
+        with threadpool_limits(1), andrey.config(tie_break=tie, n_jobs=1):
             start = time.perf_counter()
             output = getattr(andrey, facade)(X, **kwargs)
             seconds = time.perf_counter() - start
@@ -421,11 +423,14 @@ def summarize(out: Path) -> int:
         _log(f"| {c[0]} | {c[1]} | {c[2]:,} | {len(seeds[c])} | " + " | ".join(row) + " |")
     _log(
         "\nThe authors' code beside Andrey: datasets where the reference arm finished, the graphs "
-        "the position-tie arm and the reference arm share, and the median seconds of each.\n"
+        "the position-tie arm and the reference arm share, and the median seconds of the reference "
+        "and of Andrey's default arm (rank tie) at the same schedule and insertion.\n"
     )
     _log(
         "| Variables | Degree | Rows | Reference arm | Finished | Timeouts | Same graph as its position "
-        "arm | Mean SHD, reference | Median s, reference | Median s, Andrey |\n|" + "---|" * 10
+        "arm | Mean SHD, reference | Median s, reference | Median s, Andrey (rank tie) |\n|"
+        + "---|"
+        * 10
     )
     names = {v: k for k, v in MATCH.items()}
     for c in cells:
