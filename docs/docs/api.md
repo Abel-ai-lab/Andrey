@@ -590,7 +590,7 @@ picks the order of these moves: `"lges"`, the default, is the paper's main metho
 Algorithm 1), which deletes and reverses edges before each single addition; `"lges0_released"` is
 its LGES-0 variant (Algorithm 8) with the phases in the order of the authors' code: additions,
 deletions, then reversals, once. The
-[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges) compares it with
+[0.20.0 release card](benchmarks/0.20.0.md#lges) compares it with
 GES, BOSS, and PC. Choosing an option:
 
 | Option | Favors | Gives up |
@@ -833,7 +833,7 @@ the lowest-objective start returns each step's regime and one lagged graph per r
 needs no further package. With `andrey.config(n_jobs=...)` above 1, the starts run on that many
 worker processes once `n_starts * n_regimes * T` for a series of `T` steps reaches
 `ANDREY_RPCMCI_PARALLEL_MIN_WORK`, with the same result at any number of workers. The
-[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci) compares it
+[0.20.0 release card](benchmarks/0.20.0.md#regime-pcmci) compares it
 with PCMCI on the whole series.
 
 ### Experimental methods
@@ -964,7 +964,7 @@ the wGCM paper's 7 alternative cells, under the GCM's tuning only:
 | `regression="forest"` | Nonlinear conditional means without tuning | Time: 500 trees per regression | Not measured against the other two |
 
 Choosing an option of `"pcm"`. The
-[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests)
+[0.20.0 release card](benchmarks/0.20.0.md#the-gcm-wgcm-and-pcm-tests)
 has the settings and numbers:
 
 | Setting | Favors | Gives up |
