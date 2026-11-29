@@ -683,24 +683,24 @@ def test_an_undirected_result_refuses_the_path_parts(name, setting, part, data):
             raise
 
 
-def test_a_part_warns_exactly_where_it_is_experimental(data):
+def test_a_part_warns_exactly_where_it_is_experimental(data, monkeypatch):
     required = Knowledge(required_paths=[("a", "f")])
     forbidden = Knowledge(forbidden_paths=[("f", "a")])
-    experimental = [(name, "required_paths") for name in ("mmhc", "rsmax2")]
-    for name, part in experimental:
-        knowledge = required if part == "required_paths" else forbidden
+    # Every part a method honors is supported, so a spec lists none as experimental; marking one
+    # makes that part warn in that method alone.
+    marked = REGISTRY["tabu"].model_copy(update={"knowledge_experimental": ("required_paths",)})
+    with monkeypatch.context() as patch:
+        patch.setitem(REGISTRY, "tabu", marked)
         with pytest.warns(
-            andrey.ExperimentalWarning, match=f"{name}: knowledge {part} is experimental"
+            andrey.ExperimentalWarning, match="tabu: knowledge required_paths is experimental"
         ):
-            getattr(andrey, name)(data, knowledge=knowledge)
+            andrey.tabu(data, knowledge=required)
     with warnings.catch_warnings():
         warnings.simplefilter("error", andrey.ExperimentalWarning)
         warnings.simplefilter("ignore", andrey.KnowledgeWarning)
-        both = ("pc", "ges", "xges", "hc", "tabu", "boss", "grasp", "exact_search")
+        both = ("pc", "ges", "xges", "hc", "tabu", "mmhc", "rsmax2", "boss", "grasp", "exact_search")
         for name in (*both, "fci", "gfci", "boss_fci", "grasp_fci", "direct_lingam"):
             getattr(andrey, name)(data, knowledge=required)
-            getattr(andrey, name)(data, knowledge=forbidden)
-        for name in ("mmhc", "rsmax2"):
             getattr(andrey, name)(data, knowledge=forbidden)
         for name in ("iamb", "inter_iamb"):
             getattr(andrey, name)(data, knowledge=required)

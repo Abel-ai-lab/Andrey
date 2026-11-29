@@ -121,9 +121,9 @@ work that cannot change the result, and uses GPU code where that helps.
 
 No. The default install uses NumPy on the CPU. The `torch` extra adds a PyTorch backend, which
 CALM needs. A CUDA GPU speeds up covariance and correlation, the entropy terms of DirectLiNGAM and
-the methods built on it, the KCI and CMIknn tests, and the tests of PNL;
-[Configuration](configuration.md#gpu-dispatch) says when each moves. Apple GPUs are not supported
-in the alpha.
+the methods built on it, the KCI and CMIknn tests, the tests of PNL, and, when you ask for it, the
+searches of SkewD; [Configuration](configuration.md#gpu-dispatch) says when each moves. Apple GPUs
+are not supported in the alpha.
 
 ### What do the optional extras add?
 
@@ -197,10 +197,9 @@ removed is listed in `metadata["possibly_separable"]`. The [release cards](bench
 against dropping incomplete samples. Searches that read the data only through their covariance,
 {{ em_methods }}, take `missing="em"`: structural EM over the expected covariance of the data, which
 suits linear-Gaussian data whose missing values depend at most on columns that have none; this is
-measured, not proved. It is supported in GES, hill climbing, Tabu search, BOSS, GRaSP, and NOTEARS,
-where it runs Friedman's alternating scheme: 10 searches unless you pass `n_em_iterations`, with 5
-parameter-only EM steps before each after the first. It is experimental in the others, which have no
-reference implementation to compare with; the
+measured, not proved. It is supported in each of them, where it runs Friedman's alternating scheme:
+10 searches unless you pass `n_em_iterations`, with 5 parameter-only EM steps before each after the
+first; the
 [missing-data comparison](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/missing-data.md)
 reports the measurements. The other methods refuse missing values with an error that says what to do
 instead, and the [Missing values](guides/missing-values.md) guide explains each handling.
@@ -213,13 +212,12 @@ takes it except {{ no_knowledge_methods }}. It can also say that one variable ca
 directly or not (`required_paths`), that it does not (`forbidden_paths`), or that two variables
 share a hidden common cause (`confounded`). PC, GES, BOSS, and most searches that return a CPDAG
 honor the paths, the FCI family and LPCMCI honor all three, and DirectLiNGAM honors the paths. They
-are supported in every method that honors them except two: required paths are experimental in MMHC
-and RSMAX2, where our measurements did not pass. Tabu search supports required paths, and IAMB,
-Inter-IAMB, and MMPC forbidden paths, each with a difference the [release
-card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html) describes; a method given a part it does
-not honor raises an error naming the methods that do. A path claim says less than an edge, so when
-you know the edge itself, state it as `required`. [Background
-knowledge](guides/getting-started.md#background-knowledge) shows each part.
+are supported in every method that honors them. MMHC and RSMAX2 support both parts with one
+difference, Tabu search supports required paths, and IAMB, Inter-IAMB, and MMPC forbidden paths,
+each with a difference the [release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)
+describes; a method given a part it does not honor raises an error naming the methods that do. A
+path claim says less than an edge, so when you know the edge itself, state it as `required`.
+[Background knowledge](guides/getting-started.md#background-knowledge) shows each part.
 
 ### How sure is each edge?
 

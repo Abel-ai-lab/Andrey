@@ -32,8 +32,9 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
 ]
-# Each floor is the oldest version on which the tests pass in a lowest-direct install
-# (DEVELOPMENT.md, "Releases, labels, and the changelog").
+# Each floor but NumPy's is the oldest version on which the tests pass in a lowest-direct install
+# (DEVELOPMENT.md, "Releases, labels, and the changelog"); NumPy 1.26 is outside the scientific
+# Python support window.
 dependencies = [
   "numpy>=2.0",
   "scipy>=1.14",

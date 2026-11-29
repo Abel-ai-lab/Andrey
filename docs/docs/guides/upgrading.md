@@ -39,6 +39,33 @@ datasets = data.generate(data.Ensemble(scms=scms, seeds=range(10), n=500))
 datasets = [scm.sample(n=500, seed=seed) for scm in scms for seed in range(10)]
 ```
 
+### The collider rule of PC and FCI
+
+`pc` and `fci` decide the colliders of an unshielded triple with `collider_rule="majority"`, where
+0.19 used `"sepsets"`. Their graphs can differ, and `metadata["ambiguous_triples"]` is now present.
+`cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci` keep `"sepsets"`. To get the former graphs,
+pass the former value:
+
+```python
+# 0.19
+out = andrey.pc(data)
+# 0.20
+out = andrey.pc(data, collider_rule="sepsets")
+```
+
+### The weight threshold of `calm`
+
+`calm` keeps an edge wherever its gate reaches `gate_threshold`, with `w_threshold=0.0`, the value of
+the paper and the authors' code, where 0.19 used 0.3. Its graphs can keep more edges, with
+`missing="em"` and on complete data. To get the former graphs, pass the former value:
+
+```python
+# 0.19
+out = andrey.calm(data)
+# 0.20
+out = andrey.calm(data, w_threshold=0.3)
+```
+
 ### The defaults of `rsmax2`
 
 `rsmax2` restricts with `restrict="iamb"` and maximizes with `maximize="tabu"`, where 0.19 used

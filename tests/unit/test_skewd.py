@@ -17,6 +17,7 @@ import andrey
 from andrey import skewd, skewd_mv
 from andrey.api.irregular import _pair_matrix
 from andrey.core.orient import ARROW, NULL, TAIL, dag2cpdag
+from andrey.data import sample_scm
 from andrey.fcm import skewd as native
 from tests.release import release_cases
 
@@ -27,6 +28,15 @@ SHORT_GRAPH = {**SHORT_PAIR, "indep_test": "fisherz"}
 # release gates (the ``release`` mark).
 FAST = {"optimizer": "lbfgs"}
 OPTIMIZERS = release_cases(native.OPTIMIZERS, {"cmaes"})
+
+
+@pytest.fixture(autouse=True)
+def default_backend(monkeypatch):
+    """Fit on the default backend whatever ``ANDREY_BACKEND`` or ``ANDREY_DEVICE`` pins: a pinned
+    ``cpu`` or ``cuda`` moves the searches to PyTorch, which the tests of that path ask for in
+    ``andrey.config``."""
+    monkeypatch.delenv("ANDREY_BACKEND", raising=False)
+    monkeypatch.delenv("ANDREY_DEVICE", raising=False)
 
 
 def _marks(d: int, lines=(), arrows=()) -> np.ndarray:
@@ -384,6 +394,35 @@ def test_a_graph_with_no_acyclic_orientation_raises_instead_of_returning_a_cycle
         native.merge_components(
             base, components, [[0.0] * len(members) for _, members in components]
         )
+
+
+def _profile(marks: np.ndarray) -> list[tuple[int, int, int]]:
+    """Each column's adjacencies and arrowheads in and out, sorted, so any column order gives it."""
+    columns = [
+        (marks != NULL).sum(axis=0),
+        (marks == ARROW).sum(axis=0),
+        (marks == ARROW).sum(axis=1),
+    ]
+    return sorted(zip(*(each.tolist() for each in columns), strict=True))
+
+
+def test_skewd_mv_lists_the_class_of_pc_with_separating_sets(monkeypatch):
+    # On this draw pc's default vote orients arrowheads that the separating sets do not.
+    x = sample_scm(d=10, n=100, seed=9, density=4.0, scale="raw").data
+    vote = andrey.pc(x, indep_test="fisherz").structure.to_numpy()
+    separating = andrey.pc(x, indep_test="fisherz", collider_rule="sepsets").structure.to_numpy()
+    assert _profile(vote) != _profile(separating)
+
+    class Listed(Exception):
+        pass
+
+    def list_class(marks, max_fits):
+        raise Listed(marks)
+
+    monkeypatch.setattr(native, "class_candidates", list_class)
+    with pytest.raises(Listed) as listed:
+        skewd_mv(x, indep_test="fisherz")
+    assert _profile(listed.value.args[0]) == _profile(separating)
 
 
 def test_skewd_mv_refuses_a_graph_with_no_dag_before_fitting(monkeypatch):
@@ -828,3 +867,187 @@ def test_skewd_mv_gives_the_same_bits_on_any_number_of_workers(optimizer):
     with andrey.config(n_jobs=4):
         reordered = skewd_mv(data[["z", "x", "y"]], **kwargs)
     assert sorted(reordered.structure.oriented_edges()) == sorted(first.structure.oriented_edges())
+
+
+def _fold_searches(parents: int, candidates: int) -> list:
+    rng = np.random.default_rng(6)
+    x = rng.standard_normal((150, parents))
+    y = np.tanh(x).sum(axis=1) + skewnorm.rvs(4, size=150, random_state=rng)
+    x, y = (x - x.mean(axis=0)) / x.std(axis=0), (y - y.mean()) / y.std()
+    design = native._design(x, 6)
+    rows = [np.sort(rng.choice(150, size=size, replace=False)) for size in (120, 120, 125)]
+    return [
+        search
+        for log_penalties in rng.uniform(-4, 4, size=(candidates, 2 * parents))
+        for train in rows
+        for search in native._searches(design, train, y, log_penalties, [], rng, "cmaes")
+    ]
+
+
+def test_only_a_pinned_torch_backend_moves_the_searches_off_numpy():
+    pytest.importorskip("torch")
+    assert native.search_device("cmaes") == "numpy"  # auto keeps the NumPy path
+    with andrey.config(backend="cpu"):
+        assert native.search_device("cmaes") == "cpu"
+        assert native.search_device("lbfgs") == "numpy"
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_the_batched_objective_is_the_penalized_likelihood(parents):
+    torch = pytest.importorskip("torch")
+    search = _fold_searches(parents, 1)[0]
+    rng = np.random.default_rng(2)
+    theta = search.start + 3 * rng.standard_normal((60, search.start.size))
+    theta[:5, :-1] = 1e200 * (-1.0) ** np.arange(theta.shape[1] - 1)  # overflows: infinite
+    theta = np.clip(theta, search.lower, search.upper)
+    location, scale = search.design.location[search.rows], search.design.scale[search.rows]
+    effect = search.effect[search.rows]
+    k = theta.shape[1] - 1 - scale.shape[1]
+    frame = search.frame
+    raw = theta if frame is None else np.hstack([theta[:, :k] @ frame.T, theta[:, k:]])
+    expected = native._penalized_nll(raw, location, scale, effect, search.k_alpha, search.m_kappa)
+
+    def put(a):
+        return torch.as_tensor(np.ascontiguousarray(a), dtype=torch.float64)[None]
+
+    got = native._batched_penalized_nll(
+        put(theta),
+        put(location),
+        put(scale),
+        put(effect),
+        put(search.k_alpha),
+        put(search.m_kappa),
+        None if frame is None else put(frame)[0],
+    )[0].numpy()
+    assert np.array_equal(np.isinf(got), np.isinf(expected)) and np.isinf(expected[:5]).all()
+    np.testing.assert_allclose(got, expected, rtol=1e-12)
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_lockstep_searches_follow_the_serial_searches_up_to_rounding(monkeypatch, parents):
+    # Folds of two sizes form two groups; each search keeps its own stream and stop rule, so over
+    # a short horizon the device's rounding leaves the searches where the serial ones end.
+    pytest.importorskip("torch")
+    monkeypatch.setattr(native, "GENERATIONS", 40)
+    searches = _fold_searches(parents, 2)
+
+    def fresh():
+        import dataclasses
+
+        streams = np.random.default_rng(9).spawn(len(searches))
+        return [dataclasses.replace(s, stream=r) for s, r in zip(searches, streams, strict=True)]
+
+    serial = native._serial(fresh())
+    lockstep = native._lockstep(fresh(), "cpu")
+    for (theta, value), (theta_dev, value_dev) in zip(serial, lockstep, strict=True):
+        assert value_dev == pytest.approx(value, rel=1e-9)
+        np.testing.assert_allclose(theta_dev, theta, rtol=1e-6, atol=1e-8)
+
+
+def test_a_fit_on_the_torch_path_repeats_and_reads_the_torch_device():
+    pytest.importorskip("torch")
+    from andrey.core import backend
+
+    data = pd.DataFrame(_pair(), columns=["x", "y"])
+    with andrey.config(backend="cpu"):
+        before = backend.dispatch_stats().get(("skewd", "cpu"), 0)
+        first = skewd(data, **SHORT_PAIR)
+        again = skewd(data, **SHORT_PAIR)
+        with andrey.config(n_jobs=4):
+            threaded = skewd(data, **SHORT_PAIR)
+        assert backend.dispatch_stats().get(("skewd", "cpu"), 0) == before + 3
+    assert again.metadata == first.metadata
+    assert threaded.metadata == first.metadata
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_a_group_of_many_rows_runs_in_batches_that_leave_the_results_as_they_are(
+    monkeypatch, parents
+):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(native, "GENERATIONS", 40)
+    searches = _fold_searches(parents, 2)
+
+    def fresh():
+        import dataclasses
+
+        streams = np.random.default_rng(9).spawn(len(searches))
+        return [dataclasses.replace(s, stream=r) for s, r in zip(searches, streams, strict=True)]
+
+    whole = native._lockstep(fresh(), "cpu")
+    sizes = []
+    real = native._cma_es_group
+
+    def spy(batch, device, spread=map):
+        sizes.append(len(batch))
+        return real(batch, device, spread)
+
+    monkeypatch.setattr(native, "_cma_es_group", spy)
+    monkeypatch.setattr(native, "GROUP_ELEMENTS", 125 * native.POPULATION * 2)  # two searches
+    cut = native._lockstep(fresh(), "cpu")
+    assert max(sizes) == 2 and sum(sizes) == len(searches)
+    for (theta, value), (theta_cut, value_cut) in zip(whole, cut, strict=True):
+        assert value_cut == pytest.approx(value, rel=1e-9)
+        np.testing.assert_allclose(theta_cut, theta, rtol=1e-6, atol=1e-8)
+
+
+def test_torch_threads_limit_only_the_cpu_device():
+    torch = pytest.importorskip("torch")
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        for device, inside in (("cpu", 1), ("numpy", 2), ("cuda", 2)):
+            with native.torch_threads(device):
+                assert torch.get_num_threads() == inside
+            assert torch.get_num_threads() == 2
+    finally:
+        torch.set_num_threads(before)
+
+
+@pytest.mark.parametrize("method", ["skewd", "skewd_mv"])
+def test_the_searches_on_the_torch_cpu_run_on_one_torch_thread(monkeypatch, method):
+    columns = ["x", "y"] if method == "skewd" else ["x", "y", "z"]
+    torch = pytest.importorskip("torch")
+    seen = []
+    real = native._cma_es_group
+
+    def spy(*args, **kwargs):
+        seen.append(torch.get_num_threads())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(native, "_cma_es_group", spy)
+    data = pd.DataFrame(_pair() if method == "skewd" else _chain(), columns=columns)
+    fit = skewd if method == "skewd" else skewd_mv
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        with andrey.config(backend="cpu", n_jobs=2):
+            fit(data, **(SHORT_PAIR if method == "skewd" else SHORT_GRAPH))
+        assert torch.get_num_threads() == 2  # restored
+    finally:
+        torch.set_num_threads(before)
+    assert seen and set(seen) == {1}
+
+
+def test_calls_load_torchs_linalg_one_thread_at_a_time(monkeypatch):
+    import time
+    import types
+    from concurrent.futures import ThreadPoolExecutor
+
+    from andrey.core import backend
+
+    inside, most = [0], [0]
+
+    def eigh(_):
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        time.sleep(0.05)
+        inside[0] -= 1
+
+    stub = types.SimpleNamespace(
+        float64=None, eye=lambda *a, **k: None, linalg=types.SimpleNamespace(eigh=eigh)
+    )
+    monkeypatch.setattr(backend, "torch", lambda: stub)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda _: native._load_linalg("cpu"), range(4)))
+    assert most[0] == 1

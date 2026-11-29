@@ -28,7 +28,7 @@ DEFAULTS: dict[str, Any] = {
     "max_iter": 25,
     "subproblem_iter": 3000,
     "lr": 0.01,
-    "w_threshold": 0.3,
+    "w_threshold": 0.0,
     "gate_threshold": 0.5,
     "standardize": False,
     "seed": 0,
