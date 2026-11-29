@@ -144,8 +144,10 @@ empty graph's.
 
 ### Can it use more CPU cores?
 
-GES, GFCI, the skeleton search of PC and the methods built on it, and the possible-d-separation
-step of FCI, FCI-JCI, and GFCI can spread their larger passes over worker processes: set
+GES, GFCI, the skeleton search of PC and the methods built on it, the possible-d-separation
+step of FCI, FCI-JCI, and GFCI, the full-graph search of IAMB, Inter-IAMB, and MMPC, the starts of
+Regime-PCMCI, RESIT, and the exact search of CPCM can spread their larger passes over worker
+processes: set
 `ANDREY_N_JOBS` above 1. They return the same graph as with one worker;
 [Configuration](configuration.md#parallel-search) lists the methods and tests that use them. A
 script that does this must put its entry point under `if __name__ == "__main__":`, because
@@ -211,10 +213,10 @@ takes it except {{ no_knowledge_methods }}. It can also say that one variable ca
 directly or not (`required_paths`), that it does not (`forbidden_paths`), or that two variables
 share a hidden common cause (`confounded`). PC, GES, BOSS, and most searches that return a CPDAG
 honor the paths, the FCI family and LPCMCI honor all three, and DirectLiNGAM honors the paths. They
-are supported in every method that honors them except six: required paths are experimental in Tabu
-search, MMHC, and RSMAX2, and forbidden paths in IAMB, Inter-IAMB, and MMPC, where our measurements
-did not pass; a method given a part it does not honor raises an error naming the methods that do. A
-path claim says less than an edge, so when you know the edge itself, state it as `required`.
+are supported in every method that honors them except four: required paths are experimental in Tabu
+search, and forbidden paths in IAMB, Inter-IAMB, and MMPC, where our measurements did not pass; a
+method given a part it does not honor raises an error naming the methods that do. A path claim says
+less than an edge, so when you know the edge itself, state it as `required`.
 [Background knowledge](guides/getting-started.md#background-knowledge) shows each part.
 
 ### How sure is each edge?

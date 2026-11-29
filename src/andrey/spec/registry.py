@@ -868,7 +868,8 @@ _add(
         "LGES (Algorithm 1), deleting and reversing before each addition; "
         "schedule=lges0_released is its LGES-0 in the authors' code's order (additions, "
         "deletions, then reversals). "
-        "insertion=conservative also skips a pair when any of its additions worsens the score. "
+        "insertion=conservative (default) also skips a pair when any of its additions worsens "
+        "the score; insertion=safe, which the paper's recovery proof covers, does not. "
         "The standard BIC by default, BDeu when every column is categorical, conditional Gaussian "
         "when some are. Returns a CPDAG + score.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
@@ -890,16 +891,16 @@ _add(
             ParamSpec(
                 name="insertion",
                 type="str",
-                default="safe",
-                choices=("safe", "conservative"),
-                doc="Which pairs an edge addition skips: safe (SafeInsert) skips a pair when one "
-                "graph of the current class scores better without the edge, and the paper proves "
-                "that it recovers the true class as the rows grow; conservative "
-                "(ConservativeInsert) also skips it when any valid addition of the edge worsens "
-                "the score, with fewer errors in the paper's simulations and no such proof. safe "
-                "favors the proof and gives up accuracy; conservative favors fewer errors (the "
-                "lower mean error in 31 of 38 settings of the paper's simulation) and gives up "
-                "the proof.",
+                default="conservative",
+                choices=("conservative", "safe"),
+                doc="Which pairs an edge addition skips: conservative (ConservativeInsert) skips a "
+                "pair when one graph of the current class scores better without the edge, or when "
+                "any valid addition of the edge worsens the score; safe (SafeInsert) skips it only "
+                "in the first case. conservative favors fewer errors at the sample sizes "
+                "measured, adding fewer wrong edges and reversing fewer, more so the more "
+                "variables and the fewer rows, and takes no longer; it gives up the proof of "
+                "recovery. safe favors that proof: the paper proves that LGES recovers the true "
+                "class as the rows grow; it gives up accuracy on finite data.",
             ),
             ParamSpec(
                 name="schedule",
@@ -3784,12 +3785,14 @@ for _name in EM_METHODS:
 #: The path and confounder parts a method honors as supported: the method ran in the lanes of
 #: benchmarks/knowledge_paths.py, and the part passed them, against the same fit without the claims
 #: and, where a reference package takes the same knowledge, against it. A part a method honors
-#: beyond the edge parts and does not list here is experimental: tabu, mmhc, and rsmax2 made more
-#: errors than their reference given the required edges, on repeated seeds, and iamb, inter_iamb,
-#: and mmpc with forbidden paths alone were farther from the class the claims leave at 50
-#: variables, over two seed groups pooled. In pc, cdnod, iamb, inter_iamb, and mmpc the parts were
-#: measured with the rule for a graph with no consistent extension, on which a claim acts on an
-#: edge and most claims are dropped.
+#: beyond the edge parts and does not list here is experimental: tabu made more errors than its
+#: reference given the required edges, on repeated seeds, and iamb, inter_iamb, and mmpc with
+#: forbidden paths alone were farther from the class the claims leave at 50 variables, over two
+#: seed groups pooled. mmhc and rsmax2 are supported in both parts: with the plain BIC and most
+#: true edges required, their fits keep a few more false edges than the reference's, because their
+#: candidate search tests every subset of the current members. In pc, cdnod, iamb, inter_iamb, and
+#: mmpc the parts were measured with the rule for a graph with no consistent extension, on which a
+#: claim acts on an edge and most claims are dropped.
 _SUPPORTED_PARTS: dict[str, tuple[KnowledgePart, ...]] = {
     "pc": PATH_PARTS,
     "cdnod": PATH_PARTS,
@@ -3797,8 +3800,8 @@ _SUPPORTED_PARTS: dict[str, tuple[KnowledgePart, ...]] = {
     "xges": PATH_PARTS,
     "hc": PATH_PARTS,
     "tabu": ("forbidden_paths",),
-    "mmhc": ("forbidden_paths",),
-    "rsmax2": ("forbidden_paths",),
+    "mmhc": PATH_PARTS,
+    "rsmax2": PATH_PARTS,
     "boss": PATH_PARTS,
     "grasp": PATH_PARTS,
     "exact_search": PATH_PARTS,

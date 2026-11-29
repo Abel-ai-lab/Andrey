@@ -117,9 +117,21 @@ def direct_lingam(
         entropy of each variable and of each regression residual. ``"tanh"`` and ``"skew"`` replace
         them by a correlation of nonlinear functions of the standardized variables, ``tanh`` for
         sparse (heavy-tailed) noise and the square after a sign correction for skewed noise, which
-        costs far less; the Notes say when each applies. ``"pwling"`` favors accuracy under any
-        non-Gaussian noise; it gives up time. ``"skew"`` and ``"tanh"`` favor time; they give up
-        accuracy outside the noise each suits.
+        costs far less; the Notes say when each applies. ``"pwling"`` favors any non-Gaussian
+        noise: it is the only one of the three that did not fail under any noise measured; it gives
+        up time, and a little accuracy to each of the others in the setting that one suits.
+        ``"tanh"`` favors logistic-like noise, symmetric with tails a little heavier than the
+        Gaussian's: there it orders more edges correctly than ``"pwling"`` with few rows or with
+        added measurement noise, and matches it on a larger graph at a fraction of the time; it
+        gives up noise with tails lighter than the Gaussian's, such as uniform noise, where it
+        orients most edges backwards, and skewed noise, where it does worse than ``"pwling"``.
+        ``"skew"`` favors skewed noise with rare large values, such as a mixture that
+        adds a large shock now and then, on small graphs: there it orders more edges correctly than
+        ``"pwling"``, most clearly with added measurement noise; it gives up symmetric noise, where
+        it orients edges about at random, and does a little worse than ``"pwling"`` under skewed
+        noise without heavy tails. The `0.20.0 release card
+        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#directlingam-s-measures>`__ has the
+        comparisons.
     knowledge : Knowledge or None, default=None
         Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
         allowed to be adjacent, and temporal tiers, all honored. The causal order puts the cause of
@@ -193,7 +205,8 @@ def direct_lingam(
     for uniform noise. ``"skew"`` takes ``rho * E[x^2 y - x y^2]`` after multiplying each variable
     by the sign of its skewness; it orients correctly when the noise is skewed, whatever the sign
     of the skewness, and says little when the noise is symmetric, where the skewness is near zero.
-    All three standardize the columns at each step, so none depends on their units.
+    All three center the columns once and standardize them at each step, so none depends on their
+    units.
 
     **Ties.** Two candidates that are interchangeable in the sample, such as two binary columns
     with the same number of ones, have equal scores up to rounding, which differs between CPUs.
@@ -217,7 +230,9 @@ def direct_lingam(
     **Limitations.** On linear data with uniform noise it made fewer errors than the empty graph on
     graphs of hundreds of variables at every density, while :func:`~andrey.ica_lingam` made more
     errors than the empty graph beyond small graphs. Its time grows quickly with the number of
-    variables, as it compares them in pairs, so large fits are slow. The
+    variables, as it compares them in pairs, so large fits are slow. On exactly symmetric columns,
+    such as balanced binary ones, the skewness is zero up to rounding and ``"skew"`` takes its sign
+    from the rounding, so its order can change with the order of the rows. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every size.
 
