@@ -928,3 +928,72 @@ def test_a_fit_on_the_torch_path_repeats_and_reads_the_torch_device():
         assert backend.dispatch_stats().get(("skewd", "cpu"), 0) == before + 3
     assert again.metadata == first.metadata
     assert threaded.metadata == first.metadata
+
+
+@pytest.mark.parametrize("parents", [1, 2])
+def test_a_group_of_many_rows_runs_in_batches_that_leave_the_results_as_they_are(
+    monkeypatch, parents
+):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(native, "GENERATIONS", 40)
+    searches = _fold_searches(parents, 2)
+
+    def fresh():
+        import dataclasses
+
+        streams = np.random.default_rng(9).spawn(len(searches))
+        return [dataclasses.replace(s, stream=r) for s, r in zip(searches, streams, strict=True)]
+
+    whole = native._lockstep(fresh(), "cpu")
+    sizes = []
+    real = native._cma_es_group
+
+    def spy(batch, device, spread=map):
+        sizes.append(len(batch))
+        return real(batch, device, spread)
+
+    monkeypatch.setattr(native, "_cma_es_group", spy)
+    monkeypatch.setattr(native, "GROUP_ELEMENTS", 125 * native.POPULATION * 2)  # two searches
+    cut = native._lockstep(fresh(), "cpu")
+    assert max(sizes) == 2 and sum(sizes) == len(searches)
+    for (theta, value), (theta_cut, value_cut) in zip(whole, cut, strict=True):
+        assert value_cut == pytest.approx(value, rel=1e-9)
+        np.testing.assert_allclose(theta_cut, theta, rtol=1e-6, atol=1e-8)
+
+
+def test_torch_threads_limit_only_the_cpu_device():
+    torch = pytest.importorskip("torch")
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        for device, inside in (("cpu", 1), ("numpy", 2), ("cuda", 2)):
+            with native.torch_threads(device):
+                assert torch.get_num_threads() == inside
+            assert torch.get_num_threads() == 2
+    finally:
+        torch.set_num_threads(before)
+
+
+@pytest.mark.parametrize("method", ["skewd", "skewd_mv"])
+def test_the_searches_on_the_torch_cpu_run_on_one_torch_thread(monkeypatch, method):
+    columns = ["x", "y"] if method == "skewd" else ["x", "y", "z"]
+    torch = pytest.importorskip("torch")
+    seen = []
+    real = native._cma_es_group
+
+    def spy(*args, **kwargs):
+        seen.append(torch.get_num_threads())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(native, "_cma_es_group", spy)
+    data = pd.DataFrame(_pair() if method == "skewd" else _chain(), columns=columns)
+    fit = skewd if method == "skewd" else skewd_mv
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        with andrey.config(backend="cpu", n_jobs=2):
+            fit(data, **(SHORT_PAIR if method == "skewd" else SHORT_GRAPH))
+        assert torch.get_num_threads() == 2  # restored
+    finally:
+        torch.set_num_threads(before)
+    assert seen and set(seen) == {1}

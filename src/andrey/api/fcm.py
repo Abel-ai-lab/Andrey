@@ -1630,6 +1630,7 @@ def skewd_mv(
         merge_components,
         search_device,
         search_pool,
+        torch_threads,
     )
 
     X = data_matrix(data, method="skewd_mv", min_rows=MIN_ROWS)
@@ -1667,7 +1668,8 @@ def skewd_mv(
 
     # One BLAS thread: a threaded product rounds differently from a serial one, so the result
     # would depend on the machine's thread count.
-    with one_blas_thread(), search_pool(workers, search_device(optimizer)) as run:
+    device = search_device(optimizer)
+    with torch_threads(device), one_blas_thread(), search_pool(workers, device) as run:
         if workers > 1 and len(fits) > 1:
             from concurrent.futures import ThreadPoolExecutor
 

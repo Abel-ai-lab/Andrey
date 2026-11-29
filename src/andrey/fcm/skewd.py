@@ -44,6 +44,7 @@ acyclicity of hypergraphs, and selectively reduce acyclic hypergraphs. SIAM Jour
 
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import threading
@@ -545,9 +546,24 @@ def _load_linalg(device: str) -> None:
     torch.linalg.eigh(torch.eye(2, dtype=torch.float64, device=device))
 
 
+def torch_threads(device: str) -> contextlib.AbstractContextManager:
+    """Limit PyTorch to one thread inside a ``with`` block when ``device`` is ``"cpu"``, so that
+    threads running :func:`_lockstep` at once do not compete for the cores and the result does not
+    depend on the machine's thread count; other devices are not limited. Enter it before
+    :func:`andrey.core.backend.one_blas_thread`."""
+    from andrey.core import backend
+
+    return backend.one_torch_thread() if device == "cpu" else contextlib.nullcontext()
+
+
 #: Generations of each search's draws taken from its stream at once by :func:`_lockstep`: one
 #: draw of ``(k, POPULATION, dim)`` gives the numbers of ``k`` draws of ``(POPULATION, dim)``.
 DRAW_BLOCK = 16
+
+#: Most elements in one ``(searches, rows, POPULATION)`` float64 tensor of a batched likelihood
+#: (1 GiB): :func:`_lockstep` cuts a group of searches into batches of at most this size, fixed by
+#: the rows count, so the batches depend on the inputs only. A search of more rows runs alone.
+GROUP_ELEMENTS = 1 << 27
 
 
 def _lockstep(
@@ -559,7 +575,9 @@ def _lockstep(
     Searches with the same rows count, design widths, and coordinates form a group that advances
     one generation at a time: each search keeps its own distribution, draws its candidates from its
     own stream as :func:`_cma_es` does, and stops on its own rule; a group's candidates are scored
-    by one batched likelihood, and a stopped search leaves the group. ``spread`` (``map``, or a
+    by one batched likelihood, and a stopped search leaves the group. A group of many rows is cut
+    into batches of at most :data:`GROUP_ELEMENTS` likelihood elements, which run one after the
+    other. ``spread`` (``map``, or a
     thread pool's) fills the searches' draws. A search's arithmetic does not read the other
     searches, but the device rounds differently from NumPy, so its path can differ from
     :func:`_cma_es` in the last digits and grow from there.
@@ -577,11 +595,14 @@ def _lockstep(
             None if search.frame is None else search.frame.shape[1],
         )
         groups.setdefault(key, []).append(i)
-    for members in groups.values():
-        for i, result in zip(
-            members, _cma_es_group([searches[i] for i in members], device, spread), strict=True
-        ):
-            found[i] = result
+    for key, members in groups.items():
+        size = max(1, GROUP_ELEMENTS // (key[0] * POPULATION))
+        for start in range(0, len(members), size):
+            chunk = members[start : start + size]
+            for i, result in zip(
+                chunk, _cma_es_group([searches[i] for i in chunk], device, spread), strict=True
+            ):
+                found[i] = result
     return [found[i] for i in range(len(searches))]
 
 

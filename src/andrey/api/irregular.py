@@ -1066,7 +1066,7 @@ def skewd(
         )
     from andrey.core.independence import hsic_median_statistic_log_p
     from andrey.core.warning_policy import warn_search_limit
-    from andrey.fcm.skewd import Budget
+    from andrey.fcm.skewd import Budget, search_device, torch_threads
 
     assert seed is not None  # method_spec resolves it
     X, labels, rows = _pair_matrix("skewd", data, standardize=True)
@@ -1086,8 +1086,9 @@ def skewd(
         )
     # One BLAS thread: a threaded product rounds differently from a serial one, so the result
     # would depend on the machine's thread count.
-    with one_blas_thread():
-        forward, backward = _skewd_directions(x, y, budget, seed)
+    device = search_device(budget.optimizer)
+    with torch_threads(device), one_blas_thread():
+        forward, backward = _skewd_directions(x, y, budget, seed, device)
         if not (forward.converged and backward.converged):
             warn_search_limit("skewd", "max_iter", max_iter, "ECM iterations")
         extra = {
@@ -1115,7 +1116,7 @@ def skewd(
     )
 
 
-def _skewd_directions(x: np.ndarray, y: np.ndarray, budget, seed: int):
+def _skewd_directions(x: np.ndarray, y: np.ndarray, budget, seed: int, device: str):
     """SkewD's fits of ``y`` on ``x`` and of ``x`` on ``y``, bit for bit the serial ones.
 
     Both directions and their searches run on ``andrey.config(n_jobs)`` threads when it is above 1.
@@ -1123,10 +1124,10 @@ def _skewd_directions(x: np.ndarray, y: np.ndarray, budget, seed: int):
     from concurrent.futures import ThreadPoolExecutor
 
     from andrey.core import backend
-    from andrey.fcm.skewd import fit, search_device, search_pool
+    from andrey.fcm.skewd import fit, search_pool
 
     workers = backend.worker_count()
-    with search_pool(workers, search_device(budget.optimizer)) as run:
+    with search_pool(workers, device) as run:
         if workers <= 1:
             return fit(x, y[:, 0], budget, seed, run), fit(y, x[:, 0], budget, seed, run)
         with ThreadPoolExecutor(max_workers=2) as both:
