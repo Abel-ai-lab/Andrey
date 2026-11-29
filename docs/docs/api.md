@@ -234,8 +234,8 @@ These parts are supported wherever [true claims measured no
 worse](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/knowledge-paths.md)
 than the same fit without them and than a reference package given the same knowledge: in every
 method that honors them. `tabu` supports `required_paths`, and `iamb`, `inter_iamb`, and `mmpc`
-support `forbidden_paths`, each with a difference. With the plain BIC (`ebic_gamma=0`), `tabu` can end
-at a lower-scoring graph with more errors where ties between equally scoring moves break another
+support `forbidden_paths`, each with a difference. With the plain BIC (`ebic_gamma=0`), `tabu` can
+end at a lower-scoring graph with more errors where ties between equally scoring moves break another
 way, and over many datasets the default order-free ties are as accurate. The blanket methods return
 a graph with no consistent extension more often than `pc` on larger graphs: a claim there acts only
 on an edge, so the class the claims define can move farther than the graph does, though the graph

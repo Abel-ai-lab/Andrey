@@ -698,7 +698,18 @@ def test_a_part_warns_exactly_where_it_is_experimental(data, monkeypatch):
     with warnings.catch_warnings():
         warnings.simplefilter("error", andrey.ExperimentalWarning)
         warnings.simplefilter("ignore", andrey.KnowledgeWarning)
-        both = ("pc", "ges", "xges", "hc", "tabu", "mmhc", "rsmax2", "boss", "grasp", "exact_search")
+        both = (
+            "pc",
+            "ges",
+            "xges",
+            "hc",
+            "tabu",
+            "mmhc",
+            "rsmax2",
+            "boss",
+            "grasp",
+            "exact_search",
+        )
         for name in (*both, "fci", "gfci", "boss_fci", "grasp_fci", "direct_lingam"):
             getattr(andrey, name)(data, knowledge=required)
             getattr(andrey, name)(data, knowledge=forbidden)
