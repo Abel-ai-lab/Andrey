@@ -905,7 +905,11 @@ def skewd(
     alpha : float or None, default=None
         Under ``criterion="independence"``: ``None`` chooses the direction with the larger p-value,
         breaking p-value ties by the smaller test statistic; a significance level such as ``0.05``
-        draws an edge only when exactly one p-value exceeds it. Must be ``None`` under
+        draws an edge only when exactly one p-value exceeds it. ``None`` favors naming the true
+        direction on more of the pairs the model identifies; it gives up an edge on every pair of
+        unrelated variables, and a direction no better than a coin flip on pairs no direction of
+        which can be identified, such as linear-Gaussian ones. A level draws no edge on such pairs;
+        it gives up many true directions on the pairs the model identifies. Must be ``None`` under
         ``criterion="likelihood"``, the default.
     criterion : {"likelihood", "independence"}, default="likelihood"
         ``"likelihood"`` chooses the direction whose model has the larger likelihood (SkewD-LL);

@@ -94,7 +94,11 @@ def notears(
         The fit stops when the penalty weight on the acyclicity function reaches this value, above
         ``1``, the weight the fit starts from.
     robust : bool, default=False
-        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes).
+        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes). It favors fewer
+        missed edges and a lower distance to the true graph where the noise variances differ across
+        variables and the columns are in their given units; it gives up extra edges, time, and,
+        where the noise variances are equal, accuracy. It does not remove the dependence on the
+        columns' units: its graph changes more under rescaling than the default's.
     mcp_lambda : float, default=0.4
         The penalty level of the first step of the path, above ``0``. Used only with ``robust``.
     mcp_delta : float, default=0.2
@@ -369,7 +373,11 @@ def dagma(
     lr : float, default=3e-4
         Step size of Adam, above ``0``.
     robust : bool, default=False
-        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes).
+        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes). It favors fewer
+        missed edges where the noise variances differ across variables and the columns are in their
+        given units, and a graph that changes less under rescaling on scale-free graphs; it gives up
+        extra edges, time, and, where the noise variances are equal, accuracy. Neither value is free
+        of the columns' units.
     mcp_lambda : float, default=0.4
         The penalty level of the first step of the path, above ``0``. Used only with ``robust``.
     mcp_delta : float, default=0.2

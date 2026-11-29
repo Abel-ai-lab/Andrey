@@ -553,7 +553,9 @@ NOTEARS (Zheng et al. 2018), {py:func}`~andrey.notears`, and DAGMA (Bello et al.
 with an `l1` penalty under a smooth acyclicity constraint, with NumPy and SciPy only. They return a
 DAG with the coefficient of each edge. Their fits read the columns' units, so their results depend
 on the data's scale (Reisach, Seiler, and Weichwald 2021). `robust=True` follows the first fit with
-a refit under the Gaussian likelihood (Deng et al. 2024). The
+a refit under the Gaussian likelihood (Deng et al. 2024). It favors fewer missed edges where the
+noise variances differ across variables; it gives up extra edges, time, and, where the variances are
+equal, accuracy, and the graph still depends on the columns' units. The
 [0.17.0](benchmarks/0.17.0.md#notears) release card measures NOTEARS from 10 to 100 variables
 against the authors' code, and the [0.18.0](benchmarks/0.18.0.md#dagma) release card measures both
 on measured data.
@@ -898,6 +900,16 @@ at a far higher cost per test. They are benchmarked and checked in the release q
 the search, KCI uses every BLAS thread from 2,000 rows and the other tests use one. On every thread,
 a p-value repeats for a fixed thread count and can differ in the last digits between thread counts.
 By name, a test runs with its default settings.
+
+Of the four nonlinear tests, `"kci"` favors finding the true edges, with more correct orientations,
+a lower distance than `"gpdc"` on non-monotone dependence, and time over `"cmiknn"` and `"gpdc"`; it
+gives up some extra edges and false arrowheads to `"rcot"` and `"cmiknn"` there. `"rcot"` favors
+fewer extra edges and false arrowheads than `"kci"` on non-monotone dependence; it gives up missed
+edges there, and to `"gpdc"` on additive dependence. `"cmiknn"` favors fewer extra edges and false
+arrowheads on larger non-monotone graphs; it gives up missed edges and correct orientations on every
+kind measured, and the most time. `"gpdc"` favors finding more of the true edges than `"cmiknn"`
+and, on larger graphs, than `"rcot"` on additive dependence; it gives up accuracy on non-monotone
+dependence, where its graphs have more extra and missed edges than `"kci"`'s, and time to `"kci"`.
 {py:func}`~andrey.core.ci.make_indep_test` passes keyword settings to the test it builds; to run
 other settings in a search, register a variant with {py:func}`~andrey.core.ci.register_indep_test`
 and select it by its new name:

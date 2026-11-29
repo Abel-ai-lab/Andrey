@@ -100,12 +100,22 @@ def pc(
         ``"rcot"`` its random-feature approximation; ``"cmiknn"`` a nearest-neighbor conditional
         mutual information test; ``"gpdc"`` Gaussian-process regression with a distance correlation
         test; and ``"gcm"``, ``"wgcm"``, and ``"pcm"`` the generalized, weighted generalized, and
-        projected covariance measures, which test the covariance of regression residuals. ``None``
-        picks from the declared column types: ``"gsq"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"fisherz"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. See **Categorical data.** and **Mixed data.** in Notes. ``metadata["indep_test"]``
-        names the test used, including the choice for ``None``.
+        projected covariance measures, which test the covariance of regression residuals. Of the
+        four nonlinear tests, ``"kci"`` favors finding the true edges, with more correct
+        orientations, a lower distance than ``"gpdc"`` on non-monotone dependence, and time over
+        ``"cmiknn"`` and ``"gpdc"``; it gives up some extra edges and false arrowheads to ``"rcot"``
+        and ``"cmiknn"`` there. ``"rcot"`` favors fewer extra edges and false arrowheads than
+        ``"kci"`` on non-monotone dependence; it gives up missed edges there, and to ``"gpdc"`` on
+        additive dependence. ``"cmiknn"`` favors fewer extra edges and false arrowheads on larger
+        non-monotone graphs; it gives up missed edges and correct orientations on every kind
+        measured, and the most time. ``"gpdc"`` favors finding more of the true edges than
+        ``"cmiknn"`` and, on larger graphs, than ``"rcot"`` on additive dependence; it gives up
+        accuracy on non-monotone dependence, where its graphs have more extra and missed edges than
+        ``"kci"``'s, and time to ``"kci"``. ``None`` picks from the declared column types: ``"gsq"``
+        when every column is categorical, ``"cond_gauss"`` when some are, else ``"fisherz"``. A
+        column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
+        ``bool``, or text type, never by its values. See **Categorical data.** and **Mixed data.**
+        in Notes. ``metadata["indep_test"]`` names the test used, including the choice for ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -642,11 +652,22 @@ def fci(
         random-feature approximation; ``"cmiknn"`` a nearest-neighbor conditional mutual information
         test; ``"gpdc"`` Gaussian-process regression with a distance correlation test; and
         ``"gcm"``, ``"wgcm"``, and ``"pcm"`` the generalized, weighted generalized, and projected
-        covariance measures, which test the covariance of regression residuals. ``None`` picks from
-        the declared column types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when
-        some are, else ``"fisherz"``. A column is declared categorical by ``categorical`` or by a
-        DataFrame's ``category``, ``bool``, or text type, never by its values. See Notes.
-        ``metadata["indep_test"]`` names the test used, including the choice for ``None``.
+        covariance measures, which test the covariance of regression residuals. Of the four
+        nonlinear tests, ``"kci"`` favors finding the true edges, with more correct orientations, a
+        lower distance than ``"gpdc"`` on non-monotone dependence, and time over ``"cmiknn"`` and
+        ``"gpdc"``; it gives up some extra edges and false arrowheads to ``"rcot"`` and ``"cmiknn"``
+        there. ``"rcot"`` favors fewer extra edges and false arrowheads than ``"kci"`` on
+        non-monotone dependence; it gives up missed edges there, and to ``"gpdc"`` on additive
+        dependence. ``"cmiknn"`` favors fewer extra edges and false arrowheads on larger
+        non-monotone graphs; it gives up missed edges and correct orientations on every kind
+        measured, and the most time. ``"gpdc"`` favors finding more of the true edges than
+        ``"cmiknn"`` and, on larger graphs, than ``"rcot"`` on additive dependence; it gives up
+        accuracy on non-monotone dependence, where its graphs have more extra and missed edges than
+        ``"kci"``'s, and time to ``"kci"``. ``None`` picks from the declared column types: ``"gsq"``
+        when every column is categorical, ``"cond_gauss"`` when some are, else ``"fisherz"``. A
+        column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
+        ``bool``, or text type, never by its values. See Notes. ``metadata["indep_test"]`` names the
+        test used, including the choice for ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning

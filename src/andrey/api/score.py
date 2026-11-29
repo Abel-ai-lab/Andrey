@@ -2885,10 +2885,15 @@ def calm(
         Significance level of the Fisher-Z tests that estimate the moral graph, in ``(0, 1)``.
         Only pairs the screen keeps can become edges; smaller values keep fewer.
     use_moral_graph : bool, default=True
-        With ``False`` every pair is a candidate edge, and ``screen_alpha`` has no effect.
+        With ``False`` every pair is a candidate edge, and ``screen_alpha`` has no effect. ``True``
+        favors fewer extra edges, a lower distance on dense graphs and on standardized columns, and
+        time on sparse graphs; it gives up missed edges on columns that are not standardized, where
+        ``False`` finds more of the true edges.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units;
-        the weights are then those of the scaled columns.
+        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        weights are then those of the scaled columns. ``True`` favors fewer extra edges; it gives up
+        missed edges, and whether the distance falls depends on how dense the graph is and on the
+        moral screen.
     w_threshold : float, default=0.3
         An edge is kept when its weight magnitude reaches this value, at least ``0``.
     gate_threshold : float, default=0.5

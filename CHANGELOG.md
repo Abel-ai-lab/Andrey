@@ -199,11 +199,15 @@ names its pull request.
   The entries of these methods say what the environment index favors and gives up against pooling
   the rows, among them when one index holds many environments. `confounded_index` keeps `True`, and
   the entries of `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci` say what each value favors and gives
-  up. The entries of `collider_rule` in `gfci` and `pcmciplus`, `alpha` in `anm`, `pnl`, and
-  `loci`, `restrict` and `maximize` in `rsmax2`, `invariance_test` in `igsp` and `ut_igsp`, and `"bdeu"` and
-  `"discrete_bic"` in `ges` do the same, without numbers. For contributors, the quality gate fits
-  `rsmax2` at its defaults, and the knowledge-paths lane runs it with MMPC and hill climbing, the
-  search of its reference. ([#1288])
+  up. The entries of `collider_rule` in `gfci` and `pcmciplus`, `alpha` in `anm`, `pnl`, `loci`, and
+  `skewd`, `restrict` and `maximize` in `rsmax2`, `invariance_test` in `igsp` and `ut_igsp`,
+  `"bdeu"` and `"discrete_bic"` in `ges`, `robust` in `notears` and `dagma`, `standardize` and
+  `use_moral_graph` in `calm`, `prune`, `criterion`, and `structural_ma` in `varma_lingam`,
+  `time_dummy` in `jpcmciplus`, `fdr_method` in `rpcmci`, and the nonlinear tests `"kci"`, `"rcot"`,
+  `"cmiknn"`, and `"gpdc"` among themselves do the same, without numbers; the sentences of
+  `time_dummy` and `fdr_method` that no measurement supported are gone. For contributors, the
+  quality gate fits `rsmax2` at its defaults, and the knowledge-paths lane runs it with MMPC and
+  hill climbing, the search of its reference. ([#1288])
 - `indep_test="degen_gauss"` and `"cond_gauss"` are supported in `pc` and `fci`. On mixed data,
   `"degen_gauss"` finds more of the true edges and orients more of them when the categorical
   variables stand for latent Gaussian variables, and `"cond_gauss"` is more accurate on conditional
