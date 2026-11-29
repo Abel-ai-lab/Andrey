@@ -47,6 +47,7 @@ The time is the wall time of one fit on one core, with one BLAS thread.
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import multiprocessing as mp
 import os
@@ -142,6 +143,15 @@ def to_authors(marks: np.ndarray) -> tuple[np.ndarray, int]:
     return (directed & adjacent).astype(np.int8), int(bidirected.sum() // 2)
 
 
+def stop_state(records: list[dict]) -> tuple[collections.Counter, set[tuple]]:
+    """The reference timeouts per setting and the settings where a reference fit finished."""
+    reference = [r for r in records if r["arm"] in REFERENCE_ARMS]
+    timeouts = collections.Counter(
+        (r["p"], r["d"], r["n"]) for r in reference if r["status"] == "timeout"
+    )
+    return timeouts, {(r["p"], r["d"], r["n"]) for r in reference if r["status"] == "ok"}
+
+
 def _child(conn, X, tie: str, facade: str, kwargs: dict) -> None:
     import warnings
 
@@ -149,7 +159,7 @@ def _child(conn, X, tie: str, facade: str, kwargs: dict) -> None:
 
     warnings.simplefilter("ignore")
     try:
-        with andrey.config(tie_break=tie):
+        with andrey.config(tie_break=tie, n_jobs=1):
             start = time.perf_counter()
             output = getattr(andrey, facade)(X, **kwargs)
             seconds = time.perf_counter() - start
@@ -250,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
         "cap_wall_s": args.cap_wall_s,
         "large_reference_cap_s": LARGE_REFERENCE_CAP_S,
         "machine_id": args.machine_id,
+        "lges_commit": ejaz_lges.verify_checkout(os.environ[LGES_ENV]),
     }
     meta_path = out / "run_meta.json"
     if args.resume and meta_path.exists() and json.loads(meta_path.read_text()) != run_meta:
@@ -276,12 +287,12 @@ def main(argv: list[str] | None = None) -> int:
     for facade in ("lges", "ges", "boss", "pc"):  # one unrecorded warm-up of each facade
         getattr(andrey, facade)(warm)
 
-    done = {(r["p"], r["d"], r["n"], r["seed"], r["arm"]) for r in _read(out)}
+    records = _read(out)
+    done = {(r["p"], r["d"], r["n"], r["seed"], r["arm"]) for r in records}
     host, cpu = args.machine_id, _cpu_model()
     units = [(c, args.first_seed + i) for c in cells for i in range(args.seeds)]
     started = time.perf_counter()
-    timeouts: dict[tuple, int] = {}
-    finished: set[tuple] = set()
+    timeouts, finished = stop_state(records)
     with (out / RECORDS).open("a") as sink:
         for (p, d, n), seed in units[args.part :: args.parts]:
             folder = dataset_dir(out, p, d, n, seed)

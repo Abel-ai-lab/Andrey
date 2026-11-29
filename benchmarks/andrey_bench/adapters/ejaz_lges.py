@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 import warnings
@@ -44,6 +45,9 @@ import numpy as np
 
 #: Names the directory of the authors' repository.
 CODE_ENV = "ANDREY_BENCH_LGES"
+
+#: The commit of the authors' repository the reference runs, the one ``start_lges.sh`` checks out.
+COMMIT = "0fd41f7f2b31fde0607f17c27fe19389457436ad"
 
 #: The reference arms: the entry point and ``prune`` of each.
 ARMS = {
@@ -55,6 +59,20 @@ ARMS = {
 
 #: The change ``ges.fit`` requires to apply a move.
 THRESHOLD = 1e-6
+
+
+def verify_checkout(root: str | Path, commit: str = COMMIT) -> str:
+    """Return ``commit`` if ``root`` is at it and its ``ges`` and ``src`` files are unedited."""
+    git = ["git", "-C", str(root)]
+    head = subprocess.run(
+        [*git, "rev-parse", "HEAD"], capture_output=True, text=True
+    ).stdout.strip()
+    edited = subprocess.run([*git, "diff", "--quiet", commit, "--", "ges", "src"]).returncode
+    if head != commit or edited:
+        raise SystemExit(
+            f"{root} is not the unedited checkout of {commit} that start_lges.sh builds"
+        )
+    return commit
 
 
 def _code():
@@ -130,6 +148,7 @@ def fit(folder: Path, arm: str, result: Path) -> None:
     """Run ``arm`` on the dataset in ``folder`` and write its CPDAG and the result file."""
     kind, prune = ARMS[arm]
     X = np.load(folder / "data.npy")
+    _code()  # the imports are not part of the fit's time
     start = time.perf_counter()
     try:
         estimate = (released if kind == "released" else algorithm_1)(X, prune)

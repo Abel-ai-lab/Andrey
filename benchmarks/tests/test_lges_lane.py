@@ -74,8 +74,91 @@ def test_the_provenance_names_the_environment_of_the_authors_code(tmp_path, monk
         raise KeyboardInterrupt
 
     monkeypatch.setattr(rundir, "provenance_once", stop)
+    monkeypatch.setattr(ejaz_lges, "verify_checkout", lambda root: ejaz_lges.COMMIT)
     monkeypatch.setenv(lges_cpu.LGES_ENV, str(tmp_path))
     monkeypatch.setenv(lges_cpu.LGES_PYTHON_ENV, "/envs/lges/bin/python")
     with pytest.raises(KeyboardInterrupt):
         lges_cpu.main(["--out", str(tmp_path / "run"), "--cells", "10:1:300"])
     assert seen["extra_venvs"] == {"lges": Path("/envs/lges")}
+
+
+def test_a_resumed_run_restores_the_stop_rule_of_the_slow_setting():
+    slow = {"p": 150, "d": 3, "n": 10_000}
+    records = [
+        {"arm": "ref0_safe", "status": "timeout", **slow},
+        {"arm": "ref1_safe", "status": "timeout", **slow},
+        {"arm": "pos_first", "status": "timeout", **slow},
+        {"arm": "ref0_safe", "status": "ok", "p": 10, "d": 1, "n": 300},
+    ]
+    timeouts, finished = lges_cpu.stop_state(records)
+    assert timeouts[(150, 3, 10_000)] == 2 and finished == {(10, 1, 300)}
+
+
+def test_the_andrey_fits_run_on_one_worker_whatever_the_environment_says(monkeypatch):
+    import andrey
+
+    seen = []
+
+    def facade(X, **kwargs):
+        seen.append(andrey.config.n_jobs)
+        raise RuntimeError("stop")
+
+    class Pipe:
+        def send(self, message):
+            seen.append(message[0])
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("ANDREY_N_JOBS", "3")
+    monkeypatch.setattr(andrey, "lges", facade, raising=False)
+    lges_cpu._child(Pipe(), np.zeros((4, 2)), "rank", "lges", {})
+    assert seen == [1, "error"]
+
+
+def _repo(path: Path) -> str:
+    import subprocess
+
+    (path / "ges").mkdir(parents=True)
+    (path / "ges" / "ges.py").write_text("x = 1\n")
+    git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git[:3], "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+    return subprocess.run(
+        [*git[:3], "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def test_the_authors_checkout_is_the_pinned_commit_with_unedited_code(tmp_path):
+    commit = _repo(tmp_path)
+    assert ejaz_lges.verify_checkout(tmp_path, commit) == commit
+    with pytest.raises(SystemExit, match="unedited checkout"):
+        ejaz_lges.verify_checkout(tmp_path, "0" * 40)
+    (tmp_path / "ges" / "ges.py").write_text("x = 2\n")
+    with pytest.raises(SystemExit, match="unedited checkout"):
+        ejaz_lges.verify_checkout(tmp_path, commit)
+
+
+def test_the_script_pins_the_commit_the_adapter_checks():
+    script = (Path(lges_cpu.__file__).parent / "start_lges.sh").read_text()
+    assert f'COMMIT="{ejaz_lges.COMMIT}"' in script
+
+
+def test_a_reference_fits_time_leaves_out_the_cold_imports(tmp_path, monkeypatch):
+    import json
+    import time
+
+    loaded = []
+
+    def code():
+        if not loaded:
+            time.sleep(0.4)  # the first import of the authors' modules
+            loaded.append(True)
+
+    monkeypatch.setattr(ejaz_lges, "_code", code)
+    monkeypatch.setattr(ejaz_lges, "released", lambda X, prune: np.zeros((2, 2)))
+    np.save(tmp_path / "data.npy", np.zeros((4, 2)))
+    ejaz_lges.fit(tmp_path, "ref0_safe", tmp_path / "result.json")
+    result = json.loads((tmp_path / "result.json").read_text())
+    assert result["status"] == "ok" and result["seconds"] < 0.2

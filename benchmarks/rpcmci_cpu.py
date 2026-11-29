@@ -15,9 +15,9 @@ partial correlation with the Student-t p-value, ``tau_max=3``, ``pc_alpha=0.2``,
   (``n_starts=1, seed=a``) and by Tigramite (``max_anneal=1, seed=a``), which draw the same first
   regime weights, so the two fits compare start by start (the reference runs in the environment of
   ``benchmarks/start_tigramite.sh``, ``ANDREY_BENCH_TIGRAMITE_PYTHON``);
-- ``best5``: on the same series, one Tigramite call with five starts, which returns the fit of one
-  start without its objective; the summary says on how many series it returned the start Andrey's
-  rule (the lowest objective) picks among the single starts.
+- ``best5``, with ``paired`` and ``--starts 5``: on the same series, one Tigramite call with five
+  starts, which returns the fit of one start without its objective; the summary says on how many
+  series it returned the start Andrey's rule (the lowest objective) picks among the single starts.
 
 Each fit runs in a child process under a wall cap (``--cap-wall-s``); a fit past it is a
 ``timeout``, a start whose regime keeps too few steps for a test is ``failed``, and neither is
@@ -143,10 +143,14 @@ def _child(conn, *args) -> None:
     from andrey.temporal.rpcmci import RegimeFitError
 
     warnings.simplefilter("ignore")
+    import andrey
+
     try:
-        start = time.perf_counter()
-        out = _andrey_fit(*args)
-        conn.send(("ok", time.perf_counter() - start, out))
+        with andrey.config(n_jobs=1):
+            start = time.perf_counter()
+            out = _andrey_fit(*args)
+            seconds = time.perf_counter() - start
+        conn.send(("ok", seconds, out))
     except RegimeFitError as error:
         conn.send(("failed", None, str(error)))
     except Exception as error:  # recorded, never scored as a graph
@@ -231,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
         p.error(f"unknown arms {sorted(set(arms) - set(ARMS))}; the arms are {list(ARMS)}")
     if {"paired", "best5"} & set(arms) and TIGRAMITE_ENV not in os.environ:
         p.error(f"${TIGRAMITE_ENV} is unset: run benchmarks/start_tigramite.sh and export it")
+    if "best5" in arms and "paired" not in arms:
+        p.error("best5 is compared with the starts of paired: add paired to --arms")
     if "best5" in arms and args.starts != BEST_STARTS:
         p.error(
             f"best5 compares Tigramite's {BEST_STARTS} starts with Andrey's: --starts must be {BEST_STARTS}"

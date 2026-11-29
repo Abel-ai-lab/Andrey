@@ -42,7 +42,7 @@ def test_a_short_run_writes_one_record_per_fit_and_the_tables(tmp_path, capsys):
 def test_best5_needs_the_five_starts_it_is_compared_with(tmp_path, monkeypatch):
     monkeypatch.setenv(rpcmci_cpu.TIGRAMITE_ENV, "/envs/tigramite/bin/python")
     with pytest.raises(SystemExit):
-        rpcmci_cpu.main(["--out", str(tmp_path), "--arms", "best5", "--starts", "3"])
+        rpcmci_cpu.main(["--out", str(tmp_path), "--arms", "paired,best5", "--starts", "3"])
 
 
 def test_the_provenance_names_the_environment_of_the_reference_fits(tmp_path, monkeypatch):
@@ -58,3 +58,28 @@ def test_the_provenance_names_the_environment_of_the_reference_fits(tmp_path, mo
         with pytest.raises(KeyboardInterrupt):
             rpcmci_cpu.main(["--out", str(tmp_path / arms), "--arms", arms])
         assert seen["extra_venvs"] == venvs
+
+
+def test_best5_needs_the_paired_starts_it_is_summarized_against(tmp_path, monkeypatch):
+    monkeypatch.setenv(rpcmci_cpu.TIGRAMITE_ENV, "/envs/tigramite/bin/python")
+    with pytest.raises(SystemExit):
+        rpcmci_cpu.main(["--out", str(tmp_path), "--arms", "rpcmci,best5"])
+    assert not (tmp_path / "records.jsonl").exists()
+
+
+def test_the_andrey_fits_run_on_one_worker_whatever_the_environment_says(monkeypatch):
+    import andrey
+
+    sent = []
+
+    class Pipe:
+        def send(self, message):
+            sent.append(message)
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("ANDREY_N_JOBS", "3")
+    monkeypatch.setattr(rpcmci_cpu, "_andrey_fit", lambda *args: andrey.config.n_jobs)
+    rpcmci_cpu._child(Pipe(), "pcmci")
+    assert sent[0][0] == "ok" and sent[0][2] == 1
