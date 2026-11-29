@@ -32,6 +32,12 @@ names its pull request.
   `"safe"` (SafeInsert) at the sample sizes measured, under both schedules, by adding and reversing
   fewer edges. `insertion="safe"` gives the former default; the paper's proof that LGES recovers
   the true class as the rows grow covers only that value. ([#1239])
+- `pc` and `fci` default to `collider_rule="majority"`, where they defaulted to `"sepsets"`. In the
+  options study, the majority rule made fewer errors overall than the separating sets in most
+  settings measured, with far fewer false arrowheads. It runs extra tests per unshielded triple, and
+  it can leave a triple ambiguous, which `metadata["ambiguous_triples"]` then lists. For the former
+  behavior, pass `collider_rule="sepsets"`. `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`
+  keep `"sepsets"` until the rule is measured in them. ([#1266])
 
 ### Added
 
@@ -43,6 +49,13 @@ names its pull request.
   the decisions were NumPy's in every case measured. ([#1251])
 
 ### Changed
+
+- `score_func="normal_scores"` is supported in `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`,
+  `grasp`, `mmhc`, `rsmax2`, `gfci`, `boss_fci`, and `grasp_fci`, and in `lges` with its own status,
+  and `indep_test="normal_scores"` in `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `iamb`,
+  `inter_iamb`, `mmpc`, `mmhc`, `rsmax2`, `pcmci`, and `pcmciplus`; in `lpcmci` the test stays
+  experimental. These options, `collider_rule`, `collider_order`, and `"student_t"` say what each
+  value favors and what it gives up. ([#1266])
 
 - Each method's Limitations paragraph says in a few sentences where it does better or worse and
   against which methods, without numbers, and links the release card that holds the measurements;
@@ -427,6 +440,11 @@ names its pull request.
   `ANDREY_SHARED_SCAN_MIN_WORK` that the caller has. A value set after the first pool started did
   not reach them, so their p-values could differ in the last bits from a call for one target.
   ([#1371])
+- `pc(missing="mvpc")` with `collider_rule="conservative"` or `"majority"` decides each unshielded
+  triple with the tests of the skeleton search, the corrected ones for a pair the correction
+  retests. The vote ran the test-wise deletion tests, which find a pair dependent through the
+  selection the correction removed, so no subset separated it and the collider of Figure 1b of the
+  MVPC paper stayed unoriented; it is now oriented, as under `collider_rule="sepsets"`. ([#1266])
 
 ## [0.19.0] - 2026-11-24
 
@@ -3369,6 +3387,7 @@ First alpha release.
 [#1256]: https://github.com/Abel-ai-lab/Andrey/pull/1256
 [#1257]: https://github.com/Abel-ai-lab/Andrey/pull/1257
 [#1259]: https://github.com/Abel-ai-lab/Andrey/pull/1259
+[#1266]: https://github.com/Abel-ai-lab/Andrey/pull/1266
 [#1267]: https://github.com/Abel-ai-lab/Andrey/pull/1267
 [#1274]: https://github.com/Abel-ai-lab/Andrey/pull/1274
 [#1275]: https://github.com/Abel-ai-lab/Andrey/pull/1275

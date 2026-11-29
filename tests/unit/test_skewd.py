@@ -17,6 +17,7 @@ import andrey
 from andrey import skewd, skewd_mv
 from andrey.api.irregular import _pair_matrix
 from andrey.core.orient import ARROW, NULL, TAIL, dag2cpdag
+from andrey.data import sample_scm
 from andrey.fcm import skewd as native
 from tests.release import release_cases
 
@@ -393,6 +394,35 @@ def test_a_graph_with_no_acyclic_orientation_raises_instead_of_returning_a_cycle
         native.merge_components(
             base, components, [[0.0] * len(members) for _, members in components]
         )
+
+
+def _profile(marks: np.ndarray) -> list[tuple[int, int, int]]:
+    """Each column's adjacencies and arrowheads in and out, sorted, so any column order gives it."""
+    columns = [
+        (marks != NULL).sum(axis=0),
+        (marks == ARROW).sum(axis=0),
+        (marks == ARROW).sum(axis=1),
+    ]
+    return sorted(zip(*(each.tolist() for each in columns), strict=True))
+
+
+def test_skewd_mv_lists_the_class_of_pc_with_separating_sets(monkeypatch):
+    # On this draw pc's default vote orients arrowheads that the separating sets do not.
+    x = sample_scm(d=10, n=100, seed=9, density=4.0, scale="raw").data
+    vote = andrey.pc(x, indep_test="fisherz").structure.to_numpy()
+    separating = andrey.pc(x, indep_test="fisherz", collider_rule="sepsets").structure.to_numpy()
+    assert _profile(vote) != _profile(separating)
+
+    class Listed(Exception):
+        pass
+
+    def list_class(marks, max_fits):
+        raise Listed(marks)
+
+    monkeypatch.setattr(native, "class_candidates", list_class)
+    with pytest.raises(Listed) as listed:
+        skewd_mv(x, indep_test="fisherz")
+    assert _profile(listed.value.args[0]) == _profile(separating)
 
 
 def test_skewd_mv_refuses_a_graph_with_no_dag_before_fitting(monkeypatch):

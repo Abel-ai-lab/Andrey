@@ -1564,7 +1564,8 @@ def skewd_mv(
     search takes the acyclic combination with the largest sum, and a graph with none raises an
     error. The defaults, 20 candidates of the Bayesian optimization and 3,000 iterations, are those
     of the paper's runs. The columns are fitted in the order of their values' ranks, so the DAG does
-    not depend on the column order; ties follow ``andrey.config.tie_break``.
+    not depend on the column order; ties follow ``andrey.config.tie_break``. PC decides its
+    colliders by the separating sets (``collider_rule="sepsets"``).
 
     ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``) runs the conditional models, and
     the searches of each, on that many threads. Each search draws from its own random
@@ -1640,7 +1641,10 @@ def skewd_mv(
     X = X[:, order]
     X = (X - X.mean(axis=0)) / X.std(axis=0)
     assert seed is not None  # method_spec resolves it
-    skeleton = pc(X, alpha=alpha, indep_test=indep_test, seed=seed).structure
+    # The class decides colliders by the separating sets, whatever the default of pc is.
+    skeleton = pc(
+        X, alpha=alpha, indep_test=indep_test, collider_rule="sepsets", seed=seed
+    ).structure
     assert isinstance(skeleton, GraphStructure)
     marks = skeleton.to_numpy()
     components, best, fits = class_candidates(marks, max_fits)
