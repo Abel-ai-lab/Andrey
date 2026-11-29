@@ -352,12 +352,12 @@ names its pull request.
   stack of queries one conditioning set at a time, so each matrix is built once for the stack. The
   test keeps up to 256 MB of each of three kinds of matrix, 768 MB in all instead of 512 MB.
   ([#1337])
-- The `anm` docstring and the configuration page say that `anm` runs on one BLAS thread, so its
-  results are the same on every machine, and that on a machine with several BLAS threads it can take
-  longer in wall time than a multithreaded run, while it uses less CPU time. The configuration page
-  also says that on a network file system, such as the shared disk of a cluster, the first fit in a
-  process and the start of worker processes take longer in wall time, and advises keeping the Python
-  environment on a local disk. ([#1392])
+- The `anm` docstring and the configuration page say that `anm` runs on one BLAS thread, so the
+  machine's BLAS thread count does not change its results, and that on a machine with several BLAS
+  threads it can take longer in wall time than a multithreaded run, while it uses less CPU time. The
+  configuration page also says that on a network file system, such as the shared disk of a cluster,
+  the first fit in a process and the first start of worker processes take longer in wall time, and
+  advises keeping the Python environment on a local disk. ([#1392])
 
 ### Fixed
 

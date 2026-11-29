@@ -72,9 +72,9 @@ requested backend uses `auto`, without a warning.
   and their searches; every search draws from its own random stream, so the results are the same bit
   for bit with any number of workers. Like `pnl`, both run on one BLAS thread with any number of
   workers, so their results do not depend on the BLAS thread count either; the limit applies to the
-  whole process while a fit runs. `anm` runs on one BLAS thread too, so its results are the same on
-  every machine; on a machine with several BLAS threads it can take longer in wall time than a
-  multithreaded run, while it uses less CPU time.
+  whole process while a fit runs. `anm` runs on one BLAS thread too, so the machine's BLAS thread
+  count does not change its results; on a machine with several BLAS threads it can take longer in
+  wall time than a multithreaded run, while it uses less CPU time.
 - `ANDREY_GES_PARALLEL_MIN_WORK`: a GES pass uses the workers only when it expects to evaluate more
   candidates than this. The default is `10000`; `0` always uses them.
 - `ANDREY_SKELETON_PARALLEL_MIN_WORK`: a conditioning-size pass of the skeleton search of PC, FCI,
@@ -134,9 +134,10 @@ the workers start with `fork` or `spawn`. The results do not change. Set `TMPDIR
 a local file system to silence the warning.
 
 On a network file system, such as the shared disk of a cluster, the first fit in a process and the
-start of worker processes take longer in wall time: Andrey loads a method's modules the first time
-you call it, and each worker reads its modules from the disk. Keep the Python environment on a local
-disk, or expect a slower first call. The results do not change.
+first start of worker processes take longer in wall time: Andrey loads a method's modules the first
+time you call it, the forkserver loads its modules from the disk when the first pool starts, and a
+worker reads from the disk any module it still needs. Keep the Python environment on a local disk,
+or expect a slower first call. The results do not change.
 
 On Linux, workers started from the forkserver read one shared copy of the covariance or correlation
 matrix in `/dev/shm`, where GES, the skeleton and possible-d-separation searches, or a list of
