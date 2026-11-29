@@ -129,7 +129,9 @@ def direct_lingam(
         adds a large shock now and then, on small graphs: there it orders more edges correctly than
         ``"pwling"``, most clearly with added measurement noise; it gives up symmetric noise, where
         it orients edges about at random, and does a little worse than ``"pwling"`` under skewed
-        noise without heavy tails.
+        noise without heavy tails. The `0.20.0 release card
+        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#directlingam-s-measures>`__ has the
+        comparisons.
     knowledge : Knowledge or None, default=None
         Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
         allowed to be adjacent, and temporal tiers, all honored. The causal order puts the cause of
