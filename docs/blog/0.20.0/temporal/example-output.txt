@@ -11,6 +11,8 @@ pcmci  temporal  |  3 nodes  |  1 lags
   p_values: a list of 1, too long to print; read metadata['p_values']
   statistics: a list of 1, too long to print; read metadata['statistics']
   parents: [[[0, 1]], [[1, 1], [0, 1]], [[1, 1], [2, 1], [0, 1]]]
+  indep_test: fisherz
+  tie_break: rank
 
 pcmciplus  temporal  |  3 nodes  |  2 lags
 
@@ -26,5 +28,5 @@ pcmciplus  temporal  |  3 nodes  |  2 lags
   p_values: a list of 2, too long to print; read metadata['p_values']
   statistics: a list of 2, too long to print; read metadata['statistics']
   parents: [[[0, 1]], [[1, 1], [0, 1]], [[1, 1], [2, 1]]]
-  conflicts: []
-  ambiguous_triples: []
+  indep_test: fisherz
+  tie_break: rank
