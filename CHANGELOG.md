@@ -472,17 +472,18 @@ names its pull request.
 - `rpcmci` is supported, and the [0.20.0 release card][card-0200-regime-pcmci] compares it with
   `pcmci` on the whole series. It does better when the regimes differ in the direction, the lag, or
   the sign of a link, and poorly when they differ only in the strength of a link. ([#1389])
-- `indep_test="gcm"`, `"wgcm"`, and `"pcm"` are supported, and the
-  [0.20.0 release card][card-0200-tests] compares them with `"kci"` and with each other. With no
-  conditioning variable `"wgcm"` is the GCM, so it misses a dependence between uncorrelated
-  variables and `pc` with it removes such an edge at its first step. `regression="boosting"` in
-  `"pcm"` rejects true independence too often in the measured designs, and `"kci"` rejects it in
-  most draws when a conditioning variable nearly determines the outcome's mean. Each option of
-  `"pcm"` says what it favors and what it gives up. ([#1389])
+- `indep_test="wgcm"` and `"pcm"` are supported, and the [0.20.0 release card][card-0200-tests]
+  compares them and `"gcm"` with `"kci"` and with each other. `"gcm"` stays experimental: it tests a
+  covariance, and `pc` with it made as many errors as the empty graph where each child depends on
+  its parents through a cosine. With no conditioning variable `"wgcm"` is the GCM, so it misses a
+  dependence between uncorrelated variables and `pc` with it removes such an edge at its first
+  step. `regression="boosting"` in `"pcm"` rejects true independence too often in the measured
+  designs, and `"kci"` rejects it in most draws when a conditioning variable nearly determines the
+  outcome's mean. Each option of `"pcm"` says what it favors and what it gives up. ([#1389])
 - For contributors, the quality gate checks `lges`, `rpcmci` (on the five two-variable models of its
-  paper, scored by the missing and extra lagged links over its regimes), and `pc` with `"gcm"`,
-  `"wgcm"` (on `anm_er` only), and `"pcm"`, and `qa/identity.py` fits `lges` and `rpcmci` as it
-  fits the other supported methods. ([#1389])
+  paper, scored by the missing and extra lagged links over its regimes), and `pc` with `"wgcm"`
+  (on `anm_er` only) and `"pcm"`, whose baselines are those of `collider_rule="majority"`, and
+  `qa/identity.py` fits `lges` and `rpcmci` as it fits the other supported methods. ([#1389])
 
 ### Fixed
 

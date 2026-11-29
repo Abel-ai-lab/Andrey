@@ -887,7 +887,7 @@ A method becomes supported once it has:
 | `"rcot"` | Random-feature approximation of the kernel test; time linear in the rows | Supported |
 | `"cmiknn"` | Nearest-neighbor conditional mutual information, with a local permutation null | Supported |
 | `"gpdc"` | Gaussian-process regression, then a distance-correlation test of the residuals | Supported |
-| `"gcm"` | Generalized covariance measure: the normalized covariance of the residuals of boosted-tree regressions | Supported |
+| `"gcm"` | Generalized covariance measure: the normalized covariance of the residuals of boosted-tree regressions | Experimental |
 | `"wgcm"` | Weighted generalized covariance measure: the GCM with weights on the conditioning set, for a covariance that changes sign | Supported |
 | `"pcm"` | Projected covariance measure: whether one variable improves an additive-model prediction of the other | Supported |
 
@@ -917,11 +917,14 @@ always read several environments, do not offer it, and `gfci`, `boss_fci`, and `
 each environment would not help: they center and scale every column in each environment, so no
 variable would depend on the environment.
 
-The nonlinear tests, the last seven, detect nonlinear dependence that partial correlation misses,
-at a far higher cost per test. They are benchmarked and checked in the release quality gate. Inside
-the search, KCI uses every BLAS thread from 2,000 rows and the other tests use one. On every thread,
-a p-value repeats for a fixed thread count and can differ in the last digits between thread counts.
-By name, a test runs with its default settings.
+The nonlinear tests, the last seven, detect nonlinear dependence that partial correlation misses, at
+a far higher cost per test. They are benchmarked, and all but `"gcm"` are checked in the release
+quality gate. `"gcm"` is experimental: it tests a covariance, and PC with it made as many errors as
+the empty graph on data where each child depends on its parents through a cosine, which can leave
+their covariance zero ([0.20.0 release card](benchmarks/0.20.0.md#the-gcm-wgcm-and-pcm-tests)).
+Inside the search, KCI uses every BLAS thread from 2,000 rows and the other tests use one. On every
+thread, a p-value repeats for a fixed thread count and can differ in the last digits between thread
+counts. By name, a test runs with its default settings.
 
 Of the four nonlinear tests, `"kci"` favors finding the true edges, with more correct orientations,
 a lower distance than `"gpdc"` on non-monotone dependence, and time over `"cmiknn"` and `"gpdc"`; it

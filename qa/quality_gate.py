@@ -134,9 +134,9 @@ HIDDEN: dict[str, int] = {"latent_gauss_er": 10, "latent_lingam_er": 5}
 SIZES: tuple[tuple[int, int], ...] = ((20, 1000), (50, 2500))
 #: The nonlinear regimes run at ``n = 50d`` on fewer variables: PC with a nonlinear test costs far
 #: more per test, and at ``d = 10`` one fit takes 30 to 50 seconds with GPDC and over three minutes
-#: with CMIknn on one core, and the GCM, wGCM, and PCM take seconds to minutes at ``d = 5``, so
-#: those five run on the smaller size only. RCoT warns with ``SampleSizeWarning`` under 500 rows,
-#: so it runs on the larger size only.
+#: with CMIknn on one core, and the wGCM and PCM take seconds to minutes at ``d = 5``, so those
+#: four run on the smaller size only. RCoT warns with ``SampleSizeWarning`` under 500 rows, so it
+#: runs on the larger size only.
 NONLINEAR_SIZES: tuple[tuple[int, int], ...] = ((5, 250), (10, 500))
 #: ``latent_lingam_er`` keeps its benchmark's 2,000 rows; ``d`` counts the hidden nodes. At
 #: ``d = 20`` BottomUpParceLiNGAM's median SHD is no lower than the empty graph's (37.5 and 36 over
@@ -1114,7 +1114,6 @@ SUPPORTED_TESTS: dict[str, Method] = {
     "RCoT": Method(lambda x: andrey.pc(x, indep_test="rcot"), "cpdag", LARGE_NONLINEAR_DATA),
     "CMIknn": Method(lambda x: andrey.pc(x, indep_test="cmiknn"), "cpdag", SMALL_NONLINEAR_DATA),
     "GPDC": Method(lambda x: andrey.pc(x, indep_test="gpdc"), "cpdag", SMALL_NONLINEAR_DATA),
-    "GCM": Method(lambda x: andrey.pc(x, indep_test="gcm"), "cpdag", SMALL_NONLINEAR_DATA),
     # wGCM runs on anm_er only: with no conditioning variable it is the GCM, a test of correlation,
     # so on nonmonotone_er, where a child is uncorrelated with its parent, PC with it errs as much
     # as the empty graph does.

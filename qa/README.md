@@ -241,8 +241,8 @@ GRaSP-FCI, UT-IGSP, DirectLiNGAM, ICA-LiNGAM, MultiGroupDirectLiNGAM, RCD, Botto
 SCORE, NoGAM, DAS, CAM-UV, GIN, ANM, PNL, LOCI, CPCM, CPCM's graph search, SkewD, SkewD-MV, PCMCI,
 PCMCI+, LPCMCI, J-PCMCI+, VARMA-LiNGAM, LongitudinalLiNGAM, Granger, DYNOTEARS, and Regime-PCMCI on
 the datasets whose assumptions each method needs, PC with each supported nonlinear
-conditional-independence test, KCI, RCoT, CMIknn, GPDC, GCM, wGCM, and PCM, on nonlinear data, and
-the targets UT-IGSP learns:
+conditional-independence test, KCI, RCoT, CMIknn, GPDC, wGCM, and PCM, on nonlinear data, and the
+targets UT-IGSP learns:
 
 | Dataset | Draws | Methods |
 |---|---|---|
@@ -251,7 +251,7 @@ the targets UT-IGSP learns:
 | `notears_paper_standardized` at `d = 50`, `notears_paper_raw` at `d = 10`, `n = 1000` | 10 seeds each | NOTEARS; DAGMA on the raw cell |
 | `ages_paper` with strong and weak shares `(0.1, 0.3)` and `(0.3, 0.3)`, `d = 10`, `n = 10000` | 10 seeds each | AGES |
 | `latent_gauss_er` at `d = 20, 50` | 10 seeds each | FCI, GFCI, BOSS-FCI, GRaSP-FCI |
-| `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 seeds each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, GCM, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
+| `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 seeds each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
 | `interventional_gauss_er` at `d = 20, 50` | 10 seeds each | GIES |
 | `noise_interventional_gauss_er` at `d = 10, 20`, four environments of `n = 1000` | 10 seeds each | GnIES |
 | `unknown_target_shift_gauss_er`, `unknown_target_variance_gauss_er` at `d = 20`, six environments of `n = 1000` | 10 seeds each | UT-IGSP, its graph and its targets |
@@ -316,8 +316,8 @@ the targets UT-IGSP learns:
   parents, and `nonmonotone_er` of `cos(z)`, where a child is uncorrelated with its parent, so
   partial correlation misses the edge; both have Gaussian noise. PC with a nonlinear test costs far
   more per test, so they run at `d = 5` and `10`, `n = 50d`, and CMIknn and GPDC, at over half a
-  minute per fit from `d = 10` on one core, at `d = 5` only, as do GCM, wGCM, and PCM, whose fits
-  take seconds to minutes at `d = 5`. RCoT warns under 500 rows, so it runs at `d = 10` only. With
+  minute per fit from `d = 10` on one core, at `d = 5` only, as do wGCM and PCM, whose fits take
+  seconds to minutes at `d = 5`. RCoT warns under 500 rows, so it runs at `d = 10` only. With
   no conditioning variable the wGCM is the GCM, a test of correlation, and a child of
   `nonmonotone_er` is uncorrelated with its parent, so PC with the wGCM errs there as much as the
   empty graph does; it runs on `anm_er` only. A test keeps both regimes in step with the benchmark

@@ -697,11 +697,12 @@ class GCM(_RegressionTest):
     covariance in the residuals and reads as dependence. With ``"boosting"`` at a few hundred rows
     it rejects a true independence more often than its level when ``z`` holds one variable, as the
     boosted tests in the weighted GCM's paper do [2]_, and holds the level with ten conditioning
-    variables. With an empty conditioning set it is a test of correlation: a dependence without one,
-    such as ``y = x**2`` for a symmetric ``x``, goes unseen. On the nonlinear data of the quality
-    gate it finds an edge between uncorrelated variables only through a conditioning set that makes
-    them correlated, so :func:`~andrey.pc` with it can leave such edges out. The `0.20.0 release
-    card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    variables. It tests a covariance: with an empty conditioning set it is a test of correlation,
+    and a dependence without one, such as ``y = x**2`` or ``y = cos(x)`` for a symmetric ``x``, goes
+    unseen. The test is experimental for this reason: on data where each child depends on its
+    parents through a cosine, :func:`~andrey.pc` with it made as many errors as the empty graph; use
+    ``"pcm"`` or ``"kci"`` there. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
     numbers.
 
     References

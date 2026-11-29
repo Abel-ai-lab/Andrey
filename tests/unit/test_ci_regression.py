@@ -54,7 +54,7 @@ def test_the_tests_are_registered_and_seeded():
         assert name in ci.SHIPPED_INDEP_TESTS
         assert name in ci.STOCHASTIC_INDEP_TESTS
         assert name in ci.CONTINUOUS_INDEP_TESTS
-        assert name not in ci.EXPERIMENTAL_INDEP_TESTS
+        assert (name in ci.EXPERIMENTAL_INDEP_TESTS) is (name == "gcm")
     assert isinstance(ci.make_indep_test("wgcm", _chain(60), variant="fix"), cr.WGCM)
 
 

@@ -40,9 +40,8 @@ width="190" height="40"></p>
 faster path returns the output of the path it replaces, except that the partial-correlation tests
 move their p-values in the last digits and, on a machine with several BLAS threads, the methods that
 now use one can differ in their last digits and CALM in its graph; the card lists them. LGES,
-Regime-PCMCI, and the GCM, wGCM, and PCM tests are supported, structural EM reaches XGES, exact
-search, DAGMA, and CALM, PC and FCI orient colliders by majority vote, and FGES arrives,
-experimental.
+Regime-PCMCI, and the wGCM and PCM tests are supported, structural EM reaches XGES, exact search,
+DAGMA, and CALM, PC and FCI orient colliders by majority vote, and FGES arrives, experimental.
 
 :::{div} release-actions
 [Read the release card](benchmarks/0.20.0.md)
