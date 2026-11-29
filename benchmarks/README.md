@@ -42,6 +42,9 @@ Packages:
   separate environment; see below and [UT-IGSP](comparisons/ut-igsp.md)
 - [tigramite](https://github.com/jakobrunge/tigramite) - GPL-licensed; uses a separate environment
   and is compared by its outputs only; see below
+- [LGES](https://github.com/CausalAILab/lges), the authors' code - uses a separate environment; see
+  below
+- GeneralisedCovarianceMeasure, weightedGCM, and the PCM authors' code (R) - see below
 - [CausalNex](https://github.com/mckinsey/causalnex) - uses a separate environment; see below and
   [DYNOTEARS](comparisons/dynotears.md)
 
@@ -96,8 +99,8 @@ export ANDREY_BENCH_XGES_PYTHON=$PWD/benchmarks/.venv-xges/bin/python
 ```
 
 tigramite (GPL-3.0), the reference for the CMIknn and GPDC conditional-independence tests and for
-Regime-PCMCI (`rpcmci_agreement.py`), also fits in an environment of its own, so it and its
-dependencies stay out of bench-env:
+Regime-PCMCI (`rpcmci_agreement.py` and `rpcmci_cpu.py`), also fits in an environment of its own, so
+it and its dependencies stay out of bench-env:
 
 ```shell
 benchmarks/start_tigramite.sh
@@ -196,6 +199,23 @@ benchmarks/start_skewd.sh
 export ANDREY_BENCH_SKEWD_PYTHON=$PWD/benchmarks/.venv-skewd/bin/python
 export ANDREY_BENCH_SKEWD=$PWD/benchmarks/.skewd
 ```
+
+The authors' LGES code, the reference for LGES (`lges_cpu.py`), is MIT-licensed and runs unmodified
+too: `start_lges.sh` checks out a pinned commit into the git-ignored `benchmarks/.lges` and builds
+an environment from the lock file `requirements-lges.txt` (NumPy 1, sempler, and torch). The driver
+draws its datasets with the authors' generator in that environment and scores every graph with their
+metrics:
+
+```shell
+benchmarks/start_lges.sh
+export ANDREY_BENCH_LGES=$PWD/benchmarks/.lges
+export ANDREY_BENCH_LGES_PYTHON=$PWD/benchmarks/.venv-lges/bin/python
+```
+
+The R libraries of the GCM, wGCM, and PCM tests (`regression_ci_draws.py`, and the agreement check
+`regression_ci_agreement.py`) come from `start_regression_ci_r.sh`, which prints the exports
+`ANDREY_BENCH_R_LIBS_GCM` and `ANDREY_BENCH_R_LIBS_WGCM` the draws driver reads; its PCM cells fit
+Andrey alone.
 
 The Tübingen lane (`tuebingen_pairs.py`) runs the authors' code of QCCD, HECI, and GRCI beside
 Andrey's pairwise methods, each unmodified and read from a folder outside the repository.
@@ -486,6 +506,21 @@ and results (`status`, `wall_s`, `process_s`, `cpu_s`, `warmup_s`, `setup_s`, `p
 `tau_max`, and its scores are the lag columns of [PCMCI on lagged series](comparisons/pcmci.md),
 or the link columns of [PCMCI+ and LPCMCI](comparisons/pcmciplus-lpcmci.md) for a
 window.
+
+`peak_rss_mb`, `child_peak_rss_mb`, and `tree_peak_mem_mb` add up each process's resident memory,
+so a page the processes share, such as a matrix the workers read from shared memory, counts once
+per process. Once the tree's sum passes the cap, `--mem-route poll` reads the tree's Pss, which
+counts such a page once, about once a second, and caps on it where Linux reports it;
+`tree_peak_pss_mb` records the largest Pss read, and is null for a tree that stayed under the cap.
+Pss is read only then, and only that often, because reading it slows the fit. Between two reads,
+a second apart or 20 times a read's duration if that is longer, the cap takes the last read plus
+the growth of the RSS sum, which is not a bound: Pss can grow while the RSS sum does not, as when a
+forked worker writes to pages it shares with its parent, so a tree can pass the cap unseen for up
+to that interval, or end within it. Pss counts only the pages a process maps: a page of a
+shared-memory file that no process has read yet takes memory but counts in no Pss, so the Pss of a
+tree whose workers have read only part of a shared matrix is low by the rest of it, at most the
+matrix. A child started by `vfork` reports its parent's memory until it calls exec, and no sum
+counts it.
 
 `device_id` records `cpu` or the CUDA device index and name. The backend determines the device, so a
 pin inside `fit` outranks `ANDREY_DEVICE`; the record keeps the request separately as `device`.

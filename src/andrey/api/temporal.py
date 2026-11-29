@@ -2041,10 +2041,10 @@ def dynotears(
     instead. The fit draws no random numbers and runs on one BLAS thread, so the host's thread count
     does not change it.
 
-    **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: the loss fits every step on the
-    steps before it, so a step with a missing value has no place in it. Use :func:`~andrey.pcmci`,
-    :func:`~andrey.pcmciplus`, or :func:`~andrey.lpcmci`, whose tests delete rows per test and keep
-    every time step, as dropping a step would join the steps around it.
+    **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: each row of the loss reads a
+    step and the steps before it, so a step with a missing value has no place in it. Use
+    :func:`~andrey.pcmci`, :func:`~andrey.pcmciplus`, or :func:`~andrey.lpcmci`, whose tests delete
+    rows per test and keep every time step, as dropping a step would join the steps around it.
 
     **Limitations.** On long series it made far fewer errors than the empty graph at every size, but
     on short series its defaults made more errors than the empty graph beyond small graphs; there
@@ -2161,11 +2161,11 @@ def rpcmci(
         returned links: a link is in a regime's graph when its p-value is at most ``alpha``.
     fdr_method : {"none", "fdr_bh"}, default="none"
         How each regime's MCI p-values are corrected for the number of links tested. ``"none"``
-        keeps each p-value as tested; ``"fdr_bh"`` replaces them with their Benjamini-Hochberg
-        adjusted values [3]_ over all of the regime's links together, and a link is then in the
-        graph when its adjusted p-value is at most ``alpha``. ``"none"`` favors true links; it gives
-        up control of the extra ones. ``"fdr_bh"`` favors fewer extra links; it gives up some true
-        ones.
+        keeps each p-value as tested, as the authors' code does; ``"fdr_bh"`` replaces them with
+        their Benjamini-Hochberg adjusted values [3]_ over all of the regime's links together, and a
+        link is then in the graph when its adjusted p-value is at most ``alpha``. ``"none"`` favors
+        true links; it gives up control of the extra ones. ``"fdr_bh"`` favors fewer extra links; it
+        gives up some true ones.
     indep_test : {"student_t", "fisherz"}, default="student_t"
         The conditional-independence test behind every p-value, a partial-correlation test for
         linear effects: ``"student_t"`` takes the p-value from the Student-t distribution,
@@ -2177,7 +2177,9 @@ def rpcmci(
         a test with few rows. The two are nearly the same test.
     n_starts : int, default=50
         The number of starts, at least ``1``, each with a random regime assignment; the start with
-        the lowest objective is returned.
+        the lowest objective is returned. With more than one worker (``andrey.config.n_jobs``), the
+        starts run on worker processes once ``n_starts * n_regimes * n_samples`` reaches
+        ``ANDREY_RPCMCI_PARALLEL_MIN_WORK``.
     max_iter : int, default=20
         Maximum iterations per start, at least ``1``; one iteration learns every regime's graph and
         then reassigns the steps.
@@ -2263,6 +2265,16 @@ def rpcmci(
     steps, such as one with more conditions than steps; failed starts are skipped. The returned
     start has the lowest successful objective, breaking ties at 9 decimals per time step by the
     earliest start.
+
+    **Workers.** The starts are independent, so with more than one worker (``andrey.config.n_jobs``
+    or ``ANDREY_N_JOBS``; ``-1`` uses every usable core) a fit whose ``n_starts * n_regimes *
+    n_samples`` reaches ``ANDREY_RPCMCI_PARALLEL_MIN_WORK`` runs each start on a worker process, on
+    one BLAS thread. The best start, its weights, and the number of failed starts are the same at
+    any worker count, whichever worker finishes first. A smaller fit runs in this process, because
+    starting the workers costs more than it saves; ``andrey calibrate --method rpcmci`` measures the
+    value for a machine. A fit with the backend pinned to a ``cuda`` or ``mps`` device the machine
+    has, or on ``auto`` once a CUDA runtime is live in the calling process, runs its starts in the
+    calling process.
 
     The paper's threshold for joining a regime is ``0.5`` [1]_, the default. The paper's Eq. 11
     reads ``>=``, and Andrey follows the authors' code, which uses ``>``, so a step the linear
