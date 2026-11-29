@@ -365,6 +365,15 @@ names its pull request.
   advises keeping the Python environment on a local disk. ([#1392])
 - `direct_lingam`'s `measure` states what each value favors and gives up, as measured in the
   settings its paper claims. ([#1237])
+- `required_paths` is supported in `mmhc` and `rsmax2`, so a fit with it no longer warns
+  `ExperimentalWarning`; `forbidden_paths` already was. Their restrict phase has read the knowledge
+  since 0.17.0, and a rerun on the 0.20.0 branch passes every check of the 0.17.0 rule with the
+  default score. With the plain BIC (`ebic_gamma=0`) and most true edges given as required, a few
+  more false edges can stay than in bnlearn's fit, because the candidate search tests every subset
+  of the current members, as the MMPC paper defines. The docstrings say so, the [comparison
+  page][kp-paths] has the status, and `benchmarks/published/0.20.0/knowledge-paths.json` holds the
+  rows. For contributors, the lane's `mmhc_bic` and `rsmax2_bic` run these methods with the plain
+  BIC beside bnlearn's. ([#1249])
 
 ### Fixed
 
@@ -3406,3 +3415,4 @@ First alpha release.
 [#1385]: https://github.com/Abel-ai-lab/Andrey/pull/1385
 [#1392]: https://github.com/Abel-ai-lab/Andrey/pull/1392
 [#1239]: https://github.com/Abel-ai-lab/Andrey/pull/1239
+[#1249]: https://github.com/Abel-ai-lab/Andrey/pull/1249
