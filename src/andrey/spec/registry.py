@@ -67,6 +67,13 @@ _INDEP_TEST = concept_param(
     doc=_PARTIAL_CORRELATION + "; normal_scores = fisherz on each column's normal scores, for data "
     "whose columns are monotone transformations of Gaussian variables. " + _OTHER_TESTS,
 )
+#: indep_test of lpcmci, where normal_scores is experimental.
+_LPCMCI_INDEP_TEST = concept_param(
+    "indep_test",
+    doc=_PARTIAL_CORRELATION + "; normal_scores = experimental here, fisherz on each column's "
+    "normal scores: its graph did not always equal the graph of fisherz on the normal scores of "
+    "the data. " + _OTHER_TESTS,
+)
 #: indep_test of a method whose tests always read several environments: no normal_scores.
 _POOLED_INDEP_TEST = concept_param(
     "indep_test",
@@ -77,6 +84,8 @@ _POOLED_INDEP_TEST = concept_param(
 _DEGREES_OF_FREEDOM = concept_param("degrees_of_freedom")
 _CATEGORICAL = concept_param("categorical")
 _COLLIDER_RULE = concept_param("collider_rule")
+#: The rule of a method whose default stays "sepsets" until the rule is measured in it.
+_COLLIDER_RULE_SEPSETS = concept_param("collider_rule", default="sepsets")
 _POSSIBLY_SEPARABLE = concept_param("possibly_separable")
 _LINKS_POSSIBLY_SEPARABLE = concept_param(
     "possibly_separable",
@@ -116,7 +125,7 @@ _OTHER_SCORES = (
     + _DECLARED.format(every="bdeu", fallback="bic")
 )
 _SCORE_DOC = (
-    "Local score: bic = linear-Gaussian BIC; normal_scores = experimental, bic on each column's "
+    "Local score: bic = linear-Gaussian BIC; normal_scores = bic on each column's "
     "normal scores, for continuous data whose columns are monotone transformations of Gaussian "
     "variables, with no env and no missing values; " + _OTHER_SCORES
 )
@@ -320,7 +329,7 @@ _add(
             _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _ALPHA,
-            _COLLIDER_RULE,
+            _COLLIDER_RULE_SEPSETS,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
             concept_param(
@@ -396,7 +405,7 @@ _add(
             _POOLED_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _COLLIDER_ORDER,
-            _COLLIDER_RULE,
+            _COLLIDER_RULE_SEPSETS,
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
             ParamSpec(
@@ -463,7 +472,7 @@ _add(
             _ALPHA,
             _POOLED_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
-            _COLLIDER_RULE,
+            _COLLIDER_RULE_SEPSETS,
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
@@ -906,7 +915,8 @@ _add(
         "LGES (Algorithm 1), deleting and reversing before each addition; "
         "schedule=lges0_released is its LGES-0 in the authors' code's order (additions, "
         "deletions, then reversals). "
-        "insertion=conservative also skips a pair when any of its additions worsens the score. "
+        "insertion=conservative (default) also skips a pair when any of its additions worsens "
+        "the score; insertion=safe, which the paper's recovery proof covers, does not. "
         "The standard BIC by default, BDeu when every column is categorical, conditional Gaussian "
         "when some are. Returns a CPDAG + score.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
@@ -928,16 +938,16 @@ _add(
             ParamSpec(
                 name="insertion",
                 type="str",
-                default="safe",
-                choices=("safe", "conservative"),
-                doc="Which pairs an edge addition skips: safe (SafeInsert) skips a pair when one "
-                "graph of the current class scores better without the edge, and the paper proves "
-                "that it recovers the true class as the rows grow; conservative "
-                "(ConservativeInsert) also skips it when any valid addition of the edge worsens "
-                "the score, with fewer errors in the paper's simulations and no such proof. safe "
-                "favors the proof and gives up accuracy; conservative favors fewer errors (the "
-                "lower mean error in 31 of 38 settings of the paper's simulation) and gives up "
-                "the proof.",
+                default="conservative",
+                choices=("conservative", "safe"),
+                doc="Which pairs an edge addition skips: conservative (ConservativeInsert) skips a "
+                "pair when one graph of the current class scores better without the edge, or when "
+                "any valid addition of the edge worsens the score; safe (SafeInsert) skips it only "
+                "in the first case. conservative favors fewer errors at the sample sizes "
+                "measured, adding fewer wrong edges and reversing fewer, more so the more "
+                "variables and the fewer rows, and takes no longer; it gives up the proof of "
+                "recovery. safe favors that proof: the paper proves that LGES recovers the true "
+                "class as the rows grow; it gives up accuracy on finite data.",
             ),
             ParamSpec(
                 name="schedule",
@@ -1115,7 +1125,7 @@ _add(
     MethodSpec(
         name="exact_search",
         family="score",
-        summary="Globally optimal score search over DAGs (A* or dynamic programming). Exact but "
+        summary="Globally optimal score search over DAGs (A*). Exact but "
         "exponential in the number of variables; keep to about 20 or fewer. Returns the CPDAG of "
         "the best-scoring equivalence class. BIC by default, BDeu when every column is "
         "categorical, conditional Gaussian when some are; score_func=bdeu or "
@@ -1137,8 +1147,8 @@ _add(
                 name="search_method",
                 type="str",
                 default="astar",
-                doc="Exact search strategy: A* or dynamic programming.",
-                choices=("astar", "dp"),
+                doc="Exact search strategy: A* search, the only one.",
+                choices=("astar",),
             ),
             _SCORE_FUNC,
             _PENALTY_DISCOUNT,
@@ -1200,6 +1210,7 @@ _add(
             concept_param("standardize"),
             concept_param(
                 "w_threshold",
+                default=0.0,
                 doc="An edge is kept when its weight magnitude reaches this value, at least 0.",
             ),
             ParamSpec(
@@ -1525,7 +1536,7 @@ _add(
             ParamSpec(
                 name="restrict",
                 type="str",
-                default="mmpc",
+                default="iamb",
                 doc="The restrict phase: mmpc = each variable in the other's MMPC parents and "
                 "children; iamb and inter_iamb = each in the other's Markov blanket and not "
                 "separated by a subset of the smaller blanket (their skeleton); pc = PC's "
@@ -1535,7 +1546,7 @@ _add(
             ParamSpec(
                 name="maximize",
                 type="str",
-                default="hc",
+                default="tabu",
                 doc="The maximize phase: hc = hill climbing; tabu = tabu search.",
                 choices=MAXIMIZES,
             ),
@@ -1739,7 +1750,7 @@ for _name, _summary, _own, _refs in (
                 _INDEP_TEST,
                 _DEGREES_OF_FREEDOM,
                 _ALPHA,
-                _COLLIDER_RULE,
+                _COLLIDER_RULE_SEPSETS,
                 _CATEGORICAL,
                 _PERMUTATION_FCI_EDGE_REMOVAL,
                 concept_param("confounded_index"),
@@ -2183,7 +2194,7 @@ _add(
         summary="SkewD-MV for nonlinear effects with skew-normal location-scale noise on a few "
         "variables: PC's Markov equivalence class, then the class's DAG whose skew-normal "
         "location-scale models of each variable given its parents have the largest likelihood. "
-        "Returns a DAG. No torch.",
+        "Returns a DAG.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
         output=OutputSpec(
             structure_type="graph",
@@ -2895,7 +2906,7 @@ _add(
                 doc="Preliminary rounds before the final one; each passes the parents it found "
                 "to the next as conditions.",
             ),
-            _INDEP_TEST,
+            _LPCMCI_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
@@ -3823,27 +3834,30 @@ for _name in EM_METHODS:
 #: The path and confounder parts a method honors as supported: the method ran in the lanes of
 #: benchmarks/knowledge_paths.py, and the part passed them, against the same fit without the claims
 #: and, where a reference package takes the same knowledge, against it. A part a method honors
-#: beyond the edge parts and does not list here is experimental: tabu, mmhc, and rsmax2 made more
-#: errors than their reference given the required edges, on repeated seeds, and iamb, inter_iamb,
-#: and mmpc with forbidden paths alone were farther from the class the claims leave at 50
-#: variables, over two seed groups pooled. In pc, cdnod, iamb, inter_iamb, and mmpc the parts were
-#: measured with the rule for a graph with no consistent extension, on which a claim acts on an
-#: edge and most claims are dropped.
+#: beyond the edge parts and does not list here is experimental. tabu with required paths and iamb,
+#: inter_iamb, and mmpc with forbidden paths are supported with a gap their docstrings state: with
+#: the plain BIC, tabu can end on a lower-scoring graph on a dataset whose ties break another way,
+#: and on a graph with no consistent extension the class the claims define moves further than the
+#: graph does. mmhc and rsmax2 are supported in both parts: with the plain BIC and most true edges
+#: required, their fits keep a few more false edges than the reference's, because their candidate
+#: search tests every subset of the current members. In pc, cdnod, iamb, inter_iamb, and mmpc the
+#: parts were measured with the rule for a graph with no consistent extension, on which a claim acts
+#: on an edge and most claims are dropped.
 _SUPPORTED_PARTS: dict[str, tuple[KnowledgePart, ...]] = {
     "pc": PATH_PARTS,
     "cdnod": PATH_PARTS,
     "ges": PATH_PARTS,
     "xges": PATH_PARTS,
     "hc": PATH_PARTS,
-    "tabu": ("forbidden_paths",),
-    "mmhc": ("forbidden_paths",),
-    "rsmax2": ("forbidden_paths",),
+    "tabu": PATH_PARTS,
+    "mmhc": PATH_PARTS,
+    "rsmax2": PATH_PARTS,
     "boss": PATH_PARTS,
     "grasp": PATH_PARTS,
     "exact_search": PATH_PARTS,
-    "iamb": ("required_paths",),
-    "inter_iamb": ("required_paths",),
-    "mmpc": ("required_paths",),
+    "iamb": PATH_PARTS,
+    "inter_iamb": PATH_PARTS,
+    "mmpc": PATH_PARTS,
     "fci": _PAG_PARTS,
     "fci_jci": _PAG_PARTS,
     "gfci": _PAG_PARTS,

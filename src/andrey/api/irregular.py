@@ -153,7 +153,12 @@ def anm(
     alpha : float or None, default=None
         ``None`` chooses the direction with the larger p-value, or with the smaller test statistic
         when the p-values are equal. A significance level such as ``0.05`` draws an edge only when
-        exactly one p-value exceeds it. See Notes.
+        exactly one p-value exceeds it. ``None`` favors naming the true direction on more of the
+        pairs the model identifies; it gives up an edge on every pair of unrelated variables, and a
+        direction no better than a coin flip on a pair no direction of which can be identified, such
+        as a linear-Gaussian one. A level favors no edge on such pairs and fewer wrong directions;
+        it gives up many true directions, more with few rows, where both directions pass the test.
+        See Notes.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -307,7 +312,12 @@ def pnl(
     alpha : float or None, default=None
         ``None`` chooses the direction with the larger p-value, or with the smaller test statistic
         when the p-values are equal. A significance level such as ``0.05`` draws an edge only when
-        exactly one p-value exceeds it. See Notes.
+        exactly one p-value exceeds it. ``None`` favors naming the true direction on more of the
+        pairs the model identifies; it gives up an edge on every pair of unrelated variables, and a
+        direction no better than a coin flip on a pair no direction of which can be identified, such
+        as a linear-Gaussian one. A level favors no edge on such pairs and fewer wrong directions;
+        it gives up many true directions: with few rows both directions pass the test, and with
+        many rows both fail it, the true one included. See Notes.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -473,7 +483,12 @@ def loci(
         Under ``criterion="independence"``: ``None`` chooses the direction with the larger p-value,
         breaking p-value ties by the smaller test statistic; a significance level such as ``0.05``
         draws an edge only when exactly one p-value exceeds it. Must be ``None`` under
-        ``criterion="likelihood"``. See Notes.
+        ``criterion="likelihood"``. Under ``criterion="independence"``, ``None`` favors naming the
+        true direction on more of the pairs the model identifies; it gives up an edge on every pair
+        of unrelated variables, and a direction no better than a coin flip on a pair no direction
+        of which can be identified, such as a linear-Gaussian one. A level favors no edge on such
+        pairs and fewer wrong directions; it gives up many true directions, more with few rows,
+        where both directions pass the test. See Notes.
     criterion : {"independence", "likelihood"}, default="independence"
         ``"independence"`` tests whether each direction's scaled residual is independent of its
         proposed cause; ``"likelihood"`` chooses the direction whose model has the larger
@@ -891,7 +906,11 @@ def skewd(
     alpha : float or None, default=None
         Under ``criterion="independence"``: ``None`` chooses the direction with the larger p-value,
         breaking p-value ties by the smaller test statistic; a significance level such as ``0.05``
-        draws an edge only when exactly one p-value exceeds it. Must be ``None`` under
+        draws an edge only when exactly one p-value exceeds it. ``None`` favors naming the true
+        direction on more of the pairs the model identifies; it gives up an edge on every pair of
+        unrelated variables, and a direction no better than a coin flip on pairs no direction of
+        which can be identified, such as linear-Gaussian ones. A level draws no edge on such pairs;
+        it gives up many true directions on the pairs the model identifies. Must be ``None`` under
         ``criterion="likelihood"``, the default.
     criterion : {"likelihood", "independence"}, default="likelihood"
         ``"likelihood"`` chooses the direction whose model has the larger likelihood (SkewD-LL);
@@ -964,7 +983,8 @@ def skewd(
     the direction as often as the code published with the paper, with either criterion, and the
     likelihood criterion, the default, named every pair right; :func:`~andrey.loci` was as accurate
     on every set but the most skewed location-scale one, in a fraction of the time. A pair is slow
-    to fit; ``andrey.config(n_jobs)`` runs its searches on threads, which cuts the wall time.
+    to fit; ``andrey.config(n_jobs)`` runs its searches on threads, and
+    ``andrey.config(backend="cuda")`` on a GPU, which cuts the wall time.
 
     In each direction, the effect given the cause is skew-normal with location ``f``, scale ``g``,
     and one shape ``lambda`` for every row; ``f`` is a cubic B-spline of 12 knots (14 columns) and
@@ -998,9 +1018,19 @@ def skewd(
 
     ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``) runs the two directions, and the
     searches of each, on that many threads. Each search draws from its own random stream,
-    split from ``seed`` in a fixed order, so the result is the same bit for bit with any number of
-    workers. The fits and the tests run on one BLAS thread with any number of workers, so the
-    result does not depend on the machine's BLAS thread count either.
+    split from ``seed`` in a fixed order, so on NumPy and on a GPU the result is the same bit for
+    bit with any number of workers. The fits and the tests run on one BLAS thread with any number
+    of workers, so the result does not depend on the machine's BLAS thread count either.
+
+    ``backend="cuda"`` (``andrey.config`` or ``ANDREY_BACKEND``) runs the CMA-ES searches of each
+    step together on a GPU with PyTorch, in float64, and ``backend="cpu"`` runs them the same way
+    with PyTorch on the CPU; ``"auto"``, the default, and ``optimizer="lbfgs"`` keep NumPy. Each
+    search keeps its own distribution, random stream, and stop rule, and one batched likelihood
+    scores the candidates of every search in each generation. The GPU favors time, with one
+    worker, as more threads only compete for the device. It gives up bit identity with NumPy: the
+    device rounds differently, so the log-likelihoods differ from NumPy's in their last digits, or
+    more where the rounding moves a chosen penalty; the directions were NumPy's in every case
+    measured.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Both fits use test-wise
     deletion, keeping rows where both columns are observed; ``metadata["rows_tested"]`` gives their
@@ -1055,7 +1085,7 @@ def skewd(
         )
     from andrey.core.independence import hsic_median_statistic_log_p
     from andrey.core.warning_policy import warn_search_limit
-    from andrey.fcm.skewd import Budget
+    from andrey.fcm.skewd import Budget, search_device, torch_threads
 
     assert seed is not None  # method_spec resolves it
     X, labels, rows = _pair_matrix("skewd", data, standardize=True)
@@ -1075,8 +1105,9 @@ def skewd(
         )
     # One BLAS thread: a threaded product rounds differently from a serial one, so the result
     # would depend on the machine's thread count.
-    with one_blas_thread():
-        forward, backward = _skewd_directions(x, y, budget, seed)
+    device = search_device(budget.optimizer)
+    with torch_threads(device), one_blas_thread():
+        forward, backward = _skewd_directions(x, y, budget, seed, device)
         if not (forward.converged and backward.converged):
             warn_search_limit("skewd", "max_iter", max_iter, "ECM iterations")
         extra = {
@@ -1104,7 +1135,7 @@ def skewd(
     )
 
 
-def _skewd_directions(x: np.ndarray, y: np.ndarray, budget, seed: int):
+def _skewd_directions(x: np.ndarray, y: np.ndarray, budget, seed: int, device: str):
     """SkewD's fits of ``y`` on ``x`` and of ``x`` on ``y``, bit for bit the serial ones.
 
     Both directions and their searches run on ``andrey.config(n_jobs)`` threads when it is above 1.
@@ -1115,7 +1146,7 @@ def _skewd_directions(x: np.ndarray, y: np.ndarray, budget, seed: int):
     from andrey.fcm.skewd import fit, search_pool
 
     workers = backend.worker_count()
-    with search_pool(workers) as run:
+    with search_pool(workers, device) as run:
         if workers <= 1:
             return fit(x, y[:, 0], budget, seed, run), fit(y, x[:, 0], budget, seed, run)
         with ThreadPoolExecutor(max_workers=2) as both:
