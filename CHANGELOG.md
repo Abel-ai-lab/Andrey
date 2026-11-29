@@ -75,6 +75,15 @@ names its pull request.
   MissDAG's EM, and `calm`, which has no such reference, against the empty graph and its fit on the
   complete data; the 0.20.0 release card has the numbers. ([#1286])
 
+### Added
+
+- `fges`, fast greedy equivalence search (Ramsey et al. 2017), is experimental. It is GES arranged
+  for large sparse graphs: a first forward phase that adds an edge only between variables whose
+  one-edge graph scores better than the empty graph, a pass that covers the unshielded noncolliders,
+  and, by default, a pass over every pair, which drops the one-edge assumption.
+  `one_edge_faithfulness=True` skips that last pass: it favors time and memory on large sparse
+  graphs and gives up the edges the one-edge screen skips. ([#1324])
+
 ### Changed
 
 - `score_func="normal_scores"` is supported in `ges`, `xges`, `hc`, `tabu`, `exact_search`, `boss`,
@@ -3474,6 +3483,7 @@ First alpha release.
 [#1317]: https://github.com/Abel-ai-lab/Andrey/pull/1317
 [#1320]: https://github.com/Abel-ai-lab/Andrey/pull/1320
 [#1322]: https://github.com/Abel-ai-lab/Andrey/pull/1322
+[#1324]: https://github.com/Abel-ai-lab/Andrey/pull/1324
 [#1325]: https://github.com/Abel-ai-lab/Andrey/pull/1325
 [#1327]: https://github.com/Abel-ai-lab/Andrey/pull/1327
 [#1329]: https://github.com/Abel-ai-lab/Andrey/pull/1329
