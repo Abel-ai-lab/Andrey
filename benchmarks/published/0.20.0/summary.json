@@ -1,0 +1,4554 @@
+{
+  "release": "0.20.0",
+  "parity_rule": "paired bootstrap",
+  "generated": "2026-11-28",
+  "theme": "LGES and Regime-PCMCI against their authors' code, on their papers' simulations",
+  "build": "LGES: Andrey 0.20.0 pre-release of 26 November 2026 (commit d9e6efdde), the same graph as the pre-release of 27 November (commit 5bf71fec6) on all 640 datasets; Regime-PCMCI: the pre-release of 27 November (commit 5bf71fec6)",
+  "verdict_rule": "LGES: per setting (variables, average degree, rows; 20 datasets, 10 where the authors' code ran on 10): D = SHD(Andrey) - SHD(authors' code) per dataset, on the datasets both finished; worse when the 95% percentile-bootstrap interval of mean D (10,000 resamples) lies entirely above 0, better when entirely below, a tie otherwise; a worse setting counts only when it is worse again on fresh seeds (replication). Regime-PCMCI: per model, D per series on the 3 series of the start-paired check, reported, not gated (under 10 pairs)",
+  "fit_protocol": "LGES: the methods of one dataset back to back in one process on one core with one BLAS thread; the authors' code stopped at 1,800 s, 3,600 s at 150 variables, a stop being a timeout never scored as a graph. Regime-PCMCI: Andrey one start per call, Tigramite one call of five starts per series, no cap reached. No times are published in this summary",
+  "error_metric": "LGES: SHD of the CPDAG against the true CPDAG; the empty graph's SHD is the number of true edges. Regime-PCMCI: the lagged-link errors summed over the regimes under the relabeling of the best regime accuracy; the empty graph's is the number of true links. andrey_shd, comparator_shd, and empty_shd are medians over the paired datasets and the _mean fields their means",
+  "complete_definition": "true when every fit ran; the timeouts of the authors' code are in each row's coverage",
+  "seeds_note": "LGES: main run seeds 300-319 (the authors' code on 300-309 at 100 variables for the released entry point and at 150 variables); replication seeds 320-339 for the settings the campaign reran. Regime-PCMCI: series 4000-4002 of each model",
+  "regimes": {
+    "lges_paper": "the LGES paper's simulation drawn by the authors' generator: Erdos-Renyi DAGs from sempler's dag_avg_deg with an average degree of 1, 2, or 3, linear-Gaussian data, columns in random order",
+    "rpcmci_paper": "the Regime-PCMCI paper's toy models (its Tables 1 and 4), 3,000 steps"
+  },
+  "coverage": {},
+  "packages": {
+    "LGES": {
+      "LGES (authors' code)": "commit 0fd41f7",
+      "Python (authors' code)": "3.11.15",
+      "NumPy (authors' code)": "1.26.4",
+      "SciPy (authors' code)": "1.13.1",
+      "Python (Andrey)": "3.14.4",
+      "NumPy (Andrey)": "2.4.6",
+      "SciPy (Andrey)": "1.17.1"
+    },
+    "Regime-PCMCI": {
+      "Tigramite": "5.2.10.1",
+      "Python (Tigramite)": "3.12.12"
+    }
+  },
+  "hardware": {
+    "lanes": {
+      "LGES": {
+        "cpu_models_andrey": [
+          "AMD EPYC 7713 64-Core Processor",
+          "AMD EPYC 9534 64-Core Processor",
+          "INTEL(R) XEON(R) GOLD 6542Y"
+        ],
+        "cpu_models_reference": [
+          "AMD EPYC 7713 64-Core Processor",
+          "AMD EPYC 9534 64-Core Processor",
+          "INTEL(R) XEON(R) GOLD 6542Y"
+        ],
+        "cores_per_fit": 1,
+        "blas_threads": 1
+      },
+      "Regime-PCMCI": {
+        "cpu_models": [
+          "AMD EPYC 7713 64-Core Processor"
+        ],
+        "cores_per_fit": 1,
+        "blas_threads": 1
+      }
+    }
+  },
+  "complete": true,
+  "pending_fits": 0,
+  "incomplete": [],
+  "methods": [
+    {
+      "method": "LGES",
+      "family": "score",
+      "solution": "andrey.lges.numpy",
+      "setting": "schedule=\"lges\", insertion=\"conservative\", ebic_gamma=0.0, the defaults with the paper's score",
+      "comparator": "LGES authors' code, Algorithm 1",
+      "comparator_solution": "lges (CausalAILab/lges)",
+      "comparator_setting": "CausalAILab/lges at commit 0fd41f7, unmodified, the authors' step functions called in Algorithm 1's order by a script of ours (the code has no entry point for Algorithm 1), with the same insertion rule and score",
+      "lane": "lges",
+      "output": "CPDAG",
+      "regime": "lges_paper",
+      "claim": "in",
+      "metric": "shd",
+      "hardware": "one core per fit, one BLAS thread; the CPU models are in hardware.lanes",
+      "cores": 1,
+      "build": "Andrey 0.20.0 pre-release of 26 November 2026 (commit d9e6efdde); the pre-release of 27 November (commit 5bf71fec6) returned the same graph on all 640 datasets for every Andrey arm",
+      "rows": [
+        {
+          "mean_degree": 1.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 5.0,
+          "andrey_shd_mean": 0.0,
+          "comparator_shd_mean": 0.0,
+          "empty_shd_mean": 5.15,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=10|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 9.0,
+          "andrey_shd_mean": 0.65,
+          "comparator_shd_mean": 0.65,
+          "empty_shd_mean": 9.85,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -9.2,
+              "bootstrap_95": [
+                -10.9,
+                -7.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -9.2,
+              "bootstrap_95": [
+                -10.9,
+                -7.5
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=20|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 2.0,
+          "comparator_shd": 2.0,
+          "empty_shd": 27.0,
+          "andrey_shd_mean": 3.2,
+          "comparator_shd_mean": 3.2,
+          "empty_shd_mean": 26.5,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -23.3,
+              "bootstrap_95": [
+                -25.4,
+                -21.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -23.3,
+              "bootstrap_95": [
+                -25.4,
+                -21.2
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=50|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 11.5,
+          "comparator_shd": 11.5,
+          "empty_shd": 53.5,
+          "andrey_shd_mean": 11.45,
+          "comparator_shd_mean": 11.45,
+          "empty_shd_mean": 52.4,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -40.95,
+              "bootstrap_95": [
+                -44.55,
+                -37.15
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -40.95,
+              "bootstrap_95": [
+                -44.55,
+                -37.15
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=100|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 22.0,
+          "comparator_shd": 22.0,
+          "empty_shd": 72.5,
+          "andrey_shd_mean": 23.0,
+          "comparator_shd_mean": 23.0,
+          "empty_shd_mean": 76.1,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -52.05,
+              "bootstrap_95": [
+                -55.95,
+                -48.45
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -53.1,
+              "bootstrap_95": [
+                -59.9,
+                -46.8
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=150|d=1|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 0.05,
+          "comparator_shd_mean": 0.05,
+          "empty_shd_mean": 10.35,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -10.3,
+              "bootstrap_95": [
+                -11.3,
+                -9.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -10.3,
+              "bootstrap_95": [
+                -11.3,
+                -9.2
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=10|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.5,
+          "comparator_shd": 0.5,
+          "empty_shd": 20.0,
+          "andrey_shd_mean": 2.7,
+          "comparator_shd_mean": 2.7,
+          "empty_shd_mean": 19.45,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -16.75,
+              "bootstrap_95": [
+                -18.65,
+                -14.75
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -16.75,
+              "bootstrap_95": [
+                -18.65,
+                -14.75
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=20|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 4.0,
+          "comparator_shd": 4.0,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 4.9,
+          "comparator_shd_mean": 5.1,
+          "empty_shd_mean": 50.25,
+          "mean_D": -0.2,
+          "bootstrap_95": [
+            -0.6,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -45.35,
+              "bootstrap_95": [
+                -48.75,
+                -41.85
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -45.15,
+              "bootstrap_95": [
+                -48.7,
+                -41.45
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=50|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 12.0,
+          "comparator_shd": 12.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 12.55,
+          "comparator_shd_mean": 12.55,
+          "empty_shd_mean": 101.85,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -89.3,
+              "bootstrap_95": [
+                -94.6,
+                -84.3
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -89.3,
+              "bootstrap_95": [
+                -94.6,
+                -84.3
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=100|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 34.0,
+          "comparator_shd": 34.0,
+          "empty_shd": 150.5,
+          "andrey_shd_mean": 35.9,
+          "comparator_shd_mean": 35.9,
+          "empty_shd_mean": 151.1,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -118.1,
+              "bootstrap_95": [
+                -124.5,
+                -111.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -115.2,
+              "bootstrap_95": [
+                -122.8,
+                -104.998
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=150|d=2|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.5,
+          "empty_shd": 15.5,
+          "andrey_shd_mean": 3.65,
+          "comparator_shd_mean": 5.05,
+          "empty_shd_mean": 14.95,
+          "mean_D": -1.4,
+          "bootstrap_95": [
+            -4.5,
+            0.3
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -11.3,
+              "bootstrap_95": [
+                -13.3,
+                -9.15
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -9.9,
+              "bootstrap_95": [
+                -12.6,
+                -6.6
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=10|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.0,
+          "empty_shd": 28.0,
+          "andrey_shd_mean": 3.05,
+          "comparator_shd_mean": 4.5,
+          "empty_shd_mean": 29.2,
+          "mean_D": -1.45,
+          "bootstrap_95": [
+            -4.35,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -26.15,
+              "bootstrap_95": [
+                -29.3,
+                -22.749
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -24.7,
+              "bootstrap_95": [
+                -28.701,
+                -20.1
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=20|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 7.5,
+          "comparator_shd": 7.5,
+          "empty_shd": 76.5,
+          "andrey_shd_mean": 16.35,
+          "comparator_shd_mean": 16.8,
+          "empty_shd_mean": 77.05,
+          "mean_D": -0.45,
+          "bootstrap_95": [
+            -1.25,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -60.7,
+              "bootstrap_95": [
+                -69.15,
+                -50.199
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -60.25,
+              "bootstrap_95": [
+                -69.0,
+                -49.25
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=50|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 19,
+          "paired": 19,
+          "andrey_shd": 16,
+          "comparator_shd": 16,
+          "empty_shd": 150,
+          "andrey_shd_mean": 25.211,
+          "comparator_shd_mean": 25.211,
+          "empty_shd_mean": 147.789,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 1
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -115.65,
+              "bootstrap_95": [
+                -129.55,
+                -97.7
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 19,
+              "mean": -122.579,
+              "bootstrap_95": [
+                -131.684,
+                -112.368
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=100|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 29.0,
+          "comparator_shd": 29.0,
+          "empty_shd": 225.5,
+          "andrey_shd_mean": 42.2,
+          "comparator_shd_mean": 43.3,
+          "empty_shd_mean": 225.6,
+          "mean_D": -1.1,
+          "bootstrap_95": [
+            -2.7,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -187.75,
+              "bootstrap_95": [
+                -196.4,
+                -179.05
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -182.3,
+              "bootstrap_95": [
+                -193.9,
+                -169.9
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=150|d=3|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 1.65,
+          "comparator_shd_mean": 1.65,
+          "empty_shd_mean": 10.35,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -8.7,
+              "bootstrap_95": [
+                -10.15,
+                -7.15
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -8.7,
+              "bootstrap_95": [
+                -10.15,
+                -7.15
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=10|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 25,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 3.5,
+          "comparator_shd": 3.5,
+          "empty_shd": 25.0,
+          "andrey_shd_mean": 4.2,
+          "comparator_shd_mean": 4.2,
+          "empty_shd_mean": 25.2,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -21.0,
+              "bootstrap_95": [
+                -23.6,
+                -18.45
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -21.0,
+              "bootstrap_95": [
+                -23.6,
+                -18.45
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=25|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 15.0,
+          "comparator_shd": 15.0,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 16.15,
+          "comparator_shd_mean": 16.15,
+          "empty_shd_mean": 50.25,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -34.1,
+              "bootstrap_95": [
+                -38.2,
+                -30.05
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -34.1,
+              "bootstrap_95": [
+                -38.2,
+                -30.05
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=50|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 47.0,
+          "comparator_shd": 47.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 52.3,
+          "comparator_shd_mean": 51.85,
+          "empty_shd_mean": 101.85,
+          "mean_D": 0.45,
+          "bootstrap_95": [
+            -1.0,
+            1.901
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -49.55,
+              "bootstrap_95": [
+                -58.65,
+                -40.1
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -50.0,
+              "bootstrap_95": [
+                -58.9,
+                -40.9
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges|p=100|d=2|n=1000"
+        }
+      ]
+    },
+    {
+      "method": "LGES with SafeInsert",
+      "family": "score",
+      "solution": "andrey.lges.numpy",
+      "setting": "schedule=\"lges\", insertion=\"safe\", ebic_gamma=0.0",
+      "comparator": "LGES authors' code, Algorithm 1",
+      "comparator_solution": "lges (CausalAILab/lges)",
+      "comparator_setting": "CausalAILab/lges at commit 0fd41f7, unmodified, the authors' step functions called in Algorithm 1's order by a script of ours (the code has no entry point for Algorithm 1), with the same insertion rule and score",
+      "lane": "lges.safe",
+      "output": "CPDAG",
+      "regime": "lges_paper",
+      "claim": "in",
+      "metric": "shd",
+      "hardware": "one core per fit, one BLAS thread; the CPU models are in hardware.lanes",
+      "cores": 1,
+      "build": "Andrey 0.20.0 pre-release of 26 November 2026 (commit d9e6efdde); the pre-release of 27 November (commit 5bf71fec6) returned the same graph on all 640 datasets for every Andrey arm",
+      "rows": [
+        {
+          "mean_degree": 1.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 5.0,
+          "andrey_shd_mean": 0.0,
+          "comparator_shd_mean": 0.0,
+          "empty_shd_mean": 5.15,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=10|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.0,
+          "empty_shd": 9.0,
+          "andrey_shd_mean": 1.05,
+          "comparator_shd_mean": 1.05,
+          "empty_shd_mean": 9.85,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -8.8,
+              "bootstrap_95": [
+                -10.2,
+                -7.3
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -8.8,
+              "bootstrap_95": [
+                -10.2,
+                -7.3
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=20|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 6.0,
+          "comparator_shd": 4.5,
+          "empty_shd": 27.0,
+          "andrey_shd_mean": 5.35,
+          "comparator_shd_mean": 5.05,
+          "empty_shd_mean": 26.5,
+          "mean_D": 0.3,
+          "bootstrap_95": [
+            -0.35,
+            0.95
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -21.15,
+              "bootstrap_95": [
+                -23.5,
+                -18.75
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -21.45,
+              "bootstrap_95": [
+                -23.8,
+                -19.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=50|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 24.0,
+          "comparator_shd": 22.0,
+          "empty_shd": 53.5,
+          "andrey_shd_mean": 23.85,
+          "comparator_shd_mean": 24.5,
+          "empty_shd_mean": 52.4,
+          "mean_D": -0.65,
+          "bootstrap_95": [
+            -2.3,
+            0.8
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -28.55,
+              "bootstrap_95": [
+                -31.95,
+                -24.85
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -27.9,
+              "bootstrap_95": [
+                -31.8,
+                -23.7
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=100|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 45.0,
+          "comparator_shd": 48.5,
+          "empty_shd": 72.5,
+          "andrey_shd_mean": 45.6,
+          "comparator_shd_mean": 47.9,
+          "empty_shd_mean": 76.1,
+          "mean_D": -2.3,
+          "bootstrap_95": [
+            -5.5,
+            0.7
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -28.75,
+              "bootstrap_95": [
+                -33.15,
+                -24.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -28.2,
+              "bootstrap_95": [
+                -35.4,
+                -21.398
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=150|d=1|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 0.05,
+          "comparator_shd_mean": 0.25,
+          "empty_shd_mean": 10.35,
+          "mean_D": -0.2,
+          "bootstrap_95": [
+            -0.6,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -10.3,
+              "bootstrap_95": [
+                -11.3,
+                -9.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -10.1,
+              "bootstrap_95": [
+                -11.151,
+                -9.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=10|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.5,
+          "empty_shd": 20.0,
+          "andrey_shd_mean": 3.1,
+          "comparator_shd_mean": 3.05,
+          "empty_shd_mean": 19.45,
+          "mean_D": 0.05,
+          "bootstrap_95": [
+            -0.3,
+            0.45
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -16.35,
+              "bootstrap_95": [
+                -18.3,
+                -14.35
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -16.4,
+              "bootstrap_95": [
+                -18.3,
+                -14.45
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=20|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 7.0,
+          "comparator_shd": 6.5,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 7.15,
+          "comparator_shd_mean": 7.7,
+          "empty_shd_mean": 50.25,
+          "mean_D": -0.55,
+          "bootstrap_95": [
+            -1.45,
+            0.45
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -43.1,
+              "bootstrap_95": [
+                -46.7,
+                -39.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -42.55,
+              "bootstrap_95": [
+                -46.05,
+                -38.85
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=50|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 24.0,
+          "comparator_shd": 25.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 23.75,
+          "comparator_shd_mean": 23.65,
+          "empty_shd_mean": 101.85,
+          "mean_D": 0.1,
+          "bootstrap_95": [
+            -2.7,
+            3.9
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -78.1,
+              "bootstrap_95": [
+                -84.5,
+                -72.1
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -78.2,
+              "bootstrap_95": [
+                -84.0,
+                -72.8
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=100|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 49.5,
+          "comparator_shd": 49.0,
+          "empty_shd": 150.5,
+          "andrey_shd_mean": 55.8,
+          "comparator_shd_mean": 51.4,
+          "empty_shd_mean": 151.1,
+          "mean_D": 4.4,
+          "bootstrap_95": [
+            -1.1,
+            13.1
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -97.95,
+              "bootstrap_95": [
+                -106.151,
+                -89.65
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -99.7,
+              "bootstrap_95": [
+                -104.0,
+                -95.2
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=150|d=2|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.5,
+          "comparator_shd": 1.5,
+          "empty_shd": 15.5,
+          "andrey_shd_mean": 5.25,
+          "comparator_shd_mean": 5.6,
+          "empty_shd_mean": 14.95,
+          "mean_D": -0.35,
+          "bootstrap_95": [
+            -4.4,
+            3.15
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -9.7,
+              "bootstrap_95": [
+                -12.5,
+                -6.7
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -9.35,
+              "bootstrap_95": [
+                -12.2,
+                -5.95
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=10|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.0,
+          "empty_shd": 28.0,
+          "andrey_shd_mean": 3.35,
+          "comparator_shd_mean": 4.7,
+          "empty_shd_mean": 29.2,
+          "mean_D": -1.35,
+          "bootstrap_95": [
+            -4.35,
+            0.3
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -25.85,
+              "bootstrap_95": [
+                -29.1,
+                -22.3
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -24.5,
+              "bootstrap_95": [
+                -28.55,
+                -19.95
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=20|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 9.0,
+          "comparator_shd": 9.0,
+          "empty_shd": 76.5,
+          "andrey_shd_mean": 18.25,
+          "comparator_shd_mean": 19.3,
+          "empty_shd_mean": 77.05,
+          "mean_D": -1.05,
+          "bootstrap_95": [
+            -2.7,
+            0.15
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -58.8,
+              "bootstrap_95": [
+                -67.45,
+                -48.15
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -57.75,
+              "bootstrap_95": [
+                -66.6,
+                -46.6
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=50|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 18,
+          "paired": 18,
+          "andrey_shd": 25.5,
+          "comparator_shd": 28.0,
+          "empty_shd": 149.0,
+          "andrey_shd_mean": 31.278,
+          "comparator_shd_mean": 31.944,
+          "empty_shd_mean": 146.778,
+          "mean_D": -0.667,
+          "bootstrap_95": [
+            -4.556,
+            3.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 2
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -102.5,
+              "bootstrap_95": [
+                -119.601,
+                -81.55
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 18,
+              "mean": -114.833,
+              "bootstrap_95": [
+                -123.222,
+                -105.444
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=100|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 51.5,
+          "comparator_shd": 49.5,
+          "empty_shd": 225.5,
+          "andrey_shd_mean": 59.2,
+          "comparator_shd_mean": 57.5,
+          "empty_shd_mean": 225.6,
+          "mean_D": 1.7,
+          "bootstrap_95": [
+            -3.3,
+            8.8
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -174.65,
+              "bootstrap_95": [
+                -184.45,
+                -164.85
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -168.1,
+              "bootstrap_95": [
+                -180.3,
+                -156.198
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=150|d=3|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 1.15,
+          "comparator_shd_mean": 1.0,
+          "empty_shd_mean": 10.35,
+          "mean_D": 0.15,
+          "bootstrap_95": [
+            0.0,
+            0.45
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -9.2,
+              "bootstrap_95": [
+                -10.45,
+                -7.8
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -9.35,
+              "bootstrap_95": [
+                -10.55,
+                -7.9
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=10|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 25,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 6.5,
+          "comparator_shd": 7.0,
+          "empty_shd": 25.0,
+          "andrey_shd_mean": 6.8,
+          "comparator_shd_mean": 6.9,
+          "empty_shd_mean": 25.2,
+          "mean_D": -0.1,
+          "bootstrap_95": [
+            -1.15,
+            1.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -18.4,
+              "bootstrap_95": [
+                -21.2,
+                -15.7
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -18.3,
+              "bootstrap_95": [
+                -21.2,
+                -15.55
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=25|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 18.0,
+          "comparator_shd": 18.5,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 19.85,
+          "comparator_shd_mean": 20.45,
+          "empty_shd_mean": 50.25,
+          "mean_D": -0.6,
+          "bootstrap_95": [
+            -1.9,
+            0.55
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -30.4,
+              "bootstrap_95": [
+                -34.65,
+                -25.95
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -29.8,
+              "bootstrap_95": [
+                -34.4,
+                -25.15
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=50|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 71.5,
+          "comparator_shd": 72.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 73.85,
+          "comparator_shd_mean": 71.8,
+          "empty_shd_mean": 101.85,
+          "mean_D": 2.05,
+          "bootstrap_95": [
+            -0.15,
+            4.55
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -28.0,
+              "bootstrap_95": [
+                -34.5,
+                -21.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -30.05,
+              "bootstrap_95": [
+                -37.75,
+                -22.55
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.safe|p=100|d=2|n=1000"
+        }
+      ]
+    },
+    {
+      "method": "LGES-0 as released",
+      "family": "score",
+      "solution": "andrey.lges.numpy",
+      "setting": "schedule=\"lges0_released\", insertion=\"conservative\", ebic_gamma=0.0",
+      "comparator": "LGES authors' code, released entry point",
+      "comparator_solution": "lges (CausalAILab/lges)",
+      "comparator_setting": "CausalAILab/lges at commit 0fd41f7, unmodified, the authors' released entry point, LGES-0 in the released phase order, with the same insertion rule and score",
+      "lane": "lges.lges0_released",
+      "output": "CPDAG",
+      "regime": "lges_paper",
+      "claim": "in",
+      "metric": "shd",
+      "hardware": "one core per fit, one BLAS thread; the CPU models are in hardware.lanes",
+      "cores": 1,
+      "build": "Andrey 0.20.0 pre-release of 26 November 2026 (commit d9e6efdde); the pre-release of 27 November (commit 5bf71fec6) returned the same graph on all 640 datasets for every Andrey arm",
+      "rows": [
+        {
+          "mean_degree": 1.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 5.0,
+          "andrey_shd_mean": 0.0,
+          "comparator_shd_mean": 0.0,
+          "empty_shd_mean": 5.15,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=10|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 9.0,
+          "andrey_shd_mean": 0.65,
+          "comparator_shd_mean": 0.65,
+          "empty_shd_mean": 9.85,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -9.2,
+              "bootstrap_95": [
+                -10.9,
+                -7.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -9.2,
+              "bootstrap_95": [
+                -10.9,
+                -7.5
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=20|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 2.0,
+          "comparator_shd": 2.0,
+          "empty_shd": 27.0,
+          "andrey_shd_mean": 3.2,
+          "comparator_shd_mean": 3.2,
+          "empty_shd_mean": 26.5,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -23.3,
+              "bootstrap_95": [
+                -25.4,
+                -21.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -23.3,
+              "bootstrap_95": [
+                -25.4,
+                -21.2
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=50|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 13.0,
+          "comparator_shd": 13.0,
+          "empty_shd": 54.5,
+          "andrey_shd_mean": 11.6,
+          "comparator_shd_mean": 11.6,
+          "empty_shd_mean": 52.4,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -41.1,
+              "bootstrap_95": [
+                -44.7,
+                -37.25
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -40.8,
+              "bootstrap_95": [
+                -45.2,
+                -35.7
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=100|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 21.5,
+          "comparator_shd": 21.5,
+          "empty_shd": 72.5,
+          "andrey_shd_mean": 22.8,
+          "comparator_shd_mean": 22.8,
+          "empty_shd_mean": 76.1,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -52.6,
+              "bootstrap_95": [
+                -56.45,
+                -49.1
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -53.3,
+              "bootstrap_95": [
+                -60.3,
+                -46.8
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=150|d=1|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 0.05,
+          "comparator_shd_mean": 0.05,
+          "empty_shd_mean": 10.35,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -10.3,
+              "bootstrap_95": [
+                -11.3,
+                -9.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -10.3,
+              "bootstrap_95": [
+                -11.3,
+                -9.2
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=10|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.0,
+          "empty_shd": 20.0,
+          "andrey_shd_mean": 4.95,
+          "comparator_shd_mean": 4.95,
+          "empty_shd_mean": 19.45,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -14.5,
+              "bootstrap_95": [
+                -16.65,
+                -12.05
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -14.5,
+              "bootstrap_95": [
+                -16.65,
+                -12.05
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=20|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 4.0,
+          "comparator_shd": 4.0,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 6.1,
+          "comparator_shd_mean": 6.05,
+          "empty_shd_mean": 50.25,
+          "mean_D": 0.05,
+          "bootstrap_95": [
+            -0.45,
+            0.6
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -44.15,
+              "bootstrap_95": [
+                -48.1,
+                -40.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -44.2,
+              "bootstrap_95": [
+                -48.15,
+                -40.049
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=50|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 13.0,
+          "comparator_shd": 13.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 13.0,
+          "comparator_shd_mean": 13.0,
+          "empty_shd_mean": 101.9,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -89.15,
+              "bootstrap_95": [
+                -94.5,
+                -84.1
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -88.9,
+              "bootstrap_95": [
+                -94.7,
+                -82.7
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=100|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 35.0,
+          "comparator_shd": 35.0,
+          "empty_shd": 150.5,
+          "andrey_shd_mean": 41.5,
+          "comparator_shd_mean": 40.6,
+          "empty_shd_mean": 151.1,
+          "mean_D": 0.9,
+          "bootstrap_95": [
+            0.0,
+            2.7
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -112.15,
+              "bootstrap_95": [
+                -119.4,
+                -104.8
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -110.5,
+              "bootstrap_95": [
+                -118.9,
+                -100.7
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=150|d=2|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 2.5,
+          "comparator_shd": 3.0,
+          "empty_shd": 15.5,
+          "andrey_shd_mean": 4.75,
+          "comparator_shd_mean": 6.15,
+          "empty_shd_mean": 14.95,
+          "mean_D": -1.4,
+          "bootstrap_95": [
+            -4.5,
+            0.3
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -10.2,
+              "bootstrap_95": [
+                -12.25,
+                -8.05
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -8.8,
+              "bootstrap_95": [
+                -11.5,
+                -5.599
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=10|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.0,
+          "empty_shd": 28.0,
+          "andrey_shd_mean": 8.2,
+          "comparator_shd_mean": 8.2,
+          "empty_shd_mean": 29.2,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -21.0,
+              "bootstrap_95": [
+                -25.85,
+                -15.149
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -21.0,
+              "bootstrap_95": [
+                -25.85,
+                -15.149
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=20|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 14.5,
+          "comparator_shd": 14.5,
+          "empty_shd": 76.5,
+          "andrey_shd_mean": 23.2,
+          "comparator_shd_mean": 23.55,
+          "empty_shd_mean": 77.05,
+          "mean_D": -0.35,
+          "bootstrap_95": [
+            -1.05,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -53.85,
+              "bootstrap_95": [
+                -63.0,
+                -43.75
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -53.5,
+              "bootstrap_95": [
+                -62.55,
+                -43.45
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=50|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 9,
+          "paired": 9,
+          "andrey_shd": 24,
+          "comparator_shd": 25,
+          "empty_shd": 150,
+          "andrey_shd_mean": 33.222,
+          "comparator_shd_mean": 33.111,
+          "empty_shd_mean": 147.111,
+          "mean_D": 0.111,
+          "bootstrap_95": [
+            -0.333,
+            0.667
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 1
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -109.45,
+              "bootstrap_95": [
+                -125.85,
+                -87.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 9,
+              "mean": -114.0,
+              "bootstrap_95": [
+                -127.889,
+                -96.889
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=100|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 9,
+          "paired": 9,
+          "andrey_shd": 34,
+          "comparator_shd": 34,
+          "empty_shd": 222,
+          "andrey_shd_mean": 54.0,
+          "comparator_shd_mean": 54.556,
+          "empty_shd_mean": 222.667,
+          "mean_D": -0.556,
+          "bootstrap_95": [
+            -1.667,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 1
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -168.45,
+              "bootstrap_95": [
+                -184.551,
+                -150.65
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 9,
+              "mean": -168.111,
+              "bootstrap_95": [
+                -189.889,
+                -139.333
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=150|d=3|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 1.8,
+          "comparator_shd_mean": 1.8,
+          "empty_shd_mean": 10.35,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -8.55,
+              "bootstrap_95": [
+                -10.2,
+                -6.7
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -8.55,
+              "bootstrap_95": [
+                -10.2,
+                -6.7
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=10|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 25,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 3.0,
+          "comparator_shd": 3.0,
+          "empty_shd": 25.0,
+          "andrey_shd_mean": 4.35,
+          "comparator_shd_mean": 4.1,
+          "empty_shd_mean": 25.2,
+          "mean_D": 0.25,
+          "bootstrap_95": [
+            0.0,
+            0.75
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -20.85,
+              "bootstrap_95": [
+                -23.65,
+                -18.1
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -21.1,
+              "bootstrap_95": [
+                -23.801,
+                -18.55
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=25|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 15.0,
+          "comparator_shd": 15.5,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 18.05,
+          "comparator_shd_mean": 18.35,
+          "empty_shd_mean": 50.25,
+          "mean_D": -0.3,
+          "bootstrap_95": [
+            -0.9,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -32.2,
+              "bootstrap_95": [
+                -36.1,
+                -28.35
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -31.9,
+              "bootstrap_95": [
+                -35.85,
+                -28.05
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=50|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 1000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 53.0,
+          "comparator_shd": 54.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 53.8,
+          "comparator_shd_mean": 52.6,
+          "empty_shd_mean": 101.9,
+          "mean_D": 1.2,
+          "bootstrap_95": [
+            -0.8,
+            3.8
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -48.75,
+              "bootstrap_95": [
+                -57.2,
+                -40.3
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -49.3,
+              "bootstrap_95": [
+                -61.3,
+                -37.3
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released|p=100|d=2|n=1000"
+        }
+      ]
+    },
+    {
+      "method": "LGES-0 as released, with SafeInsert",
+      "family": "score",
+      "solution": "andrey.lges.numpy",
+      "setting": "schedule=\"lges0_released\", insertion=\"safe\", ebic_gamma=0.0",
+      "comparator": "LGES authors' code, released entry point",
+      "comparator_solution": "lges (CausalAILab/lges)",
+      "comparator_setting": "CausalAILab/lges at commit 0fd41f7, unmodified, the authors' released entry point, LGES-0 in the released phase order, with the same insertion rule and score",
+      "lane": "lges.lges0_released.safe",
+      "output": "CPDAG",
+      "regime": "lges_paper",
+      "claim": "in",
+      "metric": "shd",
+      "hardware": "one core per fit, one BLAS thread; the CPU models are in hardware.lanes",
+      "cores": 1,
+      "build": "Andrey 0.20.0 pre-release of 26 November 2026 (commit d9e6efdde); the pre-release of 27 November (commit 5bf71fec6) returned the same graph on all 640 datasets for every Andrey arm",
+      "rows": [
+        {
+          "mean_degree": 1.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 5.0,
+          "andrey_shd_mean": 0.0,
+          "comparator_shd_mean": 0.0,
+          "empty_shd_mean": 5.15,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -5.15,
+              "bootstrap_95": [
+                -6.0,
+                -4.35
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=10|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.0,
+          "comparator_shd": 1.0,
+          "empty_shd": 9.0,
+          "andrey_shd_mean": 1.05,
+          "comparator_shd_mean": 1.05,
+          "empty_shd_mean": 9.85,
+          "mean_D": 0.0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -8.8,
+              "bootstrap_95": [
+                -10.2,
+                -7.3
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -8.8,
+              "bootstrap_95": [
+                -10.2,
+                -7.3
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=20|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 6.0,
+          "comparator_shd": 5.0,
+          "empty_shd": 27.0,
+          "andrey_shd_mean": 5.6,
+          "comparator_shd_mean": 5.35,
+          "empty_shd_mean": 26.5,
+          "mean_D": 0.25,
+          "bootstrap_95": [
+            -0.35,
+            0.9
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -20.9,
+              "bootstrap_95": [
+                -23.25,
+                -18.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -21.15,
+              "bootstrap_95": [
+                -23.5,
+                -18.65
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=50|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 23.5,
+          "comparator_shd": 24.0,
+          "empty_shd": 54.5,
+          "andrey_shd_mean": 23.0,
+          "comparator_shd_mean": 23.9,
+          "empty_shd_mean": 52.4,
+          "mean_D": -0.9,
+          "bootstrap_95": [
+            -3.0,
+            1.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -28.4,
+              "bootstrap_95": [
+                -31.8,
+                -24.8
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -28.5,
+              "bootstrap_95": [
+                -34.502,
+                -21.7
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=100|d=1|n=10000"
+        },
+        {
+          "mean_degree": 1.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 45.0,
+          "comparator_shd": 48.5,
+          "empty_shd": 72.5,
+          "andrey_shd_mean": 45.5,
+          "comparator_shd_mean": 47.7,
+          "empty_shd_mean": 76.1,
+          "mean_D": -2.2,
+          "bootstrap_95": [
+            -6.0,
+            1.1
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -28.85,
+              "bootstrap_95": [
+                -33.3,
+                -24.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -28.4,
+              "bootstrap_95": [
+                -35.6,
+                -21.4
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=150|d=1|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 0.05,
+          "comparator_shd_mean": 0.25,
+          "empty_shd_mean": 10.35,
+          "mean_D": -0.2,
+          "bootstrap_95": [
+            -0.6,
+            0.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -10.3,
+              "bootstrap_95": [
+                -11.3,
+                -9.2
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -10.1,
+              "bootstrap_95": [
+                -11.151,
+                -9.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=10|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 2.0,
+          "comparator_shd": 2.0,
+          "empty_shd": 20.0,
+          "andrey_shd_mean": 5.25,
+          "comparator_shd_mean": 5.1,
+          "empty_shd_mean": 19.45,
+          "mean_D": 0.15,
+          "bootstrap_95": [
+            0.0,
+            0.45
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -14.2,
+              "bootstrap_95": [
+                -16.3,
+                -11.8
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -14.35,
+              "bootstrap_95": [
+                -16.55,
+                -11.9
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=20|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 7.0,
+          "comparator_shd": 6.0,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 8.55,
+          "comparator_shd_mean": 7.6,
+          "empty_shd_mean": 50.25,
+          "mean_D": 0.95,
+          "bootstrap_95": [
+            -0.9,
+            3.15
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -41.7,
+              "bootstrap_95": [
+                -45.8,
+                -37.5
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -42.65,
+              "bootstrap_95": [
+                -46.45,
+                -38.8
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=50|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 24.5,
+          "comparator_shd": 25.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 26.3,
+          "comparator_shd_mean": 24.7,
+          "empty_shd_mean": 101.9,
+          "mean_D": 1.6,
+          "bootstrap_95": [
+            -3.2,
+            8.9
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -78.3,
+              "bootstrap_95": [
+                -84.85,
+                -72.149
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -77.2,
+              "bootstrap_95": [
+                -85.0,
+                -69.1
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=100|d=2|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 54.5,
+          "comparator_shd": 51.0,
+          "empty_shd": 150.5,
+          "andrey_shd_mean": 69.1,
+          "comparator_shd_mean": 58.2,
+          "empty_shd_mean": 151.1,
+          "mean_D": 10.9,
+          "bootstrap_95": [
+            0.2,
+            29.0
+          ],
+          "above_zero": true,
+          "verdict": "worse",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -90.1,
+              "bootstrap_95": [
+                -102.05,
+                -75.449
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -92.9,
+              "bootstrap_95": [
+                -101.2,
+                -83.6
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "replication": {
+            "seeds": "320-339",
+            "datasets": 10,
+            "andrey_ok": 10,
+            "comparator_ok": 10,
+            "paired": 10,
+            "andrey_shd": 49.0,
+            "comparator_shd": 56.5,
+            "empty_shd": 146.5,
+            "andrey_shd_mean": 50.2,
+            "comparator_shd_mean": 55.4,
+            "empty_shd_mean": 145,
+            "mean_D": -5.2,
+            "bootstrap_95": [
+              -11.5,
+              -0.6
+            ],
+            "above_zero": false,
+            "verdict": "better",
+            "coverage": {
+              "datasets": 10,
+              "andrey_short": 0,
+              "reference_short": 0
+            },
+            "floor": {
+              "andrey_minus_empty": {
+                "paired": 20,
+                "mean": -93.7,
+                "bootstrap_95": [
+                  -100.7,
+                  -87.35
+                ]
+              },
+              "reference_minus_empty": {
+                "paired": 10,
+                "mean": -89.6,
+                "bootstrap_95": [
+                  -102.0,
+                  -78.1
+                ]
+              },
+              "applies": true,
+              "pass": true
+            }
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=150|d=2|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 10,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 4.0,
+          "comparator_shd": 4.0,
+          "empty_shd": 15.5,
+          "andrey_shd_mean": 6.2,
+          "comparator_shd_mean": 6.55,
+          "empty_shd_mean": 14.95,
+          "mean_D": -0.35,
+          "bootstrap_95": [
+            -4.4,
+            3.15
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -8.75,
+              "bootstrap_95": [
+                -11.4,
+                -5.8
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -8.4,
+              "bootstrap_95": [
+                -11.2,
+                -5.2
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=10|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 20,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 1.5,
+          "comparator_shd": 1.5,
+          "empty_shd": 28.0,
+          "andrey_shd_mean": 9.9,
+          "comparator_shd_mean": 9.4,
+          "empty_shd_mean": 29.2,
+          "mean_D": 0.5,
+          "bootstrap_95": [
+            -2.55,
+            4.55
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -19.3,
+              "bootstrap_95": [
+                -25.0,
+                -12.9
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -19.8,
+              "bootstrap_95": [
+                -24.55,
+                -14.1
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=20|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 50,
+          "n": 10000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 13.5,
+          "comparator_shd": 18.0,
+          "empty_shd": 76.5,
+          "andrey_shd_mean": 22.85,
+          "comparator_shd_mean": 26.3,
+          "empty_shd_mean": 77.05,
+          "mean_D": -3.45,
+          "bootstrap_95": [
+            -6.551,
+            -1.05
+          ],
+          "above_zero": false,
+          "verdict": "better",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -54.2,
+              "bootstrap_95": [
+                -62.701,
+                -45.049
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -50.75,
+              "bootstrap_95": [
+                -59.9,
+                -40.6
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=50|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 100,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 8,
+          "paired": 8,
+          "andrey_shd": 28.5,
+          "comparator_shd": 31.0,
+          "empty_shd": 150.0,
+          "andrey_shd_mean": 37.0,
+          "comparator_shd_mean": 38.125,
+          "empty_shd_mean": 144.75,
+          "mean_D": -1.125,
+          "bootstrap_95": [
+            -2.75,
+            0.628
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 2
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -89.55,
+              "bootstrap_95": [
+                -109.3,
+                -65.849
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 8,
+              "mean": -106.625,
+              "bootstrap_95": [
+                -121.0,
+                -88.875
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=100|d=3|n=10000"
+        },
+        {
+          "mean_degree": 3.0,
+          "d": 150,
+          "n": 10000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 8,
+          "paired": 8,
+          "andrey_shd": 59.0,
+          "comparator_shd": 54.5,
+          "empty_shd": 221.5,
+          "andrey_shd_mean": 63.375,
+          "comparator_shd_mean": 57.375,
+          "empty_shd_mean": 221.625,
+          "mean_D": 6.0,
+          "bootstrap_95": [
+            -0.25,
+            13.75
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 2
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -153.6,
+              "bootstrap_95": [
+                -169.55,
+                -136.4
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 8,
+              "mean": -164.25,
+              "bootstrap_95": [
+                -180.125,
+                -148.375
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=150|d=3|n=10000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 10,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 0.0,
+          "comparator_shd": 0.0,
+          "empty_shd": 11.0,
+          "andrey_shd_mean": 2.55,
+          "comparator_shd_mean": 2.5,
+          "empty_shd_mean": 10.35,
+          "mean_D": 0.05,
+          "bootstrap_95": [
+            0.0,
+            0.15
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -7.8,
+              "bootstrap_95": [
+                -9.501,
+                -5.9
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -7.85,
+              "bootstrap_95": [
+                -9.55,
+                -5.95
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=10|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 25,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 6.5,
+          "comparator_shd": 7.0,
+          "empty_shd": 25.0,
+          "andrey_shd_mean": 7.65,
+          "comparator_shd_mean": 7.75,
+          "empty_shd_mean": 25.2,
+          "mean_D": -0.1,
+          "bootstrap_95": [
+            -1.15,
+            1.0
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -17.55,
+              "bootstrap_95": [
+                -20.9,
+                -14.25
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -17.45,
+              "bootstrap_95": [
+                -20.85,
+                -14.15
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=25|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 50,
+          "n": 1000,
+          "seeds": 20,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 20,
+          "andrey_ok": 20,
+          "comparator_ok": 20,
+          "paired": 20,
+          "andrey_shd": 21.0,
+          "comparator_shd": 20.5,
+          "empty_shd": 52.5,
+          "andrey_shd_mean": 23.05,
+          "comparator_shd_mean": 22.55,
+          "empty_shd_mean": 50.25,
+          "mean_D": 0.5,
+          "bootstrap_95": [
+            -0.75,
+            1.6
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 20,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -27.2,
+              "bootstrap_95": [
+                -31.5,
+                -22.65
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 20,
+              "mean": -27.7,
+              "bootstrap_95": [
+                -32.05,
+                -23.299
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=50|d=2|n=1000"
+        },
+        {
+          "mean_degree": 2.0,
+          "d": 100,
+          "n": 1000,
+          "seeds": 10,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "datasets": 10,
+          "andrey_ok": 10,
+          "comparator_ok": 10,
+          "paired": 10,
+          "andrey_shd": 73.5,
+          "comparator_shd": 72.0,
+          "empty_shd": 103.5,
+          "andrey_shd_mean": 77.4,
+          "comparator_shd_mean": 74.9,
+          "empty_shd_mean": 101.9,
+          "mean_D": 2.5,
+          "bootstrap_95": [
+            -1.0,
+            7.7
+          ],
+          "above_zero": false,
+          "verdict": "tie",
+          "coverage": {
+            "datasets": 10,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "first_seeds": "300-319",
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 20,
+              "mean": -26.2,
+              "bootstrap_95": [
+                -33.4,
+                -18.9
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 10,
+              "mean": -27.0,
+              "bootstrap_95": [
+                -37.6,
+                -15.8
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "LGES|lges.lges0_released.safe|p=100|d=2|n=1000"
+        }
+      ]
+    },
+    {
+      "method": "Regime-PCMCI",
+      "family": "temporal",
+      "solution": "andrey.rpcmci.numpy",
+      "setting": "partial correlation, alpha_level=0.01, pc_alpha=0.2, tau_max=3, the true number of regimes, max_transitions=40, max_iter=20, switch_threshold=0.5; five single starts, the pick the start of the lowest objective by Andrey's rule",
+      "comparator": "Tigramite 5.2.10.1",
+      "comparator_solution": "tigramite.rpcmci.RPCMCI",
+      "comparator_setting": "RPCMCI(cond_ind_test=ParCorr(), seed=0).run_rpcmci(max_anneal=5) with the same settings, one call per series",
+      "lane": "rpcmci",
+      "output": "one lagged graph per regime and the regime of each step",
+      "regime": "rpcmci_paper",
+      "claim": "in",
+      "metric": "shd",
+      "hardware": "one core per fit, one BLAS thread; the CPU models are in hardware.lanes",
+      "cores": 1,
+      "build": "Andrey 0.20.0 pre-release of 27 November 2026 (commit 5bf71fec6); its single starts equal those of the pre-release of 26 November (commit d9e6efdde) bit for bit",
+      "rows": [
+        {
+          "network": "arrow direction",
+          "d": 2,
+          "n": 3000,
+          "seeds": 3,
+          "first_seeds": "4000-4002",
+          "datasets": 3,
+          "andrey_ok": 3,
+          "comparator_ok": 3,
+          "paired": 3,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "regimes": 2,
+          "andrey_shd": 0,
+          "comparator_shd": 0,
+          "empty_shd": 6,
+          "andrey_shd_mean": 0.333,
+          "comparator_shd_mean": 0.333,
+          "empty_shd_mean": 6,
+          "mean_D": 0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "same_fit": 3,
+          "coverage": {
+            "datasets": 3,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 3,
+              "mean": -5.667,
+              "bootstrap_95": [
+                -6.0,
+                -5.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 3,
+              "mean": -5.667,
+              "bootstrap_95": [
+                -6.0,
+                -5.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "Regime-PCMCI|arrow direction"
+        },
+        {
+          "network": "causal effect",
+          "d": 2,
+          "n": 3000,
+          "seeds": 3,
+          "first_seeds": "4000-4002",
+          "datasets": 3,
+          "andrey_ok": 3,
+          "comparator_ok": 3,
+          "paired": 3,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "regimes": 2,
+          "andrey_shd": 1,
+          "comparator_shd": 1,
+          "empty_shd": 4,
+          "andrey_shd_mean": 2.333,
+          "comparator_shd_mean": 2.333,
+          "empty_shd_mean": 4,
+          "mean_D": 0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "same_fit": 3,
+          "coverage": {
+            "datasets": 3,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 3,
+              "mean": -1.667,
+              "bootstrap_95": [
+                -3.0,
+                1.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 3,
+              "mean": -1.667,
+              "bootstrap_95": [
+                -3.0,
+                1.0
+              ]
+            },
+            "applies": false,
+            "pass": null
+          },
+          "cell": "Regime-PCMCI|causal effect"
+        },
+        {
+          "network": "lag",
+          "d": 2,
+          "n": 3000,
+          "seeds": 3,
+          "first_seeds": "4000-4002",
+          "datasets": 3,
+          "andrey_ok": 3,
+          "comparator_ok": 3,
+          "paired": 3,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "regimes": 2,
+          "andrey_shd": 0,
+          "comparator_shd": 0,
+          "empty_shd": 6,
+          "andrey_shd_mean": 0,
+          "comparator_shd_mean": 0,
+          "empty_shd_mean": 6,
+          "mean_D": 0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "same_fit": 3,
+          "coverage": {
+            "datasets": 3,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 3,
+              "mean": -6,
+              "bootstrap_95": [
+                -6.0,
+                -6.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 3,
+              "mean": -6,
+              "bootstrap_95": [
+                -6.0,
+                -6.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "Regime-PCMCI|lag"
+        },
+        {
+          "network": "sign X1",
+          "d": 2,
+          "n": 3000,
+          "seeds": 3,
+          "first_seeds": "4000-4002",
+          "datasets": 3,
+          "andrey_ok": 3,
+          "comparator_ok": 3,
+          "paired": 3,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "regimes": 2,
+          "andrey_shd": 1,
+          "comparator_shd": 1,
+          "empty_shd": 4,
+          "andrey_shd_mean": 1,
+          "comparator_shd_mean": 1,
+          "empty_shd_mean": 4,
+          "mean_D": 0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "same_fit": 3,
+          "coverage": {
+            "datasets": 3,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 3,
+              "mean": -3,
+              "bootstrap_95": [
+                -4.0,
+                -2.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 3,
+              "mean": -3,
+              "bootstrap_95": [
+                -4.0,
+                -2.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "Regime-PCMCI|sign X1"
+        },
+        {
+          "network": "sign X1X2",
+          "d": 2,
+          "n": 3000,
+          "seeds": 3,
+          "first_seeds": "4000-4002",
+          "datasets": 3,
+          "andrey_ok": 3,
+          "comparator_ok": 3,
+          "paired": 3,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "regimes": 2,
+          "andrey_shd": 0,
+          "comparator_shd": 0,
+          "empty_shd": 6,
+          "andrey_shd_mean": 0,
+          "comparator_shd_mean": 0,
+          "empty_shd_mean": 6,
+          "mean_D": 0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "same_fit": 3,
+          "coverage": {
+            "datasets": 3,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 3,
+              "mean": -6,
+              "bootstrap_95": [
+                -6.0,
+                -6.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 3,
+              "mean": -6,
+              "bootstrap_95": [
+                -6.0,
+                -6.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "Regime-PCMCI|sign X1X2"
+        },
+        {
+          "network": "three regimes",
+          "d": 2,
+          "n": 3000,
+          "seeds": 3,
+          "first_seeds": "4000-4002",
+          "datasets": 3,
+          "andrey_ok": 3,
+          "comparator_ok": 3,
+          "paired": 3,
+          "andrey_s": null,
+          "comparator_s": null,
+          "ratio": null,
+          "regimes": 3,
+          "andrey_shd": 0,
+          "comparator_shd": 0,
+          "empty_shd": 9,
+          "andrey_shd_mean": 0.333,
+          "comparator_shd_mean": 0.333,
+          "empty_shd_mean": 9,
+          "mean_D": 0,
+          "bootstrap_95": [
+            0.0,
+            0.0
+          ],
+          "above_zero": false,
+          "same_fit": 3,
+          "coverage": {
+            "datasets": 3,
+            "andrey_short": 0,
+            "reference_short": 0
+          },
+          "floor": {
+            "andrey_minus_empty": {
+              "paired": 3,
+              "mean": -8.667,
+              "bootstrap_95": [
+                -9.0,
+                -8.0
+              ]
+            },
+            "reference_minus_empty": {
+              "paired": 3,
+              "mean": -8.667,
+              "bootstrap_95": [
+                -9.0,
+                -8.0
+              ]
+            },
+            "applies": true,
+            "pass": true
+          },
+          "cell": "Regime-PCMCI|three regimes"
+        }
+      ]
+    }
+  ]
+}
