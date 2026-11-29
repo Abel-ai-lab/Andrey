@@ -38,6 +38,10 @@ names its pull request.
   it can leave a triple ambiguous, which `metadata["ambiguous_triples"]` then lists. For the former
   behavior, pass `collider_rule="sepsets"`. `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`
   keep `"sepsets"` until the rule is measured in them. ([#1266])
+- `calm`'s `w_threshold` defaults to 0.0, not 0.3: with no weight threshold, an edge is kept wherever
+  its gate reaches `gate_threshold`, as in the paper and the authors' code. A fit can keep more
+  edges than before, with `missing="em"` and on complete data. `w_threshold=0.3` gives the old
+  behavior. ([#1286])
 
 ### Added
 
@@ -47,6 +51,10 @@ names its pull request.
   these searches too. The GPU favors time, with one worker, as more workers only compete for it; it
   gives up bit identity with NumPy, as the log-likelihoods differ in their last digits or more, and
   the decisions were NumPy's in every case measured. ([#1251])
+- `missing="em"` is supported in `xges`, `exact_search`, `dagma`, and `calm`, so no method that takes
+  it is experimental. The first three were measured against the same search as the M-step of
+  MissDAG's EM, and `calm`, which has no such reference, against the empty graph and its fit on the
+  complete data; the 0.20.0 release card has the numbers. ([#1286])
 
 ### Changed
 
@@ -3402,6 +3410,7 @@ First alpha release.
 [#1277]: https://github.com/Abel-ai-lab/Andrey/pull/1277
 [#1278]: https://github.com/Abel-ai-lab/Andrey/pull/1278
 [#1284]: https://github.com/Abel-ai-lab/Andrey/pull/1284
+[#1286]: https://github.com/Abel-ai-lab/Andrey/pull/1286
 [#1287]: https://github.com/Abel-ai-lab/Andrey/pull/1287
 [#1289]: https://github.com/Abel-ai-lab/Andrey/pull/1289
 [#1290]: https://github.com/Abel-ai-lab/Andrey/pull/1290
