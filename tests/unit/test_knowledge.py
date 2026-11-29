@@ -13,7 +13,8 @@ import pytest
 
 import andrey
 from andrey import Knowledge
-from andrey.api._method import restrict_paths, structure_param
+from andrey.api import _method as facade_module
+from andrey.api._method import restrict_paths, spec_of, structure_param
 from andrey.cli import main
 from andrey.constraint.fci import _remove_by_possible_dsep, fci_orient
 from andrey.core import ARROW, NULL, TAIL
@@ -687,10 +688,13 @@ def test_a_part_warns_exactly_where_it_is_experimental(data, monkeypatch):
     required = Knowledge(required_paths=[("a", "f")])
     forbidden = Knowledge(forbidden_paths=[("f", "a")])
     # Every part a method honors is supported, so a spec lists none as experimental; marking one
-    # makes that part warn in that method alone.
+    # makes that part warn in that method alone. The facades read their spec through a cached
+    # lookup, so the patch replaces the lookup.
     marked = REGISTRY["tabu"].model_copy(update={"knowledge_experimental": ("required_paths",)})
     with monkeypatch.context() as patch:
-        patch.setitem(REGISTRY, "tabu", marked)
+        patch.setattr(
+            facade_module, "spec_of", lambda name: marked if name == "tabu" else spec_of(name)
+        )
         with pytest.warns(
             andrey.ExperimentalWarning, match="tabu: knowledge required_paths is experimental"
         ):
