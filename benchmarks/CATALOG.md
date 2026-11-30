@@ -49,7 +49,7 @@ whose Reproduce table lists the driver.
 | LGES | `lges_cpu.py` | LGES with `insertion="safe"` and `"conservative"`, each under the paper's Algorithm 1 and the released code's phase order; GES, BOSS, and PC as context | the authors' LGES code (the released code, and the paper's Algorithm 1 over its step functions) | 0.20.0 |
 | Regime-PCMCI | `rpcmci_cpu.py`, `rpcmci_agreement.py` | Regime-PCMCI; PCMCI on the whole series and given the true regimes as context | tigramite (RPCMCI, start by start) | 0.20.0 |
 | GCM, wGCM, and PCM tests | `regression_ci_draws.py`, `regression_ci_agreement.py` | the GCM, wGCM (`"est"` and `"fix"`), and PCM tests, with KCI as context | GeneralisedCovarianceMeasure and weightedGCM (R), the PCM authors' code | 0.20.0 |
-| [Path and confounder claims](comparisons/knowledge-paths.md) | `knowledge_paths.py` | The 22 methods that honor them, from PC to multi-group DirectLiNGAM, with `required_paths`, `forbidden_paths`, and `confounded`, against the same fit without them | enumeration of every small graph; Tetrad, pcalg, tigramite, lingam, bnlearn, and causal-learn given the same knowledge | |
+| [Path and confounder claims](comparisons/knowledge-paths.md) | `knowledge_paths.py` | The 22 methods that honor them, from PC to multi-group DirectLiNGAM, with `required_paths`, `forbidden_paths`, and `confounded`, against the same fit without them | enumeration of every small graph; Tetrad, pcalg, tigramite, lingam, bnlearn, and causal-learn given the same knowledge | 0.20.0 |
 | [Mixed data](comparisons/mixed.md) | `mixed_cpu.py` | PC, GES, hill climbing | Tetrad, bnlearn | 0.6.0 |
 | [Nonlinear conditional-independence tests](comparisons/nonlinear-ci.md) | `nonlinear_ci_cpu.py`, `nonlinear_ci_queries.py` | PC and FCI with KCI, RCoT, CMIknn, GPDC | causal-learn, tigramite, pcalg with RCIT | 0.8.0 |
 | [PCMCI on lagged series](comparisons/pcmci.md) | `pcmci_cpu.py` | PCMCI | tigramite | 0.5.0, 0.9.0 |
@@ -115,6 +115,8 @@ same data. Its SkewD rows come from [`published/0.19.0/skewd.json`](published/0.
 SkewD under both criteria and SkewD-MV against the authors' recorded outputs on the paper's pairs
 and graphs, which also holds the fresh run of the authors' code that checks those outputs, the
 floors, the fresh graph seeds, and LOCI, ANM, PNL, CAM, and five graph methods on the same data. The
+0.20.0 summary holds the rows of LGES against its authors' code, under both schedules and insertion
+rules, and of Regime-PCMCI against Tigramite's five-start call; no lane file holds them. The
 0.19.0 card's benchmark on datasets with overlapping variables has no summary under `published/`:
 [`overlapping_variables/summary.py`](overlapping_variables/summary.py) writes its two tables from a
 card-size run, and its [README](overlapping_variables/README.md) says which figures of the card it
@@ -146,6 +148,7 @@ rows are in
 
 | Release | Release card | Summary |
 |---|---|---|
+| 0.20.0 | [0.20.0 release card](../docs/docs/benchmarks/0.20.0.md) | [`published/0.20.0/summary.json`](published/0.20.0/summary.json) |
 | 0.19.0 | [0.19.0 release card](../docs/docs/benchmarks/0.19.0.md) | [`published/0.19.0/summary.json`](published/0.19.0/summary.json) |
 | 0.18.0 | [0.18.0 release card](../docs/docs/benchmarks/0.18.0.md) | [`published/0.18.0/summary.json`](published/0.18.0/summary.json) |
 | 0.17.0 | [0.17.0 release card](../docs/docs/benchmarks/0.17.0.md) | [`published/0.17.0/summary.json`](published/0.17.0/summary.json) |

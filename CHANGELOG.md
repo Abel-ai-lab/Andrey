@@ -464,6 +464,26 @@ names its pull request.
   together instead of one pair at a time, so these searches run faster on many variables, with the
   same output bit for bit and the same queries. A test that raises, or deletes rows per test, still
   votes pair by pair. ([#1338])
+- `lges` is supported, and the [0.20.0 release card][card-0200-lges] compares it with `ges`, `boss`,
+  and `pc`. `insertion="conservative"` stays the default, and `insertion="safe"` is a supported
+  option that favors the paper's proof that LGES recovers the true class as the rows grow and gives
+  up accuracy, and against `ges` at its default score speed and accuracy in most of the settings
+  measured. ([#1389])
+- `rpcmci` is supported, and the [0.20.0 release card][card-0200-regime-pcmci] compares it with
+  `pcmci` on the whole series. It does better when the regimes differ in the direction, the lag, or
+  the sign of a link, and poorly when they differ only in the strength of a link. ([#1389])
+- `indep_test="wgcm"` and `"pcm"` are supported, and the [0.20.0 release card][card-0200-tests]
+  compares them and `"gcm"` with `"kci"` and with each other. `"gcm"` stays experimental: it tests a
+  covariance, and `pc` with it made as many errors as the empty graph where each child depends on
+  its parents through a cosine. With no conditioning variable `"wgcm"` is the GCM, so it misses a
+  dependence between uncorrelated variables and `pc` with it removes such an edge at its first
+  step. `regression="boosting"` in `"pcm"` rejects true independence too often in the measured
+  designs, and `"kci"` rejects it in most draws when a conditioning variable nearly determines the
+  outcome's mean. Each option of `"pcm"` says what it favors and what it gives up. ([#1389])
+- For contributors, the quality gate checks `lges`, `rpcmci` (on the five two-variable models of its
+  paper, scored by the missing and extra lagged links over its regimes), and `pc` with `"wgcm"`
+  (on `anm_er` only) and `"pcm"`, whose baselines are those of `collider_rule="majority"`, and
+  `qa/identity.py` fits `lges` and `rpcmci` as it fits the other supported methods. ([#1389])
 
 ### Fixed
 
@@ -3413,6 +3433,9 @@ First alpha release.
 [card-0190-cpcm]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
+[card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
+[card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
+[card-0200-tests]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests
 [card-0180-dagma]: https://andrey.abel.ai/docs/benchmarks/0.18.0.html#dagma
 [#1142]: https://github.com/Abel-ai-lab/Andrey/pull/1142
 [#1102]: https://github.com/Abel-ai-lab/Andrey/pull/1102
@@ -3517,3 +3540,4 @@ First alpha release.
 [#1239]: https://github.com/Abel-ai-lab/Andrey/pull/1239
 [#1249]: https://github.com/Abel-ai-lab/Andrey/pull/1249
 [#1338]: https://github.com/Abel-ai-lab/Andrey/pull/1338
+[#1389]: https://github.com/Abel-ai-lab/Andrey/pull/1389

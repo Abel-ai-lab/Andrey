@@ -3,15 +3,16 @@
 Every supported method of the quality gate (:mod:`qa.quality_gate`) is fitted on the first draws of
 its gate datasets and of one larger dataset (:data:`LARGER`), and UT-IGSP and GnIES on the gate's
 smaller interventional dataset (:data:`UNKNOWN_TARGETS`), on the numpy backend with one worker and
-one BLAS thread. Regime-PCMCI, which the gate does not run, is fitted on two series of its own
-(:data:`EXPERIMENTAL`). The options 0.19.0 added (:data:`OPTIONS`) have fits of their own on data
-where they change the answer, and LPCMCI is fitted on a series whose searches reach the subset
-lattice (:data:`PATH_DATASETS`). A fit's hash covers its whole output: the graph, the edge weights,
-the causal order, and every metadata value, such as a score, a p-value, or a list of nodes. Floats
-enter as their bytes, never as printed text, NaN as one bit pattern, and mappings in key order, so
-equal hashes mean equal bits. A second hash covers only the endpoint marks of the graphs, and each
-part of the output has its own digest (:func:`parts`), so a difference reads as a changed graph, as
-changed bits under the same graph, or as changed metadata values alone, named by key.
+one BLAS thread. Regime-PCMCI is also fitted on two series of its own, with failed starts and ties
+(:data:`LARGER`, :data:`PATH_DATASETS`). The options 0.19.0 added (:data:`OPTIONS`) have fits of
+their own on data where they change the answer, and LPCMCI is fitted on a series whose searches
+reach the subset lattice (:data:`PATH_DATASETS`). A fit's hash covers its whole output: the graph,
+the edge weights, the causal order, and every metadata value, such as a score, a p-value, or a list
+of nodes. Floats enter as their bytes, never as printed text, NaN as one bit pattern, and mappings
+in key order, so equal hashes mean equal bits. A second hash covers only the endpoint marks of the
+graphs, and each part of the output has its own digest (:func:`parts`), so a difference reads as a
+changed graph, as changed bits under the same graph, or as changed metadata values alone, named by
+key.
 
 The manifest holds one row per fit, keyed by method, dataset, seed, permutation, and worker count,
 under a header naming the commit, the imported Andrey package's directory and commit, the Python,
@@ -122,7 +123,7 @@ _GROUPS = qg.AndreyMultiGroupDirectLiNGAM().params()["n_groups"]
 _VARMA = qg.AndreyVarmaLiNGAM().params()
 _DYNOTEARS = qg.DYNOTEARS.params()
 #: Regime-PCMCI's settings: 20 starts, so ties and failed starts occur, and up to 8 switches per
-#: regime, the most the series of :data:`EXPERIMENTAL` hold.
+#: regime, the most the series of :func:`regime_draws` hold.
 _RPCMCI = {"n_starts": 20, "max_transitions": 8, "tau_max": 1, "seed": 0}
 
 
@@ -255,6 +256,7 @@ FITS: dict[str, Fit] = {
     "GES": Fit(andrey.ges),
     "GIES": Fit(qg.gies_fit, blocks=2),
     "XGES": Fit(andrey.xges),
+    "LGES": Fit(andrey.lges),
     "AGES": Fit(andrey.ages),
     "HC": Fit(andrey.hc),
     "Tabu": Fit(andrey.tabu),
@@ -445,8 +447,8 @@ def regime_draws(kind: str, n_steps: int, n_vars: int) -> tuple[qg.Draw, ...]:
     return tuple(out)
 
 
-#: The datasets the gate does not draw: those of the option fits, of :data:`EXPERIMENTAL`, and of
-#: the fits on a path the gate's datasets do not reach.
+#: The datasets the gate does not draw: those of the option fits and of the fits on a path the
+#: gate's datasets do not reach.
 OPTION_DRAWS: dict[str, Callable[[], tuple[qg.Draw, ...]]] = {
     "cohorts_d14_n2000": functools.partial(cohort_draws, 2000),
     "gapped_series_d6_n600": functools.partial(gapped_series_draws, 6, 600),
@@ -457,8 +459,12 @@ OPTION_DRAWS: dict[str, Callable[[], tuple[qg.Draw, ...]]] = {
 }
 #: The methods fitted on one more dataset, whose fit takes a path that their gate and larger
 #: datasets do not reach: LPCMCI's separating-set search of subsets of four or more nodes reads
-#: the partial correlations of each subset from a lattice (:mod:`andrey.temporal.lpcmci_lattice`).
-PATH_DATASETS: dict[str, tuple[str, ...]] = {"LPCMCI": ("lpcmci_var_d10_n1000",)}
+#: the partial correlations of each subset from a lattice (:mod:`andrey.temporal.lpcmci_lattice`);
+#: Regime-PCMCI's fit on a series where some of its starts fail and others end alike.
+PATH_DATASETS: dict[str, tuple[str, ...]] = {
+    "LPCMCI": ("lpcmci_var_d10_n1000",),
+    "RPCMCI": ("regime_sign_d2_n600",),
+}
 
 
 @dataclass(frozen=True)
@@ -675,6 +681,7 @@ LARGER: dict[str, str] = {
             "PC",
             "GES",
             "XGES",
+            "LGES",
             "HC",
             "Tabu",
             "IAMB",
@@ -723,6 +730,7 @@ LARGER: dict[str, str] = {
     "IGSP": "known_targets_ten_settings_gauss_er_d50",
     "CAM-UV": "latent_anm_er_tenth_d33_n1000",
     "DYNOTEARS": "dynotears_paper_d40_n1000",
+    "RPCMCI": "regime_wide_d3_n600",
 }
 
 
@@ -739,11 +747,9 @@ UNKNOWN_TARGETS: dict[str, tuple[str, ...]] = dict.fromkeys(
 )
 
 
-#: The experimental methods the gate does not run, with their datasets: two series that switch
-#: between two regimes, one of them with variable ranks that differ from the positions.
-EXPERIMENTAL: dict[str, tuple[str, ...]] = {
-    "RPCMCI": ("regime_sign_d2_n600", "regime_wide_d3_n600")
-}
+#: The experimental methods the gate does not run, with their datasets; none is experimental and
+#: fitted here now.
+EXPERIMENTAL: dict[str, tuple[str, ...]] = {}
 
 
 def datasets(method: str) -> tuple[str, ...]:

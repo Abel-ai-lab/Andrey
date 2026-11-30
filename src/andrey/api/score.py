@@ -1857,14 +1857,14 @@ def lges(
     insertion : {"conservative", "safe"}, default="conservative"
         Which pairs of variables an edge addition leaves out (see Notes). ``"conservative"``
         (ConservativeInsert) leaves out a pair when one graph of the current class scores better
-        without the edge, or when any valid addition of the edge worsens the score. ``"safe"``
-        (SafeInsert) leaves out a pair only in the first case [1]_. ``"conservative"`` favors fewer
-        errors at the sample sizes measured: it adds fewer wrong edges and reverses fewer, more so
-        the more variables there are and the fewer rows, and it takes no longer; it gives up the
-        proof of recovery. ``"safe"`` favors that proof: the paper proves that LGES recovers the
-        true class as the rows grow (its Corollary 1; Notes cover LGES-0); it gives up accuracy on
-        finite data. On small graphs with many rows, and on dense small graphs, the two make about
-        as many errors.
+        without the edge, or when any valid addition of the edge worsens the score; it made fewer
+        errors than ``"safe"`` in most of the settings measured and more in none, and the paper's
+        proof of recovery does not cover it. ``"safe"`` (SafeInsert) leaves out a pair only in the
+        first case; the paper proves that LGES then recovers the true class as the rows grow (its
+        Corollary 1; Notes cover LGES-0) [1]_. ``"conservative"`` favors fewer errors; it gives up
+        that proof. ``"safe"`` favors the proof of recovery; it gives up accuracy, and against
+        :func:`~andrey.ges` at its default score it gives up speed and accuracy in most of the
+        settings measured.
     schedule : {"lges", "lges0_released"}, default="lges"
         The order of the search's phases (see Notes). ``"lges"`` is the paper's main method, LGES
         (its Algorithm 1): before each single edge addition it deletes, then reverses, edges until
@@ -1913,9 +1913,6 @@ def lges(
 
     Warns
     -----
-    ExperimentalWarning
-        On the first call in a process: the method is not supported (see Limitations), and its
-        API may change without deprecation.
     DataTypeWarning
         When a mixed-data score finds no declared categorical column and so runs as the
         linear-Gaussian form, or when a setting reads columns that look like category codes as
@@ -1927,11 +1924,16 @@ def lges(
     no unmeasured common causes and, with the default BIC score on continuous data, linear relations
     with Gaussian noise. Its moves need only a score that adds one term per variable and gives
     equivalent graphs the same score, which each of the scores does. The paper claims LGES and
-    LGES-0, with the standard BIC, for sparse linear-Gaussian graphs of up to 150 variables with
-    1,000 or 10,000 rows, where they added fewer wrong edges than GES and ran faster [1]_; it
-    returns a CPDAG. When unmeasured common causes are plausible, use :func:`~andrey.fci`; when the
-    noise is non-Gaussian and every edge should be oriented, use :func:`~andrey.direct_lingam`; when
-    some rows come from interventions, use :func:`~andrey.gies`.
+    LGES-0, with the standard BIC, for sparse linear-Gaussian graphs, where they add fewer wrong
+    edges than GES with the same score [1]_; it returns a CPDAG. Against :func:`~andrey.ges` at its
+    default score, LGES made fewer errors on small dense graphs and as many on several others, and
+    more on larger graphs and at fewer rows, where :func:`~andrey.ges` is also faster; use
+    :func:`~andrey.ges` there. :func:`~andrey.boss` made fewer errors on most graphs, and is faster
+    on sparse graphs and slower on dense ones. Use ``insertion="safe"`` when the proof of recovery
+    matters more than errors or time; otherwise keep the default. When unmeasured common causes are
+    plausible, use :func:`~andrey.fci`; when the noise is non-Gaussian and every edge should be
+    oriented, use :func:`~andrey.direct_lingam`; when some rows come from interventions, use
+    :func:`~andrey.gies`.
 
     **How it works.** The search starts from the empty graph and uses three moves: edge additions,
     GES deletions, and GIES reversals (the turning move) [3]_. Each addition takes one DAG ``G`` of
@@ -1979,13 +1981,12 @@ def lges(
     rows yourself, which suits values missing completely at random, or use :func:`~andrey.pc` or
     :func:`~andrey.fci`, whose tests delete rows per test.
 
-    **Limitations.** Not benchmarked yet. With ``schedule="lges0_released"`` and
-    ``andrey.config(tie_break="position")`` it returned the CPDAG of its authors' code on every
-    dataset of its paper's simulation. The paper proves that it recovers the true class as the rows
-    grow only under ``insertion="safe"``, not under the default. Each addition step checks every
-    pair of non-adjacent variables in one process. The
-    `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#lges>`__ has the
-    comparison.
+    **Limitations.** It is slower than :func:`~andrey.ges` and :func:`~andrey.pc` in every setting
+    measured, and :func:`~andrey.ges` and :func:`~andrey.boss` made fewer errors on larger graphs
+    and at fewer rows. The paper proves that it recovers the true class as the rows grow only under
+    ``insertion="safe"``, not under the default. Each addition step checks every pair of
+    non-adjacent variables in one process. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges>`__ has the comparison.
 
     References
     ----------

@@ -195,7 +195,10 @@ class KCI:
     thousands are not. The kernel widths follow the row count and the size of the
     conditioning set, not the data. On simulated draws with up to three conditioning variables and
     500 rows, it rejected a true independence at rates between ``alpha`` and twice ``alpha``; a test
-    that rejects too often makes PC and FCI keep edges.
+    that rejects too often makes PC and FCI keep edges. When a conditioning variable nearly
+    determines the outcome's mean, it rejects true independence in most draws. The `0.20.0 release
+    card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has
+    the numbers.
 
     References
     ----------

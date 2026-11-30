@@ -927,7 +927,7 @@ _add(
             "a mixed-data setting read",
         ),
         accel="numpy",
-        status="experimental",
+        status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
@@ -943,11 +943,12 @@ _add(
                 doc="Which pairs an edge addition skips: conservative (ConservativeInsert) skips a "
                 "pair when one graph of the current class scores better without the edge, or when "
                 "any valid addition of the edge worsens the score; safe (SafeInsert) skips it only "
-                "in the first case. conservative favors fewer errors at the sample sizes "
-                "measured, adding fewer wrong edges and reversing fewer, more so the more "
-                "variables and the fewer rows, and takes no longer; it gives up the proof of "
-                "recovery. safe favors that proof: the paper proves that LGES recovers the true "
-                "class as the rows grow; it gives up accuracy on finite data.",
+                "in the first case. conservative made fewer errors than safe in most of the "
+                "settings measured and more in none, and the paper's proof of recovery does not "
+                "cover it; safe's does: the paper proves that LGES then recovers the true class as "
+                "the rows grow. conservative favors fewer errors; it gives up that proof. safe "
+                "favors the proof of recovery; it gives up accuracy, and against ges at its "
+                "default score it gives up speed and accuracy in most of the settings measured.",
             ),
             ParamSpec(
                 name="schedule",
@@ -958,17 +959,9 @@ _add(
                 "then reversing edges until neither improves the score before each single "
                 "addition; lges0_released is its LGES-0 (Algorithm 8) in the order of the "
                 "authors' code: additions, deletions, then reversals, once. lges is the "
-                "default as the paper's main method. lges favors accuracy on denser graphs and "
-                "gives up time (where both ran in one process, the conservative rule at mean "
-                "degree 1 and 3, where the safe fits ran first and carry about 0.25 s of start-up, "
-                "its median fit took 1.0 to 1.33 times as long as LGES-0's; at mean degree 2, "
-                "4, and 6, timed in separate runs, so small differences are noise, 0.9 to 1.8 "
-                "times); "
-                "lges0_released favors time and gives up accuracy on denser graphs. On the "
-                "paper's linear-Gaussian simulation lges was better in 15 of 16 settings at "
-                "mean degree 3; at mean degree 1 and 2 the two made about as many errors (mean "
-                "errors summed over 32 settings, 457 against 459), lges0_released better in "
-                "12, lges in 5, with 15 ties.",
+                "default as the paper's main method. lges favors accuracy on denser graphs; it "
+                "gives up time. lges0_released favors time; it gives up accuracy on denser "
+                "graphs.",
             ),
             _CATEGORICAL,
         ),
@@ -2771,7 +2764,7 @@ _add(
             "for lags 1..tau_max with MCI p_values, statistics, and the PC1 parents in metadata.",
         ),
         accel="numpy",
-        status="experimental",
+        status="supported",
         column_order="relabels",
         tie_break=True,
         params=(

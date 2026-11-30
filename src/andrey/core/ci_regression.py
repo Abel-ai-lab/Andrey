@@ -673,7 +673,8 @@ class GCM(_RegressionTest):
     regressions' errors shrinks faster than one over the number of rows, whatever the noise's
     distribution [1]_. It detects a conditional covariance of ``x`` and ``y``; a dependence that
     leaves their conditional covariance zero at every value of the conditioning set is the target
-    of ``"wgcm"``.
+    of ``"wgcm"``. Against ``"kci"``, which is far faster, it has more power in most of the designs
+    measured, and ``"kci"`` rejects true independences more often than its level in some of them.
 
     **How it works.** For a conditioning set ``z``, ``x`` and ``y`` are each regressed on ``z`` and
     ``R_i`` is the product of their residuals at row ``i``. The statistic is ``sqrt(n)`` times the
@@ -696,9 +697,12 @@ class GCM(_RegressionTest):
     covariance in the residuals and reads as dependence. With ``"boosting"`` at a few hundred rows
     it rejects a true independence more often than its level when ``z`` holds one variable, as the
     boosted tests in the weighted GCM's paper do [2]_, and holds the level with ten conditioning
-    variables. With an empty conditioning set it is a test of correlation: a dependence without one,
-    such as ``y = x**2`` for a symmetric ``x``, goes unseen. The `0.19.0 release card
-    <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    variables. It tests a covariance: with an empty conditioning set it is a test of correlation,
+    and a dependence without one, such as ``y = x**2`` or ``y = cos(x)`` for a symmetric ``x``, goes
+    unseen. The test is experimental for this reason: on data where each child depends on its
+    parents through a cosine, :func:`~andrey.pc` with it made as many errors as the empty graph; use
+    ``"pcm"`` or ``"kci"`` there. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
     numbers.
 
     References
@@ -787,8 +791,10 @@ class WGCM(_RegressionTest):
     -----
     **When to use.** For continuous data where ``x`` and ``y`` may depend on each other given the
     conditioning set with a conditional covariance that changes sign, which the GCM does not
-    detect, at hundreds to thousands of rows [1]_. Where the dependence is a covariance of one sign
-    or the rows are few, ``"gcm"`` has more power [1]_.
+    detect, at hundreds to thousands of rows [1]_. Where the dependence is a covariance of one sign,
+    or the interaction is weak, ``"gcm"`` has as much power and takes a fraction of the time; where
+    the covariance changes sign, ``"wgcm"`` has more power. ``"est"`` favors power under a sign
+    change; it gives up time and, in some designs, power to ``"fix"`` and ``"gcm"``.
 
     **How it works.** For a conditioning set ``z``, the residuals of ``x`` and ``y`` on ``z`` give
     the products ``R_i`` as for the GCM [2]_. ``"est"`` (Method 1 of [1]_) splits the rows at
@@ -816,8 +822,10 @@ class WGCM(_RegressionTest):
     ``variant``). With ``"boosting"`` at a few hundred rows both variants reject a true independence
     more often than the level when ``z`` holds one variable, as the paper's own boosted tests do
     [1]_, and hold it with ten conditioning variables; on harder nulls of [2]_ ``"est"`` rejects
-    more often still. The `0.19.0 release card
-    <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    more often still. With an empty conditioning set it is the GCM, a test of correlation, so it
+    misses a dependence between uncorrelated variables, and :func:`~andrey.pc` with it removes such
+    an edge at its first step; use ``"pcm"`` or ``"kci"`` there. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
     numbers.
 
     References
@@ -950,18 +958,17 @@ class PCM(_RegressionTest):
         random forest of 500 trees that tries every predictor at each split and leaves nodes of 5
         rows or fewer unsplit, as the authors' code does for its random-forest experiments; it
         learns interactions and loses the level where a conditional mean on ``z`` is hard to learn
-        from a few hundred rows (see Limitations). ``"boosting"`` and ``"linear"`` are as for
-        :class:`~andrey.core.ci_regression.GCM`. ``"additive"`` favors the level where the
-        conditional means are additive: on the null of the paper's Section 6.1 (seven conditioning
-        variables, 500 draws per size) it rejected 0.4% at 0.05 with 250 rows and 0.2% with 500. It
-        gives up interactions, rejecting 97.6% of the Section 6.2 null at 500 rows, and time as the
-        rows grow. ``"forest"`` favors interactions: it rejected 34.4% of that null at 500 rows,
-        where no regression measured held the level, and 4.0% of 50 draws at 10,000. It gives up
-        the Section 6.1 null, rejected in 99.9% of draws at 250 rows and 97.3% at 500, as
-        ``"boosting"`` rejected 97.7% at 250. ``"linear"`` and the time of the four were not
-        measured against each other.
+        from a few hundred rows (see Limitations). ``"linear"`` is as for
+        :class:`~andrey.core.ci_regression.GCM`, and so is ``"boosting"``, with which the test
+        rejects true independence too often in the measured designs. ``"additive"`` favors the
+        level where the conditional means are additive; it gives up time as the rows grow.
+        ``"forest"`` favors the level where the means have interactions and there are many rows; it
+        gives up the level where the means are additive, and time at a few hundred rows.
+        ``"linear"`` favors time; it gives up the level wherever the means are not linear.
     n_splits : int, default=6
-        The number of random sample splits whose statistics are averaged, at least ``1``.
+        The number of random sample splits whose statistics are averaged, at least ``1``. Six favors
+        the level; it gives up time, and power on a pure interaction at a few hundred rows. One
+        split is the reverse.
     seed : int or None, default=None
         Seed for the sample splits, the cross-validation folds of ``"boosting"``, and the trees of
         ``"forest"``. ``None`` uses ``ANDREY_SEED``, or ``0`` when it is unset.
@@ -1028,14 +1035,15 @@ class PCM(_RegressionTest):
     **Limitations.** On the paper's main null design the default holds its level, and on its
     alternatives its power is at least that of the authors' code on the same data. On a null whose
     conditional means hold an interaction, no regression measured holds the level at a few hundred
-    rows. The tree regressions fail the main null design, where ``x`` nearly copies the conditional
-    mean of ``y`` on ``z``. A query takes seconds at a few hundred rows and minutes at a thousand,
-    so a PC search with it is slow. The test sees a dependence of the mean of ``y`` on ``x``; one
-    that changes only the spread of ``y`` goes unseen, as does a dependence of the mean of ``x`` on
-    ``y`` that leaves the mean of ``y`` unchanged. Which variable is the response follows a rule on
-    the data, not the causal question, so swapping the roles can change the answer. The `0.19.0
-    release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#the-gcm-wgcm-and-pcm-tests>`__
-    has the numbers.
+    rows; ``regression="forest"`` with many more rows does. The tree regressions fail the main null
+    design, where ``x`` nearly copies the conditional mean of ``y`` on ``z``. A query takes seconds
+    at a few hundred rows and minutes at a thousand, so a PC search with it is slow. The test sees a
+    dependence of the mean of ``y`` on ``x``; one that changes only the spread of ``y`` goes unseen,
+    as does a dependence of the mean of ``x`` on ``y`` that leaves the mean of ``y`` unchanged.
+    Which variable is the response follows a rule on the data, not the causal question, so swapping
+    the roles can change the answer. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    numbers.
 
     References
     ----------

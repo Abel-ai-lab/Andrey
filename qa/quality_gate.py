@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import itertools
 import json
 import multiprocessing
 import statistics
@@ -59,6 +60,7 @@ import gnies_cpu  # noqa: E402
 import igsp_cpu  # noqa: E402
 import jpcmciplus_cpu  # noqa: E402
 import notears_cpu  # noqa: E402
+import rpcmci_agreement  # noqa: E402
 import stein_cpu  # noqa: E402
 import ut_igsp_cpu  # noqa: E402
 
@@ -132,8 +134,9 @@ HIDDEN: dict[str, int] = {"latent_gauss_er": 10, "latent_lingam_er": 5}
 SIZES: tuple[tuple[int, int], ...] = ((20, 1000), (50, 2500))
 #: The nonlinear regimes run at ``n = 50d`` on fewer variables: PC with a nonlinear test costs far
 #: more per test, and at ``d = 10`` one fit takes 30 to 50 seconds with GPDC and over three minutes
-#: with CMIknn on one core, so those two run on the smaller size only. RCoT warns with
-#: ``SampleSizeWarning`` under 500 rows, so it runs on the larger size only.
+#: with CMIknn on one core, and the wGCM and PCM take seconds to minutes at ``d = 5``, so those
+#: four run on the smaller size only. RCoT warns with ``SampleSizeWarning`` under 500 rows, so it
+#: runs on the larger size only.
 NONLINEAR_SIZES: tuple[tuple[int, int], ...] = ((5, 250), (10, 500))
 #: ``latent_lingam_er`` keeps its benchmark's 2,000 rows; ``d`` counts the hidden nodes. At
 #: ``d = 20`` BottomUpParceLiNGAM's median SHD is no lower than the empty graph's (37.5 and 36 over
@@ -648,6 +651,56 @@ def series_draws(regime: str, d: int, n: int) -> tuple[Draw, ...]:
     return tuple(out)
 
 
+@dataclass(frozen=True)
+class RegimeSeries:
+    """The regime of each time step and each regime's lagged links, as ``[regime, lag - 1, cause,
+    effect]`` booleans: a truth of a series whose links switch between regimes, or an estimate."""
+
+    path: np.ndarray
+    graphs: np.ndarray
+
+
+#: Regime-PCMCI's published regimes, the two-variable models of Table 1 of its paper that its
+#: agreement harness (``benchmarks/rpcmci_agreement.py``) draws: two regimes of 70 to 100 steps in
+#: turn, and the lagged links of each regime as its truth. Each runs once, on every model, at the
+#: harness's default length and largest lag; the gate does not choose among the models.
+REGIME_SERIES_MODELS: dict[str, str] = {
+    "arrow_direction": "arrow direction",
+    "causal_effect": "causal effect",
+    "lag": "lag",
+    "sign_x1": "sign X1",
+    "sign_x1x2": "sign X1X2",
+}
+REGIME_SERIES_STEPS = 1000
+#: The fit's largest lag, the harness's and the paper's, which holds the lag-2 link of ``lag``.
+REGIME_TAU_MAX = rpcmci_agreement.TAU_MAX
+#: The switches of a regime allowed per fit: the paper's 40 for 3,000 steps, scaled to the length.
+REGIME_TRANSITIONS = round(40 * REGIME_SERIES_STEPS / 3000)
+#: The starts of a fit. The paper runs 50; the gate keeps its fits to minutes.
+REGIME_STARTS = 5
+
+
+def regime_series_draws(model: str, n: int) -> tuple[Draw, ...]:
+    """One series of the harness's ``model`` per seed, with its regimes and their lagged links."""
+    graphs = np.stack(
+        [
+            rpcmci_agreement.truth(model, k, REGIME_TAU_MAX)
+            for k in range(len(rpcmci_agreement.MODELS[model]))
+        ]
+    )
+    out = []
+    for seed in SEEDS:
+        series, path = rpcmci_agreement.simulate(model, n, seed)
+        out.append(Draw(series, RegimeSeries(path, graphs)))
+    return tuple(out)
+
+
+def regime_estimate(result: andrey.RegimeOutput) -> RegimeSeries:
+    """The regime of each step and each regime's lagged links of a Regime-PCMCI result."""
+    graphs = [links_from_temporal(out.structure) != 0 for out in result.outputs]
+    return RegimeSeries(result.regimes, np.stack(graphs))
+
+
 def panel_draws(d: int, n: int, m: int, scale: float = 1.0) -> tuple[Draw, ...]:
     """One panel of ``m`` units at ``n`` time points per seed, shaped ``(n, m, d)``.
 
@@ -737,6 +790,12 @@ DATASETS: dict[str, Callable[[], tuple[Draw, ...]]] = {
         for d, n, m in PANEL_SIZES
     },
     **{f"var2_lagged_d{d}_n{n}": functools.partial(granger_draws, d, n) for d, n in GRANGER_SIZES},
+    **{
+        f"rpcmci_paper_{name}_n{REGIME_SERIES_STEPS}": functools.partial(
+            regime_series_draws, model, REGIME_SERIES_STEPS
+        )
+        for name, model in REGIME_SERIES_MODELS.items()
+    },
 }
 
 
@@ -760,7 +819,8 @@ def draws(dataset: str) -> tuple[Draw, ...]:
 #: ``direct`` scores the directed edges against those between observed variables that no hidden
 #: path joins (:func:`direct`). ``index_pag`` scores the PAG over the variables and the environment
 #: index by its endpoints against the one the draw records. A time-series estimate is scored in its
-#: published summary's unit (:func:`series_error`).
+#: published summary's unit (:func:`series_error`); ``regimes`` is a series whose lagged links
+#: switch between regimes (:class:`RegimeSeries`).
 Target = Literal[
     "cpdag",
     "dag",
@@ -776,9 +836,10 @@ Target = Literal[
     "window_edges",
     "cross_links",
     "lagged_edges",
+    "regimes",
     "targets",
 ]
-SERIES_TARGETS = ("lagged", "window", "window_edges", "cross_links", "lagged_edges")
+SERIES_TARGETS = ("lagged", "window", "window_edges", "cross_links", "lagged_edges", "regimes")
 
 
 @dataclass(frozen=True)
@@ -928,6 +989,22 @@ def ut_igsp_targets(x: np.ndarray) -> list[list[int]]:
     return [learned[k] for k in range(1, len(unknown_target_unstack(x)[2]) + 1)]
 
 
+def rpcmci_fit(x: np.ndarray) -> RegimeSeries:
+    """Regime-PCMCI at the paper's settings for a two-regime series: the number of regimes, the
+    switches allowed, and the largest lag are its Table 2's, and the starts are
+    :data:`REGIME_STARTS`. A fixed seed pins the starts."""
+    return regime_estimate(
+        andrey.rpcmci(
+            x,
+            n_regimes=2,
+            max_transitions=REGIME_TRANSITIONS,
+            tau_max=REGIME_TAU_MAX,
+            n_starts=REGIME_STARTS,
+            seed=0,
+        )
+    )
+
+
 #: Public defaults, except MMPC: it returns a skeleton by default, so the gate fits its CPDAG. A
 #: fixed seed pins the search orders of BOSS, GRaSP, BOSS-FCI, and GRaSP-FCI, FastICA's start, and
 #: CALM's optimizer. CD-NOD and MultiGroupDirectLiNGAM run through their benchmark adapters, which
@@ -947,6 +1024,7 @@ SUPPORTED: dict[str, Method] = {
     "ICP": Method(icp_fit, "parents", tuple(f"icp_do_d{d}" for d, _ in INVARIANCE_SIZES)),
     "IGSP": Method(igsp_fit, "essential", KNOWN_TARGET_DATA),
     "XGES": Method(lambda x: andrey.xges(x), "cpdag", CPDAG_DATA),
+    "LGES": Method(lambda x: andrey.lges(x), "cpdag", CPDAG_DATA),
     "AGES": Method(lambda x: andrey.ages(x), "dag", tuple(WEAK_EDGE_CELLS)),
     "HC": Method(lambda x: andrey.hc(x), "cpdag", CPDAG_DATA),
     "Tabu": Method(lambda x: andrey.tabu(x), "cpdag", CPDAG_DATA),
@@ -1016,6 +1094,11 @@ SUPPORTED: dict[str, Method] = {
         "window_edges",
         _series("dynotears_paper"),
     ),
+    "RPCMCI": Method(
+        rpcmci_fit,
+        "regimes",
+        tuple(f"rpcmci_paper_{name}_n{REGIME_SERIES_STEPS}" for name in REGIME_SERIES_MODELS),
+    ),
 }
 
 
@@ -1031,6 +1114,11 @@ SUPPORTED_TESTS: dict[str, Method] = {
     "RCoT": Method(lambda x: andrey.pc(x, indep_test="rcot"), "cpdag", LARGE_NONLINEAR_DATA),
     "CMIknn": Method(lambda x: andrey.pc(x, indep_test="cmiknn"), "cpdag", SMALL_NONLINEAR_DATA),
     "GPDC": Method(lambda x: andrey.pc(x, indep_test="gpdc"), "cpdag", SMALL_NONLINEAR_DATA),
+    # wGCM runs on anm_er only: with no conditioning variable it is the GCM, a test of correlation,
+    # so on nonmonotone_er, where a child is uncorrelated with its parent, PC with it errs as much
+    # as the empty graph does.
+    "wGCM": Method(lambda x: andrey.pc(x, indep_test="wgcm"), "cpdag", SMALL_NONLINEAR_DATA[:1]),
+    "PCM": Method(lambda x: andrey.pc(x, indep_test="pcm"), "cpdag", SMALL_NONLINEAR_DATA),
 }
 #: The targets a supported method learns, scored by :func:`target_errors`, beside its graph above.
 SUPPORTED_TARGETS: dict[str, Method] = {
@@ -1166,7 +1254,22 @@ def series_error(estimate: Any, truth: Any, target: Target) -> int:
     if target == "cross_links":
         s = scoring.cross_link_scores(estimate, truth)
         return int(s["cross_n_est"] + s["cross_n_true"] - 2 * s["cross_tp"])
+    if target == "regimes":
+        return regime_error(estimate, truth)
     return int((np.asarray(estimate) ^ np.asarray(truth)).sum())
+
+
+def regime_error(estimate: RegimeSeries, truth: RegimeSeries) -> int:
+    """Return the missing and extra lagged links of ``estimate`` over the regimes, with its regimes
+    matched to the true ones by the most steps right after the first ``REGIME_TAU_MAX``, as the
+    agreement harness's ``against_truth`` does."""
+    regimes = range(len(truth.graphs))
+    matches = {
+        order: (np.array(order)[estimate.path] == truth.path)[REGIME_TAU_MAX:].mean()
+        for order in itertools.permutations(regimes)
+    }
+    best = max(matches, key=matches.__getitem__)
+    return sum(int((estimate.graphs[k] ^ truth.graphs[best[k]]).sum()) for k in regimes)
 
 
 def target_errors(found: list[list[int]], true: list[list[int]]) -> int:
@@ -1192,6 +1295,8 @@ def empty_estimate(draw: Draw, target: Target) -> Any:
         return CoefficientStack(np.zeros_like(truth.stack), kind=truth.kind)
     if target == "lagged_edges":
         return np.zeros_like(truth)
+    if target == "regimes":
+        return RegimeSeries(truth.path, np.zeros_like(truth.graphs))
     if target == "essential":  # GIES's and GnIES's data hold the targets or environments too
         return empty_graph(truth.n_nodes, "cpdag")
     if target == "parents":  # the data hold each row's environment beside the variables
