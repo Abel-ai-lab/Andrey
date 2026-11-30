@@ -19,6 +19,7 @@ from andrey.api.irregular import _pair_matrix
 from andrey.core.orient import ARROW, NULL, TAIL, dag2cpdag
 from andrey.data import sample_scm
 from andrey.fcm import skewd as native
+from tests.recovery.helpers.cases import marks as _marks
 from tests.release import release_cases
 
 SHORT_PAIR = {"tuning_iter": 1, "max_iter": 5}
@@ -37,15 +38,6 @@ def default_backend(monkeypatch):
     ``andrey.config``."""
     monkeypatch.delenv("ANDREY_BACKEND", raising=False)
     monkeypatch.delenv("ANDREY_DEVICE", raising=False)
-
-
-def _marks(d: int, lines=(), arrows=()) -> np.ndarray:
-    marks = np.full((d, d), NULL, dtype=np.int8)
-    for i, j in lines:
-        marks[i, j] = marks[j, i] = TAIL
-    for i, j in arrows:
-        marks[i, j], marks[j, i] = TAIL, ARROW
-    return marks
 
 
 def _acyclic(adjacency: np.ndarray) -> bool:

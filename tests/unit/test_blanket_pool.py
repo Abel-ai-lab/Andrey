@@ -10,7 +10,6 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
-import time
 import warnings
 
 import numpy as np
@@ -24,6 +23,7 @@ from andrey.constraint.blanket import local_search
 from andrey.core.ci import SingularCorrelationError
 from andrey.search import _parallel as par
 from andrey.search import calibrate as cal
+from tests.recovery.helpers.cases import once as _once
 
 VARIABLE = cal.METHODS["blanket"].variable
 SHARED_SCAN = "ANDREY_SHARED_SCAN_MIN_WORK"
@@ -60,13 +60,6 @@ def pools(monkeypatch):
         lambda s, a, targets, w: asked.append(len(targets)) or pooled(s, a, targets, w),
     )
     return started, asked
-
-
-def _once(fn, repeats):
-    """One timed run of ``fn``, standing in for the calibrator's median of several."""
-    t0 = time.perf_counter()
-    fn()
-    return time.perf_counter() - t0
 
 
 def _data(d: int = D, n: int = 500, seed: int = 0) -> np.ndarray:

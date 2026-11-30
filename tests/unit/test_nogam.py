@@ -13,6 +13,7 @@ from andrey.core import _symmetric
 from andrey.core.ties import tie_ranks
 from andrey.fcm import nogam as core
 from andrey.fcm.stein import score, squared_distances
+from tests.recovery.helpers.cases import same_bits
 
 N = 400
 
@@ -160,12 +161,6 @@ def test_rows_that_mostly_repeat_are_refused_by_name():
 
 
 # ---- the regressions equal their plain NumPy forms, bit for bit -------------------------------
-
-
-def same_bits(a, b) -> bool:
-    """Equal shape, dtype, and bytes, so NaN and the sign of zero count."""
-    a, b = np.asarray(a), np.asarray(b)
-    return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
 def plain_cross_predict(kernel: np.ndarray, y: np.ndarray) -> np.ndarray:

@@ -12,7 +12,6 @@ import json
 import logging
 import multiprocessing as mp
 import sys
-import time
 import warnings
 
 import numpy as np
@@ -31,6 +30,7 @@ from andrey.fcm.cpcm import FAMILIES, Residuals, search
 from andrey.fcm.gam import BasisCache
 from andrey.fcm.resit import causal_order, remove_edges, resit
 from andrey.search import calibrate as cal
+from tests.recovery.helpers.cases import once as _once
 
 RESIT = cal.METHODS["resit"].variable
 CPCM = cal.METHODS["cpcm"].variable
@@ -505,13 +505,6 @@ def test_a_bad_cutoff_is_rejected_when_a_fit_reads_it(variable, method, monkeypa
             _fit(andrey.resit, _nonlinear(3, 60), 2)
         else:
             _fit(andrey.cpcm_graph, _location_scale(3, 60), 2, family=FAMILY, seed=0)
-
-
-def _once(fn, repeats):
-    """One timed run of ``fn``, standing in for the calibrator's median of several."""
-    t0 = time.perf_counter()
-    fn()
-    return time.perf_counter() - t0
 
 
 def test_the_calibrator_counts_the_regressions_the_gate_counts():

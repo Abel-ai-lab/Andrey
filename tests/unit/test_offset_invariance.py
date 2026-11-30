@@ -20,10 +20,10 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.core import TemporalStructure
 from andrey.core.independence import gamma_gram, hsic_gamma_from_grams
 from andrey.spec import list_specs
 from tests.recovery.helpers import datagen
+from tests.recovery.helpers.cases import graphs
 from tests.release import release_cases
 from tests.unit.methods import domains, environments, fit_settings, regime_paths, results
 
@@ -68,14 +68,6 @@ def shifted_chain(seed: int = 1) -> np.ndarray:
     x[:, 1] += 1.2 * u[:, 0]
     x[:, 2] += 0.7 * x[:, 1]
     return on_grid(x)
-
-
-def graphs(structure) -> list[np.ndarray]:
-    """The endpoint marks of every graph a structure holds: itself, or each lag and each cell."""
-    if isinstance(structure, TemporalStructure):
-        cells = [structure.at(t, k) for t in structure.times for k in structure.lags]
-        return [structure.lag(k).to_numpy() for k in structure.lags] + [c.to_numpy() for c in cells]
-    return [structure.to_numpy()]
 
 
 def marks(out) -> list[np.ndarray]:

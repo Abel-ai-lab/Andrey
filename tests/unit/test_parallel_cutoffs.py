@@ -11,7 +11,6 @@ import dataclasses
 import importlib
 import json
 import os
-import time
 import warnings
 
 import numpy as np
@@ -22,6 +21,7 @@ from andrey.cli import calibration_report, main, render_calibration
 from andrey.constraint._skeleton import scan_pairs
 from andrey.core import backend
 from andrey.search import calibrate as cal
+from tests.recovery.helpers.cases import once as _once
 
 pg = importlib.import_module("andrey.search._parallel_ges")
 sk = importlib.import_module("andrey.constraint._parallel_skeleton")
@@ -43,13 +43,6 @@ def _fit(method: str, workers: int, d: int = 6):
 
 def _cutoff_warnings(caught):
     return [w for w in caught if w.category is andrey.PerformanceWarning]
-
-
-def _once(fn, repeats):
-    """One timed run of ``fn``, standing in for the calibrator's median of several."""
-    t0 = time.perf_counter()
-    fn()
-    return time.perf_counter() - t0
 
 
 def _small_default(monkeypatch, method, cutoff):

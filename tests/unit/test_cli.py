@@ -21,10 +21,11 @@ import typer.main
 
 import andrey
 from andrey import cli
-from andrey.cli import graph_view, main, render_method_help, resolve_params
+from andrey.cli import graph_view, render_method_help, resolve_params
 from andrey.core.removed import REMOVED, removal_hint
 from andrey.spec import REGISTRY, SCHEMA_VERSION, get_spec, help_schema
 from andrey.spec.generate import grammar_default
+from tests.recovery.helpers.cases import run_cli as _run
 
 
 @pytest.fixture
@@ -67,12 +68,6 @@ def pair_path(tmp_path):
 #: A VARMA(1, 1) run on one likelihood iteration: the envelope does not depend on the fit
 #: converging.
 VARMA_SHORT = ["order=[1,1]", "max_iter=1"]
-
-
-def _run(argv, capsys):
-    code = main(argv)
-    out, err = capsys.readouterr()
-    return code, out, err
 
 
 # --- introspection --------------------------------------------------------------------------------
