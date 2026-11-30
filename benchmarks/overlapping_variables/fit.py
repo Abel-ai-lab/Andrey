@@ -75,7 +75,16 @@ def fit(spec: dict) -> dict:
     t0 = time.perf_counter()
     if method in ("pc", "fci"):
         f = andrey.pc if method == "pc" else andrey.fci
-        out = f(data, alpha=0.05, indep_test="fisherz", max_depth=depth, **extra)
+        # The recorded rows and hand cases were measured with the separating sets, the collider rule
+        # of pc and fci before 0.20.0; the lane keeps that rule so they stay reproducible.
+        out = f(
+            data,
+            alpha=0.05,
+            indep_test="fisherz",
+            max_depth=depth,
+            collider_rule="sepsets",
+            **extra,
+        )
     elif method == "pcmci":
         out = andrey.pcmci(data, tau_max=generate.TAU_MAX, alpha=0.05, indep_test="fisherz")
     elif method == "pcmciplus":  # alpha: its own default, 0.01
