@@ -417,8 +417,9 @@ directed. Five methods have no reference that takes the knowledge: the XGES pack
 Tetrad driver passes none to GRaSP, no package with an exact search takes any, bnlearn's `mmpc`
 returns only a skeleton, and how Tetrad's FCI with a context tier combines the tier with edge claims
 is unverified. For `xges`, `grasp`, `exact_search`, `mmpc`, and `fci_jci` the comparison is with the
-same fit without the claims only, as it is for `confounded` everywhere. With its default phases
-`rsmax2` is the same search as `mmhc`, and their rows are equal.
+same fit without the claims only, as it is for `confounded` everywhere. With `restrict="mmpc",
+maximize="hc"`, the phases of these rows and its defaults until 0.20.0, `rsmax2` is the same search
+as `mmhc`, and their rows are equal.
 
 `mmhc` and `rsmax2` ran again on the 0.20.0 release branch, after their restrict phase began to read
 the knowledge, with `mmhc_bic` and `rsmax2_bic` (`ebic_gamma=0`, the plain BIC of bnlearn's

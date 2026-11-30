@@ -194,10 +194,12 @@ def mmhc(
         tests each other candidate against every subset of the current members, required ones
         included. The score search considers the pairs of that skeleton, and then honors the
         knowledge as :func:`~andrey.hc` does. ``required_paths`` and ``forbidden_paths`` are both
-        supported. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph
-        stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
-        describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
-        listed in ``metadata["unmet_knowledge"]``.
+        supported. The `0.20.0 release card
+        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__ measures both. In a
+        CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
+        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
+        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -468,10 +470,12 @@ def rsmax2(
         them required. Over 120 of those datasets ``"mmpc"`` made 1.0 to 1.5 fewer errors with the
         knowledge in its restrict phase, and ``"pc"`` 0.9 to 1.9 fewer over 30 with 20 and 50
         variables. ``required_paths`` and ``forbidden_paths`` are both supported with
-        ``restrict="mmpc"`` and ``maximize="hc"``. In a CPDAG, ``required_paths`` and
-        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
-        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
-        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        ``restrict="mmpc"`` and ``maximize="hc"``. The `0.20.0 release card
+        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__ measures both. In a
+        CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
+        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
+        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
