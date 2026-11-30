@@ -2,7 +2,7 @@
  "release": "0.20.0",
  "generated": "2026-11-26",
  "lane": "knowledge-paths",
- "about": "the path claims of Knowledge in mmhc and rsmax2 (default phases), rerun after their restrict phase reads the knowledge: on simulated data, each method with true claims against the same fit without them, and against bnlearn given the same knowledge, with the default score and with ebic_gamma=0 (mmhc_bic, rsmax2_bic), the plain BIC of bnlearn's bic-g. These rows replace those of mmhc and rsmax2 in published/0.17.0/knowledge-paths.json.",
+ "about": "the path claims of Knowledge in mmhc and rsmax2 (restrict mmpc and maximize hc), rerun after their restrict phase reads the knowledge: on simulated data, each method with true claims against the same fit without them, and against bnlearn given the same knowledge, with the default score and with ebic_gamma=0 (mmhc_bic, rsmax2_bic), the plain BIC of bnlearn's bic-g. These rows replace those of mmhc and rsmax2 in published/0.17.0/knowledge-paths.json.",
  "build": "Andrey pre-release build of 26 November 2026 on the 0.20.0 release branch (commit 117e0fd31, version string 0.19.0); the lane with the mmhc_bic and rsmax2_bic variants added",
  "hardware": {
   "cpu_models": [

@@ -488,6 +488,9 @@ names its pull request.
   paper, scored by the missing and extra lagged links over its regimes), and `pc` with `"wgcm"`
   (on `anm_er` only) and `"pcm"`, whose baselines are those of `collider_rule="majority"`, and
   `qa/identity.py` fits `lges` and `rpcmci` as it fits the other supported methods. ([#1389])
+- The `knowledge` entries of `mmhc` and `rsmax2` link the 0.20.0 release card's measurements of
+  `required_paths` and `forbidden_paths`, and the knowledge-paths summary and comparison page name
+  the phases `rsmax2` ran with, `restrict="mmpc"` and `maximize="hc"`. ([#1401])
 
 ### Fixed
 
@@ -3546,3 +3549,4 @@ First alpha release.
 [#1338]: https://github.com/Abel-ai-lab/Andrey/pull/1338
 [#1389]: https://github.com/Abel-ai-lab/Andrey/pull/1389
 [#1399]: https://github.com/Abel-ai-lab/Andrey/pull/1399
+[#1401]: https://github.com/Abel-ai-lab/Andrey/pull/1401
