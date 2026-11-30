@@ -333,22 +333,22 @@
         "rpcmci_paper_sign_x1x2_n1000": {"median_shd": 1.0, "empty_median_shd": 6.0, "shd": [2, 4, 1, 1, 0, 2, 1, 0, 0, 0]}
       },
       "KCI": {
-        "anm_er_d5": {"median_shd": 1.0, "empty_median_shd": 5.0, "shd": [0, 0, 0, 1, 1, 1, 1, 3, 0, 2]},
-        "anm_er_d10": {"median_shd": 1.5, "empty_median_shd": 10.0, "shd": [0, 0, 4, 1, 0, 0, 6, 2, 5, 2]},
-        "nonmonotone_er_d5": {"median_shd": 3.5, "empty_median_shd": 5.0, "shd": [3, 2, 4, 5, 3, 2, 4, 4, 3, 5]},
-        "nonmonotone_er_d10": {"median_shd": 5.0, "empty_median_shd": 10.0, "shd": [0, 7, 5, 11, 0, 7, 5, 5, 6, 2]}
+        "anm_er_d5": {"median_shd": 0.5, "empty_median_shd": 5.0, "shd": [0, 0, 0, 0, 1, 1, 1, 3, 0, 3]},
+        "anm_er_d10": {"median_shd": 2.5, "empty_median_shd": 10.0, "shd": [0, 4, 4, 1, 0, 0, 2, 4, 5, 3]},
+        "nonmonotone_er_d5": {"median_shd": 4.0, "empty_median_shd": 5.0, "shd": [0, 4, 4, 4, 3, 5, 5, 0, 4, 4]},
+        "nonmonotone_er_d10": {"median_shd": 2.5, "empty_median_shd": 10.0, "shd": [0, 2, 2, 9, 2, 0, 3, 3, 4, 4]}
       },
       "RCoT": {
-        "anm_er_d10": {"median_shd": 2.0, "empty_median_shd": 10.0, "shd": [2, 1, 4, 1, 2, 3, 2, 2, 5, 6]},
-        "nonmonotone_er_d10": {"median_shd": 5.0, "empty_median_shd": 10.0, "shd": [1, 1, 5, 10, 0, 7, 6, 7, 5, 4]}
+        "anm_er_d10": {"median_shd": 1.5, "empty_median_shd": 10.0, "shd": [0, 5, 1, 2, 0, 3, 1, 4, 5, 1]},
+        "nonmonotone_er_d10": {"median_shd": 4.0, "empty_median_shd": 10.0, "shd": [0, 6, 4, 7, 2, 0, 2, 6, 4, 6]}
       },
       "CMIknn": {
-        "anm_er_d5": {"median_shd": 1.0, "empty_median_shd": 5.0, "shd": [1, 0, 1, 0, 1, 5, 1, 1, 2, 3]},
-        "nonmonotone_er_d5": {"median_shd": 3.0, "empty_median_shd": 5.0, "shd": [3, 3, 2, 5, 3, 3, 4, 3, 3, 3]}
+        "anm_er_d5": {"median_shd": 1.0, "empty_median_shd": 5.0, "shd": [1, 0, 1, 0, 1, 5, 0, 0, 3, 3]},
+        "nonmonotone_er_d5": {"median_shd": 2.5, "empty_median_shd": 5.0, "shd": [0, 5, 2, 1, 1, 5, 1, 3, 4, 4]}
       },
       "GPDC": {
         "anm_er_d5": {"median_shd": 0.5, "empty_median_shd": 5.0, "shd": [1, 0, 0, 0, 0, 5, 1, 3, 0, 2]},
-        "nonmonotone_er_d5": {"median_shd": 3.0, "empty_median_shd": 5.0, "shd": [3, 3, 3, 6, 3, 3, 2, 4, 3, 3]}
+        "nonmonotone_er_d5": {"median_shd": 2.5, "empty_median_shd": 5.0, "shd": [0, 5, 1, 2, 3, 5, 2, 1, 3, 4]}
       },
       "wGCM": {
         "anm_er_d5": {"median_shd": 1.0, "empty_median_shd": 5.0, "shd": [1, 0, 1, 0, 1, 4, 1, 3, 0, 4]}
