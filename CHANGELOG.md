@@ -10,6 +10,12 @@ names its pull request.
 
 ## [Unreleased]
 
+### Changed
+
+- For contributors, the test files share the helpers they copied, in
+  `tests/recovery/helpers/cases.py`, `boss_fci` and `grasp_fci` share one engine, and the worker
+  pools pin BLAS through one function. No test loses a check and no fit changes. ([#1421])
+
 ## [0.20.0] - 2026-11-30
 
 ### Highlights
@@ -3593,3 +3599,4 @@ First alpha release.
 [#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
+[#1421]: https://github.com/Abel-ai-lab/Andrey/pull/1421
