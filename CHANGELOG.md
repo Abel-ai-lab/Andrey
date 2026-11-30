@@ -518,6 +518,9 @@ names its pull request.
 - For contributors, the rank-based score's recovery test runs `lges` at its default insertion rule,
   checks that the rank-based score makes at most three more errors than the BIC, and counts the
   empty graph's errors as one per true edge, where it counted two. ([#1406])
+- For contributors, the quality gate's `KCI`, `RCoT`, `CMIknn`, and `GPDC` cells, which fit `pc` at
+  its defaults, have the baselines of `collider_rule="majority"`; with `"sepsets"` each returns
+  v0.19.0's result draw for draw. ([#1408])
 
 ### Fixed
 
@@ -3580,3 +3583,4 @@ First alpha release.
 [#1399]: https://github.com/Abel-ai-lab/Andrey/pull/1399
 [#1401]: https://github.com/Abel-ai-lab/Andrey/pull/1401
 [#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
+[#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
