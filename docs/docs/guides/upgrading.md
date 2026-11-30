@@ -24,6 +24,87 @@ import andrey
 warnings.simplefilter("error", andrey.DeprecatedArgumentWarning)
 ```
 
+## From 0.19 to 0.20
+
+### Ensembles of datasets
+
+`andrey.data.generate` and `andrey.data.Ensemble` are gone: they warned with
+`andrey.DeprecatedArgumentWarning` from 0.15, and `andrey.data` no longer has either name. A loop
+over `SCM.sample` draws the same datasets:
+
+```python
+# 0.19
+datasets = data.generate(data.Ensemble(scms=scms, seeds=range(10), n=500))
+# 0.20
+datasets = [scm.sample(n=500, seed=seed) for scm in scms for seed in range(10)]
+```
+
+### The collider rule of PC and FCI
+
+`pc` and `fci` decide the colliders of an unshielded triple with `collider_rule="majority"`, where
+0.19 used `"sepsets"`. Their graphs can differ, and `metadata["ambiguous_triples"]` is now present.
+`cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci` keep `"sepsets"`. To get the former graphs,
+pass the former value:
+
+```python
+# 0.19
+out = andrey.pc(data)
+# 0.20
+out = andrey.pc(data, collider_rule="sepsets")
+```
+
+### The weight threshold of `calm`
+
+`calm` keeps an edge wherever its gate reaches `gate_threshold`, with `w_threshold=0.0`, the value of
+the paper and the authors' code, where 0.19 used 0.3. Its graphs can keep more edges, with
+`missing="em"` and on complete data. To get the former graphs, pass the former value:
+
+```python
+# 0.19
+out = andrey.calm(data)
+# 0.20
+out = andrey.calm(data, w_threshold=0.3)
+```
+
+### The defaults of `rsmax2`
+
+`rsmax2` restricts with `restrict="iamb"` and maximizes with `maximize="tabu"`, where 0.19 used
+`"mmpc"` and `"hc"`. Its graphs can differ. The restrict phase of `"iamb"` reads the data alone, so
+`knowledge` reaches only the score search, which still honors it. To get the former graphs,
+pass the former values, which are also `mmhc`:
+
+```python
+# 0.19
+out = andrey.rsmax2(data)
+# 0.20
+out = andrey.rsmax2(data, restrict="mmpc", maximize="hc")  # the same as andrey.mmhc(data)
+```
+
+### The invariance test of `igsp` and `ut_igsp`
+
+`igsp` and `ut_igsp` raise `ValueError` for `invariance_test="indicator"` with `indep_test="fisherz"`
+or `"student_t"`: a partial-correlation test against an environment indicator sees only a shift of a
+variable's mean, where `"gaussian"` also sees a change of its noise variance or of its weights. Pass
+`"gaussian"`, or leave `invariance_test` out, which picks it under these two tests. `"indicator"`
+stays for the categorical, mixed-data, and nonlinear tests.
+
+```python
+# 0.19
+out = andrey.igsp(data, env, targets=targets, invariance_test="indicator")
+# 0.20
+out = andrey.igsp(data, env, targets=targets, invariance_test="gaussian")  # or leave it out
+```
+
+### Former names from 0.19
+
+`exact_search` no longer takes `search_method="dp"`: the dynamic program returned the same DAG as
+A*, the default. A call that passes `"dp"` raises `ValueError`, and the message says it was removed
+in 0.20.0. Leave `search_method` out, or pass `"astar"`.
+
+| Method | Former name | Name now |
+| --- | --- | --- |
+| `exact_search` | `search_method="dp"` | none: A* is the only search, and it returns the same DAG |
+
 ## From 0.14 to 0.15
 
 ### Former names from 0.12 and 0.14
@@ -59,19 +140,6 @@ The other former names are gone too:
   pass `n_resamples` (`--n-resamples`), and read a result's `n_resamples`, not `n_boot`.
 - `andrey.config` refuses `num_workers`, as an argument and as a setting: use `n_jobs`.
 - Andrey no longer reads `ANDREY_NUM_WORKERS`: set `ANDREY_N_JOBS`.
-
-### Ensembles of datasets
-
-`andrey.data.generate` and `andrey.data.Ensemble` still work in 0.15, with an
-`andrey.DeprecatedArgumentWarning`, and stop working in 0.16. A loop over `SCM.sample` draws the
-same datasets:
-
-```python
-# 0.14
-datasets = data.generate(data.Ensemble(scms=scms, seeds=range(10), n=500))
-# 0.15
-datasets = [scm.sample(n=500, seed=seed) for scm in scms for seed in range(10)]
-```
 
 ## From 0.13 to 0.14
 

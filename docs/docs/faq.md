@@ -121,9 +121,9 @@ work that cannot change the result, and uses GPU code where that helps.
 
 No. The default install uses NumPy on the CPU. The `torch` extra adds a PyTorch backend, which
 CALM needs. A CUDA GPU speeds up covariance and correlation, the entropy terms of DirectLiNGAM and
-the methods built on it, the KCI and CMIknn tests, and the tests of PNL;
-[Configuration](configuration.md#gpu-dispatch) says when each moves. Apple GPUs are not supported
-in the alpha.
+the methods built on it, the KCI and CMIknn tests, the tests of PNL, and, when you ask for it, the
+searches of SkewD; [Configuration](configuration.md#gpu-dispatch) says when each moves. Apple GPUs
+are not supported in the alpha.
 
 ### What do the optional extras add?
 
@@ -144,8 +144,10 @@ empty graph's.
 
 ### Can it use more CPU cores?
 
-GES, GFCI, the skeleton search of PC and the methods built on it, and the possible-d-separation
-step of FCI, FCI-JCI, and GFCI can spread their larger passes over worker processes: set
+GES, GFCI, the skeleton search of PC and the methods built on it, the possible-d-separation
+step of FCI, FCI-JCI, and GFCI, the full-graph search of IAMB, Inter-IAMB, and MMPC, the starts of
+Regime-PCMCI, RESIT, and the exact search of CPCM can spread their larger passes over worker
+processes: set
 `ANDREY_N_JOBS` above 1. They return the same graph as with one worker;
 [Configuration](configuration.md#parallel-search) lists the methods and tests that use them. A
 script that does this must put its entry point under `if __name__ == "__main__":`, because
@@ -195,10 +197,9 @@ removed is listed in `metadata["possibly_separable"]`. The [release cards](bench
 against dropping incomplete samples. Searches that read the data only through their covariance,
 {{ em_methods }}, take `missing="em"`: structural EM over the expected covariance of the data, which
 suits linear-Gaussian data whose missing values depend at most on columns that have none; this is
-measured, not proved. It is supported in GES, hill climbing, Tabu search, BOSS, GRaSP, and NOTEARS,
-where it runs Friedman's alternating scheme: 10 searches unless you pass `n_em_iterations`, with 5
-parameter-only EM steps before each after the first. It is experimental in the others, which have no
-reference implementation to compare with; the
+measured, not proved. It is supported in each of them, where it runs Friedman's alternating scheme:
+10 searches unless you pass `n_em_iterations`, with 5 parameter-only EM steps before each after the
+first; the
 [missing-data comparison](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/missing-data.md)
 reports the measurements. The other methods refuse missing values with an error that says what to do
 instead, and the [Missing values](guides/missing-values.md) guide explains each handling.
@@ -211,9 +212,10 @@ takes it except {{ no_knowledge_methods }}. It can also say that one variable ca
 directly or not (`required_paths`), that it does not (`forbidden_paths`), or that two variables
 share a hidden common cause (`confounded`). PC, GES, BOSS, and most searches that return a CPDAG
 honor the paths, the FCI family and LPCMCI honor all three, and DirectLiNGAM honors the paths. They
-are supported in every method that honors them except six: required paths are experimental in Tabu
-search, MMHC, and RSMAX2, and forbidden paths in IAMB, Inter-IAMB, and MMPC, where our measurements
-did not pass; a method given a part it does not honor raises an error naming the methods that do. A
+are supported in every method that honors them. MMHC and RSMAX2 support both parts with one
+difference, Tabu search supports required paths, and IAMB, Inter-IAMB, and MMPC forbidden paths,
+each with a difference the [release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)
+describes; a method given a part it does not honor raises an error naming the methods that do. A
 path claim says less than an edge, so when you know the edge itself, state it as `required`.
 [Background knowledge](guides/getting-started.md#background-knowledge) shows each part.
 
@@ -320,7 +322,7 @@ citation.
   author = {{Abel AI Lab}},
   title = {Andrey: Accelerated, accurate, agentic causal discovery},
   year = {2026},
-  version = {0.19.0},
+  version = {0.20.0},
   url = {https://andrey.abel.ai},
 }
 ```

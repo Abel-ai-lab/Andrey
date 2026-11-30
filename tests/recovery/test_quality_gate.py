@@ -52,7 +52,11 @@ def shifted_series_truth(truth: object, target: qg.Target) -> object:
 
     A coefficient stack swaps its same-step and lag-1 blocks instead, an off-by-one in the lag: its
     regimes' graphs can be dense, and moving every variable of a complete graph changes nothing.
+    The links of each regime move one lag too: a regime of one model keeps a link on each variable
+    only, so moving the variables would leave its graph as it was.
     """
+    if target == "regimes":
+        return qg.RegimeSeries(truth.path, np.roll(truth.graphs, 1, axis=1))
     if target == "lagged":
         links = qg.links_from_temporal(truth)
         return qg.temporal_from_links(np.roll(links, 1, axis=(1, 2)))
@@ -233,6 +237,21 @@ def test_time_series_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch
     draw = qg.granger_draws(d, n)[3]
     data, truth = driver.sample(d, n, 3)
     assert np.array_equal(draw.data, data) and np.array_equal(draw.truth, truth)
+
+
+def test_regime_series_are_the_agreement_harness_models_and_matched_by_their_best_regimes() -> None:
+    """Each cell draws one model of the agreement harness; a fit that names the regimes the other
+    way round, or in a different order, makes the errors of the right one."""
+    for name, model in qg.REGIME_SERIES_MODELS.items():
+        draw = qg.draws(f"rpcmci_paper_{name}_n{qg.REGIME_SERIES_STEPS}")[3]
+        series, path = qg.rpcmci_agreement.simulate(model, qg.REGIME_SERIES_STEPS, 3)
+        assert np.array_equal(draw.data, series) and np.array_equal(draw.truth.path, path)
+        assert draw.truth.graphs.shape == (2, qg.REGIME_TAU_MAX, 2, 2)
+        swapped = qg.RegimeSeries(1 - draw.truth.path, draw.truth.graphs[::-1])
+        assert qg.regime_error(swapped, draw.truth) == 0
+        assert qg.regime_error(qg.empty_estimate(draw, "regimes"), draw.truth) == int(
+            draw.truth.graphs.sum()
+        )
 
 
 def test_the_projection_holds_the_edges_and_pairs_the_benchmarks_score(
