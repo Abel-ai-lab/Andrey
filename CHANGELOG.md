@@ -515,6 +515,9 @@ names its pull request.
 - The `knowledge` entries of `mmhc` and `rsmax2` link the 0.20.0 release card's measurements of
   `required_paths` and `forbidden_paths`, and the knowledge-paths summary and comparison page name
   the phases `rsmax2` ran with, `restrict="mmpc"` and `maximize="hc"`. ([#1401])
+- For contributors, the rank-based score's recovery test runs `lges` at its default insertion rule,
+  checks that the rank-based score makes at most three more errors than the BIC, and counts the
+  empty graph's errors as one per true edge, where it counted two. ([#1406])
 
 ### Fixed
 
@@ -3576,3 +3579,4 @@ First alpha release.
 [#1389]: https://github.com/Abel-ai-lab/Andrey/pull/1389
 [#1399]: https://github.com/Abel-ai-lab/Andrey/pull/1399
 [#1401]: https://github.com/Abel-ai-lab/Andrey/pull/1401
+[#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
