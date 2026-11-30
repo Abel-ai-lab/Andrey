@@ -73,6 +73,14 @@ def patch_fill(value: float) -> None:
     cm.TestwiseDeletion._query = _query
     cm.GaussianDeletion._settle = _settle
     _skeleton.kept_apart = lambda test, fixed, sides, size: (sides, 0)
+    if hasattr(_skeleton, "_marginal_chunks"):
+        # From 0.20.0 the size-0 pass under test-wise deletion skips a pair no row observes together
+        # without querying it; every pair is queried here, so the fill answers it.
+        def _marginal_chunks(pairs, test):
+            for i, (x, y) in enumerate(pairs):
+                yield (i, x, y, _skeleton._NO_SET) if x < y else (i, y, x, _skeleton._NO_SET)
+
+        _skeleton._marginal_chunks = _marginal_chunks
     cm.TestwiseDeletion.conditionable = lambda self, x, y, ordered, limit=None: list(ordered)
     cm.TestwiseDeletion.count_not_tested = lambda self, x, y, queries, held=None: None
 
