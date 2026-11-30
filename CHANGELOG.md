@@ -521,6 +521,9 @@ names its pull request.
 - For contributors, the quality gate's `KCI`, `RCoT`, `CMIknn`, and `GPDC` cells, which fit `pc` at
   its defaults, have the baselines of `collider_rule="majority"`; with `"sepsets"` each returns
   v0.19.0's result draw for draw. ([#1408])
+- For contributors, the overlapping-variables lane of the benchmarks fits `pc` and `fci` with the
+  collider rule its records were measured with, its filling arms reach the size-0 pass again, and
+  `benchmarks/start_skewd.sh` runs more than once. ([#1411])
 
 ### Fixed
 
@@ -3584,3 +3587,4 @@ First alpha release.
 [#1401]: https://github.com/Abel-ai-lab/Andrey/pull/1401
 [#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
+[#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
