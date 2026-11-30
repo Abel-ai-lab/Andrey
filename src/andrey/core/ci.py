@@ -2218,11 +2218,7 @@ MIXED_INDEP_TESTS: tuple[str, ...] = ("degen_gauss", "cond_gauss")
 #: whose ``indep_test`` entry says it is experimental there. ``"degen_gauss"`` and ``"cond_gauss"``
 #: are supported in ``pc`` and ``fci``, where they were measured, and experimental in the other
 #: methods.
-EXPERIMENTAL_INDEP_TESTS: tuple[str, ...] = (
-    "gcm",
-    "wgcm",
-    "pcm",
-)
+EXPERIMENTAL_INDEP_TESTS: tuple[str, ...] = ("gcm",)
 #: The shipped tests of continuous data: the partial-correlation and the nonlinear tests.
 CONTINUOUS_INDEP_TESTS: tuple[str, ...] = tuple(
     name

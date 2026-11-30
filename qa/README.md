@@ -111,10 +111,10 @@ completely at random. A column order moves the removed values, so they are not r
 `--shuffle`. Record both manifests of a compare with one version of `qa/identity.py`: the older
 one has no rows for them, and the compare lists each as in one manifest only.
 
-Regime-PCMCI, which the gate does not run, has a fit of its own, `RPCMCI`, with 20 starts on two
-series of 600 steps that switch between two regimes in runs of 70 to 100 steps, one of them with
-variable ranks that differ from the positions. It is not refitted under `--shuffle`, and under
-`--workers` its starts run on the worker pool.
+Regime-PCMCI has a fit of its own, `RPCMCI`, with 20 starts, on the gate's series and on two more
+of 600 steps that switch between two regimes in runs of 70 to 100 steps, on which its fit has failed
+starts and ties, one of them with variable ranks that differ from the positions. It is not refitted
+under `--shuffle`, and under `--workers` its starts run on the worker pool.
 
 Two options the gate's datasets cannot reach have fits of their own, named for the method and the
 option, on data where each changes the answer. `possibly_separable="ambiguous"` runs PC, FCI,
@@ -236,21 +236,22 @@ such pushes traces back to a run that fitted the methods. A path outside those p
 fails, or no such run, runs the gate.
 
 The gate checks PC, FCI, GFCI, CD-NOD, FCI-JCI, IAMB, Inter-IAMB, MMPC, GES, GIES, GnIES, IGSP, ICP,
-XGES, AGES, HC, Tabu, MMHC, RSMAX2, exact search, CALM, NOTEARS, DAGMA, BOSS, GRaSP, BOSS-FCI,
+XGES, LGES, AGES, HC, Tabu, MMHC, RSMAX2, exact search, CALM, NOTEARS, DAGMA, BOSS, GRaSP, BOSS-FCI,
 GRaSP-FCI, UT-IGSP, DirectLiNGAM, ICA-LiNGAM, MultiGroupDirectLiNGAM, RCD, BottomUpParceLiNGAM,
 SCORE, NoGAM, DAS, CAM-UV, GIN, ANM, PNL, LOCI, CPCM, CPCM's graph search, SkewD, SkewD-MV, PCMCI,
-PCMCI+, LPCMCI, J-PCMCI+, VARMA-LiNGAM, LongitudinalLiNGAM, Granger, and DYNOTEARS on the datasets
-whose assumptions each method needs, PC with each supported nonlinear conditional-independence test,
-KCI, RCoT, CMIknn, and GPDC, on nonlinear data, and the targets UT-IGSP learns:
+PCMCI+, LPCMCI, J-PCMCI+, VARMA-LiNGAM, LongitudinalLiNGAM, Granger, DYNOTEARS, and Regime-PCMCI on
+the datasets whose assumptions each method needs, PC with each supported nonlinear
+conditional-independence test, KCI, RCoT, CMIknn, GPDC, wGCM, and PCM, on nonlinear data, and the
+targets UT-IGSP learns:
 
 | Dataset | Draws | Methods |
 |---|---|---|
-| `linear_gauss_er` at `d = 20, 50` | 10 seeds each | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP |
+| `linear_gauss_er` at `d = 20, 50` | 10 seeds each | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP |
 | `linear_gauss_er` at `d = 10, 15` | 10 seeds each | exact search; CALM at `d = 10` |
 | `notears_paper_standardized` at `d = 50`, `notears_paper_raw` at `d = 10`, `n = 1000` | 10 seeds each | NOTEARS; DAGMA on the raw cell |
 | `ages_paper` with strong and weak shares `(0.1, 0.3)` and `(0.3, 0.3)`, `d = 10`, `n = 10000` | 10 seeds each | AGES |
 | `latent_gauss_er` at `d = 20, 50` | 10 seeds each | FCI, GFCI, BOSS-FCI, GRaSP-FCI |
-| `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 seeds each | PC with KCI; with RCoT at `d = 10`; with CMIknn and GPDC at `d = 5` |
+| `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 seeds each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
 | `interventional_gauss_er` at `d = 20, 50` | 10 seeds each | GIES |
 | `noise_interventional_gauss_er` at `d = 10, 20`, four environments of `n = 1000` | 10 seeds each | GnIES |
 | `unknown_target_shift_gauss_er`, `unknown_target_variance_gauss_er` at `d = 20`, six environments of `n = 1000` | 10 seeds each | UT-IGSP, its graph and its targets |
@@ -277,9 +278,10 @@ KCI, RCoT, CMIknn, and GPDC, on nonlinear data, and the targets UT-IGSP learns:
 | `longitudinal_lingam_paper` at `(d, n, m) = (3, 20, 200), (5, 20, 500)` | 10 seeds each | LongitudinalLiNGAM |
 | `var2_lagged` at `d = 5`, `n = 1000, 2000` | 10 seeds each | Granger |
 | `dynotears_paper` at `d = 10, 20`, `n = 500` | 10 seeds each | DYNOTEARS |
-| ASIA, linear-Gaussian | 10 seeds | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, CALM, FCI, GFCI, BOSS-FCI, GRaSP-FCI |
+| `rpcmci_paper`, the five two-variable models of its paper, `n = 1000` | 10 seeds each | Regime-PCMCI |
+| ASIA, linear-Gaussian | 10 seeds | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, CALM, FCI, GFCI, BOSS-FCI, GRaSP-FCI |
 | ASIA, linear with uniform noise | 10 seeds | DirectLiNGAM, ICA-LiNGAM |
-| Sachs, measured | 1 | PC, FCI, GFCI, BOSS-FCI, GRaSP-FCI, IAMB, Inter-IAMB, MMPC, GES, XGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, DirectLiNGAM, ICA-LiNGAM |
+| Sachs, measured | 1 | PC, FCI, GFCI, BOSS-FCI, GRaSP-FCI, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, DirectLiNGAM, ICA-LiNGAM |
 
 - **Regimes.** `andrey.data` generates the published benchmark regimes with the benchmarks'
   arguments, at `n = 50d`; a test keeps the two in step. At the benchmarks' `n = 10d`, ICA-LiNGAM
@@ -314,8 +316,12 @@ KCI, RCoT, CMIknn, and GPDC, on nonlinear data, and the targets UT-IGSP learns:
   parents, and `nonmonotone_er` of `cos(z)`, where a child is uncorrelated with its parent, so
   partial correlation misses the edge; both have Gaussian noise. PC with a nonlinear test costs far
   more per test, so they run at `d = 5` and `10`, `n = 50d`, and CMIknn and GPDC, at over half a
-  minute per fit from `d = 10` on one core, at `d = 5` only. RCoT warns under 500 rows, so it runs
-  at `d = 10` only. A test keeps both in step with the benchmark harness.
+  minute per fit from `d = 10` on one core, at `d = 5` only, as do wGCM and PCM, whose fits take
+  seconds to minutes at `d = 5`. RCoT warns under 500 rows, so it runs at `d = 10` only. With
+  no conditioning variable the wGCM is the GCM, a test of correlation, and a child of
+  `nonmonotone_er` is uncorrelated with its parent, so PC with the wGCM errs there as much as the
+  empty graph does; it runs on `anm_er` only. A test keeps both regimes in step with the benchmark
+  harness.
 - **Smaller graphs.** Exact search scores every parent set, so its run time at least doubles with
   each variable, and the cost of a CALM optimizer step grows with the cube of the variable count;
   they run on `linear_gauss_er` at `d = 10` and `15`, and CALM on the smaller one only.
@@ -393,7 +399,11 @@ KCI, RCoT, CMIknn, and GPDC, on nonlinear data, and the targets UT-IGSP learns:
   as its fit takes seconds. `longitudinal_lingam_paper` draws `m` units at `n` time points.
   Granger's published median error is above the empty graph's at every published size, so its
   gate draws 5 variables, where it is below. PCMCI and Granger run at their default
-  `fdr_method`, `"fdr_bh"`. DYNOTEARS runs at its defaults, the paper's settings for 500 steps. A
+  `fdr_method`, `"fdr_bh"`. DYNOTEARS runs at its defaults, the paper's settings for 500 steps.
+  Regime-PCMCI runs on each of the five two-variable models of Table 1 of its paper, drawn by
+  `benchmarks/rpcmci_agreement.py` (two regimes of 70 to 100 steps in turn), at 1,000 steps and its
+  paper's settings: two regimes, a largest lag of 3, and 13 switches allowed, the paper's 40 for
+  3,000 steps scaled to the length, with 5 starts from a fixed seed in place of the paper's 50. A
   test keeps the Granger draws in step with the benchmark driver and the regime names with the
   harness.
 - **Environments.** `icp_do` follows ICP's published regime of that name: an observational
@@ -413,32 +423,33 @@ KCI, RCoT, CMIknn, and GPDC, on nonlinear data, and the targets UT-IGSP learns:
   from `cmu-phil/example-causal-datasets` (CC0-1.0) at a pinned commit once, checks its SHA-256,
   and caches it, so the first run needs network access.
 
-SHD follows the published summaries: PC, with any test, IAMB, Inter-IAMB, MMPC, GES, XGES, HC, Tabu,
-MMHC, RSMAX2, exact search, CALM, BOSS, and GRaSP against the truth's CPDAG, the LiNGAM methods,
-NOTEARS, DAGMA, AGES, ANM, PNL, CPCM and its graph search, SkewD, SkewD-MV, SCORE, NoGAM, and DAS
-against the DAG, MultiGroupDirectLiNGAM summed over its groups, and FCI, GFCI, BOSS-FCI, and
-GRaSP-FCI by endpoint SHD against the PAG of the observed variables.
-GIES is scored against the interventional essential graph of the true DAG under the rows' targets,
-IGSP against the one under the settings' targets, GnIES and UT-IGSP against the one under the true
-targets, and CD-NOD against the CPDAG in which the domain index orients the edges it reaches.
-FCI-JCI is scored by endpoint SHD over the variables and the environment against its PAG at the true
-distribution, the truth its benchmark driver builds. UT-IGSP's targets are scored apart, as
-`UT-IGSP targets`, by the target error: the false plus the missed targets over the settings, against
-the given targets alone in place of the empty graph. GIN's errors are the latents it misses: the
-true latents whose indicators it does not return as one cluster. RCD and BottomUpParceLiNGAM are
-scored by endpoint SHD against the latent projection, the edges and pairs their benchmark scores:
-`i -> j` for a directed path from `i` to `j` through hidden nodes only, and `i <-> j` for a pair
-that one hidden node reaches through hidden nodes only. The time-series methods are scored in their
-summaries' units: PCMCI by the lag-resolved SHD, PCMCI+ by endpoint SHD over the window of lags,
-J-PCMCI+ by endpoint SHD over the window of lags of the system variables, LPCMCI by endpoint SHD
-against the true PAG of the observed series, VARMA-LiNGAM and LongitudinalLiNGAM by the missing and
-extra cross-links, Granger by the missing and extra lagged edges, and DYNOTEARS by the edge SHD over
-the window of lags. CAM-UV is scored by its directed edges against the edges between observed
-variables that no hidden causal or backdoor path joins, the edges it can identify as direct: an edge
-in one set and not the other counts 1, a reversed one 2. A method that estimates a set of variables
-is scored by the set's false members plus its missed ones, where the empty set makes as many errors
-as the true set has members: ICP by the target's parents. On each dataset, a method passes when its
-median SHD over the draws is:
+SHD follows the published summaries: PC, with any test, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC,
+Tabu, MMHC, RSMAX2, exact search, CALM, BOSS, and GRaSP against the truth's CPDAG, the LiNGAM
+methods, NOTEARS, DAGMA, AGES, ANM, PNL, CPCM and its graph search, SkewD, SkewD-MV, SCORE, NoGAM,
+and DAS against the DAG, MultiGroupDirectLiNGAM summed over its groups, and FCI, GFCI, BOSS-FCI, and
+GRaSP-FCI by endpoint SHD against the PAG of the observed variables. GIES is scored against the
+interventional essential graph of the true DAG under the rows' targets, IGSP against the one under
+the settings' targets, GnIES and UT-IGSP against the one under the true targets, and CD-NOD against
+the CPDAG in which the domain index orients the edges it reaches. FCI-JCI is scored by endpoint SHD
+over the variables and the environment against its PAG at the true distribution, the truth its
+benchmark driver builds. UT-IGSP's targets are scored apart, as `UT-IGSP targets`, by the target
+error: the false plus the missed targets over the settings, against the given targets alone in place
+of the empty graph. GIN's errors are the latents it misses: the true latents whose indicators it
+does not return as one cluster. RCD and BottomUpParceLiNGAM are scored by endpoint SHD against the
+latent projection, the edges and pairs their benchmark scores: `i -> j` for a directed path from `i`
+to `j` through hidden nodes only, and `i <-> j` for a pair that one hidden node reaches through
+hidden nodes only. The time-series methods are scored in their summaries' units: PCMCI by the
+lag-resolved SHD, PCMCI+ by endpoint SHD over the window of lags, J-PCMCI+ by endpoint SHD over the
+window of lags of the system variables, LPCMCI by endpoint SHD against the true PAG of the observed
+series, VARMA-LiNGAM and LongitudinalLiNGAM by the missing and extra cross-links, Granger by the
+missing and extra lagged edges, DYNOTEARS by the edge SHD over the window of lags, and Regime-PCMCI
+by the missing and extra lagged links over its regimes, matched to the true regimes by the most
+steps they get right after the first lag. CAM-UV is scored by its directed edges against the edges
+between observed variables that no hidden causal or backdoor path joins, the edges it can identify
+as direct: an edge in one set and not the other counts 1, a reversed one 2. A method that estimates
+a set of variables is scored by the set's false members plus its missed ones, where the empty set
+makes as many errors as the true set has members: ICP by the target's parents. On each dataset, a
+method passes when its median SHD over the draws is:
 
 - below the empty graph's median SHD;
 - within the method's tolerance of its baseline, in either direction.

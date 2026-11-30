@@ -2249,9 +2249,6 @@ def rpcmci(
 
     Warns
     -----
-    ExperimentalWarning
-        On the first call in a process: the method is not supported (see Limitations), and its
-        API may change without deprecation.
     SearchLimitWarning
         When the returned start ran ``max_iter`` iterations without stopping on its own rule.
     DataTypeWarning
@@ -2268,7 +2265,11 @@ def rpcmci(
     and a known time scale of their switching [1]_, and returns the regime of each time step and a
     directed graph at each lag ``1`` to ``tau_max`` per regime. When the links do not change over
     time, use :func:`~andrey.pcmci`; when the regimes are known, run :func:`~andrey.pcmci` on each,
-    or use :func:`~andrey.jpcmciplus` on series from known contexts.
+    or use :func:`~andrey.jpcmciplus` on series from known contexts. It beats running
+    :func:`~andrey.pcmci` on the whole series when the regimes differ in the direction, the lag, or
+    the sign of a link, and the whole-series run is far faster and about as accurate when they
+    differ only in the strength of a link. The number of regimes and the largest number of switches
+    must be given.
 
     A start draws its regime weights uniformly in ``[0, 1)`` and repeats two steps [1]_. First, for
     each regime ``k``, PCMCI runs on the steps ``t`` with ``gamma_k(t) > switch_threshold``: each
@@ -2313,13 +2314,12 @@ def rpcmci(
     :func:`~andrey.pcmciplus`, or :func:`~andrey.lpcmci`, whose tests delete rows per test and keep
     every time step, as dropping a step would join the steps around it.
 
-    **Limitations.** Not benchmarked yet. On its paper's toy models it gave the same regime weights
-    and graphs as its authors' code, start by start, but a start whose regime holds too few steps to
-    test fails where that code continues. The nonconvex objective can leave a regime holding steps
-    from several true regimes; more ``n_starts`` guard against it [1]_. On a series without regimes,
-    a regime can hold a spurious link. The
-    `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#regime-pcmci>`__ has
-    the comparison.
+    **Limitations.** Regimes that differ only in the strength of a link are recovered poorly. With
+    three regimes many starts fail because a regime ends with too few steps, so use more starts. It
+    is much slower than a whole-series PCMCI. The nonconvex objective can leave a regime holding
+    steps from several true regimes; more ``n_starts`` guard against it [1]_. On a series without
+    regimes, a regime can hold a spurious link. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci>`__ has the comparison.
 
     References
     ----------
