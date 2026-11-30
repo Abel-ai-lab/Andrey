@@ -10,7 +10,7 @@ names its pull request.
 
 ## [Unreleased]
 
-## [0.20.0] - 2026-11-29
+## [0.20.0] - 2026-11-30
 
 ### Highlights
 
@@ -573,6 +573,10 @@ names its pull request.
   retests. The vote ran the test-wise deletion tests, which find a pair dependent through the
   selection the correction removed, so no subset separated it and the collider of Figure 1b of the
   MVPC paper stayed unoriented; it is now oriented, as under `collider_rule="sepsets"`. ([#1266])
+
+### New contributors
+
+- [@Azusa010](https://github.com/Azusa010) made their first contribution in [#1264].
 
 ## [0.19.0] - 2026-11-24
 
@@ -3521,6 +3525,7 @@ First alpha release.
 [#1257]: https://github.com/Abel-ai-lab/Andrey/pull/1257
 [#1259]: https://github.com/Abel-ai-lab/Andrey/pull/1259
 [#1266]: https://github.com/Abel-ai-lab/Andrey/pull/1266
+[#1264]: https://github.com/Abel-ai-lab/Andrey/pull/1264
 [#1267]: https://github.com/Abel-ai-lab/Andrey/pull/1267
 [#1274]: https://github.com/Abel-ai-lab/Andrey/pull/1274
 [#1275]: https://github.com/Abel-ai-lab/Andrey/pull/1275
