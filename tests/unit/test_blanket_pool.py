@@ -22,6 +22,7 @@ from andrey.cli import main
 from andrey.constraint import _parallel_targets as tg
 from andrey.constraint.blanket import local_search
 from andrey.core.ci import SingularCorrelationError
+from andrey.search import _parallel as par
 from andrey.search import calibrate as cal
 
 VARIABLE = cal.METHODS["blanket"].variable
@@ -252,14 +253,14 @@ def test_an_initialized_worker_holds_the_callers_setting_not_a_stale_one(value, 
     search = local_search(_data(), alpha=0.1, indep_test="fisherz")
     corr, _ = search.test.to_seed()
     monkeypatch.setattr(tg, "_WORKER_SEARCH", None)
-    monkeypatch.setattr(tg, "_WORKER_BLAS", None)
+    monkeypatch.setattr(par, "_BLAS", None)
     monkeypatch.setenv(SHARED_SCAN, "stale")
     try:
         tg._init_worker(value, *tg._seed(search, corr))
         assert os.environ.get(SHARED_SCAN) == (None if value is None else str(value))
     finally:
-        if tg._WORKER_BLAS is not None:
-            tg._WORKER_BLAS.restore_original_limits()
+        if par._BLAS is not None:
+            par._BLAS.restore_original_limits()
 
 
 # --- the warning ----------------------------------------------------------------------------------

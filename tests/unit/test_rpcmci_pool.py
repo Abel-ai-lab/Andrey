@@ -144,9 +144,9 @@ def worker_state(monkeypatch):
     torch = sys.modules.get("torch")
     if torch is not None and torch_threads is not None:
         torch.set_num_threads(torch_threads)
-    if pr._WORKER_BLAS is not None:
-        pr._WORKER_BLAS.restore_original_limits()
-        monkeypatch.setattr(pr, "_WORKER_BLAS", None)
+    if par._BLAS is not None:
+        par._BLAS.restore_original_limits()
+        monkeypatch.setattr(par, "_BLAS", None)
     for lib, n_threads in blas:  # a fit that starts the pool inside its one-BLAS-thread block
         lib.set_num_threads(n_threads)  # leaves the worker's own limit at one thread
     config._backend, config._n_jobs, config._tie_break = saved

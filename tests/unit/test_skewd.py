@@ -544,7 +544,8 @@ def test_a_fit_with_two_parents_stops_on_the_rule(optimizer):
     effect = np.sin(parents[:, 0]) + 0.5 * parents[:, 1] ** 2 + np.exp(0.3 * parents[:, 0]) * noise
     effect = (effect - effect.mean()) / effect.std()
     design = native._design(parents, 8)
-    theta, _ = native._heuristic(design, np.arange(200), effect, np.zeros(4), [], rng, optimizer)
+    searches = native._searches(design, np.arange(200), effect, np.zeros(4), [], rng, optimizer)
+    theta, _ = native._best(native._serial(searches))
     refined, converged = native._ecm(design, effect, theta, np.zeros(4), 3000)
     assert converged
     blocks = refined[: design.location.shape[1]].reshape(2, -1)

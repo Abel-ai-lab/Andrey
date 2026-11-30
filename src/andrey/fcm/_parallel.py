@@ -64,17 +64,15 @@ MIN_POOL_RESIT_WORK: int = 50_000
 #: stays above the crossovers.
 MIN_POOL_CPCM_WORK: int = 8_000
 
-_BLAS: object = None  # a held threadpoolctl controller capping this worker's BLAS
 _RESIT: tuple[BasisCache, np.ndarray, np.ndarray, np.ndarray] | None = None
 _CPCM: Residuals | None = None
 
 
 def _pin() -> None:
     """Worker side: BLAS on one thread and the NumPy backend, for the life of the worker."""
-    global _BLAS
-    from threadpoolctl import threadpool_limits
+    from andrey.search._parallel import pin_blas
 
-    _BLAS = threadpool_limits(limits=1)
+    pin_blas()
     backend.config.backend = "numpy"
 
 

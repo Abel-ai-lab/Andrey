@@ -55,7 +55,7 @@ from andrey.core.warning_policy import (
     mark_logged,
     warn_once,
 )
-from andrey.search._parallel import pick_context
+from andrey.search._parallel import pick_context, pin_blas
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -942,7 +942,6 @@ def _run_one(job: Job, b: int) -> Fitted:
 
 
 _JOB: Job | None = None
-_BLAS: object = None  # a held threadpoolctl controller capping this worker's BLAS to one thread
 
 
 def _init_worker(job: Job, workers: int) -> None:
@@ -952,10 +951,8 @@ def _init_worker(job: Job, workers: int) -> None:
     (:func:`~andrey.core.backend.join_pool`). Workers suppress default missing-value handling
     notices; :func:`bootstrap` logs once for all workers in the calling process.
     """
-    global _JOB, _BLAS
-    from threadpoolctl import threadpool_limits
-
-    _BLAS = threadpool_limits(limits=1)  # held for the worker's lifetime
+    global _JOB
+    pin_blas()
     _backend.join_pool(workers)
     mark_logged(MISSING_DEFAULT_NOTICE)
     _backend.config.n_jobs = 1
