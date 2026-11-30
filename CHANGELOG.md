@@ -135,6 +135,10 @@ names its pull request.
   one drawing test skip when torch or pygraphviz is missing. ([#1247])
 - The 0.3.0 post's method table lists GIES, exact search, and CALM as supported, as they have
   been since 0.7.0, and an update note points to the 0.7.0 release card. ([#1254])
+- The score-based, temporal, and nonlinear-test posts cover the methods 0.20.0 adds or supports:
+  FGES and LGES, Regime-PCMCI, and the wGCM and PCM tests, with the GCM test experimental. Each post
+  names version 0.20.0 and has an update note that links the 0.20.0 release card, and its example
+  ran again on 0.20.0. ([#1399])
 - The `missing` concept gives each method that refuses the argument its own reason, from what its
   fit reads, where twenty shared one; `icp`, `rcd`, `igsp`, `ut_igsp`, and `dynotears` say the same
   in their docstrings. `anm`, `pnl`, `loci`, and `skewd` say that a gap in one column that depends on
@@ -3541,3 +3545,4 @@ First alpha release.
 [#1249]: https://github.com/Abel-ai-lab/Andrey/pull/1249
 [#1338]: https://github.com/Abel-ai-lab/Andrey/pull/1338
 [#1389]: https://github.com/Abel-ai-lab/Andrey/pull/1389
+[#1399]: https://github.com/Abel-ai-lab/Andrey/pull/1399
