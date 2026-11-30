@@ -139,10 +139,10 @@ def distorted(x: np.ndarray) -> np.ndarray:
 
 @pytest.mark.parametrize("name", ["ges", "lges", "gfci"])
 def test_the_rank_based_score_recovers_gaussian_data_and_ignores_a_monotone_distortion(name):
-    """On linear-Gaussian data the rank-based score makes at most a few more errors than the BIC,
-    under half the empty graph's; after a strictly increasing map of each column the BIC's errors
-    grow to about the empty graph's, and the rank-based score returns the same result as on the
-    Gaussian data."""
+    """On linear-Gaussian data both scores make under half the empty graph's errors, and the
+    rank-based score at most a few more than the BIC; after a strictly increasing map of each column
+    the BIC's errors grow to about the empty graph's, and the rank-based score returns the same
+    result as on the Gaussian data."""
     fit = getattr(andrey, name)
     rank = {"score_func": "normal_scores"}
     if name == "gfci":
@@ -163,6 +163,7 @@ def test_the_rank_based_score_recovers_gaussian_data_and_ignores_a_monotone_dist
     # Over the 10 graphs of 8 true edges: ges 23 errors with the rank-based score, 25 with the BIC,
     # 84 with the BIC after the maps; lges 14, 18, and 79; gfci 22, 22, and 76; the empty graph 80.
     assert rank_errors < empty_errors / 2
+    assert bic_errors < empty_errors / 2
     assert rank_errors <= bic_errors + 3
     assert distorted_errors >= 3 * rank_errors
 
