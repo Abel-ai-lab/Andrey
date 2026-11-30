@@ -10,6 +10,12 @@ names its pull request.
 
 ## [Unreleased]
 
+### Changed
+
+- For contributors, continuous integration runs the suite with every extra in three jobs per Python
+  version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
+  tests run. ([#1418])
+
 ## [0.20.0] - 2026-11-30
 
 ### Highlights
@@ -3593,3 +3599,4 @@ First alpha release.
 [#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
+[#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
