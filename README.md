@@ -20,18 +20,15 @@ banner links the website's homepage. -->
 
 ---
 
-## ⭐ What's new in 0.19.0
+## ⭐ What's new in 0.20.0
 
-0.19.0 is about datasets with overlapping variables. When cohorts that each measure their own
-variables are stacked into one table, a conditional independence test without enough rows is
-skipped, a pair that no test can decide is left out of the graph and listed, and an edge that a
-skipped test might have removed is listed too. On simulated cohorts with no complete rows, PC's
-graph made fewer errors than the empty graph in every setting. DAS, CPCM, and SkewD are supported,
-LGES, Regime-PCMCI, and the GCM, wGCM, and PCM tests arrive, experimental, and `target` takes a list
-of columns.
+0.20.0 is an optimization release. Its speed work makes most fits faster without changing their
+answer on the CPU, and several searches hold less memory. LGES, Regime-PCMCI, and the wGCM and PCM tests are
+supported, and the GCM test stays experimental. `missing="em"` is supported in every method that
+takes it, PC and FCI orient colliders by majority vote, RSMAX2 restricts with IAMB and maximizes
+with tabu search, and FGES arrives, experimental.
 
-**[0.19.0 release card](https://andrey.abel.ai/docs/benchmarks/0.19.0.html)** · Post:
-**[Datasets with overlapping variables](https://andrey.abel.ai/blog/20261124-andrey-0-19-0.html)**
+**[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)**
 
 ---
 
@@ -190,7 +187,7 @@ If you use Andrey in your work, please cite it, or use the
   author = {{Abel AI Lab}},
   title = {Andrey: Accelerated, accurate, agentic causal discovery},
   year = {2026},
-  version = {0.19.0},
+  version = {0.20.0},
   url = {https://andrey.abel.ai},
 }
 ```

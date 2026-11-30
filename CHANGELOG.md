@@ -10,6 +10,29 @@ names its pull request.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-29
+
+### Highlights
+
+- Speed. Most of this release's work changes how a fit computes its answer, not the answer: on the
+  CPU, each faster path returns the output of the path it replaces bit for bit and asks the same
+  tests or scores or fewer, and the partial-correlation tests move their p-values in the last digits
+  without changing a graph in their checks. Against 0.19.0 on the same datasets and CPUs, 0.20.0 ran
+  1.01x to 13.2x faster in every setting timed with a speedup shown, except `anm` on four cores,
+  which ran at 0.652x since it now uses one BLAS thread. Several searches hold less memory, and
+  worker processes hold more at their peak. The [0.20.0 release card][card-0200-speed] has the
+  numbers, and each change under Changed names its pull request.
+- `lges`, `rpcmci`, and the `"wgcm"` and `"pcm"` tests are supported, each measured against its
+  authors' code; `"gcm"` stays experimental, since `pc` with it made as many errors as the empty
+  graph where children depend on their parents through a cosine. `lges` defaults to
+  `insertion="conservative"`. ([#1239], [#1389])
+- `missing="em"` is supported in every method that takes it, now with `xges`, `exact_search`,
+  `dagma`, and `calm`. ([#1286])
+- `pc` and `fci` orient colliders by majority vote, and `rsmax2` restricts with IAMB and maximizes
+  with tabu search; each option's entry says what its values favor and give up. ([#1266], [#1288])
+- `fges`, fast greedy equivalence search, is experimental. By default it scans every pair as GES
+  does, which drops the paper's one-edge faithfulness assumption. ([#1324])
+
 ### Breaking
 
 - Andrey needs scikit-learn 1.9 or later (it was 1.5), and the `torch` extra needs PyTorch 2.5 or
@@ -74,9 +97,6 @@ names its pull request.
   it is experimental. The first three were measured against the same search as the M-step of
   MissDAG's EM, and `calm`, which has no such reference, against the empty graph and its fit on the
   complete data; the 0.20.0 release card has the numbers. ([#1286])
-
-### Added
-
 - `fges`, fast greedy equivalence search (Ramsey et al. 2017), is experimental. It is GES arranged
   for large sparse graphs: a first forward phase that adds an edge only between variables whose
   one-edge graph scores better than the empty graph, a pass that covers the unshielded noncolliders,
@@ -3109,7 +3129,8 @@ First alpha release.
 - `andrey.viz`: SVG drawings of any graph, laid out by Graphviz when it is installed.
 - Python 3.11 to 3.14. Linux is supported; macOS and Windows run it without a guarantee yet.
 
-[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/Abel-ai-lab/Andrey/compare/v0.17.0...v0.17.1
@@ -3440,6 +3461,7 @@ First alpha release.
 [card-0190-cpcm]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
+[card-0200-speed]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#speed-and-memory
 [card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
 [card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
 [card-0200-tests]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests
