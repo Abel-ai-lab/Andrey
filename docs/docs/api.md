@@ -1716,12 +1716,12 @@ and `rc_params` return plain data and need no import.
 | `andrey --skill` | The agent guide (`SKILL.md`): methods, settings, how to run and read results |
 
 In `--help --json`, each parameter carries its bounds as JSON Schema's `minimum` and `maximum`, or
-`exclusiveMinimum` and `exclusiveMaximum`, and the package-wide `concept` it implements.
-`andrey --help --json` and `andrey config --help --json` list each concept, such as `alpha` or
-`max_depth`, with the name each method gives it. `andrey run` rejects a value out of range before
-the fit. A `target` is a string or a list of strings, such as `'target=[a,b]'`, and a list returns
-`multi: true` and `results`, one per target, in place of `structure` and `metadata`. Each method's
-contract and `andrey list` row give
+`exclusiveMinimum` and `exclusiveMaximum`, and the package-wide `concept` it implements. The keys
+`aliases`, `choice_aliases`, and `dropped_args` are always empty. `andrey --help --json` and
+`andrey config --help --json` list each concept, such as `alpha` or `max_depth`, with the name each
+method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string or
+a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one per
+target, in place of `structure` and `metadata`. Each method's contract and `andrey list` row give
 `data_kinds`, the data it reads, as listed in the [methods catalog](methods.md).
 
 `--help` selects introspection and `--json` selects the representation: help reads no data or

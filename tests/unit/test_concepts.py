@@ -1389,16 +1389,20 @@ def test_each_cli_input_flag_names_the_methods_that_take_the_input():
         assert helps[flag].startswith(f"{', '.join(methods)} only:"), flag
 
 
-def test_schema_carries_bounds_and_concepts():
+def test_schema_carries_bounds_and_concepts_and_the_empty_alias_keys_of_version_2():
     from andrey.spec import help_schema
 
     schema = help_schema()
+    assert schema["schema_version"] == "2"
     for name, spec in REGISTRY.items():
+        assert schema["methods"][name]["dropped_args"] == []
+        assert all(i["aliases"] == [] for i in schema["methods"][name]["data"]["inputs"])
         assert schema["methods"][name]["output"]["metadata"] == list(spec.output.metadata)
         properties = schema["methods"][name]["params"]["properties"]
         for p in spec.params:
             entry = properties[p.name]
             assert entry["concept"] == p.concept
+            assert entry["aliases"] == [] and entry["choice_aliases"] == {}
             # JSON Schema bounds a number only, so a pair's bounds are on each of its items.
             number = entry["items"] if p.type == "int_pair" else entry
             low = "exclusiveMinimum" if p.exclusive_minimum else "minimum"

@@ -133,6 +133,9 @@ def _param_schema(p: ParamSpec) -> dict:
         number["exclusiveMaximum" if p.exclusive_maximum else "maximum"] = p.maximum
     schema["description"] = p.doc
     schema["concept"] = p.concept
+    # Schema version 2 lists these keys; no parameter has a former name or value.
+    schema["aliases"] = []
+    schema["choice_aliases"] = {}
     return schema
 
 
@@ -237,6 +240,7 @@ def to_json_schema(spec: MethodSpec) -> dict:
         "accel": spec.accel,
         "seeded": spec.seeded,
         "data_kinds": list(spec.data_kinds),
+        "dropped_args": [],  # a key of schema version 2; no method drops an argument
         "data": {
             "layout": spec.data.layout,
             "notes": spec.data.notes,
@@ -247,6 +251,7 @@ def to_json_schema(spec: MethodSpec) -> dict:
                     "flag": inp.flag,
                     "kind": inp.kind,
                     "required": inp.required,
+                    "aliases": [],  # a key of schema version 2; no input has a former name
                     "description": inp.doc,
                 }
                 for inp in spec.data.inputs

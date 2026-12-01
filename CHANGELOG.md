@@ -19,8 +19,8 @@ names its pull request.
   row in `REMOVED` (`src/andrey/core/removed.py`), and the call that passes the former name fails
   with an error that gives the current one. The fields that kept a former name working for one
   release (`ParamSpec.aliases`, `ParamSpec.choice_aliases`, `InputSpec.aliases`, and
-  `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` no longer lists
-  the keys `aliases`, `choice_aliases`, and `dropped_args`, which were always empty. ([#1434])
+  `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` still lists the
+  keys `aliases`, `choice_aliases`, and `dropped_args`, which stay empty. ([#1434])
 
 ### Fixed
 
