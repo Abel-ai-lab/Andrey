@@ -2085,6 +2085,16 @@ def render_calibration(report: dict) -> str:
     return "\n".join(lines)
 
 
+def check_doc_flags(show_doc: bool, show_help: bool, as_json: bool) -> None:
+    """Raise a usage error when ``--doc`` comes with ``--help`` or ``--json``."""
+    if show_doc and (show_help or as_json):
+        raise CliError(
+            "usage_error",
+            "--doc prints the reference as text; choose one of --doc or --help [--json].",
+            EXIT_USAGE,
+        )
+
+
 def method_or_help(
     ctx: typer.Context, method: str | None, show_help: bool, as_json: bool, show_doc: bool
 ) -> MethodSpec | None:
@@ -2094,12 +2104,7 @@ def method_or_help(
     method's docstring, and `andrey bootstrap [<method>] --doc` that of ``andrey.bootstrap``.
     """
     command = ctx.command.name or "run"
-    if show_doc and (show_help or as_json):
-        raise CliError(
-            "usage_error",
-            "--doc prints the reference as text; choose one of --doc or --help [--json].",
-            EXIT_USAGE,
-        )
+    check_doc_flags(show_doc, show_help, as_json)
     if method is None:
         if show_doc and command == "bootstrap":
             echo_doc(doc_text("bootstrap"))
@@ -2119,6 +2124,8 @@ def method_or_help(
                     EXIT_USAGE,
                     next=["andrey --help --json"],
                 )
+            if command == "bootstrap":  # its flags' help is andrey.bootstrap's docstring
+                docstrings.getdoc(andrey.bootstrap)
             typer.echo(ctx.get_help())
             return None
         raise CliError(
@@ -2164,12 +2171,6 @@ def _summaries(name: str) -> dict[str, str]:
 #: and ``andrey.markov_check``: the summaries of their docstring entries.
 BOOTSTRAP_HELP = _summaries("bootstrap")
 MARKOV_CHECK_HELP = _summaries("markov_check")
-
-
-def _markov_check_doc(value: bool) -> None:
-    if value:
-        echo_doc(doc_text("markov_check"))
-        raise typer.Exit(EXIT_OK)
 
 
 # The options `run` and `bootstrap` share.
@@ -2352,15 +2353,16 @@ def cmd_bootstrap(
     )
 
 
-@app.command("markov-check")
+@app.command("markov-check", add_help_option=False)
 def cmd_markov_check(
-    graph: str = typer.Argument(
-        ...,
+    ctx: typer.Context,
+    graph: str | None = typer.Argument(
+        None,
         metavar="GRAPH",
         help="A DAG or CPDAG: the JSON of `andrey run <method> -o`, or a saved result.",
     ),
-    data: str = typer.Argument(
-        ..., metavar="DATA", help="The data to check against: CSV, TSV, whitespace text, or .npy."
+    data: str | None = typer.Argument(
+        None, metavar="DATA", help="The data to check against: CSV, TSV, whitespace text, or .npy."
     ),
     indep_test: str | None = typer.Option(
         None,
@@ -2402,12 +2404,26 @@ def cmd_markov_check(
     show_doc: bool = typer.Option(
         False,
         "--doc",
-        callback=_markov_check_doc,
-        is_eager=True,
         help="Print the reference of andrey.markov_check: its signature and docstring.",
     ),
+    show_help: bool = typer.Option(False, "--help", "-h", help="Show this message and exit."),
 ) -> None:
     """Check a DAG or CPDAG against data: the p-values of the independences it implies."""
+    check_doc_flags(show_doc, show_help, as_json)
+    if show_doc:
+        echo_doc(doc_text("markov_check"))
+        return
+    if show_help:
+        docstrings.getdoc(andrey.markov_check)  # its flags' help is andrey.markov_check's docstring
+        typer.echo(ctx.get_help())
+        return
+    if graph is None or data is None:
+        raise CliError(
+            "usage_error",
+            "Give the graph and the data: andrey markov-check <graph> <data>.",
+            EXIT_USAGE,
+            next=["andrey markov-check --help"],
+        )
     check_environment()
     execute_markov_check(
         graph,

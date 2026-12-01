@@ -594,8 +594,8 @@ from the Typer app. A change keeps this contract:
   data. `andrey --help --json` returns every method contract.
 - `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of the command's function:
   `andrey run <method> --doc` the method's, and `andrey bootstrap [<method>] --doc` that of
-  `andrey.bootstrap`. Help, `--help --json`, and `--doc` read the docstrings; under `python -OO`
-  they exit 2 with `missing_docstrings`.
+  `andrey.bootstrap`. A method's help, the help of `bootstrap` and `markov-check`, `--help --json`,
+  and `--doc` read the docstrings; under `python -OO` they exit 2 with `missing_docstrings`.
 - Structured help, configuration reports, and run results carry `schema_version: "2"`
   (`SCHEMA_VERSION`), versioned apart from a saved graph's `format_version`; changes within a
   version are additive, and consumers check it first. Help and configuration reports carry

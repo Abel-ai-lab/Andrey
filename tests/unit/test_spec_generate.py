@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -208,79 +209,39 @@ def test_the_contract_says_where_a_list_of_targets_answers_go():
     assert "target=[a,b]" in render_skill()
 
 
-#: The keys ``andrey --help --json`` gives under schema_version "2" in every record of each kind.
-#: A change within a schema version adds keys and removes none.
-V2_KEYS = {
-    "root": {"andrey_version", "cli", "concepts", "environment", "methods", "schema_version"},
-    "cli": {
-        "bootstrap",
-        "bounded_output",
-        "error_envelope",
-        "exit_codes",
-        "introspection",
-        "invocation",
-        "markov_check",
-        "output",
-        "params",
-        "result_envelope",
-    },
-    "method": {
-        "accel",
-        "cli",
-        "data",
-        "data_kinds",
-        "determinism",
-        "dropped_args",
-        "family",
-        "knowledge",
-        "name",
-        "output",
-        "params",
-        "references",
-        "seeded",
-        "status",
-        "summary",
-    },
-    "data": {"inputs", "layout", "missing", "notes"},
-    "input": {"aliases", "description", "flag", "kind", "name", "required"},
-    "params": {"additionalProperties", "properties", "type"},
-    "param": {"aliases", "choice_aliases", "concept", "default", "description", "type"},
-    "output": {
-        "description",
-        "graph_kind",
-        "has_latents",
-        "has_ordering",
-        "metadata",
-        "multi",
-        "regimes",
-        "structure_type",
-        "weighted",
-    },
-    "concept": {"description", "deviations", "methods", "parameter", "template"},
-    "command": {"envelope", "invocation", "parameters", "what"},
-}
+#: The names under these keys are data (a method, a parameter, a concept), not schema keys.
+NAMED = (
+    "methods",
+    "properties",
+    "parameters",
+    "concepts",
+    "deviations",
+    "exit_codes",
+    "choice_aliases",
+)
+
+
+def key_paths(value: object, path: str = "", parent: str | None = None) -> set[str]:
+    """A JSON document's key paths: a name under a ``NAMED`` key reads ``*``, a list item ``[]``."""
+    if isinstance(value, dict):
+        paths = set()
+        for key, item in value.items():
+            here = f"{path}.{'*' if parent in NAMED else key}"
+            paths |= {here, *key_paths(item, here, key)}
+        return paths
+    if isinstance(value, list):
+        return set().union(*(key_paths(item, path + "[]") for item in value))
+    return set()
 
 
 def test_the_help_schema_keeps_every_key_of_its_version():
+    """A change within a schema version adds keys and removes none, at any level."""
     assert SCHEMA_VERSION == "2"
+    recorded = (Path(__file__).parent / "fixtures" / "help_schema_v2_keys.txt").read_text()
+    kept = {line for line in recorded.splitlines() if line and not line.startswith("#")}
     schema = help_schema()
-    methods = list(schema["methods"].values())
-    commands = [schema["cli"]["bootstrap"], schema["cli"]["markov_check"]]
-    concepts = list(schema["concepts"].values())
-    records = {
-        "root": [schema],
-        "cli": [schema["cli"]],
-        "method": methods,
-        "data": [m["data"] for m in methods],
-        "input": [i for m in methods for i in m["data"]["inputs"]],
-        "params": [m["params"] for m in methods],
-        "param": [p for m in methods for p in m["params"]["properties"].values()]
-        + [p for c in commands for p in c["parameters"].values()]
-        + [c["template"] for c in concepts if c["template"]],
-        "output": [m["output"] for m in methods],
-        "concept": concepts,
-        "command": commands,
-    }
-    for kind, found in records.items():
-        for record in found:
-            assert V2_KEYS[kind] <= set(record), (kind, sorted(V2_KEYS[kind] - set(record)))
+    assert not kept - key_paths(schema)
+    every = {"aliases", "choice_aliases", "concept", "default", "description", "type"}
+    for method in schema["methods"].values():
+        for param in method["params"]["properties"].values():
+            assert every | {"title", "example"} <= set(param)

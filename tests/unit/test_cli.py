@@ -625,6 +625,9 @@ def test_doc_prints_the_docstring_of_the_command(capsys, argv, function, pointer
         (["run", "nope", "--doc"], "unknown_method"),
         (["run", "pc", "--doc", "--help"], "usage_error"),
         (["run", "pc", "--doc", "--json"], "usage_error"),
+        (["markov-check", "--doc", "--json"], "usage_error"),
+        (["markov-check", "--help", "--doc"], "usage_error"),
+        (["markov-check"], "usage_error"),
     ],
 )
 def test_doc_without_a_method_or_with_help_is_a_usage_error(capsys, argv, code):
@@ -644,6 +647,21 @@ def test_help_without_docstrings_is_a_usage_error_naming_pythonoptimize(capsys, 
     error = json.loads(err)["error"]
     assert code == 2 and out == "" and error["code"] == "missing_docstrings"
     assert "PYTHONOPTIMIZE" in error["message"]
+
+
+@pytest.mark.parametrize(
+    ("argv", "code"),
+    [(["run", "pc", "--help"], 2), (["bootstrap", "--help"], 2), (["markov-check", "--help"], 2)]
+    + [(["list"], 0)],
+)
+def test_under_python_oo_help_exits_2_and_a_listing_still_works(argv, code):
+    """``python -OO`` strips every docstring, the ones the flag help reads at import included."""
+    done = subprocess.run(
+        [sys.executable, "-OO", "-m", "andrey.cli", *argv], capture_output=True, text=True
+    )
+    assert done.returncode == code
+    if code:
+        assert json.loads(done.stderr)["error"]["code"] == "missing_docstrings"
 
 
 # --- edge orientation + mark constants ------------------------------------------------------------
