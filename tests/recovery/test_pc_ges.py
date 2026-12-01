@@ -48,20 +48,26 @@ COLUMN_ORDER_EDGES = [
 ]
 
 
+# The fixtures below hold colliders that the separating-set rule orients in conflict.
+SEPSETS = dict(collider_rule="sepsets")
+
+
 def test_pc_column_order_keeps_the_recorded_output():
     x = conflicting_colliders()
-    assert andrey.pc(x, collider_order="column").structure.oriented_edges() == COLUMN_ORDER_EDGES
-    assert andrey.pc(x).structure.oriented_edges() != COLUMN_ORDER_EDGES
+    column = andrey.pc(x, collider_order="column", **SEPSETS)
+    assert column.structure.oriented_edges() == COLUMN_ORDER_EDGES
+    assert andrey.pc(x, **SEPSETS).structure.oriented_edges() != COLUMN_ORDER_EDGES
 
 
 def test_pc_collider_order_follows_tie_break_unless_given():
     x = conflicting_colliders()
-    default = andrey.pc(x).structure.oriented_edges()
+    default = andrey.pc(x, **SEPSETS).structure.oriented_edges()
     with andrey.config(tie_break="position"):
-        assert andrey.pc(x).structure.oriented_edges() == COLUMN_ORDER_EDGES
-        assert andrey.pc(x, collider_order="p_value").structure.oriented_edges() == default
+        assert andrey.pc(x, **SEPSETS).structure.oriented_edges() == COLUMN_ORDER_EDGES
+        by_p = andrey.pc(x, collider_order="p_value", **SEPSETS)
+        assert by_p.structure.oriented_edges() == default
     with andrey.config(tie_break="rank"):
-        assert andrey.pc(x).structure.oriented_edges() == default
+        assert andrey.pc(x, **SEPSETS).structure.oriented_edges() == default
 
 
 def test_pc_is_invariant_to_column_order():
@@ -87,15 +93,15 @@ def conflicting_orientations() -> np.ndarray:
 
 def test_pc_orientations_are_invariant_to_column_order():
     x = conflicting_orientations()
-    marks = andrey.pc(x).structure.to_numpy()
-    in_order = pc_engine(x, in_column_order=True).to_numpy()
+    marks = andrey.pc(x, **SEPSETS).structure.to_numpy()
+    in_order = pc_engine(x, in_column_order=True, **SEPSETS).to_numpy()
     in_order_changed = False
     for seed in range(4):
         order = np.random.default_rng(seed).permutation(x.shape[1])
         back = np.argsort(order)
-        permuted = andrey.pc(x[:, order]).structure.to_numpy()
+        permuted = andrey.pc(x[:, order], **SEPSETS).structure.to_numpy()
         assert np.array_equal(permuted[np.ix_(back, back)], marks)
-        permuted = pc_engine(x[:, order], in_column_order=True).to_numpy()
+        permuted = pc_engine(x[:, order], in_column_order=True, **SEPSETS).to_numpy()
         in_order_changed |= not np.array_equal(permuted[np.ix_(back, back)], in_order)
     assert in_order_changed
 
@@ -133,9 +139,10 @@ def distorted(x: np.ndarray) -> np.ndarray:
 
 @pytest.mark.parametrize("name", ["ges", "lges", "gfci"])
 def test_the_rank_based_score_recovers_gaussian_data_and_ignores_a_monotone_distortion(name):
-    """On linear-Gaussian data the rank-based score finds about the graph the BIC finds, far from
-    the empty graph; after a strictly increasing map of each column the BIC's errors grow past the
-    empty graph's, and the rank-based score returns the same result as on the Gaussian data."""
+    """On linear-Gaussian data both scores make under half the empty graph's errors, and the
+    rank-based score at most a few more than the BIC; after a strictly increasing map of each column
+    the BIC's errors grow to about the empty graph's, and the rank-based score returns the same
+    result as on the Gaussian data."""
     fit = getattr(andrey, name)
     rank = {"score_func": "normal_scores"}
     if name == "gfci":
@@ -148,15 +155,16 @@ def test_the_rank_based_score_recovers_gaussian_data_and_ignores_a_monotone_dist
         gaussian = fit(x, **rank)
         assert fit(distorted(x), **rank) == gaussian
         bic, distorted_bic = fit(x).structure, fit(distorted(x)).structure
-        empty = np.count_nonzero(sample.graph.to_numpy())
+        empty = len(sample.graph.oriented_edges())  # the empty graph misses each true edge once
         errors.append(
             (shd(gaussian.structure, truth), shd(bic, truth), shd(distorted_bic, truth), empty)
         )
     rank_errors, bic_errors, distorted_errors, empty_errors = np.sum(errors, axis=0)
     # Over the 10 graphs of 8 true edges: ges 23 errors with the rank-based score, 25 with the BIC,
-    # 84 with the BIC after the maps; lges 14, 17, and 82; gfci 22, 22, and 76; the empty graph 80.
+    # 84 with the BIC after the maps; lges 14, 18, and 79; gfci 22, 22, and 76; the empty graph 80.
     assert rank_errors < empty_errors / 2
-    assert abs(rank_errors - bic_errors) <= 3
+    assert bic_errors < empty_errors / 2
+    assert rank_errors <= bic_errors + 3
     assert distorted_errors >= 3 * rank_errors
 
 

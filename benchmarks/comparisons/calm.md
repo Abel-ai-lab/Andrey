@@ -8,14 +8,13 @@ but has no license, so the lane runs causal-learn's copy. It runs on the canonic
 equivalence class (`mec_shd`, the score the paper reports).
 
 Andrey runs twice. `andrey.calm.torch-cpu` uses Andrey's defaults: 3,000 Adam steps per round at
-learning rate 0.01, `rho` from 1e-3, at most 25 rounds, and an edge kept only when its weight is
-at least 0.3. `andrey.calm.torch-cpu.paper_schedule` uses the paper's schedule, which is
-causal-learn's default: 40,000 steps per round at learning rate 0.001, `rho` from 1e-5, at most
-100 rounds, and no weight threshold. Compare causal-learn with the paper-schedule solution, which
-runs its settings. Every CALM solution uses `lambda1 = 0.005`, a gate temperature of 0.5,
-Fisher-Z moral-graph tests at `alpha = 0.01`, `rho` three times larger each round until the
-acyclicity residual is below 1e-8, and seed 0; `params` records every setting. causal-learn's
-names map to Andrey's:
+learning rate 0.01, `rho` from 1e-3, at most 25 rounds, and no weight threshold.
+`andrey.calm.torch-cpu.paper_schedule` uses the paper's schedule, which is causal-learn's default:
+40,000 steps per round at learning rate 0.001, `rho` from 1e-5, and at most 100 rounds. Compare
+causal-learn with the paper-schedule solution, which runs its settings. Every CALM solution uses
+`lambda1 = 0.005`, a gate temperature of 0.5, Fisher-Z moral-graph tests at `alpha = 0.01`, `rho`
+three times larger each round until the acyclicity residual is below 1e-8, and seed 0; `params`
+records every setting. causal-learn's names map to Andrey's:
 
 | Andrey | causal-learn |
 |---|---|

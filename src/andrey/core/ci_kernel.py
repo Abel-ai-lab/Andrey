@@ -8,8 +8,9 @@ Selected through ``indep_test="kci"`` and ``indep_test="rcot"``. Each test follo
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import lru_cache
+from typing import Any
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
@@ -44,6 +45,30 @@ KCI_BLAS_THREADS_FROM = 2000
 def _cache_entries(floats_per_entry: int) -> int:
     """How many entries of ``floats_per_entry`` float64 values fit in ``_CACHE_BYTES``."""
     return max(16, _CACHE_BYTES // (8 * floats_per_entry))
+
+
+def _grouped_pvalues(
+    test: Callable[[int, int, tuple[int, ...]], float],
+    x: np.ndarray,
+    y: np.ndarray,
+    conditions: np.ndarray,
+    key: Callable[[int, int, tuple[int, ...]], Any],
+) -> np.ndarray:
+    """The p-values of the queries ``(x[i], y[i], conditions[i])``, each one ``test(x[i], y[i],
+    conditions[i])`` exactly, run in the order of ``key`` so that queries sharing a cached matrix
+    run one after another.
+
+    When a query or its key raises, the queries run again in their order, so the error is the one
+    the first failing query raises.
+    """
+    queries = list(zip(x.tolist(), y.tolist(), map(tuple, conditions.tolist())))
+    pvalues = np.empty(len(queries))
+    try:
+        for i in sorted(range(len(queries)), key=lambda i: key(*queries[i])):
+            pvalues[i] = test(*queries[i])
+    except Exception:
+        return np.array([test(*query) for query in queries])
+    return pvalues
 
 
 def _standardize(data: np.ndarray) -> np.ndarray:
@@ -161,17 +186,19 @@ class KCI:
     at 5 variables with 5,000 rows, its median errors (SHD) stayed below the empty graph's at every
     size. The median fit took 4 to 18 seconds at 500 rows, 37 seconds to 11 minutes at 2,000 rows,
     and 13 minutes at 5 variables with 5,000 rows; at 20 variables and 2,000 rows, on shared nodes,
-    4 of 40 fits passed a half-hour cap. Each query with a conditioning set costs two products of
-    ``n x n`` matrices, plus an eigendecomposition for a conditioning set not seen before and two
-    more products for a new ``y`` with it; the test keeps up to 256 MB of each kind of matrix, at
-    least one, except the kernels of single variables, which it keeps only when two fit. So time
-    grows as the cube of the number of rows and memory as its square: thousands of rows are
-    practical, tens of thousands are not. The kernel widths follow the row count and the
-    size of the conditioning set, not the data. On simulated draws with up to three conditioning
-    variables and 500 rows, it rejected a true independence at rates between ``alpha`` and twice
-    ``alpha``; a test that rejects too often makes PC and FCI keep edges. The numbers are a
-    reference, not a hard limit: they change with the data generator, the density, the method's
-    settings, and the machine.
+    4 of 40 fits passed a half-hour cap. A conditioning set costs an eigendecomposition of an
+    ``n x n`` matrix the first time it is queried, and each variable costs two products of
+    ``n x n`` matrices the first time it is queried with the set, as ``x`` and again as ``y``; the
+    test keeps up to 256 MB of each of these three kinds of matrix, at least one, except the
+    kernels of single variables, which it keeps only when two fit. So time grows as the cube of
+    the number of rows and memory as its square: thousands of rows are practical, tens of
+    thousands are not. The kernel widths follow the row count and the size of the
+    conditioning set, not the data. On simulated draws with up to three conditioning variables and
+    500 rows, it rejected a true independence at rates between ``alpha`` and twice ``alpha``; a test
+    that rejects too often makes PC and FCI keep edges. When a conditioning variable nearly
+    determines the outcome's mean, it rejects true independence in most draws. The `0.20.0 release
+    card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has
+    the numbers.
 
     References
     ----------
@@ -199,10 +226,12 @@ class KCI:
         self._n = arr.shape[0]
         self._ridge = float(ridge)
         self._rank = None if rank is None else int(rank)
-        # R and R Ky R do not depend on x, so queries with the same conditioning set share them.
+        # R and R Ky R do not depend on x, so queries with the same conditioning set share them;
+        # R Kxs R depends on x and the set only, so queries with the same x and set share it.
         entries = max(1, _CACHE_BYTES // (8 * self._n * self._n))
         self._resid = lru_cache(entries)(self._residual_maker)
         self._resid_y = lru_cache(entries)(self._residualized_kernel)
+        self._resid_x = lru_cache(entries)(self._residualized_joint_kernel)
         # An unconditional column kernel is shared across partners; it is cached only when two
         # kernels fit in _CACHE_BYTES.
         self._kernel = (
@@ -245,16 +274,36 @@ class KCI:
         if self._rank is not None:
             moments = self._low_rank_moments(data[:, x_int], data[:, y_int], z, width, self._rank)
         else:
-            xs = np.column_stack([data[:, x_int], 0.5 * z])
             dev = backend.select_by_size("kci", env.KCI_GPU_THRESHOLD, n * n, amortized=True)
             if dev != "numpy":
+                xs = np.column_stack([data[:, x_int], 0.5 * z])
                 moments = _kci_moments_torch(xs, data[:, [y_int]], z, width, self._ridge, dev)
             else:
-                resid = self._resid(tuple(cond))
-                kxs = _centered_gaussian_kernel(xs, width)
-                moments = _kci_moments(resid @ kxs @ resid, self._resid_y(y_int, tuple(cond)))
+                key = tuple(cond)
+                moments = _kci_moments(self._resid_x(x_int, key), self._resid_y(y_int, key))
         p_value = _gamma_pvalue(*moments)
         return moments[0] / moments[1], p_value
+
+    def _canonical_pvalues(
+        self, x: np.ndarray, y: np.ndarray, conditions: np.ndarray
+    ) -> np.ndarray:
+        """P-values of many queries sharing one conditioning-set size, grouped by conditioning set.
+
+        ``x`` and ``y`` are ``(N,)`` int arrays and ``conditions`` the ``(N, m)`` int array of the
+        conditioning sets, as the skeleton searches build their queries. The queries run through
+        :meth:`__call__` one conditioning set at a time, and within a set one ``x`` at a time, so
+        the set's decomposition and each ``x``'s joint kernel are built once for the stack whatever
+        the size of the caches, and entry ``i`` is ``self(x[i], y[i], conditions[i])`` exactly. When
+        a query raises, the queries run again in their order, so the error is the one the first
+        failing query raises.
+        """
+        return _grouped_pvalues(self, x, y, conditions, self._query_key)
+
+    def _query_key(self, x: int, y: int, condition_set: Iterable[int]) -> tuple:
+        """The cache keys a query reads, coarsest first: its conditioning set, then ``x``, then
+        ``y``, as the test holds them."""
+        x_int, y_int, cond = _canonical_ranked(x, y, condition_set, self._tie_rank)
+        return cond, x_int, y_int
 
     def _width(self, size: int) -> float:
         """The Gaussian kernels' width with ``size`` conditioning variables."""
@@ -272,6 +321,13 @@ class KCI:
         eigval, eigvec = np.linalg.eigh(ks)
         shrink = self._ridge / (np.clip(eigval, 0.0, None) + self._ridge)
         return (eigvec * shrink) @ eigvec.T
+
+    def _residualized_joint_kernel(self, x: int, cond: tuple[int, ...]) -> np.ndarray:
+        """``A = R Kxs R``: the kernel of column ``x`` joined with ``cond`` at half scale, with what
+        ``cond`` explains removed."""
+        resid = self._resid(cond)
+        xs = np.column_stack([self._data[:, x], 0.5 * self._data[:, list(cond)]])
+        return resid @ _centered_gaussian_kernel(xs, self._width(len(cond))) @ resid
 
     def _residualized_kernel(self, y: int, cond: tuple[int, ...]) -> np.ndarray:
         """``B = R Ky R``: the kernel of column ``y`` with what ``cond`` explains removed."""
@@ -471,23 +527,21 @@ class RCoT:
     median errors (SHD) stayed below the empty graph's at every size, such as 9.5 against 50 at 50
     variables and 5,000 rows. The median fit took 0.2 to 0.5 seconds at 5 variables, 0.4 to 1.2
     seconds at 10, 0.8 to 3.4 seconds at 20, and 3 to 15 seconds at 50, and the slowest took 70
-    seconds. Measured on columns independent of each other, its rate of rejecting a true
-    conditional independence with two conditioning variables was about twice ``alpha`` at 100 rows
-    and near ``alpha`` from 500 rows. With three, four, or six conditioning variables the rate
-    averaged about 1.3 times ``alpha`` from 500 to 2,000 rows, with no row count from which it held
-    at ``alpha``. The p-value is random through the features: a different seed moves it, most near
-    the threshold. The regression on the conditioning-set features removes a strong nonlinear effect
-    of that set only approximately, and what remains reads as dependence: with two or more
-    conditioning variables that drive both ``x`` and ``y``, the test rejects a true independence
-    more often than ``alpha``, increasingly so as the rows grow (on simulated data with three such
-    variables and 2,000 rows, nearly always). RCoT tests conditional uncorrelatedness of
-    ``n_features`` features per variable, which can miss a dependence the full kernel test finds,
-    such as one between an odd and an even function of the same cause on a few hundred rows.
-    Because the features are sampled for each conditioning set, PC tests a weak dependence against
-    every conditioning set with a new chance to miss it. On the datasets above, PC with RCoT missed
-    14 to 20% of the true edges at 500 rows and 1.5 to 4% at 5,000 rows, and 2 to 6% of the edges
-    it kept were not true edges. The numbers are a reference, not a hard limit: they change with the
-    data generator, the density, the method's settings, and the machine.
+    seconds. Measured on columns independent of each other, its rate of rejecting a true conditional
+    independence with two conditioning variables was about twice ``alpha`` at 100 rows and near
+    ``alpha`` from 500 rows. With three, four, or six conditioning variables the rate averaged about
+    1.3 times ``alpha`` from 500 to 2,000 rows, with no row count from which it held at ``alpha``.
+    The p-value is random through the features: a different seed moves it, most near the threshold.
+    The regression on the conditioning-set features removes a strong nonlinear effect of that set
+    only approximately, and what remains reads as dependence: with two or more conditioning
+    variables that drive both ``x`` and ``y``, the test rejects a true independence more often than
+    ``alpha``, increasingly so as the rows grow (on simulated data with three such variables and
+    2,000 rows, nearly always). RCoT tests conditional uncorrelatedness of ``n_features`` features
+    per variable, which can miss a dependence the full kernel test finds, such as one between an odd
+    and an even function of the same cause on a few hundred rows. Because the features are sampled
+    for each conditioning set, PC tests a weak dependence against every conditioning set with a new
+    chance to miss it. On the datasets above, PC with RCoT missed 14 to 20% of the true edges at 500
+    rows and 1.5 to 4% at 5,000 rows, and 2 to 6% of the edges it kept were not true edges.
 
     References
     ----------
@@ -617,15 +671,9 @@ class RCoT:
         When a query raises, the queries run again in their order, so the error is the one the
         first failing query raises.
         """
-        queries = list(zip(x.tolist(), y.tolist(), map(tuple, conditions.tolist())))
-        order = sorted(range(len(queries)), key=lambda i: self._condition_key(queries[i][2]))
-        pvalues = np.empty(len(queries))
-        try:
-            for i in order:
-                pvalues[i] = self(*queries[i])
-        except Exception:
-            return np.array([self(*query) for query in queries])
-        return pvalues
+        return _grouped_pvalues(
+            self, x, y, conditions, lambda x, y, cond: self._condition_key(cond)
+        )
 
     def _fit_residual(self, column: int, cond: tuple[int, ...]) -> np.ndarray:
         """Standardized features of ``column``, sampled from a generator seeded by the seed,

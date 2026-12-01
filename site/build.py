@@ -71,10 +71,12 @@ RELEASES = (
     "0.17.0",
     "0.18.0",
     "0.19.0",
+    "0.20.0",
 )
 SUMMARY = PUBLISHED / RELEASES[0] / "summary.json"
 
-palette_block = runpy.run_path(str(DOCS / "palette_css.py"))["palette_block"]
+_palette_css = runpy.run_path(str(DOCS / "palette_css.py"))
+palette_block, code_style = _palette_css["palette_block"], _palette_css["code_style"]
 # The number formats the live demo shares.
 _formatting = runpy.run_path(str(SITE / "formatting.py"))
 _why_fast = runpy.run_path(str(SITE / "why_fast.py"))
@@ -506,6 +508,14 @@ REGIMES |= {
 }
 # The 0.19.0 summary's SkewD cells: the SkewD paper's skewed pairs with the Tagasovska et al.
 # location-scale sets, and its skew-normal graphs of 6 and 10 variables.
+# The 0.20.0 summary's cells: LGES on its paper's simulation as the authors' generator draws it, and
+# Regime-PCMCI on the toy models of its paper.
+REGIMES |= {
+    "lges_paper": "linear-Gaussian data from the LGES paper's simulation, drawn by its authors' "
+    "generator",
+    "rpcmci_paper": "lagged linear time series that switch between regimes, from the Regime-PCMCI "
+    "paper's toy models",
+}
 REGIMES |= {
     "skewd_pairs": "the SkewD paper's skewed pairs and two Gaussian location-scale pair sets",
     "skewd_mv_graphs": "the SkewD paper's skew-normal location-scale graphs of 6 and 10 variables",
@@ -597,13 +607,17 @@ NOT_SHOWN = {("nonlinear", "anm_er"), ("boss-grasp", "diabetes")}
 # simulation's own units, where the references read those units and Andrey standardizes. NOTEARS
 # omits its cells in the simulation's own units and its rescaled cells, which its release card
 # reports and does not judge; its z-scored cells are at mean degrees 4 and 8, the paper's, so
-# ``MEAN_DEGREE`` leaves them to the card too. PCMB, CMB, and MB-by-MB have no reference
-# implementation: their rows sit beside their papers' published results, CMB's and MB-by-MB's also
-# beside global PC read at the target, with no comparator, on their release card.
+# ``MEAN_DEGREE`` leaves them to the card too. LGES shows its defaults, Algorithm 1 with
+# ConservativeInsert, and omits SafeInsert and the released LGES-0. PCMB, CMB, and MB-by-MB have no
+# reference implementation: their rows sit beside their papers' published results, CMB's and
+# MB-by-MB's also beside global PC read at the target, with no comparator, on their release card.
 # MMB-by-MMB's rows are four networks with hidden variables read at its paper's targets, and local
 # ISA-LiNG's rows are its paper's simulations, each read at one target; their release card reports
 # both.
 NOT_SHOWN_LANES = {
+    "lges.safe",
+    "lges.lges0_released",
+    "lges.lges0_released.safe",
     "igsp.alpha_1e-2_starts_5",
     "igsp.alpha_1e-2_starts_10",
     "igsp.alpha_1e-3_starts_5",
@@ -662,6 +676,8 @@ PACKAGE_NAMES = {
     "CausalNex 0.12.2": "CausalNex",
     "graphical-model-learning 0.1a8": "graphical-model-learning",
     "LOCI authors' code, LOCI-H": "LOCI authors' code",
+    "LGES authors' code, Algorithm 1": "LGES authors' code",
+    "LGES authors' code, released entry point": "LGES authors' code",
 }
 # The summary lanes that measure each graph size at several sample sizes.
 GRID_LANES = {"nonlinear", "boss_grasp_fci"}
@@ -2492,7 +2508,7 @@ COMPARISON = (
 # score or test in the same search, a wrapper, and a search that only orients a given graph count
 # with the method they extend, or not at all. Andrey's count is the supported methods of its
 # registry: gies runs ges's search, multi_group_direct_lingam extends direct_lingam, inter_iamb and
-# fast_iamb are variants of iamb, and mmhc is rsmax2 with its default phases, as bnlearn's are
+# fast_iamb are variants of iamb, and mmhc is rsmax2 with MMPC and hill climbing, as bnlearn's are
 # counted. The others are read from each package's released code.
 COUNTED_WITH = {
     "gies": "ges",
@@ -2674,8 +2690,8 @@ def comparison_page() -> str:
     )
 
 
-# The docs' code colors (pydata-sphinx-theme's defaults), so code reads the same on every page.
-CODE_STYLES = {"light": "a11y-high-contrast-light", "dark": "a11y-high-contrast-dark"}
+# The docs' code colors (docs/palette_css.py), so code reads the same on every page.
+CODE_STYLES = {"light": code_style(andrey.viz.LIGHT), "dark": code_style(andrey.viz.DARK)}
 
 
 def code_html(source: str, language: str) -> str:
@@ -2792,6 +2808,8 @@ RESEARCH_CODE = {
     "authors' R RESIT",
     "CPCM authors' R code",
     "SkewD authors' recorded outputs",
+    "LGES authors' code, Algorithm 1",
+    "LGES authors' code, released entry point",
 }
 # Families whose graphs beat the empty graph by link F1 (cross-variable links in the window graph,
 # or adjacencies for LPCMCI), not by errors: a lag window can hold far more errors than the empty

@@ -135,28 +135,24 @@ def mmhc(
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
         set; ``"nonempty"`` is ``(r_x - 1) * (r_y - 1)`` per configuration over the values of ``x``
         and ``y`` present in it, the table's empty rows and columns struck. The two differ only on
-        sparse tables. There ``"mean"`` favors a level near the nominal one: over 35,808 true
-        independences of random discrete networks (3 to 5 categories, 0 to 3 conditioning variables,
-        500 to 5,000 rows), a test at 0.05 rejected 4.9% (``"chisq"``) and 3.8% (``"gsq"``). With
-        ``"gsq"`` it gives up time, a sum of hypergeometric terms per cell, and rejects below the
-        nominal rate in the sparsest tables (0.8% at 3,125 cells). ``"nonempty"`` favors the degrees
-        of freedom of Spirtes, Glymour and Scheines (1993), read from the table alone, with no
-        hypergeometric sum; it gives up the level: 11.1% and 21.7% of the same true independences
-        were rejected. Their time and their power were not measured against each other. Only
-        ``"chisq"`` and ``"gsq"`` read it: passing it with another test raises ``ValueError``.
+        sparse tables. There ``"mean"`` favors a level near the nominal one; with ``"gsq"`` it gives
+        up time, a sum of hypergeometric terms per cell, and in the sparsest tables it rejects below
+        that level. ``"nonempty"`` favors degrees of freedom read from the table alone, as Spirtes,
+        Glymour and Scheines (1993) count them; it gives up the level, as it rejects true
+        independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
+        passing it with another test raises ``ValueError``.
     score_func : str or None, default=None
         Local score of the hill-climbing phase, any of :func:`~andrey.hc`'s: ``"bic"`` (Gaussian
         BIC) for continuous data, ``"bdeu"`` or ``"discrete_bic"`` for categorical data,
-        ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data. ``"normal_scores"``, experimental, is
-        ``"bic"`` on each column's normal scores, for continuous data that are Gaussian only after
-        an unknown increasing transformation of each column, as :func:`~andrey.ges` describes, with
-        its limits. With ``indep_test="normal_scores"`` both phases read one nonparanormal model,
-        and a strictly increasing transformation of any column leaves the graph unchanged; the
-        consistency results for the rank-based test and score cover PC, GES, and ARGES, so with this
-        search it is the analogous construction, not a proven result. ``None`` picks from the
-        declared column types, as for :func:`~andrey.ges`.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
-        declared column types when this is ``None``.
+        ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data. ``"normal_scores"`` is ``"bic"`` on
+        each column's normal scores, for continuous data that are Gaussian only after an unknown
+        increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits.
+        With ``indep_test="normal_scores"`` both phases read one nonparanormal model, and a strictly
+        increasing transformation of any column leaves the graph unchanged; the consistency results
+        for the rank-based test and score cover PC, GES, and ARGES, so with this search it is the
+        analogous construction, not a proven result. ``None`` picks from the declared column types,
+        as for :func:`~andrey.ges`. ``metadata["score_func"]`` names the score the fit used: the one
+        picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty, as for :func:`~andrey.hc`. BDeu ignores it.
     ebic_gamma : float, default=1.0
@@ -192,13 +188,17 @@ def mmhc(
     knowledge : Knowledge or None, default=None
         Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
         allowed to be adjacent, and temporal tiers, all honored. Both phases read them. The MMPC
-        phase reads them as :func:`~andrey.mmpc` does: each end of a required edge is in the
-        other's set from the start, so it conditions the tests of the other candidates, and a pair
-        the knowledge makes non-adjacent is never a candidate. The score search considers the pairs
-        of that skeleton, and then honors the knowledge as :func:`~andrey.hc` does. In a CPDAG,
-        ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in which each
-        listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG
-        meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        phase reads them as :func:`~andrey.mmpc` does: each end of a required edge is in the other's
+        set from the start, so it conditions the tests of the other candidates, and a pair the
+        knowledge makes non-adjacent is never a candidate. The candidate search follows [1]_: it
+        tests each other candidate against every subset of the current members, required ones
+        included. The score search considers the pairs of that skeleton, and then honors the
+        knowledge as :func:`~andrey.hc` does. ``required_paths`` and ``forbidden_paths`` are both
+        supported. The `0.20.0 release card
+        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__ measures both. In a
+        CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
+        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
+        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
         ``metadata["unmet_knowledge"]``.
 
     Returns
@@ -278,27 +278,14 @@ def mmhc(
     score of one dataset. Drop the incomplete rows yourself, which suits values missing completely
     at random, or use :func:`~andrey.pc` or :func:`~andrey.fci`, whose tests delete rows per test.
 
-    **Limitations.** Measured on simulated linear-Gaussian data with 20, 50, and 100 variables,
-    1,000 and 5,000 rows, and mean degree 2 and 4, with Fisher-z tests at alpha 0.05 and the BIC, on
-    one core. In every setting the mean CPDAG errors stay below the empty graph's; the closest is at
-    20 variables and mean degree 4, with 29 to 31 pairs wrong against 40 for the empty graph. A fit
-    took 0.05 to 1.8 s, the longest at 100 variables, 5,000 rows, and mean degree 4. An edge the
-    MMPC phase misses is never added, and the hill-climbing phase stops at a local optimum. MMPC
-    tests each candidate against every subset of the current members, so its cost grows
-    exponentially with the size of a variable's parents-and-children set. With true
-    ``required_paths`` or ``forbidden_paths`` on 5 to 30% of the variable pairs of simulated
-    linear-Gaussian data (10 to 50 variables, mean degree 2 or 4, 500 or 2,000 rows), its result was
-    no farther from the true DAG than without them in any setting. The claims direct edges of the
-    graph the search found, as their rules take the class as given: of the edges they directed,
-    18.2% with required paths and 24.7% with forbidden paths pointed against the true DAG.
-    ``required_paths`` is experimental: given the required edges those paths imply, it made more
-    errors than a reference implementation given the same edges at mean degree 4, in 2 of 36
-    settings with required paths alone and 4 of 36 with both parts, each on two sets of 20 datasets.
-    A required path says less than a required edge and directs less: it cannot restore an edge the
-    search left out, and on simulated data a required edge, which also states that the pair is
-    adjacent, lowered the errors more. A known edge belongs in ``required``. The numbers are a
-    reference, not a hard limit: they change with the data generator, the density, the method's
-    settings, and the machine.
+    **Limitations.** On linear-Gaussian data it made fewer errors than the empty graph in every
+    setting, by the least margin on small, denser graphs. An edge the MMPC phase misses is never
+    recovered, hill climbing stops at a local optimum, and MMPC's cost grows exponentially with the
+    size of a parents-and-children set. A true path claim cannot restore a missed edge and can
+    direct an edge of a wrong graph the wrong way; a known edge belongs in ``required``. With
+    ``ebic_gamma=0.0`` and most true edges given as required, a few more false edges can stay. The
+    `0.12.0 release card <https://andrey.abel.ai/docs/benchmarks/0.12.0.html#mmhc>`__ has the
+    numbers.
 
     References
     ----------
@@ -345,8 +332,8 @@ def mmhc(
 def rsmax2(
     data: npt.ArrayLike,
     *,
-    restrict: str = "mmpc",
-    maximize: str = "hc",
+    restrict: str = "iamb",
+    maximize: str = "tabu",
     alpha: float = 0.05,
     indep_test: str | None = None,
     degrees_of_freedom: str = "mean",
@@ -374,7 +361,7 @@ def rsmax2(
     data : array-like of shape (n_samples, n_variables)
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
-    restrict : {"mmpc", "iamb", "inter_iamb", "pc"}, default="mmpc"
+    restrict : {"mmpc", "iamb", "inter_iamb", "pc"}, default="iamb"
         The restrict phase. ``"mmpc"`` keeps a pair when each variable is in the other's MMPC
         parents and children [2]_, as :func:`~andrey.mmhc` does. ``"iamb"`` and ``"inter_iamb"``
         keep a pair when each variable is in the other's Markov blanket from IAMB or Inter-IAMB [3]_
@@ -382,16 +369,17 @@ def rsmax2(
         ``iamb(structure="skeleton")``, which drops the pairs of parents of a common child. ``"pc"``
         keeps the skeleton of :func:`~andrey.pc`'s adjacency search [4]_. With ``knowledge``,
         ``"mmpc"`` and ``"pc"`` read it in the restrict phase, and ``"iamb"`` and ``"inter_iamb"``
-        read the data alone; ``knowledge`` below says why. ``"mmpc"`` favors time; it gives up
-        accuracy. ``"iamb"`` favors accuracy; it gives up time. On the linear-Gaussian graphs of
-        Limitations, with ``maximize="hc"``, ``"iamb"`` had lower mean CPDAG errors than ``"mmpc"``
-        in all 12 settings (20, 50, and 100 variables; 1,000 and 5,000 rows; mean degree 2 and 4),
-        by 0.7 to 39.7. The means are not paired: in two settings ``"iamb"`` was scored on 14
-        datasets where ``"mmpc"`` was on 15 and 20. Its fits took about 0.05 to 8.8 s against 0.02
-        to 3.5 s, timed in separate runs on mixed nodes, so the times do not pair. ``"inter_iamb"``
-        and ``"pc"`` were not measured against them. See Notes.
-    maximize : {"hc", "tabu"}, default="hc"
-        The maximize phase: :func:`~andrey.hc` or :func:`~andrey.tabu`.
+        read the data alone; ``knowledge`` below says why. On linear-Gaussian data, ``"iamb"``
+        favors accuracy against ``"mmpc"`` and ``"pc"``: fewer missing and extra edges and more
+        correctly oriented ones, most on denser graphs; it gives up time against ``"mmpc"`` on many
+        variables. ``"inter_iamb"`` gives about the same graphs as ``"iamb"``, as accurate, and
+        gives up the same time. ``"mmpc"`` favors time against the two blanket restricts; it gives
+        up accuracy to them. ``"pc"`` gives up accuracy on denser graphs. See Notes.
+    maximize : {"hc", "tabu"}, default="tabu"
+        The maximize phase: :func:`~andrey.tabu` or :func:`~andrey.hc`. On linear-Gaussian data,
+        ``"tabu"`` favors fewer errors, more correctly oriented edges, and a better-scoring graph
+        than ``"hc"``, with any ``restrict``; ``"hc"`` gives up that accuracy. ``restrict="mmpc"``
+        with ``maximize="hc"`` is :func:`~andrey.mmhc`'s search.
     alpha : float, default=0.05
         Significance level of the restrict phase's tests, in ``(0, 1)``. Smaller values keep fewer
         pairs.
@@ -406,26 +394,22 @@ def rsmax2(
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
         set; ``"nonempty"`` is ``(r_x - 1) * (r_y - 1)`` per configuration over the values of ``x``
         and ``y`` present in it, the table's empty rows and columns struck. The two differ only on
-        sparse tables. There ``"mean"`` favors a level near the nominal one: over 35,808 true
-        independences of random discrete networks (3 to 5 categories, 0 to 3 conditioning variables,
-        500 to 5,000 rows), a test at 0.05 rejected 4.9% (``"chisq"``) and 3.8% (``"gsq"``). With
-        ``"gsq"`` it gives up time, a sum of hypergeometric terms per cell, and rejects below the
-        nominal rate in the sparsest tables (0.8% at 3,125 cells). ``"nonempty"`` favors the degrees
-        of freedom of Spirtes, Glymour and Scheines (1993), read from the table alone, with no
-        hypergeometric sum; it gives up the level: 11.1% and 21.7% of the same true independences
-        were rejected. Their time and their power were not measured against each other. Only
-        ``"chisq"`` and ``"gsq"`` read it: passing it with another test raises ``ValueError``.
+        sparse tables. There ``"mean"`` favors a level near the nominal one; with ``"gsq"`` it gives
+        up time, a sum of hypergeometric terms per cell, and in the sparsest tables it rejects below
+        that level. ``"nonempty"`` favors degrees of freedom read from the table alone, as Spirtes,
+        Glymour and Scheines (1993) count them; it gives up the level, as it rejects true
+        independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
+        passing it with another test raises ``ValueError``.
     score_func : str or None, default=None
-        Local score of the maximize phase, any of :func:`~andrey.hc`'s. ``"normal_scores"``,
-        experimental, is ``"bic"`` on each column's normal scores, for continuous data that are
-        Gaussian only after an unknown increasing transformation of each column, as
-        :func:`~andrey.ges` describes, with its limits. With ``indep_test="normal_scores"`` both
-        phases read one nonparanormal model, and a strictly increasing transformation of any column
-        leaves the graph unchanged; the consistency results for the rank-based test and score cover
-        PC, GES, and ARGES, so with this search it is the analogous construction, not a proven
-        result. ``None`` picks from the declared column types, as for :func:`~andrey.ges`.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the
-        declared column types when this is ``None``.
+        Local score of the maximize phase, any of :func:`~andrey.hc`'s. ``"normal_scores"`` is
+        ``"bic"`` on each column's normal scores, for continuous data that are Gaussian only after
+        an unknown increasing transformation of each column, as :func:`~andrey.ges` describes, with
+        its limits. With ``indep_test="normal_scores"`` both phases read one nonparanormal model,
+        and a strictly increasing transformation of any column leaves the graph unchanged; the
+        consistency results for the rank-based test and score cover PC, GES, and ARGES, so with this
+        search it is the analogous construction, not a proven result. ``None`` picks from the
+        declared column types, as for :func:`~andrey.ges`. ``metadata["score_func"]`` names the
+        score the fit used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty, as for :func:`~andrey.hc`. BDeu ignores it.
     ebic_gamma : float, default=1.0
@@ -470,23 +454,28 @@ def rsmax2(
         ``"pc"``, the restrict phase reads them as :func:`~andrey.mmpc` and :func:`~andrey.pc` do:
         the pair of a required edge is kept without a test and conditions the tests of the other
         pairs, and a pair the knowledge makes non-adjacent is never a candidate. With
+        ``restrict="mmpc"``, the candidate search follows [2]_: it tests each other candidate
+        against every subset of the current members, required ones included. With
         ``restrict="iamb"`` or ``"inter_iamb"``, the restrict phase reads the data alone. For every
         ``restrict``, the maximize phase considers the pairs the restrict phase keeps and the pairs
         of the required edges, less the pairs the knowledge makes non-adjacent, and then honors the
         knowledge as :func:`~andrey.hc` does. The blanket restricts are left out for a measured
         reason: required edges enlarge the Markov blankets, the step that drops a pair some subset
-        of the smaller blanket separates then drops more true pairs, and their skeleton holds
-        almost no false pair for the knowledge to remove. On simulated linear-Gaussian graphs of
-        mean degree 4 with 10 to 50 variables and required edges taken from the true graph, 240
-        datasets per setting, passing the knowledge to the blanket restricts gave 0.3 to 0.5 more
-        errors against the true DAG on average (a missing, extra, or reversed edge counts 2, an
-        undirected one 1) with up to about four in ten of the true edges required, and as many
-        with most of them required. Over 120 of those datasets ``"mmpc"`` made 1.0 to 1.5 fewer
-        errors with the knowledge in its restrict phase, and ``"pc"`` 0.9 to 1.9 fewer over 30
-        with 20 and 50 variables. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the
-        DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        of the smaller blanket separates then drops more true pairs, and their skeleton holds almost
+        no false pair for the knowledge to remove. On simulated linear-Gaussian graphs of mean
+        degree 4 with 10 to 50 variables and required edges taken from the true graph, 240 datasets
+        per setting, passing the knowledge to the blanket restricts gave 0.3 to 0.5 more errors
+        against the true DAG on average (a missing, extra, or reversed edge counts 2, an undirected
+        one 1) with up to about four in ten of the true edges required, and as many with most of
+        them required. Over 120 of those datasets ``"mmpc"`` made 1.0 to 1.5 fewer errors with the
+        knowledge in its restrict phase, and ``"pc"`` 0.9 to 1.9 fewer over 30 with 20 and 50
+        variables. ``required_paths`` and ``forbidden_paths`` are both supported with
+        ``restrict="mmpc"`` and ``maximize="hc"``. The `0.20.0 release card
+        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__ measures both. In a
+        CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
+        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
+        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -565,37 +554,23 @@ def rsmax2(
     and rows, and more in two: 38.0 against 36.3 on the 46-variable ECOLI70 network with 1,000
     simulated rows, where one of three draws moved by 7, and 39.2 against 38.8 with 50 variables,
     mean degree 4, ``scale="unitless"``, and 1,000 rows. With 200 variables and 2,000 rows it made
-    42 errors against 65 (200 true edges). The default ``restrict="mmpc"`` with ``maximize="hc"``
-    is :func:`~andrey.mmhc`'s search, whose numbers are given there.
+    42 errors against 65 (200 true edges). ``restrict="mmpc"`` with ``maximize="hc"`` is
+    :func:`~andrey.mmhc`'s search, whose numbers are given there.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: its score phase scores every
     variable over the same rows, and score terms over different rows do not add up to the score of
     one dataset. Drop the incomplete rows yourself, which suits values missing completely at random,
     or use :func:`~andrey.pc` or :func:`~andrey.fci`, whose tests delete rows per test.
 
-    **Limitations.** Measured on simulated linear-Gaussian data with 20, 50, and 100 variables,
-    1,000 and 5,000 rows, and mean degree 2 and 4, with Fisher-z tests at alpha 0.05 and the BIC, on
-    one core, with ``restrict="mmpc"`` and ``"iamb"`` and ``maximize="hc"``. In every setting the
-    mean CPDAG errors stay below the empty graph's; the closest is at 20 variables and mean degree
-    4, with 29 to 31 pairs wrong for ``"mmpc"`` and 21 to 24 for ``"iamb"``, against 40 for the
-    empty graph. A fit took about 0.02 to 3.5 s with ``"mmpc"`` and 0.05 to 8.8 s with ``"iamb"``,
-    the longest at 100 variables, 5,000 rows, and mean degree 4. An edge the restrict phase misses
-    is never added, and the maximize phase stops at a local optimum. MMPC tests each candidate
-    against every subset of the current members, so its cost grows exponentially with the size of a
-    variable's parents-and-children set. IAMB and Inter-IAMB condition on the whole current blanket,
-    so each of their tests needs more rows as the blankets grow. With true ``required_paths`` or
-    ``forbidden_paths`` on 5 to 30% of the variable pairs of simulated linear-Gaussian data (10 to
-    50 variables, mean degree 2 or 4, 500 or 2,000 rows), its result was no farther from the true
-    DAG than without them in any setting. The claims direct edges of the graph the search found, as
-    their rules take the class as given: of the edges they directed, 18.2% with required paths and
-    24.7% with forbidden paths pointed against the true DAG. ``required_paths`` is experimental:
-    given the required edges those paths imply, it made more errors than a reference implementation
-    given the same edges at mean degree 4, in 2 of 36 settings with required paths alone and 4 of 36
-    with both parts, each on two sets of 20 datasets. A required path says less than a required edge
-    and directs less: it cannot restore an edge the search left out, and on simulated data a
-    required edge, which also states that the pair is adjacent, lowered the errors more. A known
-    edge belongs in ``required``. The numbers are a reference, not a hard limit: they change with
-    the data generator, the density, the method's settings, and the machine.
+    **Limitations.** On linear-Gaussian data, with every ``restrict`` and ``maximize``, it made
+    fewer errors than the empty graph in every setting measured, by the least margin on small,
+    denser graphs. An edge the restrict phase misses is never recovered, and the maximize phase
+    stops at a local optimum. A true path claim cannot restore a missed edge and can direct an edge
+    of a wrong graph the wrong way; a known edge belongs in ``required``. With ``restrict="mmpc"``,
+    ``maximize="hc"``, ``ebic_gamma=0.0``, and most true edges given as required, a few more false
+    edges can stay. The
+    `0.12.0 release card <https://andrey.abel.ai/docs/benchmarks/0.12.0.html#rsmax2>`__ has the
+    numbers for hill climbing.
 
     References
     ----------

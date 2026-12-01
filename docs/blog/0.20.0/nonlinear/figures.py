@@ -8,7 +8,7 @@
 
 The table's numbers come from the 0.8.0 release card's summary (``SUMMARY``). The other two figures
 use fits computed here with fixed seeds. Every color is an ``--andrey-*`` token. The script runs
-with ``uv run python docs/blog/0.8.0/figures.py [summary.json]``.
+with ``uv run python docs/blog/0.20.0/nonlinear/figures.py [summary.json]``.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from andrey.data import sample_scm
 from andrey.viz import LIGHT, Palette, draw
 
 HERE = Path(__file__).parent
-SUMMARY = HERE.parents[2] / "benchmarks" / "published" / "0.8.0" / "summary.json"
+SUMMARY = HERE.parents[3] / "benchmarks" / "published" / "0.8.0" / "summary.json"
 # The four tests in the post's order, by the indep_test name in each row's solution.
 TESTS = {"kci": "KCI", "rcot": "RCoT", "cmiknn": "CMIknn", "gpdc": "GPDC"}
 PALETTE = Palette(

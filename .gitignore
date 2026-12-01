@@ -34,6 +34,8 @@ benchmarks/.tetrad-missing/
 benchmarks/.loci/
 # The authors' SkewD code that benchmarks/start_skewd.sh fetches, read from disk and never committed.
 benchmarks/.skewd/
+# The authors' LGES code that benchmarks/start_lges.sh fetches, read from disk and never committed.
+benchmarks/.lges/
 # The authors' bQCD code that benchmarks/start_qccd.sh fetches, read from disk and never committed.
 benchmarks/.qccd/
 # The authors' HECI code that benchmarks/start_heci.sh fetches, read from disk and never committed.
