@@ -64,7 +64,6 @@ from .ci import (
     _canonical,
     _nonempty_rule,
     count_tests,
-    counting_tests,
     p_value_statistics,
     per_query,
 )
@@ -1481,14 +1480,11 @@ class ChiSquareDeletion(TestwiseDeletion):
         test = ChiSquare._from_codes(coded, cardinalities, **self._settings)
         test.zero_dof_pvalue = NOT_TESTED
         try:
-            with counting_tests() as computed:
-                p = float(test(0, 1, [2] if given else []))
+            p = float(test(0, 1, [2] if given else []))
         except (ValueError, ArithmeticError) as error:
             raise self._failed(len(coded), f": {error}") from error
         if np.isinf(p):
             raise self._failed(len(coded), " gives no p-value")
-        if p != p:  # zero degrees of freedom: not tested, counted in not_tested only
-            count_tests(-computed.n)
         return p, test
 
 
