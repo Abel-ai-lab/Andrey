@@ -94,7 +94,11 @@ def notears(
         The fit stops when the penalty weight on the acyclicity function reaches this value, above
         ``1``, the weight the fit starts from.
     robust : bool, default=False
-        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes).
+        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes). It favors fewer
+        missed edges and a lower distance to the true graph where the noise variances differ across
+        variables and the columns are in their given units; it gives up extra edges, time, and,
+        where the noise variances are equal, accuracy. It does not remove the dependence on the
+        columns' units: its graph changes more under rescaling than the default's.
     mcp_lambda : float, default=0.4
         The penalty level of the first step of the path, above ``0``. Used only with ``robust``.
     mcp_delta : float, default=0.2
@@ -107,9 +111,10 @@ def notears(
         Most accepted steps of the path, at least ``1``. Used only with ``robust``. Reaching it
         warns with :class:`~andrey.SearchLimitWarning`.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units;
-        the weights are then those of the scaled columns. The release card gives the fit's errors
-        on standardized columns.
+        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        weights are then those of the scaled columns. ``True`` favors a graph that does not depend
+        on the columns' units; it gives up the accuracy the default reads from units in which a
+        variable's variance grows along the causal order (varsortability [5]_).
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
         expectation-maximization (EM) over the expected covariance of the data, which assumes values
@@ -118,14 +123,7 @@ def notears(
         ``metadata["em"]`` the EM record, with the rows dropped for observing no value and the
         fewest rows two columns share; two columns that share no observed row raise ``ValueError``.
         ``"em"`` favors the partly observed rows, which dropping the incomplete rows loses; it gives
-        up time: each round runs the search again. In the 0.17.0 missing-data benchmark
-        (linear-Gaussian data, 10 to 50 variables, 100 to 2,000 rows, 10 to 50% missing; the
-        searches at ``ebic_gamma=0``), against dropping the incomplete rows, ``"em"`` made fewer
-        errors in 186 of the 225 settings judged with GES, BOSS, GRaSP, and NOTEARS, as many in 39,
-        and more in none, and in 204 more dropping the rows left too few to fit most datasets; HC
-        and Tabu were not compared with it. With the default 10 rounds, a setting's median fit in
-        the six searches took 2 to 72 times as long as the same search on the complete data. See
-        **Missing values.** in Notes.
+        up time: each round runs the search again. See **Missing values.** in Notes.
     n_em_iterations : int, default=10
         The rounds of structural EM that ``missing="em"`` runs on data with missing values, at
         least 1. Each round runs the search once, increasing runtime. A fit whose last round changed
@@ -247,18 +245,11 @@ def notears(
     Without ``"em"``, drop the incomplete rows yourself, which suits values missing completely at
     random, or use :func:`~andrey.pc` or :func:`~andrey.fci`, whose tests delete rows per test.
 
-    **Limitations.** The result depends on the data's scale (varsortability [5]_); the
-    `0.18.0 release card <https://andrey.abel.ai/docs/benchmarks/0.18.0.html#notears>`_ has the
-    numbers. With ``missing="em"``, measured in the setting of Gao et al. [8]_ (20 variables, 100
-    rows, 10 to 50% of the values missing completely at random or at random given observed values):
-    its mean errors stayed below the empty graph's in every setting, and it was less accurate than a
-    reference implementation of that method in none. EM runs the fit 10 times, so a fit takes much
-    longer than on complete data, and in a few fits the graph still changed in the last round; such
-    a fit logs a warning, and more rows help. Under values missing not at random it has no
-    guarantee. The
-    `0.17.0 release card <https://andrey.abel.ai/docs/benchmarks/0.17.0.html#missing-data>`_ has the
-    numbers. The numbers are a reference, not a hard limit: they change with the data generator, the
-    density, the method's settings, and the machine.
+    **Limitations.** In the units of its paper's simulation, where a variable's variance grows along
+    the causal order, it made far fewer errors than on the same data z-scored, where its errors came
+    close to the empty graph's: its result depends on the data's scale (varsortability [5]_). The
+    `0.18.0 release card <https://andrey.abel.ai/docs/benchmarks/0.18.0.html#notears>`__ has the
+    numbers.
 
     References
     ----------
@@ -382,7 +373,11 @@ def dagma(
     lr : float, default=3e-4
         Step size of Adam, above ``0``.
     robust : bool, default=False
-        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes).
+        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes). It favors fewer
+        missed edges where the noise variances differ across variables and the columns are in their
+        given units, and a graph that changes less under rescaling on scale-free graphs; it gives up
+        extra edges, time, and, where the noise variances are equal, accuracy. Neither value is free
+        of the columns' units.
     mcp_lambda : float, default=0.4
         The penalty level of the first step of the path, above ``0``. Used only with ``robust``.
     mcp_delta : float, default=0.2
@@ -395,20 +390,19 @@ def dagma(
         Most accepted steps of the path, at least ``1``. Used only with ``robust``. Reaching it
         warns with :class:`~andrey.SearchLimitWarning`.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units;
-        the weights are then those of the scaled columns. The release card gives the fit's errors
-        on standardized columns.
+        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        weights are then those of the scaled columns. ``True`` favors a graph that does not depend
+        on the columns' units; it gives up the accuracy the default reads from units in which a
+        variable's variance grows along the causal order (varsortability [5]_).
     missing : {"em"} or None, default=None
-        How missing values (``NaN``) are handled. ``"em"``, experimental, fits the method by
-        structural expectation-maximization (EM) over the expected covariance of the data, which
-        assumes values missing completely at random or at random given observed values. ``None``
-        refuses missing values. On data with missing values, ``metadata["missing"]`` records the
-        handling used and ``metadata["em"]`` the EM record, with the rows dropped for observing no
-        value and the fewest rows two columns share; two columns that share no observed row raise
-        ``ValueError``. ``"em"`` favors the partly observed rows, which dropping the incomplete rows
-        loses; it gives up time: each round runs the search again, so the default 10 rounds run it
-        10 times. Its time against complete data was not measured with this search. See **Missing
-        values.** in Notes.
+        How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
+        expectation-maximization (EM) over the expected covariance of the data, which assumes values
+        missing completely at random or at random given observed values. ``None`` refuses missing
+        values. On data with missing values, ``metadata["missing"]`` records the handling used and
+        ``metadata["em"]`` the EM record, with the rows dropped for observing no value and the
+        fewest rows two columns share; two columns that share no observed row raise ``ValueError``.
+        ``"em"`` favors the partly observed rows, which dropping the incomplete rows loses; it gives
+        up time: each round runs the search again. See **Missing values.** in Notes.
     n_em_iterations : int, default=10
         The rounds of structural EM that ``missing="em"`` runs on data with missing values, at
         least 1. Each round runs the search once, increasing runtime. A fit whose last round changed
@@ -504,7 +498,7 @@ def dagma(
 
     **Missing values.** With ``missing=None``, a ``NaN`` in ``data`` raises ``ValueError``: the loss
     requires complete rows for every variable. The loss reads the data only through their
-    covariance, so ``missing="em"``, experimental, runs structural EM [7]_ [8]_, which Gao et al.
+    covariance, so ``missing="em"`` runs structural EM [7]_ [8]_, which Gao et al.
     [8]_ run with NOTEARS: under a linear-Gaussian model of the current graph, each row's missing
     values are Gaussian given its observed ones, and their conditional means and covariances give
     the expected covariance of the data (the E-step); the fit runs on it, with all of its settings,
@@ -535,16 +529,18 @@ def dagma(
     incomplete rows yourself, which suits values missing completely at random, or use
     :func:`~andrey.pc` or :func:`~andrey.fci`, whose tests delete rows per test.
 
-    **Limitations.** The result depends on the data's scale (varsortability [5]_); the
-    `0.18.0 release card <https://andrey.abel.ai/docs/benchmarks/0.18.0.html#dagma>`_ has the
-    numbers. ``missing="em"`` is experimental: no reference implementation exists to compare it
-    with. Its errors beside those of test-wise deletion, of the fit on the complete rows, and of the
-    fit on data with column means filled in were measured with an earlier scheme, one refit per
-    round, and the scheme it runs now is not benchmarked yet (the `0.16.0 release card
-    <https://andrey.abel.ai/docs/benchmarks/0.16.0.html#what-we-measured-on-missing-data>`_ links
-    the tables). It runs the fit 10 times, so it takes about 10 times as long, and under values
-    missing not at random it has no guarantee. The numbers are a reference, not a hard limit: they
-    change with the data generator, the density, the method's settings, and the machine.
+    **Limitations.** In the units of its paper's simulation, where a variable's variance grows along
+    the causal order, it made no more errors than its authors' code and fewer than the empty graph,
+    but on the same data z-scored it made more errors than the empty graph in most settings: its
+    result depends on the data's scale (varsortability [5]_). The
+    `0.18.0 release card <https://andrey.abel.ai/docs/benchmarks/0.18.0.html#dagma>`__ has the
+    numbers.
+    With ``missing="em"`` on columns in the units of its paper's simulation it made fewer errors
+    than mean imputation, and no more than the same search inside the structural EM of Gao et al.
+    [8]_ and test-wise deletion in :func:`~andrey.pc`, in every setting measured; with about half of
+    the values missing it was no better than the empty graph on some graphs, as that EM was. The
+    `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#missing-data>`__ has
+    the settings.
 
     References
     ----------

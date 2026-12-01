@@ -33,6 +33,7 @@ from andrey.spec.concepts import (
     CI_SEARCHES,
     CONCEPTS,
     CONTINUOUS_TESTED,
+    MARKOV_CHECK_PARAMS,
     PCMCI_FAMILY,
     STARTS,
     TESTED,
@@ -377,7 +378,8 @@ UNIT_CASES = {
             *("pc", "fci", "gfci", "cdnod", "fci_jci", "iamb", "inter_iamb", "gs", "fast_iamb"),
             *("mmpc", "hiton_pc", "hiton_mb", "mmmb", "pcmb", "mb_by_mb", "mmb_by_mmb", "mmhc"),
             *("cmb", "rsmax2"),
-            *("ges", "gies", "gnies", "xges", "lges", "hc", "tabu", "exact_search", "boss"),
+            *("ges", "fges", "gies", "gnies", "xges", "lges", "hc", "tabu", "exact_search"),
+            "boss",
             *("grasp", "boss_fci", "grasp_fci", "igsp", "ut_igsp", "ldp", "ld3", "ldecc"),
             *("locpc_cde", "local_optimal_adjustment"),
         ),
@@ -626,6 +628,8 @@ EDGE_TARGET = {
 
 def required_edge_is_kept(method: str, kind: str) -> bool:
     """Whether a fit with the required edge x -> y keeps it on data that do not support it."""
+    if method == "calm":
+        pytest.importorskip("torch")
     spec = REGISTRY[method]
     series = spec.output.structure_type == "temporal"
     knowledge = andrey.Knowledge(required=[("x", "y", 1) if series else ("x", "y")])
@@ -789,6 +793,55 @@ def test_a_bad_value_raises_one_message_shape(method, param, value, error):
     parameter, what it accepts, and the value."""
     with pytest.raises(error, match=rf"^{method}: {param.name} must be .+, got "):
         facade(method)(*inputs(method, codes=False), **{param.name: value})
+
+
+#: Values of another type for the parameters that name columns or hold a knowledge or targets
+#: object. The spec passes them on unchanged, since only the data can check a label, so the fit
+#: must still raise.
+WRONG_TYPES = {
+    "str_list": [5, 1.5, {"a": 1}, [1.5]],
+    "str_or_list": [5.5, {"a": 1}, [1.5]],
+    "knowledge": [5, "x", [1, 2]],
+    "targets": [5.5, "x", {"a": 1}],
+}
+
+
+@pytest.mark.parametrize(
+    ("method", "param", "value"),
+    [
+        pytest.param(m, p.name, v, id=f"{m}-{p.name}-{k}")
+        for m, spec in REGISTRY.items()
+        for p in spec.params
+        if not p.choices
+        for k, v in enumerate(WRONG_TYPES.get(p.type, []))
+    ],
+)
+def test_a_parameter_of_labels_refuses_another_type(method, param, value):
+    if method == "calm":
+        pytest.importorskip("torch")
+    with pytest.raises((TypeError, ValueError)):
+        facade(method)(*inputs(method, codes=False), **{param: value})
+
+
+@pytest.mark.parametrize(
+    ("utility", "key", "value", "error"),
+    [
+        pytest.param(u, k, v, e, id=f"{u}-{k}-{v!r}")
+        for u, params in (("bootstrap", BOOTSTRAP_PARAMS), ("markov_check", MARKOV_CHECK_PARAMS))
+        for k, spec in params.items()
+        for v, e in bad_values(spec)
+    ],
+)
+def test_the_utilities_refuse_a_bad_value_with_one_message_shape(utility, key, value, error):
+    data = frame(0, codes=False, gaps=False).to_numpy()
+    graph = andrey.pc(data)
+    call = (
+        (lambda **kw: andrey.bootstrap(andrey.pc, data, **kw))
+        if utility == "bootstrap"
+        else (lambda **kw: andrey.markov_check(graph, data, **kw))
+    )
+    with pytest.raises(error, match=rf"^{utility}: {key} must be .+, got "):
+        call(**{key: value})
 
 
 SEEDED = [m for m, spec in REGISTRY.items() if spec.seeded]
@@ -1047,7 +1100,7 @@ CI_CASES = {
     "cmb": [{"target": 0}, {"target": 0, "blanket": "mmmb"}],
     "mmb_by_mmb": [{"target": 0}, {"target": 0, "blanket": "iamb"}],
     "mmhc": [{}],
-    "rsmax2": [{"restrict": "pc"}, {"restrict": "iamb"}],
+    "rsmax2": [{"restrict": "mmpc"}, {"restrict": "pc"}, {"restrict": "iamb"}],
     "pcmci": [{}],
     "pcmciplus": [{}],
     "lpcmci": [{}],
@@ -1288,7 +1341,8 @@ def test_a_removed_name_is_an_unknown_argument_that_says_what_it_is_called_now(m
 def test_a_removed_score_name_is_refused_with_the_score_it_is_called_now(method, row):
     param = next(p for p in REGISTRY[method].params if p.name == row.name)
     assert not param.choice_aliases
-    assert row.value not in param.choices and row.now in param.choices
+    assert row.value not in param.choices
+    assert row.now is None or row.now in param.choices  # a dropped value has no current one
     with pytest.raises(ValueError, match=f"{method}: {row.name}.*{row.value}") as error:
         call_with(method, **{row.name: row.value})
     assert removal_hint(method, row.name, row.value) in str(error.value)
