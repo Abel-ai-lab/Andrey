@@ -179,7 +179,7 @@ def boss_fci(data: np.ndarray, **settings: Any) -> GraphStructure:
     return _order_search_fci(boss, data, **settings)
 
 
-def grasp_fci(data: np.ndarray, grasp_depth: int = 3, **settings: Any) -> GraphStructure:
+def grasp_fci(data: np.ndarray, *, grasp_depth: int = 3, **settings: Any) -> GraphStructure:
     """Discover a PAG with GRaSP adjacency and FCI orientation.
 
     The score settings, ``grasp_depth``, ``seed``, ``max_parents``, ``n_starts``, and
