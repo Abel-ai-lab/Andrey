@@ -443,18 +443,14 @@ def _exists_possible_parent_path(
     previous: Mapping[int, set[int]], node: int, x: int, reach: Callable[[int], int]
 ) -> bool:
     """The possible-d-sep reachability check over the ``previous`` predecessor sets, with the
-    semidirected paths of :func:`_semidirected_reach`."""
-    if node == x:
-        return True
+    semidirected paths of :func:`_semidirected_reach`.
+
+    ``node`` is the end of a queued pair of :func:`_possible_dsep`, so it is not ``x``, and its
+    predecessors are neighbors of it that ended earlier pairs, so none is ``x`` or ``node``."""
     preds = previous.get(node)
     if preds is None:
         return False
-    for r in preds:
-        if r == node or r == x:
-            continue
-        if reach(r) & (1 << x | 1 << node):
-            return True
-    return False
+    return any(reach(r) & (1 << x | 1 << node) for r in preds)
 
 
 def _possible_dsep(
@@ -1668,9 +1664,8 @@ def _rule_r9(
 
 
 def _is_possible_child(marks: np.ndarray, parent: int, child: int) -> bool:
-    """True when ``parent`` may be a parent of ``child`` (adjacent, no arrowhead at ``parent``)."""
-    if parent == child or not _adjacent(marks, parent, child):
-        return False
+    """True when ``parent`` may be a parent of its neighbor ``child`` (no arrowhead at
+    ``parent``)."""
     return bool(marks[parent, child] != ARROW)
 
 

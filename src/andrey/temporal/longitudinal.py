@@ -233,16 +233,3 @@ class LongitudinalLiNGAM:
         if self._causal_orders is None:
             raise ValueError("call fit before accessing causal_orders_")
         return self._causal_orders
-
-
-def longitudinal_lingam(
-    X_list: list[np.ndarray], *, n_lags: int = 1, measure: str = "pwling"
-) -> tuple[np.ndarray, list[list[int]]]:
-    """Fit Longitudinal LiNGAM and return ``(adjacency_matrices, causal_orders)``.
-
-    ``adjacency_matrices`` has shape ``(T, 1 + n_lags, p, p)`` (see
-    :attr:`LongitudinalLiNGAM.adjacency_matrices_`); ``causal_orders`` lists the instantaneous
-    causal order per time point.
-    """
-    model = LongitudinalLiNGAM(n_lags=n_lags, measure=measure).fit(X_list)
-    return model.adjacency_matrices_, model.causal_orders_
