@@ -32,83 +32,41 @@ _CPCM_FAMILIES = (
     "gumbel_fixed_scale",
     "negative_binomial",
 )
-_DATA_MATRIX = InputSpec(
-    name="data",
-    kind="matrix",
-)
+_DATA_MATRIX = InputSpec(name="data", kind="matrix")
 _ALPHA = concept_param("alpha")
-#: How a null test or score picks from the declared column types.
-_DECLARED = (
-    "null picks from the declared column types: {every} when every column is categorical, "
-    "cond_gauss when some are, else {fallback}. A column is declared categorical by categorical "
-    "or a DataFrame category, bool, or text type, never by its values."
-)
-_INDEP_TEST = concept_param(
-    "indep_test",
-)
+_INDEP_TEST = concept_param("indep_test")
 #: indep_test of lpcmci, where normal_scores is experimental.
-_LPCMCI_INDEP_TEST = concept_param(
-    "indep_test",
-)
+_LPCMCI_INDEP_TEST = concept_param("indep_test")
 #: indep_test of a method whose tests always read several environments: no normal_scores.
-_POOLED_INDEP_TEST = concept_param(
-    "indep_test",
-    choices=UNRANKED_TESTS,
-)
+_POOLED_INDEP_TEST = concept_param("indep_test", choices=UNRANKED_TESTS)
 _DEGREES_OF_FREEDOM = concept_param("degrees_of_freedom")
 _CATEGORICAL = concept_param("categorical")
 _COLLIDER_RULE = concept_param("collider_rule")
 #: The rule of a method whose default stays "sepsets" until the rule is measured in it.
 _COLLIDER_RULE_SEPSETS = concept_param("collider_rule", default="sepsets")
 _POSSIBLY_SEPARABLE = concept_param("possibly_separable")
-_LINKS_POSSIBLY_SEPARABLE = concept_param(
-    "possibly_separable",
-)
+_LINKS_POSSIBLY_SEPARABLE = concept_param("possibly_separable")
 _POSSIBLE_DSEP = ParamSpec(
-    name="possible_dsep",
-    type="str",
-    default=None,
-    choices=("order_free", "fast"),
-    nullable=True,
+    name="possible_dsep", type="str", default=None, choices=("order_free", "fast"), nullable=True
 )
 _COLLIDER_ORDER = ParamSpec(
-    name="collider_order",
-    type="str",
-    default=None,
-    choices=COLLIDER_ORDERS,
-    nullable=True,
+    name="collider_order", type="str", default=None, choices=COLLIDER_ORDERS, nullable=True
 )
 _PENALTY_DISCOUNT = concept_param("penalty_discount")
-#: The scores of categorical and mixed data, and how null picks a score.
-_OTHER_SCORES = (
-    "bdeu = BDeu and discrete_bic = multinomial BIC, for categorical data coded by whole numbers; "
-    "degen_gauss and cond_gauss = degenerate and conditional Gaussian BIC, for mixed data. "
-    + _DECLARED.format(every="bdeu", fallback="bic")
-)
 _SCORE_FUNC = concept_param("score_func")
 _EBIC_GAMMA = concept_param("ebic_gamma")
 _EBIC_GAMMA_STANDARD = concept_param("ebic_gamma", default=0.0)
 _EQUIVALENT_SAMPLE_SIZE = concept_param("equivalent_sample_size")
-_SEED = concept_param(
-    "seed",
-)
+_SEED = concept_param("seed")
 _N_STARTS = concept_param("n_starts")
 #: The seed of hc and tabu, whose only random draws are the changes before a later start.
-_RESTART_SEED = concept_param(
-    "seed",
-)
+_RESTART_SEED = concept_param("seed")
 _N_PERTURBATIONS = concept_param("n_perturbations")
-_TEST_SEED = concept_param(
-    "seed",
-)
+_TEST_SEED = concept_param("seed")
 _MATRIX_LAYOUT = "(n_samples, n_variables), row = sample"
 #: The environment index the score searches and their FCI hybrids take for data pooled across
 #: environments.
-_ENV_INDEX = InputSpec(
-    name="env",
-    kind="context",
-    required=False,
-)
+_ENV_INDEX = InputSpec(name="env", kind="context", required=False)
 _ENV_NOTES = (
     "With env, the index becomes a trailing node no data variable causes, then is projected out of "
     "the result; its edges go in metadata['index_edges']."
@@ -134,10 +92,7 @@ _add(
         "graph; indep_test=chisq or gsq for categorical data, degen_gauss or cond_gauss for mixed "
         "data.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT, missing=True),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -154,10 +109,7 @@ _add(
             _COLLIDER_RULE,
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
-            concept_param(
-                "missing",
-                choices=("testwise", "mvpc"),
-            ),
+            concept_param("missing", choices=("testwise", "mvpc")),
             _TEST_SEED,
         ),
         references=(
@@ -178,10 +130,7 @@ _add(
         "PAG. A circle mark is an endpoint the data cannot determine; a bidirected edge (<->) "
         "marks a latent common cause. Use when unmeasured confounding is plausible.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT, missing=True),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="pag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="pag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -217,10 +166,7 @@ _add(
         "with FCI's rules. Latent-aware like FCI but usually more accurate on the skeleton. "
         "Returns a PAG.",
         data=_ENV_DATA,
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="pag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="pag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -241,14 +187,10 @@ _add(
             _COLLIDER_RULE_SEPSETS,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
-            concept_param(
-                "edge_removal",
-            ),
+            concept_param("edge_removal"),
             concept_param("confounded_index"),
             _TEST_SEED,
-            concept_param(
-                "max_parents",
-            ),
+            concept_param("max_parents"),
         ),
         references=(
             "Ogarrio, Spirtes & Ramsey 2016",
@@ -269,19 +211,13 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                ),
+                InputSpec(name="env", kind="context"),
             ),
             layout=_MATRIX_LAYOUT,
             notes="env becomes a trailing pseudo-node, then projected out of the result.",
             missing=True,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -324,20 +260,14 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                ),
+                InputSpec(name="env", kind="context"),
             ),
             layout=_MATRIX_LAYOUT,
             notes="env becomes a trailing context node, then projected out of the result; its "
             "edges go in metadata['index_edges'].",
             missing=True,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="pag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="pag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -379,37 +309,19 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                ),
+                InputSpec(name="env", kind="context"),
             ),
             layout=_MATRIX_LAYOUT,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         order_note="The listing order of `metadata['accepted_sets']` follows the column order.",
         params=(
-            ParamSpec(
-                name="target",
-                type="str_or_list",
-                default=None,
-                nullable=True,
-            ),
-            ParamSpec(
-                name="targets",
-                type="targets",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "alpha",
-            ),
+            ParamSpec(name="target", type="str_or_list", default=None, nullable=True),
+            ParamSpec(name="targets", type="targets", default=None, nullable=True),
+            concept_param("alpha"),
             ParamSpec(
                 name="invariance_test",
                 type="str",
@@ -417,9 +329,7 @@ _add(
                 choices=("approximate", "exact"),
                 concept="invariance_test",
             ),
-            concept_param(
-                "max_parents",
-            ),
+            concept_param("max_parents"),
         ),
         references=("Peters, Buhlmann & Meinshausen 2016", "Chow 1960"),
     )
@@ -427,16 +337,9 @@ _add(
 
 # --- local structure: one variable's Markov blanket or parents and children ----------------------
 
-_TARGET = ParamSpec(
-    name="target",
-    type="str_or_list",
-    default=None,
-    nullable=True,
-)
+_TARGET = ParamSpec(name="target", type="str_or_list", default=None, nullable=True)
 _BLANKET_STRUCTURE = concept_param("structure")
-_BLANKET_POSSIBLY_SEPARABLE = concept_param(
-    "possibly_separable",
-)
+_BLANKET_POSSIBLY_SEPARABLE = concept_param("possibly_separable")
 for _name, _summary, _key, _structure, _kind, _refs in (
     (
         "iamb",
@@ -466,11 +369,7 @@ for _name, _summary, _key, _structure, _kind, _refs in (
         "check. With target=null, the skeleton that mmhc searches, or, with structure=cpdag, that "
         "skeleton oriented into a CPDAG by the Grow-Shrink structure learner.",
         "parents_and_children",
-        concept_param(
-            "structure",
-            default="skeleton",
-            choices=("skeleton", "cpdag"),
-        ),
+        concept_param("structure", default="skeleton", choices=("skeleton", "cpdag")),
         "undirected",
         ("Tsamardinos, Brown & Aliferis 2006", "Margaritis 2003"),
     ),
@@ -481,10 +380,7 @@ for _name, _summary, _key, _structure, _kind, _refs in (
             family="constraint",
             summary=_summary,
             data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT, missing=True),
-            output=OutputSpec(
-                structure_type="graph",
-                graph_kind=_kind,
-            ),
+            output=OutputSpec(structure_type="graph", graph_kind=_kind),
             accel="numpy",
             status="supported",
             column_order="relabels",
@@ -515,10 +411,7 @@ _add(
         "cond_gauss, the default when some columns are, or degen_gauss for "
         "mixed data. The score is in metadata['score'].",
         data=_ENV_DATA,
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -528,9 +421,7 @@ _add(
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
-            concept_param(
-                "max_parents",
-            ),
+            concept_param("max_parents"),
             _CATEGORICAL,
         ),
         references=("Chickering 2002",),
@@ -548,18 +439,11 @@ _add(
             "in the data and linked through canceling paths. Takes the scores, penalties, "
             "max_parents, and knowledge of ges. The score is in metadata['score'].",
             "data": DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-            "output": OutputSpec(
-                structure_type="graph",
-                graph_kind="cpdag",
-            ),
+            "output": OutputSpec(structure_type="graph", graph_kind="cpdag"),
             "status": "experimental",
             "params": (
                 *REGISTRY["ges"].params,
-                ParamSpec(
-                    name="one_edge_faithfulness",
-                    type="bool",
-                    default=False,
-                ),
+                ParamSpec(name="one_edge_faithfulness", type="bool", default=False),
             ),
             "references": ("Ramsey et al. 2017", "Chickering 2002"),
         }
@@ -577,33 +461,18 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                    required=False,
-                ),
+                InputSpec(name="env", kind="context", required=False),
             ),
             layout=_MATRIX_LAYOUT,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="targets",
-                type="targets",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "score_func",
-                choices=tuple(s for s in SCORES if s not in RANK_SCORES),
-            ),
+            ParamSpec(name="targets", type="targets", default=None, nullable=True),
+            concept_param("score_func", choices=tuple(s for s in SCORES if s not in RANK_SCORES)),
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
@@ -624,35 +493,19 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                    required=False,
-                ),
+                InputSpec(name="env", kind="context", required=False),
             ),
             layout=_MATRIX_LAYOUT,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="targets",
-                type="targets",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "penalty_discount",
-            ),
-            concept_param(
-                "ebic_gamma",
-            ),
+            ParamSpec(name="targets", type="targets", default=None, nullable=True),
+            concept_param("penalty_discount"),
+            concept_param("ebic_gamma"),
         ),
         references=("Gamella et al. 2022", "Hauser & Buhlmann 2012"),
     )
@@ -667,10 +520,7 @@ _add(
         "score_func=bdeu or discrete_bic for categorical data, degen_gauss or cond_gauss for mixed "
         "data. Returns a CPDAG + score.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -680,11 +530,7 @@ _add(
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
-            ParamSpec(
-                name="extended_search",
-                type="bool",
-                default=True,
-            ),
+            ParamSpec(name="extended_search", type="bool", default=True),
             _CATEGORICAL,
         ),
         references=("Nazaret & Blei 2024",),
@@ -705,10 +551,7 @@ _add(
         "The standard BIC by default, BDeu when every column is categorical, conditional Gaussian "
         "when some are. Returns a CPDAG + score.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -725,10 +568,7 @@ _add(
                 choices=("conservative", "safe"),
             ),
             ParamSpec(
-                name="schedule",
-                type="str",
-                default="lges",
-                choices=("lges", "lges0_released"),
+                name="schedule", type="str", default="lges", choices=("lges", "lges0_released")
             ),
             _CATEGORICAL,
         ),
@@ -745,19 +585,12 @@ _add(
         "edges. Standard linear-Gaussian BIC only. Returns a partially directed graph, tagged "
         "cpdag.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "penalty_discount",
-            ),
-        ),
+        params=(concept_param("penalty_discount"),),
         references=("Eigenmann, Nandy & Maathuis 2017", "Chickering 2002", "Meek 1995"),
     )
 )
@@ -773,10 +606,7 @@ _add(
         "when set; n_starts above 1 climbs again from the best DAG after random edge changes. "
         "Returns the CPDAG of the best DAG and its score.",
         data=_ENV_DATA,
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -786,11 +616,7 @@ _add(
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
-            concept_param(
-                "max_iter",
-                default=None,
-                nullable=True,
-            ),
+            concept_param("max_iter", default=None, nullable=True),
             _RESTART_SEED,
             _N_STARTS,
             _N_PERTURBATIONS,
@@ -815,10 +641,7 @@ _add(
         "mixed data; n_starts above 1 searches again from the best DAG after random edge changes. "
         "Returns the CPDAG of the best DAG and its score.",
         data=_ENV_DATA,
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -828,24 +651,9 @@ _add(
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
-            ParamSpec(
-                name="tabu_length",
-                minimum=1,
-                type="int",
-                default=10,
-            ),
-            ParamSpec(
-                name="max_tabu",
-                minimum=1,
-                type="int",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "max_iter",
-                default=None,
-                nullable=True,
-            ),
+            ParamSpec(name="tabu_length", minimum=1, type="int", default=10),
+            ParamSpec(name="max_tabu", minimum=1, type="int", default=None, nullable=True),
+            concept_param("max_iter", default=None, nullable=True),
             _RESTART_SEED,
             _N_STARTS,
             _N_PERTURBATIONS,
@@ -871,21 +679,13 @@ _add(
         "discrete_bic for categorical data, degen_gauss or "
         "cond_gauss for mixed data.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="search_method",
-                type="str",
-                default="astar",
-                choices=("astar",),
-            ),
+            ParamSpec(name="search_method", type="str", default="astar", choices=("astar",)),
             _SCORE_FUNC,
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
@@ -904,11 +704,7 @@ _add(
         "graph. Returns a weighted DAG. Needs the [torch] extra. Seeded on every call: seed, else "
         "ANDREY_SEED, else 0.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            weighted=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", weighted=True),
         accel="torch",
         status="supported",
         column_order="relabels",
@@ -919,10 +715,7 @@ _add(
             "can differ."
         ),
         params=(
-            concept_param(
-                "lambda1",
-                default=0.005,
-            ),
+            concept_param("lambda1", default=0.005),
             ParamSpec(
                 name="screen_alpha",
                 type="float",
@@ -932,77 +725,23 @@ _add(
                 exclusive_minimum=True,
                 exclusive_maximum=True,
             ),
-            ParamSpec(
-                name="use_moral_graph",
-                type="bool",
-                default=True,
-            ),
+            ParamSpec(name="use_moral_graph", type="bool", default=True),
             concept_param("standardize"),
-            concept_param(
-                "w_threshold",
-                default=0.0,
-            ),
+            concept_param("w_threshold", default=0.0),
+            ParamSpec(name="gate_threshold", type="float", default=0.5, minimum=0, maximum=1),
+            concept_param("max_iter", default=25, nullable=False),
+            ParamSpec(name="subproblem_iter", type="int", default=3000, minimum=1),
+            ParamSpec(name="lr", type="float", default=0.01, minimum=0, exclusive_minimum=True),
+            ParamSpec(name="tau", type="float", default=0.5, minimum=0, exclusive_minimum=True),
             ParamSpec(
-                name="gate_threshold",
-                type="float",
-                default=0.5,
-                minimum=0,
-                maximum=1,
+                name="rho_init", type="float", default=0.001, minimum=0, exclusive_minimum=True
             ),
-            concept_param(
-                "max_iter",
-                default=25,
-                nullable=False,
-            ),
+            ParamSpec(name="rho_mult", type="float", default=3.0, minimum=1),
             ParamSpec(
-                name="subproblem_iter",
-                type="int",
-                default=3000,
-                minimum=1,
+                name="rho_max", type="float", default=1e16, minimum=0, exclusive_minimum=True
             ),
-            ParamSpec(
-                name="lr",
-                type="float",
-                default=0.01,
-                minimum=0,
-                exclusive_minimum=True,
-            ),
-            ParamSpec(
-                name="tau",
-                type="float",
-                default=0.5,
-                minimum=0,
-                exclusive_minimum=True,
-            ),
-            ParamSpec(
-                name="rho_init",
-                type="float",
-                default=0.001,
-                minimum=0,
-                exclusive_minimum=True,
-            ),
-            ParamSpec(
-                name="rho_mult",
-                type="float",
-                default=3.0,
-                minimum=1,
-            ),
-            ParamSpec(
-                name="rho_max",
-                type="float",
-                default=1e16,
-                minimum=0,
-                exclusive_minimum=True,
-            ),
-            ParamSpec(
-                name="h_tol",
-                type="float",
-                default=1e-8,
-                minimum=0,
-            ),
-            concept_param(
-                "seed",
-            ),
+            ParamSpec(name="h_tol", type="float", default=1e-8, minimum=0),
+            concept_param("seed"),
         ),
         references=("Jin, Ng, Zhang & Huang 2026",),
     )
@@ -1011,25 +750,9 @@ _add(
 # --- continuous optimization of a weighted DAG: NOTEARS and DAGMA ------------------------------
 
 _CONTINUOUS_PATH_PARAMS = (
-    ParamSpec(
-        name="robust",
-        type="bool",
-        default=False,
-    ),
-    ParamSpec(
-        name="mcp_lambda",
-        minimum=0,
-        exclusive_minimum=True,
-        type="float",
-        default=0.4,
-    ),
-    ParamSpec(
-        name="mcp_delta",
-        minimum=0,
-        exclusive_minimum=True,
-        type="float",
-        default=0.2,
-    ),
+    ParamSpec(name="robust", type="bool", default=False),
+    ParamSpec(name="mcp_lambda", minimum=0, exclusive_minimum=True, type="float", default=0.4),
+    ParamSpec(name="mcp_delta", minimum=0, exclusive_minimum=True, type="float", default=0.2),
     ParamSpec(
         name="mcp_decay",
         minimum=0,
@@ -1039,18 +762,9 @@ _CONTINUOUS_PATH_PARAMS = (
         type="float",
         default=0.8,
     ),
-    ParamSpec(
-        name="max_path",
-        minimum=1,
-        type="int",
-        default=50,
-    ),
+    ParamSpec(name="max_path", minimum=1, type="int", default=50),
 )
-_CONTINUOUS_OUTPUT = OutputSpec(
-    structure_type="graph",
-    graph_kind="dag",
-    weighted=True,
-)
+_CONTINUOUS_OUTPUT = OutputSpec(structure_type="graph", graph_kind="dag", weighted=True)
 _add(
     MethodSpec(
         name="notears",
@@ -1066,31 +780,12 @@ _add(
         reads_units=True,
         tie_break=True,
         params=(
-            concept_param(
-                "lambda1",
-                default=0.1,
-            ),
-            concept_param(
-                "w_threshold",
-            ),
-            concept_param(
-                "max_iter",
-                default=100,
-                nullable=False,
-            ),
+            concept_param("lambda1", default=0.1),
+            concept_param("w_threshold"),
+            concept_param("max_iter", default=100, nullable=False),
+            ParamSpec(name="h_tol", minimum=0, exclusive_minimum=True, type="float", default=1e-8),
             ParamSpec(
-                name="h_tol",
-                minimum=0,
-                exclusive_minimum=True,
-                type="float",
-                default=1e-8,
-            ),
-            ParamSpec(
-                name="rho_max",
-                minimum=1,
-                exclusive_minimum=True,
-                type="float",
-                default=1e16,
+                name="rho_max", minimum=1, exclusive_minimum=True, type="float", default=1e16
             ),
             *_CONTINUOUS_PATH_PARAMS,
             concept_param("standardize"),
@@ -1119,37 +814,12 @@ _add(
         reads_units=True,
         tie_break=True,
         params=(
-            concept_param(
-                "lambda1",
-                default=0.03,
-            ),
-            concept_param(
-                "w_threshold",
-            ),
-            ParamSpec(
-                name="stages",
-                minimum=1,
-                type="int",
-                default=5,
-            ),
-            ParamSpec(
-                name="warm_iter",
-                minimum=1,
-                type="int",
-                default=30000,
-            ),
-            concept_param(
-                "max_iter",
-                default=60000,
-                nullable=False,
-            ),
-            ParamSpec(
-                name="lr",
-                type="float",
-                default=3e-4,
-                minimum=0,
-                exclusive_minimum=True,
-            ),
+            concept_param("lambda1", default=0.03),
+            concept_param("w_threshold"),
+            ParamSpec(name="stages", minimum=1, type="int", default=5),
+            ParamSpec(name="warm_iter", minimum=1, type="int", default=30000),
+            concept_param("max_iter", default=60000, nullable=False),
+            ParamSpec(name="lr", type="float", default=3e-4, minimum=0, exclusive_minimum=True),
             *_CONTINUOUS_PATH_PARAMS,
             concept_param("standardize"),
         ),
@@ -1165,11 +835,7 @@ _add(
 
 # --- hybrid: a restrict phase of CI tests, then a score search among its pairs ------------------
 
-_HYBRID_MAX_ITER = concept_param(
-    "max_iter",
-    default=None,
-    nullable=True,
-)
+_HYBRID_MAX_ITER = concept_param("max_iter", default=None, nullable=True)
 _add(
     MethodSpec(
         name="mmhc",
@@ -1180,10 +846,7 @@ _add(
         "indep_test=chisq with score_func=bdeu for categorical data. Returns the "
         "CPDAG of the final DAG and its score.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -1212,27 +875,14 @@ _add(
         "searches DAGs whose edges join only those pairs. mmhc is restrict=mmpc with maximize=hc. "
         "Returns the CPDAG of the final DAG and its score.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="restrict",
-                type="str",
-                default="iamb",
-                choices=RESTRICTS,
-            ),
-            ParamSpec(
-                name="maximize",
-                type="str",
-                default="tabu",
-                choices=MAXIMIZES,
-            ),
+            ParamSpec(name="restrict", type="str", default="iamb", choices=RESTRICTS),
+            ParamSpec(name="maximize", type="str", default="tabu", choices=MAXIMIZES),
             _ALPHA,
             _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
@@ -1241,19 +891,8 @@ _add(
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
             _HYBRID_MAX_ITER,
-            ParamSpec(
-                name="tabu_length",
-                minimum=1,
-                type="int",
-                default=10,
-            ),
-            ParamSpec(
-                name="max_tabu",
-                minimum=1,
-                type="int",
-                default=None,
-                nullable=True,
-            ),
+            ParamSpec(name="tabu_length", minimum=1, type="int", default=10),
+            ParamSpec(name="max_tabu", minimum=1, type="int", default=None, nullable=True),
             _CATEGORICAL,
             _TEST_SEED,
         ),
@@ -1278,10 +917,7 @@ _add(
         "the default when some columns are, or degen_gauss for mixed data. Returns a "
         "CPDAG + score.",
         data=_ENV_DATA,
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -1308,10 +944,7 @@ _add(
         "data, cond_gauss, the default when some columns are, or "
         "degen_gauss for mixed data. Returns a CPDAG + score.",
         data=_ENV_DATA,
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -1321,12 +954,7 @@ _add(
             _PENALTY_DISCOUNT,
             _EBIC_GAMMA,
             _EQUIVALENT_SAMPLE_SIZE,
-            ParamSpec(
-                name="grasp_depth",
-                minimum=1,
-                type="int",
-                default=3,
-            ),
+            ParamSpec(name="grasp_depth", minimum=1, type="int", default=3),
             _SEED,
             _N_STARTS,
             _CATEGORICAL,
@@ -1335,17 +963,11 @@ _add(
     )
 )
 #: The parent cap of the BOSS or GRaSP phase of boss_fci and grasp_fci.
-_PERMUTATION_FCI_MAX_PARENTS = concept_param(
-    "max_parents",
-)
+_PERMUTATION_FCI_MAX_PARENTS = concept_param("max_parents")
 #: The edges of the BOSS or GRaSP CPDAG that the adjacency search of boss_fci and grasp_fci tests.
-_PERMUTATION_FCI_EDGE_REMOVAL = concept_param(
-    "edge_removal",
-)
+_PERMUTATION_FCI_EDGE_REMOVAL = concept_param("edge_removal")
 #: The seed of boss_fci and grasp_fci: the order search's and a randomized test's.
-_PERMUTATION_FCI_SEED = concept_param(
-    "seed",
-)
+_PERMUTATION_FCI_SEED = concept_param("seed")
 for _name, _summary, _own, _refs in (
     (
         "boss_fci",
@@ -1364,14 +986,7 @@ for _name, _summary, _own, _refs in (
         "grasp_fci",
         "GFCI with GRaSP in place of GES: GRaSP adjacencies, pruned by independence tests and "
         "oriented with FCI's rules. Allows hidden common causes like FCI. Returns a PAG.",
-        (
-            ParamSpec(
-                name="grasp_depth",
-                minimum=1,
-                type="int",
-                default=3,
-            ),
-        ),
+        (ParamSpec(name="grasp_depth", minimum=1, type="int", default=3),),
         (
             "Ramsey, Andrews & Spirtes 2025",
             "Ogarrio, Spirtes & Ramsey 2016",
@@ -1385,10 +1000,7 @@ for _name, _summary, _own, _refs in (
             family="permutation",
             summary=_summary,
             data=_ENV_DATA,
-            output=OutputSpec(
-                structure_type="graph",
-                graph_kind="pag",
-            ),
+            output=OutputSpec(structure_type="graph", graph_kind="pag"),
             accel="numpy",
             status="supported",
             column_order="relabels",
@@ -1428,34 +1040,18 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                    required=False,
-                ),
+                InputSpec(name="env", kind="context", required=False),
             ),
             layout=_MATRIX_LAYOUT,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="targets",
-                type="targets",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "alpha",
-                default=None,
-                nullable=True,
-            ),
+            ParamSpec(name="targets", type="targets", default=None, nullable=True),
+            concept_param("alpha", default=None, nullable=True),
             ParamSpec(
                 name="invariance_alpha",
                 type="float",
@@ -1469,13 +1065,8 @@ _add(
             _POOLED_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             concept_param("invariance_test"),
-            concept_param(
-                "n_starts",
-                default=10,
-            ),
-            concept_param(
-                "seed",
-            ),
+            concept_param("n_starts", default=10),
+            concept_param("seed"),
             _CATEGORICAL,
         ),
         references=(
@@ -1497,34 +1088,18 @@ _add(
         data=DataSpec(
             inputs=(
                 _DATA_MATRIX,
-                InputSpec(
-                    name="env",
-                    kind="context",
-                    required=False,
-                ),
+                InputSpec(name="env", kind="context", required=False),
             ),
             layout=_MATRIX_LAYOUT,
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="cpdag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="cpdag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="targets",
-                type="targets",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "alpha",
-                default=None,
-                nullable=True,
-            ),
+            ParamSpec(name="targets", type="targets", default=None, nullable=True),
+            concept_param("alpha", default=None, nullable=True),
             ParamSpec(
                 name="invariance_alpha",
                 type="float",
@@ -1538,13 +1113,8 @@ _add(
             _POOLED_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             concept_param("invariance_test"),
-            concept_param(
-                "n_starts",
-                default=10,
-            ),
-            concept_param(
-                "seed",
-            ),
+            concept_param("n_starts", default=10),
+            concept_param("seed"),
             _CATEGORICAL,
         ),
         references=("Squires, Wang & Uhler 2020", "Yang, Katcoff & Uhler 2018"),
@@ -1568,11 +1138,7 @@ _add(
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "measure",
-            ),
-        ),
+        params=(concept_param("measure"),),
         references=("Shimizu et al. 2011", "Hyvarinen & Smith 2013"),
     )
 )
@@ -1598,14 +1164,8 @@ _add(
             "column order or on another machine."
         ),
         params=(
-            concept_param(
-                "seed",
-            ),
-            concept_param(
-                "max_iter",
-                default=1000,
-                nullable=False,
-            ),
+            concept_param("seed"),
+            concept_param("max_iter", default=1000, nullable=False),
         ),
         references=("Shimizu et al. 2006",),
     )
@@ -1617,30 +1177,17 @@ _add(
         summary="DirectLiNGAM fit jointly across >= 2 datasets sharing the same variables: one "
         "shared causal order and a per-group weighted DAG. Returns one result per group.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="panel",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="panel"),),
             layout="each group (n_samples, n_variables); all groups share n_variables",
         ),
         output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            weighted=True,
-            has_ordering=True,
-            multi=True,
+            structure_type="graph", graph_kind="dag", weighted=True, has_ordering=True, multi=True
         ),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "measure",
-            ),
-        ),
+        params=(concept_param("measure"),),
         references=("Shimizu 2012",),
     )
 )
@@ -1656,21 +1203,12 @@ _add(
         "drop in log residual variance of additive spline fits, and smooth-term tests prune them. "
         "Returns a DAG and a causal order. Deterministic; no torch.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            has_ordering=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", has_ordering=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "alpha",
-                default=0.001,
-            ),
-        ),
+        params=(concept_param("alpha", default=0.001),),
         references=(
             "Buhlmann, Peters & Ernest 2014",
             "Hoyer et al. 2009",
@@ -1688,20 +1226,12 @@ _add(
         "others, then each parent removed whose removal leaves the residual independent. Returns "
         "a DAG and a causal order. Deterministic; no torch.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            has_ordering=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", has_ordering=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "alpha",
-            ),
-        ),
+        params=(concept_param("alpha"),),
         references=("Peters, Mooij, Janzing & Scholkopf 2014", "Gretton et al. 2007"),
     )
 )
@@ -1716,30 +1246,17 @@ _add(
         "penalty per edge, by exact search up to 4 variables and RESIT order with greedy edge "
         "removal above. Returns a DAG.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
             ParamSpec(
-                name="family",
-                type="str_or_list",
-                default="gaussian",
-                choices=_CPCM_FAMILIES,
+                name="family", type="str_or_list", default="gaussian", choices=_CPCM_FAMILIES
             ),
-            ParamSpec(
-                name="edge_penalty",
-                type="float",
-                default=2.0,
-                minimum=0,
-            ),
-            concept_param(
-                "seed",
-            ),
+            ParamSpec(name="edge_penalty", type="float", default=2.0, minimum=0),
+            concept_param("seed"),
         ),
         references=(
             "Bodik & Chavez-Demoulin 2025",
@@ -1749,10 +1266,7 @@ _add(
     )
 )
 _SKEWD_OPTIMIZER = ParamSpec(
-    name="optimizer",
-    type="str",
-    default="cmaes",
-    choices=("cmaes", "lbfgs"),
+    name="optimizer", type="str", default="cmaes", choices=("cmaes", "lbfgs")
 )
 
 _add(
@@ -1764,10 +1278,7 @@ _add(
         "location-scale models of each variable given its parents have the largest likelihood. "
         "Returns a DAG.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -1779,27 +1290,11 @@ _add(
                 default="kci",
                 choices=tuple(t for t in CONTINUOUS_INDEP_TESTS if t in UNRANKED_TESTS),
             ),
-            ParamSpec(
-                name="tuning_iter",
-                type="int",
-                default=20,
-                minimum=1,
-            ),
-            concept_param(
-                "max_iter",
-                default=3000,
-            ),
-            ParamSpec(
-                name="max_fits",
-                type="int",
-                default=100,
-                nullable=True,
-                minimum=1,
-            ),
+            ParamSpec(name="tuning_iter", type="int", default=20, minimum=1),
+            concept_param("max_iter", default=3000),
+            ParamSpec(name="max_fits", type="int", default=100, nullable=True, minimum=1),
             _SKEWD_OPTIMIZER,
-            concept_param(
-                "seed",
-            ),
+            concept_param("seed"),
         ),
         references=("Klippert & Marx 2026", "Colombo & Maathuis 2014", "Zhang et al. 2011"),
     )
@@ -1814,21 +1309,12 @@ _add(
         "the complete DAG of the order pruned by smooth-term tests. Returns a DAG and a causal "
         "order. Deterministic; no torch.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            has_ordering=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", has_ordering=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "alpha",
-                default=0.001,
-            ),
-        ),
+        params=(concept_param("alpha", default=0.001),),
         references=(
             "Rolland et al. 2022",
             "Li & Turner 2018",
@@ -1846,21 +1332,12 @@ _add(
         "the others, on the standardized columns, then the complete DAG of the order pruned by "
         "smooth-term tests. Returns a DAG and a causal order. Deterministic; no torch.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            has_ordering=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", has_ordering=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
-        params=(
-            concept_param(
-                "alpha",
-                default=0.001,
-            ),
-        ),
+        params=(concept_param("alpha", default=0.001),),
         references=(
             "Montagna et al. 2023",
             "Li & Turner 2018",
@@ -1879,24 +1356,14 @@ _add(
         "only those pruned by smooth-term tests. Returns a DAG and a causal order. Deterministic; "
         "no torch.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            has_ordering=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", has_ordering=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            concept_param(
-                "alpha",
-                default=0.001,
-            ),
-            concept_param(
-                "max_parents",
-                default=20,
-            ),
+            concept_param("alpha", default=0.001),
+            concept_param("max_parents", default=20),
         ),
         references=(
             "Montagna et al. 2023",
@@ -1918,11 +1385,7 @@ _add(
             inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, n_variables), row = time step",
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-            has_ordering=True,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None, has_ordering=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -1933,12 +1396,7 @@ _add(
             "stops before it converges."
         ),
         params=(
-            ParamSpec(
-                name="order",
-                minimum=0,
-                type="int_pair",
-                default=(1, 1),
-            ),
+            ParamSpec(name="order", minimum=0, type="int_pair", default=(1, 1)),
             ParamSpec(
                 name="criterion",
                 type="str",
@@ -1946,24 +1404,10 @@ _add(
                 choices=("aic", "bic", "hqic"),
                 nullable=True,
             ),
-            ParamSpec(
-                name="prune",
-                type="bool",
-                default=False,
-            ),
-            ParamSpec(
-                name="structural_ma",
-                type="bool",
-                default=False,
-            ),
-            concept_param(
-                "max_iter",
-                default=100,
-                nullable=False,
-            ),
-            concept_param(
-                "measure",
-            ),
+            ParamSpec(name="prune", type="bool", default=False),
+            ParamSpec(name="structural_ma", type="bool", default=False),
+            concept_param("max_iter", default=100, nullable=False),
+            concept_param("measure"),
         ),
         references=("Hyvarinen et al. 2010", "Kawahara, Shimizu & Washio 2011"),
     )
@@ -1975,29 +1419,17 @@ _add(
         summary="Longitudinal LiNGAM for panel data (the same units measured at several time "
         "points): instantaneous + lagged effects. Returns a temporal structure.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="panel",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="panel"),),
             layout="each (n_samples, n_variables); one array per time point",
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            concept_param(
-                "tau_max",
-            ),
-            concept_param(
-                "measure",
-            ),
+            concept_param("tau_max"),
+            concept_param("measure"),
         ),
         references=("Kadowaki, Shimizu & Washio 2013",),
     )
@@ -2014,18 +1446,13 @@ _add(
             layout="(n_samples, n_variables), row = time step",
             missing=True,
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            concept_param(
-                "tau_max",
-            ),
+            concept_param("tau_max"),
             ParamSpec(
                 name="pc1_alpha",
                 type="float",
@@ -2035,19 +1462,13 @@ _add(
                 exclusive_minimum=True,
                 exclusive_maximum=True,
             ),
-            concept_param(
-                "alpha",
-            ),
-            concept_param(
-                "fdr_method",
-            ),
+            concept_param("alpha"),
+            concept_param("fdr_method"),
             _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
-            concept_param(
-                "max_depth",
-            ),
+            concept_param("max_depth"),
         ),
         references=("Runge et al. 2019",),
     )
@@ -2064,40 +1485,23 @@ _add(
             layout="(n_samples, n_variables), row = time step",
             missing=True,
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            concept_param(
-                "tau_max",
-            ),
-            concept_param(
-                "alpha",
-                default=0.01,
-            ),
-            concept_param(
-                "fdr_method",
-            ),
-            concept_param(
-                "collider_rule",
-                default="majority",
-            ),
+            concept_param("tau_max"),
+            concept_param("alpha", default=0.01),
+            concept_param("fdr_method"),
+            concept_param("collider_rule", default="majority"),
             _LINKS_POSSIBLY_SEPARABLE,
             _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
-            concept_param(
-                "max_p_global",
-            ),
-            concept_param(
-                "max_depth",
-            ),
+            concept_param("max_p_global"),
+            concept_param("max_depth"),
         ),
         references=("Runge 2020",),
     )
@@ -2110,68 +1514,31 @@ _add(
         "hidden contexts: lagged and same-step causal links between the system variables, and "
         "the context links. Returns a temporal structure.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="panel",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="panel"),),
             layout="each (n_samples, n_variables); one array per dataset, row = time step",
             steps=True,
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         order_note='With `collider_rule="sepsets"`, the orientations can follow the column order.',
         params=(
-            ParamSpec(
-                name="time_contexts",
-                type="str_list",
-                default=None,
-                nullable=True,
-            ),
-            ParamSpec(
-                name="space_contexts",
-                type="str_list",
-                default=None,
-                nullable=True,
-            ),
-            ParamSpec(
-                name="time_dummy",
-                type="bool",
-                default=None,
-                nullable=True,
-            ),
-            concept_param(
-                "tau_max",
-            ),
-            concept_param(
-                "alpha",
-                default=0.01,
-            ),
-            concept_param(
-                "fdr_method",
-            ),
-            concept_param(
-                "collider_rule",
-                default="majority",
-            ),
+            ParamSpec(name="time_contexts", type="str_list", default=None, nullable=True),
+            ParamSpec(name="space_contexts", type="str_list", default=None, nullable=True),
+            ParamSpec(name="time_dummy", type="bool", default=None, nullable=True),
+            concept_param("tau_max"),
+            concept_param("alpha", default=0.01),
+            concept_param("fdr_method"),
+            concept_param("collider_rule", default="majority"),
             concept_param(
                 "indep_test",
                 choices=tuple(t for t in CONTINUOUS_INDEP_TESTS if t in UNRANKED_TESTS),
             ),
             _TEST_SEED,
-            concept_param(
-                "max_p_global",
-            ),
-            concept_param(
-                "max_depth",
-            ),
+            concept_param("max_p_global"),
+            concept_param("max_depth"),
         ),
         references=("Gunther et al. 2023", "Runge 2020"),
     )
@@ -2187,28 +1554,14 @@ _add(
             inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, n_variables), row = time step",
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-            regimes=True,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None, regimes=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            ParamSpec(
-                name="n_regimes",
-                type="int",
-                default=2,
-                minimum=2,
-            ),
-            ParamSpec(
-                name="max_transitions",
-                type="int",
-                default=1,
-                minimum=1,
-            ),
+            ParamSpec(name="n_regimes", type="int", default=2, minimum=2),
+            ParamSpec(name="max_transitions", type="int", default=1, minimum=1),
             ParamSpec(
                 name="switch_threshold",
                 type="float",
@@ -2218,9 +1571,7 @@ _add(
                 exclusive_minimum=True,
                 exclusive_maximum=True,
             ),
-            concept_param(
-                "tau_max",
-            ),
+            concept_param("tau_max"),
             ParamSpec(
                 name="pc1_alpha",
                 type="float",
@@ -2230,32 +1581,14 @@ _add(
                 exclusive_minimum=True,
                 exclusive_maximum=True,
             ),
+            concept_param("alpha", default=0.01),
+            concept_param("fdr_method", default="none"),
             concept_param(
-                "alpha",
-                default=0.01,
+                "indep_test", default="student_t", nullable=False, choices=("student_t", "fisherz")
             ),
-            concept_param(
-                "fdr_method",
-                default="none",
-            ),
-            concept_param(
-                "indep_test",
-                default="student_t",
-                nullable=False,
-                choices=("student_t", "fisherz"),
-            ),
-            concept_param(
-                "n_starts",
-                default=50,
-            ),
-            concept_param(
-                "max_iter",
-                default=20,
-                nullable=False,
-            ),
-            concept_param(
-                "seed",
-            ),
+            concept_param("n_starts", default=50),
+            concept_param("max_iter", default=20, nullable=False),
+            concept_param("seed"),
         ),
         references=("Saggioro et al. 2020", "Runge et al. 2019"),
     )
@@ -2272,34 +1605,20 @@ _add(
             layout="(n_samples, n_variables), row = time step",
             missing=True,
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         tie_break=True,
         params=(
-            concept_param(
-                "tau_max",
-            ),
-            concept_param(
-                "alpha",
-            ),
-            ParamSpec(
-                name="n_preliminary_iterations",
-                minimum=0,
-                type="int",
-                default=1,
-            ),
+            concept_param("tau_max"),
+            concept_param("alpha"),
+            ParamSpec(name="n_preliminary_iterations", minimum=0, type="int", default=1),
             _LPCMCI_INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
-            concept_param(
-                "max_p_global",
-            ),
+            concept_param("max_p_global"),
         ),
         references=("Gerhardus & Runge 2020",),
     )
@@ -2316,21 +1635,14 @@ _add(
             inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, n_variables), row = time step",
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         params=(
-            concept_param(
-                "tau_max",
-            ),
+            concept_param("tau_max"),
             _ALPHA,
-            concept_param(
-                "fdr_method",
-            ),
+            concept_param("fdr_method"),
         ),
         references=("Granger 1969", "Lutkepohl 2005"),
     )
@@ -2347,50 +1659,21 @@ _add(
             inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, n_variables), row = time step",
         ),
-        output=OutputSpec(
-            structure_type="temporal",
-            graph_kind=None,
-        ),
+        output=OutputSpec(structure_type="temporal", graph_kind=None),
         accel="numpy",
         status="supported",
         column_order="relabels",
         reads_units=True,
         tie_break=True,
         params=(
-            concept_param(
-                "tau_max",
-            ),
-            concept_param(
-                "lambda1",
-                default=0.05,
-            ),
-            concept_param(
-                "w_threshold",
-            ),
+            concept_param("tau_max"),
+            concept_param("lambda1", default=0.05),
+            concept_param("w_threshold"),
+            ParamSpec(name="lag_threshold", minimum=0, type="float", default=0.1),
+            concept_param("max_iter", default=100, nullable=False),
+            ParamSpec(name="h_tol", minimum=0, exclusive_minimum=True, type="float", default=1e-8),
             ParamSpec(
-                name="lag_threshold",
-                minimum=0,
-                type="float",
-                default=0.1,
-            ),
-            concept_param(
-                "max_iter",
-                default=100,
-                nullable=False,
-            ),
-            ParamSpec(
-                name="h_tol",
-                minimum=0,
-                exclusive_minimum=True,
-                type="float",
-                default=1e-8,
-            ),
-            ParamSpec(
-                name="rho_max",
-                minimum=1,
-                exclusive_minimum=True,
-                type="float",
-                default=1e16,
+                name="rho_max", minimum=1, exclusive_minimum=True, type="float", default=1e16
             ),
             concept_param("standardize"),
         ),
@@ -2411,12 +1694,7 @@ _add(
         summary="Additive-noise-model pairwise direction test: decides whether column 0 causes "
         "column 1, the reverse, or neither, from a two-column table.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="matrix",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, 2), rows are samples",
             missing=True,
         ),
@@ -2433,10 +1711,7 @@ _add(
                 concept="alpha",
             ),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2450,12 +1725,7 @@ _add(
         summary="Post-nonlinear pairwise direction test: decides whether column 0 causes "
         "column 1, the reverse, or neither, from a two-column table.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="matrix",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, 2), rows are samples",
             missing=True,
         ),
@@ -2472,10 +1742,7 @@ _add(
                 concept="alpha",
             ),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2494,12 +1761,7 @@ _add(
         summary="Location-scale-noise-model pairwise direction test: decides whether column 0 "
         "causes column 1, the reverse, or neither, from a two-column table.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="matrix",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, 2), rows are samples",
             missing=True,
         ),
@@ -2522,10 +1784,7 @@ _add(
                 choices=("independence", "likelihood"),
             ),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2543,12 +1802,7 @@ _add(
         "smooth functions of the cause; decides whether column 0 causes column 1, the reverse, "
         "or neither, from a two-column table.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="matrix",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, 2), rows are samples",
         ),
         params=(
@@ -2564,19 +1818,11 @@ _add(
                 concept="alpha",
             ),
             ParamSpec(
-                name="family",
-                type="str_or_list",
-                default="gaussian",
-                choices=_CPCM_FAMILIES,
+                name="family", type="str_or_list", default="gaussian", choices=_CPCM_FAMILIES
             ),
-            concept_param(
-                "seed",
-            ),
+            concept_param("seed"),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2584,12 +1830,7 @@ _add(
     )
 )
 
-_TUNING_ITER = ParamSpec(
-    name="tuning_iter",
-    type="int",
-    default=60,
-    minimum=1,
-)
+_TUNING_ITER = ParamSpec(name="tuning_iter", type="int", default=60, minimum=1)
 
 _add(
     MethodSpec(
@@ -2599,12 +1840,7 @@ _add(
         "column 0 causes column 1, the reverse, or neither, from a two-column table whose noise "
         "may be skewed.",
         data=DataSpec(
-            inputs=(
-                InputSpec(
-                    name="data",
-                    kind="matrix",
-                ),
-            ),
+            inputs=(InputSpec(name="data", kind="matrix"),),
             layout="(n_samples, 2), rows are samples",
             missing=True,
         ),
@@ -2627,19 +1863,11 @@ _add(
                 choices=("likelihood", "independence"),
             ),
             _TUNING_ITER,
-            concept_param(
-                "max_iter",
-                default=5000,
-            ),
+            concept_param("max_iter", default=5000),
             _SKEWD_OPTIMIZER,
-            concept_param(
-                "seed",
-            ),
+            concept_param("seed"),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2657,11 +1885,7 @@ _add(
         "variables: recovers latents and their causal order from observed indicators alone. The "
         "graph spans observed + latent nodes; node_types flags the latents.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="dag",
-            has_latents=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="dag", has_latents=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2670,11 +1894,7 @@ _add(
             '`tie_break="position"` breaks ties between root candidates, and numbers the unordered '
             "latents, in column order."
         ),
-        params=(
-            concept_param(
-                "alpha",
-            ),
-        ),
+        params=(concept_param("alpha"),),
         references=("Xie et al. 2020",),
     )
 )
@@ -2691,13 +1911,7 @@ _add(
         "causes: direct causes as ->, confounded pairs as <->.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
         params=(
-            ParamSpec(
-                name="max_depth",
-                type="int",
-                default=2,
-                minimum=1,
-                concept="max_depth",
-            ),
+            ParamSpec(name="max_depth", type="int", default=2, minimum=1, concept="max_depth"),
             ParamSpec(
                 name="cor_alpha",
                 minimum=0,
@@ -2707,10 +1921,7 @@ _add(
                 type="float",
                 default=0.01,
             ),
-            concept_param(
-                "alpha",
-                default=0.01,
-            ),
+            concept_param("alpha", default=0.01),
             ParamSpec(
                 name="shapiro_alpha",
                 minimum=0,
@@ -2721,11 +1932,7 @@ _add(
                 default=0.01,
             ),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="pag",
-            weighted=True,
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="pag", weighted=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2740,16 +1947,8 @@ _add(
         summary="BottomUpParceLiNGAM for linear non-Gaussian data with hidden common causes: a "
         "causal order that leaves confounded variables unordered (o-o).",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
-        params=(
-            concept_param(
-                "alpha",
-            ),
-        ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="pag",
-            weighted=True,
-        ),
+        params=(concept_param("alpha"),),
+        output=OutputSpec(structure_type="graph", graph_kind="pag", weighted=True),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -2768,22 +1967,10 @@ _add(
         "determined. Deterministic; no torch.",
         data=DataSpec(inputs=(_DATA_MATRIX,), layout=_MATRIX_LAYOUT),
         params=(
-            concept_param(
-                "alpha",
-                default=0.01,
-            ),
-            ParamSpec(
-                name="max_depth",
-                type="int",
-                default=2,
-                minimum=1,
-                concept="max_depth",
-            ),
+            concept_param("alpha", default=0.01),
+            ParamSpec(name="max_depth", type="int", default=2, minimum=1, concept="max_depth"),
         ),
-        output=OutputSpec(
-            structure_type="graph",
-            graph_kind="pag",
-        ),
+        output=OutputSpec(structure_type="graph", graph_kind="pag"),
         accel="numpy",
         status="supported",
         column_order="relabels",
@@ -3062,10 +2249,7 @@ for _name in CONCEPTS["missing"].conforming:
 #: categorical columns where they have them: supported in EM_SUPPORTED, experimental in the others.
 #: The number of its rounds follows it.
 _MISSING_EM = {
-    supported: concept_param(
-        "missing",
-        choices=(EM,),
-    )
+    supported: concept_param("missing", choices=(EM,))
     for supported, status in ((True, ""), (False, "experimental "))
 }
 _N_EM_ITERATIONS = concept_param("n_em_iterations")
@@ -3121,9 +2305,7 @@ for _name, _how in _KNOWLEDGE_HOW.items():
     if _name in _PATH_METHODS and REGISTRY[_name].family == "constraint":
         _rule += _NO_EXTENSION_RULE
     _parts = (*EDGE_PARTS, *_extra)
-    _knowledge = concept_param(
-        "knowledge",
-    )
+    _knowledge = concept_param("knowledge")
     _depth = (_MAX_DEPTH,) if _name in CONCEPTS["max_depth"].conforming else ()
     REGISTRY[_name] = REGISTRY[_name].model_copy(
         update={
@@ -3137,9 +2319,7 @@ for _name, _how in _KNOWLEDGE_HOW.items():
     )
 
 #: The parent cap of the score searches that take it as the concept's template; ges has its own doc.
-_MAX_PARENTS = concept_param(
-    "max_parents",
-)
+_MAX_PARENTS = concept_param("max_parents")
 # The caps the knowledge loop above leaves out: max_depth on the methods without knowledge, and
 # max_parents, before knowledge where a method has it.
 for _concept, _cap in (("max_depth", _MAX_DEPTH), ("max_parents", _MAX_PARENTS)):
