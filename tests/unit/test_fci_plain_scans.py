@@ -45,6 +45,7 @@ def rule_r4(
     *,
     max_depth: int | None = None,
     out: fci._Implied | None = None,
+    apart: np.ndarray | None = None,
     flagged: frozenset[tuple[int, int]] = frozenset(),
 ) -> bool:
     n = marks.shape[0]
@@ -63,10 +64,19 @@ def rule_r4(
                     continue
                 if out is None:
                     change = fci._ddp_orient(
-                        marks, a, b, c, test, alpha, sepsets, change, max_depth=max_depth
+                        marks,
+                        a,
+                        b,
+                        c,
+                        test,
+                        alpha,
+                        sepsets,
+                        change,
+                        max_depth=max_depth,
+                        apart=apart,
                     )
                     continue
-                for paths in fci._discriminating_paths(marks, a, b, c):
+                for paths in fci._discriminating_paths(marks, a, b, c, apart):
                     decided = False
                     for path in paths:
                         previous = dict(zip(path, path[1:]))
