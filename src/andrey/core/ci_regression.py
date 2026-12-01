@@ -15,14 +15,18 @@ columns' values, regardless of row, column, or argument order, other columns, or
 
 from __future__ import annotations
 
+import functools
+import importlib
 import math
 from collections.abc import Callable, Iterable
+from typing import NamedTuple
 
 import numpy as np
 import sklearn
 from scipy.optimize import brentq
 from scipy.special import ndtr
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.tree import DecisionTreeRegressor
 
 from andrey.core.ties import tie_ranks
 from andrey.fcm import cpcm
@@ -52,6 +56,8 @@ _BOOST_PATIENCE = 10
 _MEAN_CV_RATES = (0.1, 0.2, 0.3, 0.5)
 _MEAN_CV_DEPTHS = (1, 2, 3, 4, 5, 6, 7)
 _MEAN_CV_ROUNDS = 500
+# The folds' models grow this many rounds between the refits that resume them.
+_WARM_START_ROUNDS = _BOOST_PATIENCE
 # A random forest as in the PCM authors' code: 500 trees, every predictor tried at each split, and
 # nodes of 5 rows or fewer unsplit. Node size counts distinct rows; the authors' forest counts a row
 # drawn twice as two.
@@ -72,7 +78,8 @@ def _constant(value: float) -> Predictor:
 def _early_stopped(curve: np.ndarray) -> np.ndarray:
     """``curve`` with every round after the stop set to infinity.
 
-    The rounds stop once ``_BOOST_PATIENCE`` rounds in a row have not lowered the best error.
+    The rounds stop once ``_BOOST_PATIENCE`` rounds in a row have not lowered the best error. This
+    is the rule that :func:`_fold_curve` applies as a fold's model grows.
     """
     best = 0
     for i in range(1, curve.size):
@@ -99,33 +106,200 @@ def _boosting(
     )
 
 
+class _Kernels(NamedTuple):
+    """scikit-learn's compiled staged prediction of boosted trees.
+
+    ``predict_stage(trees, stage, features, scale, out)`` adds ``scale`` times the leaf values of
+    one round's trees to the rows of ``out``, and ``predict_stages(trees, features, scale, out)``
+    does so for every round of ``trees`` in turn. It is the arithmetic of the finished model's
+    ``predict`` and ``staged_predict``, which a platform may compile as a fused multiply-add.
+    """
+
+    predict_stage: Callable[..., None]
+    predict_stages: Callable[..., None]
+
+
+class _Boosted:
+    """Boosted regression trees of ``depth`` under squared error, grown one round at a time.
+
+    A round fits a tree to the negative gradient of the training rows and adds ``rate`` times the
+    tree's prediction to their predictions, from the mean of ``target``. These are the steps of a
+    :class:`~sklearn.ensemble.GradientBoostingRegressor` fit without its loss, weights, and checks
+    at each round: the trees draw from one ``RandomState(0)`` in turn, read float32 features, and
+    the predictions add in NumPy, so the trees equal those of a fit with the same ``depth`` and
+    ``rate``.
+    """
+
+    def __init__(
+        self, features: np.ndarray, target: np.ndarray, depth: int, rate: float, rounds: int
+    ) -> None:
+        self.features = np.ascontiguousarray(features, dtype=np.float32)
+        self.target = target
+        self.depth = depth
+        self.rate = rate
+        # The mean as the fit's starting model takes it, over a column.
+        self.init = float(target.reshape(-1, 1).mean(axis=0)[0])
+        self.raw = np.full((target.size, 1), self.init)
+        self.trees = np.empty((rounds, 1), dtype=object)
+        self.grown = 0
+        self._random_state = np.random.RandomState(0)
+
+    def grow(self) -> DecisionTreeRegressor:
+        """Fit the next round's tree, add its prediction, and return it."""
+        tree = DecisionTreeRegressor(
+            criterion="squared_error", max_depth=self.depth, random_state=self._random_state
+        )
+        tree.fit(self.features, -(self.raw[:, 0] - self.target), check_input=False)
+        self.raw[:, 0] += self.rate * tree.predict(self.features, check_input=False)
+        self.trees[self.grown, 0] = tree
+        self.grown += 1
+        return tree
+
+    def resume(self, kernels: _Kernels) -> None:
+        """Replace the predictions with the sum of the grown rounds, from the compiled kernel.
+
+        A warm-start refit of scikit-learn's model resumes from this sum, not from the NumPy sum
+        that the rounds before it added.
+        """
+        self.raw = np.full((self.target.size, 1), self.init)
+        kernels.predict_stages(self.trees[: self.grown], self.features, self.rate, self.raw)
+
+
+def _lean_fold_curve(
+    features: np.ndarray, target: np.ndarray, held: np.ndarray, depth: int, kernels: _Kernels
+) -> np.ndarray:
+    """The curve of :func:`_gbr_fold_curve` from :class:`_Boosted` trees, with each round's
+    held-out prediction added by the compiled kernel, as ``staged_predict`` adds it."""
+    model = _Boosted(features[~held], target[~held], depth, _BOOST_RATE, _BOOST_ROUNDS)
+    held_features = np.ascontiguousarray(features[held], dtype=np.float32)
+    held_target = target[held]
+    prediction = np.full((held_target.size, 1), model.init)
+    curve = np.full(_BOOST_ROUNDS, np.inf)
+    best = 0
+    for i in range(_BOOST_ROUNDS):
+        model.grow()
+        kernels.predict_stage(model.trees, i, held_features, model.rate, prediction)
+        curve[i] = np.sqrt(np.mean((held_target - prediction[:, 0]) ** 2))
+        if curve[i] < curve[best]:
+            best = i
+        if i - best >= _BOOST_PATIENCE:
+            break
+    return curve
+
+
+def _gbr_fold_curve(
+    features: np.ndarray, target: np.ndarray, held: np.ndarray, depth: int
+) -> np.ndarray:
+    """The held-out error after each round of boosted trees of ``depth`` fit on the other rows,
+    with every round after the stop set to infinity, as :func:`_early_stopped` gives.
+
+    The model is scikit-learn's, grown only through the stop round: a callback reads each new
+    round's prediction of the held-out rows from the model's own ``staged_predict``, so the curve
+    is the one the finished model gives on any platform, records the error, and stops the fit.
+    """
+    held_features = features[held]
+    held_target = target[held]
+    curve = np.full(_BOOST_ROUNDS, np.inf)
+    staged = None
+    best = 0
+
+    def stop_at_patience(i: int, model: GradientBoostingRegressor, _: dict) -> bool:
+        nonlocal staged, best
+        if staged is None:
+            staged = model.staged_predict(held_features)
+        # The generator's next round is round i, the one just grown.
+        curve[i] = np.sqrt(np.mean((held_target - next(staged)) ** 2))
+        if curve[i] < curve[best]:
+            best = i
+        return i - best >= _BOOST_PATIENCE
+
+    _boosting(depth, _BOOST_ROUNDS).fit(features[~held], target[~held], monitor=stop_at_patience)
+    return curve
+
+
+def _fold_curve(
+    features: np.ndarray, target: np.ndarray, held: np.ndarray, depth: int
+) -> np.ndarray:
+    """The held-out error after each round of boosted trees of ``depth`` fit on the other rows,
+    with every round after the stop set to infinity, as :func:`_early_stopped` gives.
+
+    The curve is the one :func:`_gbr_fold_curve` returns, bit for bit: a lean loop grows the trees
+    where :func:`_lean_kernels` finds scikit-learn's compiled prediction, and scikit-learn's own
+    fit grows them elsewhere.
+    """
+    kernels = _lean_kernels()
+    if kernels is None:
+        return _gbr_fold_curve(features, target, held, depth)
+    return _lean_fold_curve(features, target, held, depth, kernels)
+
+
 def _fit_boosting(features: np.ndarray, target: np.ndarray, folds: np.ndarray) -> Predictor:
     """Boosted trees whose depth and number of rounds minimize the cross-validated error."""
+    if not (np.isfinite(features).all() and np.isfinite(target).all()):
+        raise ValueError("boosting needs finite features and a finite target")
     n_folds = int(folds.max()) + 1
     error = np.zeros((_BOOST_ROUNDS, len(_BOOST_DEPTHS)))
-    for j, depth in enumerate(_BOOST_DEPTHS):
-        for fold in range(n_folds):
-            held = folds == fold
-            model = _boosting(depth, _BOOST_ROUNDS).fit(features[~held], target[~held])
-            curve = np.array(
-                [
-                    np.sqrt(np.mean((target[held] - p) ** 2))
-                    for p in model.staged_predict(features[held])
-                ]
-            )
-            error[:, j] += _early_stopped(curve)
-    # The first minimum over the depths in turn, each over its rounds.
-    j, rounds = divmod(int(np.argmin(error.T)), _BOOST_ROUNDS)
-    return _boosting(_BOOST_DEPTHS[j], rounds + 1).fit(features, target).predict
+    # The inputs are checked once above, not at each of the many small fits.
+    with sklearn.config_context(assume_finite=True, skip_parameter_validation=True):
+        for j, depth in enumerate(_BOOST_DEPTHS):
+            for fold in range(n_folds):
+                error[:, j] += _fold_curve(features, target, folds == fold, depth)
+        # The first minimum over the depths in turn, each over its rounds.
+        j, rounds = divmod(int(np.argmin(error.T)), _BOOST_ROUNDS)
+        return _boosting(_BOOST_DEPTHS[j], rounds + 1).fit(features, target).predict
 
 
-def _mean_cv_error(
+def _lean_mean_cv_error(
+    features: np.ndarray,
+    target: np.ndarray,
+    folds: np.ndarray,
+    rate: float,
+    depth: int,
+    kernels: _Kernels,
+) -> tuple[float, int]:
+    """The result of :func:`_gbr_mean_cv_error` from :class:`_Boosted` trees.
+
+    The folds grow in step, one round at a time, and the fold errors of a round add in fold order,
+    as the mean over the rows of an error array adds them. Every ``_WARM_START_ROUNDS`` rounds each
+    fold's training predictions are summed again by the compiled kernel, as the warm-start refit of
+    :func:`_gbr_mean_cv_error` resumes from that sum. The held-out predictions add in NumPy, as
+    there.
+    """
+    n_folds = int(folds.max()) + 1
+    held = [folds == fold for fold in range(n_folds)]
+    models = [_Boosted(features[~h], target[~h], depth, rate, _MEAN_CV_ROUNDS) for h in held]
+    held_features = [np.ascontiguousarray(features[h], dtype=np.float32) for h in held]
+    held_target = [target[h] for h in held]
+    predictions = [np.full(y.size, m.init) for m, y in zip(models, held_target, strict=True)]
+    best_error, best = np.inf, 0
+    # The many small fits skip scikit-learn's repeated input and parameter checks.
+    with sklearn.config_context(assume_finite=True, skip_parameter_validation=True):
+        for r in range(_MEAN_CV_ROUNDS):
+            total = 0.0
+            for k, model in enumerate(models):
+                if r and r % _WARM_START_ROUNDS == 0:
+                    model.resume(kernels)
+                tree = model.grow()
+                predictions[k] = predictions[k] + rate * tree.predict(
+                    held_features[k], check_input=False
+                )
+                total = total + np.sqrt(np.mean((held_target[k] - predictions[k]) ** 2))
+            error = total / n_folds
+            if error < best_error:
+                best_error, best = float(error), r
+            elif r - best >= _BOOST_PATIENCE:
+                break
+    return best_error, best + 1
+
+
+def _gbr_mean_cv_error(
     features: np.ndarray, target: np.ndarray, folds: np.ndarray, rate: float, depth: int
 ) -> tuple[float, int]:
     """The least mean cross-validated error of boosted trees at ``rate`` and ``depth``, and the
     number of rounds that first reaches it.
 
-    The folds' models grow together, and the rounds stop once ``_BOOST_PATIENCE`` rounds in a row
+    The folds' models are scikit-learn's. They grow together, refit with a warm start every
+    ``_WARM_START_ROUNDS`` rounds, and the rounds stop once ``_BOOST_PATIENCE`` rounds in a row
     have not lowered the best mean error, or at ``_MEAN_CV_ROUNDS``.
     """
     n_folds = int(folds.max()) + 1
@@ -138,7 +312,7 @@ def _mean_cv_error(
     # The inputs are checked once here, not at each of the many small fits.
     with sklearn.config_context(assume_finite=True, skip_parameter_validation=True):
         while grown < _MEAN_CV_ROUNDS:
-            stop = min(grown + _BOOST_PATIENCE, _MEAN_CV_ROUNDS)
+            stop = min(grown + _WARM_START_ROUNDS, _MEAN_CV_ROUNDS)
             errors = np.empty((n_folds, stop - grown))
             for k, (model, h) in enumerate(zip(models, held, strict=True)):
                 model.set_params(n_estimators=stop).fit(features[~h], target[~h])
@@ -158,6 +332,57 @@ def _mean_cv_error(
                     return best_error, best + 1
             grown = stop
     return best_error, best + 1
+
+
+def _mean_cv_error(
+    features: np.ndarray, target: np.ndarray, folds: np.ndarray, rate: float, depth: int
+) -> tuple[float, int]:
+    """The least mean cross-validated error of boosted trees at ``rate`` and ``depth``, and the
+    number of rounds that first reaches it.
+
+    The result is the one :func:`_gbr_mean_cv_error` returns, bit for bit: a lean loop grows the
+    trees where :func:`_lean_kernels` finds scikit-learn's compiled prediction, and scikit-learn's
+    own fit grows them elsewhere.
+    """
+    kernels = _lean_kernels()
+    if kernels is None:
+        return _gbr_mean_cv_error(features, target, folds, rate, depth)
+    return _lean_mean_cv_error(features, target, folds, rate, depth, kernels)
+
+
+def _kernels_agree(kernels: _Kernels) -> bool:
+    """Whether the lean loops return the bytes of the loops over scikit-learn's fits.
+
+    The case is 15 smooth rows in 3 folds: one fold's curve at depth 3, and one search at rate 0.3
+    and depth 2 that runs past two warm-start refits.
+    """
+    grid = np.linspace(-2.0, 2.0, 15)
+    features = np.column_stack([grid, np.sin(3.0 * grid)])
+    target = np.cos(grid) + 0.1 * np.sin(17.0 * grid)
+    folds = np.arange(15) % 3
+    with sklearn.config_context(assume_finite=True, skip_parameter_validation=True):
+        curve = _lean_fold_curve(features, target, folds == 1, 3, kernels)
+        if curve.tobytes() != _gbr_fold_curve(features, target, folds == 1, 3).tobytes():
+            return False
+        lean = _lean_mean_cv_error(features, target, folds, 0.3, 2, kernels)
+        return lean == _gbr_mean_cv_error(features, target, folds, 0.3, 2)
+
+
+@functools.cache
+def _lean_kernels() -> _Kernels | None:
+    """scikit-learn's compiled staged prediction, when the lean loops reproduce its fits with it.
+
+    The kernels are private to scikit-learn. They are used only when the lean loops return the bytes
+    of the loops over scikit-learn's own fits on the case of :func:`_kernels_agree`, so any other
+    scikit-learn, and any failure of the import or of a kernel, leaves those loops. The answer is
+    computed at the first fit and kept.
+    """
+    try:
+        compiled = importlib.import_module("sklearn.ensemble._gradient_boosting")
+        kernels = _Kernels(compiled.predict_stage, compiled.predict_stages)
+        return kernels if _kernels_agree(kernels) else None
+    except Exception:
+        return None
 
 
 def _fit_boosting_mean_cv(features: np.ndarray, target: np.ndarray, folds: np.ndarray) -> Predictor:
@@ -449,7 +674,8 @@ class GCM(_RegressionTest):
     regressions' errors shrinks faster than one over the number of rows, whatever the noise's
     distribution [1]_. It detects a conditional covariance of ``x`` and ``y``; a dependence that
     leaves their conditional covariance zero at every value of the conditioning set is the target
-    of ``"wgcm"``.
+    of ``"wgcm"``. Against ``"kci"``, which is far faster, it has more power in most of the designs
+    measured, and ``"kci"`` rejects true independences more often than its level in some of them.
 
     **How it works.** For a conditioning set ``z``, ``x`` and ``y`` are each regressed on ``z`` and
     ``R_i`` is the product of their residuals at row ``i``. The statistic is ``sqrt(n)`` times the
@@ -467,18 +693,18 @@ class GCM(_RegressionTest):
     one nonzero constant, a covariance without noise, give an infinite statistic and the p-value
     ``0``.
 
-    **Limitations.** No benchmark campaign yet; the tests run it on up to 4 variables and 400 rows.
-    A ``"boosting"`` regression fits 51 boosted models, once per variable and conditioning set. Its
-    level depends on the regressions: a conditional mean the method cannot learn, such as a function
-    of several variables of ``z`` jointly under ``"linear"``, leaves a covariance in the residuals
-    and reads as dependence. At a few hundred rows, where the conditional means are hard to learn,
-    the test rejects a true independence more often than its level, as the weighted GCM's paper
-    reports for it at 100 and 200 rows [2]_. With ``"boosting"``, pooled over draws of 12 null
-    designs at 200 and 400 rows (those of [1]_ and [2]_, and example 7 of [2]_ without its
-    dependence), it rejected about 6.3% at 0.05 (6.4% and 7.6% in two runs on the designs of
-    [2]_), from 4 to 11% by design, and about 9% on the one-dimensional null of [2]_ at 200 rows.
-    With an empty conditioning set the test is a test of correlation: a dependence without one,
-    such as ``y = x**2`` for a symmetric ``x``, goes unseen.
+    **Limitations.** Its level depends on the regressions: a conditional mean the regression cannot
+    learn, such as a joint function of several variables of ``z`` under ``"linear"``, leaves a
+    covariance in the residuals and reads as dependence. With ``"boosting"`` at a few hundred rows
+    it rejects a true independence more often than its level when ``z`` holds one variable, as the
+    boosted tests in the weighted GCM's paper do [2]_, and holds the level with ten conditioning
+    variables. It tests a covariance: with an empty conditioning set it is a test of correlation,
+    and a dependence without one, such as ``y = x**2`` or ``y = cos(x)`` for a symmetric ``x``, goes
+    unseen. The test is experimental for this reason: on data where each child depends on its
+    parents through a cosine, :func:`~andrey.pc` with it made as many errors as the empty graph; use
+    ``"pcm"`` or ``"kci"`` there. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    numbers.
 
     References
     ----------
@@ -566,8 +792,10 @@ class WGCM(_RegressionTest):
     -----
     **When to use.** For continuous data where ``x`` and ``y`` may depend on each other given the
     conditioning set with a conditional covariance that changes sign, which the GCM does not
-    detect, at hundreds to thousands of rows [1]_. Where the dependence is a covariance of one sign
-    or the rows are few, ``"gcm"`` has more power [1]_.
+    detect, at hundreds to thousands of rows [1]_. Where the dependence is a covariance of one sign,
+    or the interaction is weak, ``"gcm"`` has as much power and takes a fraction of the time; where
+    the covariance changes sign, ``"wgcm"`` has more power. ``"est"`` favors power under a sign
+    change; it gives up time and, in some designs, power to ``"fix"`` and ``"gcm"``.
 
     **How it works.** For a conditioning set ``z``, the residuals of ``x`` and ``y`` on ``z`` give
     the products ``R_i`` as for the GCM [2]_. ``"est"`` (Method 1 of [1]_) splits the rows at
@@ -588,20 +816,18 @@ class WGCM(_RegressionTest):
     uncentered. The split and the multiplier draws are drawn from ``seed`` over the rows in
     lexicographic order of the query's own columns, so they do not depend on other columns.
 
-    **Limitations.** No benchmark campaign yet; the tests run it on up to 4 variables and 400 rows.
-    ``"est"`` tests on 70% of the rows, and its p-value changes with the seed. A ``"boosting"``
-    regression fits 281 boosted models of up to 500 rounds, 28 settings on 10 folds and the chosen
-    one on every row, so a query takes several times as long as the GCM's; ``"est"`` runs five such
-    regressions per query, its split being the query's own. ``"fix"`` uses 7 weights per
-    conditioning variable, so its maximum spreads over more of them as the conditioning set grows;
-    on 10 conditioning variables (10D.Add of [1]_ at 200 rows) it still rejected more often than
-    ``"est"`` (see ``variant``). At a few hundred rows, where the conditional means are hard to
-    learn, neither variant holds its level. With ``"boosting"``, pooled over draws of the paper's
-    null designs at 200 and 400 rows [1]_, ``"est"`` rejected a true independence at 0.05 in about
-    6.8% of draws and ``"fix"`` in 6.0% (6.8% and 6.5% on a second set of draws), up to 7.8% on one
-    design for either; pooled over 12 null designs (those, further nulls
-    of [2]_, and example 7 of [1]_ without its dependence), 6.6% and 6.4%, from 4 to 13% by design
-    for ``"est"``, the most on the a = 4 null of [2]_, and from 4 to 8.6% for ``"fix"``.
+    **Limitations.** ``"est"`` tests on 70% of the rows, and its p-value changes with the seed. With
+    ``"boosting"`` a query takes several times as long as the GCM's, and ``"est"`` runs several
+    regressions per query. ``"fix"`` spreads its maximum over more weights as the conditioning set
+    grows, and with many conditioning variables it rejects more often than ``"est"`` (see
+    ``variant``). With ``"boosting"`` at a few hundred rows both variants reject a true independence
+    more often than the level when ``z`` holds one variable, as the paper's own boosted tests do
+    [1]_, and hold it with ten conditioning variables; on harder nulls of [2]_ ``"est"`` rejects
+    more often still. With an empty conditioning set it is the GCM, a test of correlation, so it
+    misses a dependence between uncorrelated variables, and :func:`~andrey.pc` with it removes such
+    an edge at its first step; use ``"pcm"`` or ``"kci"`` there. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    numbers.
 
     References
     ----------
@@ -733,18 +959,17 @@ class PCM(_RegressionTest):
         random forest of 500 trees that tries every predictor at each split and leaves nodes of 5
         rows or fewer unsplit, as the authors' code does for its random-forest experiments; it
         learns interactions and loses the level where a conditional mean on ``z`` is hard to learn
-        from a few hundred rows (see Limitations). ``"boosting"`` and ``"linear"`` are as for
-        :class:`~andrey.core.ci_regression.GCM`. ``"additive"`` favors the level where the
-        conditional means are additive: on the null of the paper's Section 6.1 (seven conditioning
-        variables, 500 draws per size) it rejected 0.4% at 0.05 with 250 rows and 0.2% with 500. It
-        gives up interactions, rejecting 97.6% of the Section 6.2 null at 500 rows, and time as the
-        rows grow. ``"forest"`` favors interactions: it rejected 34.4% of that null at 500 rows,
-        where no regression measured held the level, and 4.0% of 50 draws at 10,000. It gives up
-        the Section 6.1 null, rejected in 99.9% of draws at 250 rows and 97.3% at 500, as
-        ``"boosting"`` rejected 97.7% at 250. ``"linear"`` and the time of the four were not
-        measured against each other.
+        from a few hundred rows (see Limitations). ``"linear"`` is as for
+        :class:`~andrey.core.ci_regression.GCM`, and so is ``"boosting"``, with which the test
+        rejects true independence too often in the measured designs. ``"additive"`` favors the
+        level where the conditional means are additive; it gives up time as the rows grow.
+        ``"forest"`` favors the level where the means have interactions and there are many rows; it
+        gives up the level where the means are additive, and time at a few hundred rows.
+        ``"linear"`` favors time; it gives up the level wherever the means are not linear.
     n_splits : int, default=6
-        The number of random sample splits whose statistics are averaged, at least ``1``.
+        The number of random sample splits whose statistics are averaged, at least ``1``. Six favors
+        the level; it gives up time, and power on a pure interaction at a few hundred rows. One
+        split is the reverse.
     seed : int or None, default=None
         Seed for the sample splits, the cross-validation folds of ``"boosting"``, and the trees of
         ``"forest"``. ``None`` uses ``ANDREY_SEED``, or ``0`` when it is unset.
@@ -808,24 +1033,18 @@ class PCM(_RegressionTest):
       which in the measurements turned a few rejections near the level into acceptances and
       changed no other decision.
 
-    **Limitations.** On the null design of the paper's Section 6.1 (seven conditioning variables,
-    500 draws per size), the default rejected a true independence at 0.05 in 0.4% of draws at 250
-    rows and 0.2% at 500 (the authors' code with the same regressions: 0.6% and 0.2%), and in the
-    paper's three alternative settings its power was at or above the authors' code's on the same
-    data, for example 54.8% against 48.8% in the first setting at 250 rows and 13.4% against 7.6% in
-    the third at 500. On the null of Section 6.2, whose conditional means hold an interaction, it
-    rejected 97.6% at 500 rows (the authors' code 95.6%); the paper runs that design from 10,000
-    rows, where ``"forest"`` rejected 4.0% of 50 draws, and no regression measured holds it at 500
-    (the forest rejected 34.4%). The tree regressions fail the Section 6.1 null, where ``x`` nearly
-    copies the conditional mean of ``y`` on ``z``: ``"forest"`` rejected 99.9% at 250 rows and 97.3%
-    at 500, ``"boosting"`` 97.7% at 250. A query on nine columns takes about 7 s at 250 rows, 29 s
-    at 500, and 6 minutes at 1,000 on one core, so a PC search, which runs a query for each pair and
-    conditioning set it tries, is slow. The variance floor of 0.01, in units of the standardized
-    response, is the authors' code's value; the paper sets none. The test detects a dependence of
-    the mean of ``y`` on ``x``; one that changes only the spread of ``y`` goes unseen, as does a
-    dependence of the mean of ``x`` on ``y`` that leaves the mean of ``y`` unchanged. Which variable
-    is the response follows a rule on the data that has nothing to do with the causal question, so
-    swapping the roles can change the answer.
+    **Limitations.** On the paper's main null design the default holds its level, and on its
+    alternatives its power is at least that of the authors' code on the same data. On a null whose
+    conditional means hold an interaction, no regression measured holds the level at a few hundred
+    rows; ``regression="forest"`` with many more rows does. The tree regressions fail the main null
+    design, where ``x`` nearly copies the conditional mean of ``y`` on ``z``. A query takes seconds
+    at a few hundred rows and minutes at a thousand, so a PC search with it is slow. The test sees a
+    dependence of the mean of ``y`` on ``x``; one that changes only the spread of ``y`` goes unseen,
+    as does a dependence of the mean of ``x`` on ``y`` that leaves the mean of ``y`` unchanged.
+    Which variable is the response follows a rule on the data, not the causal question, so swapping
+    the roles can change the answer. The `0.20.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#the-gcm-wgcm-and-pcm-tests>`__ has the
+    numbers.
 
     References
     ----------

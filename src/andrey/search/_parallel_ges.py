@@ -34,15 +34,16 @@ from __future__ import annotations
 
 import heapq
 import math
+from array import array
 from collections.abc import Callable, Iterable, Sequence
 from typing import Protocol
 
 import numpy as np
 
-from andrey.core import _bitset, env
+from andrey.core import _bitset, _checkpoint, env
 from andrey.core.knowledge import Constraints, admits
 from andrey.core.orient import cpdag_of_pdag, orient_out_of
-from andrey.core.score import BICScore, LocalScore
+from andrey.core.score import BICScore, LocalScore, ebic_step
 from andrey.core.score_delta import DeltaBICScore, FullScoreDelta
 from andrey.core.ties import EPS_IMPROVE, KEY_DP, stable_key
 from andrey.search import _parallel as par
@@ -111,26 +112,21 @@ class DeltaEngine(Protocol):
 
 
 # Per-graph-state neighborhood precompute shared by every chunk of a pass.
-NeighborState = tuple[list[set[int]], list[np.ndarray], list[set[int]]]
+NeighborState = tuple[list[set[int]], list[list[int]], list[set[int]]]
 
 
 def neighborhood_state(adj: np.ndarray) -> NeighborState:
     """The per-node adjacency sets, directed parents, and undirected neighbors for a graph state.
 
     Computed once per graph state and shared read-only across chunks. Each chunk reads all node
-    arrays but iterates only its targets ``[y0, y1)``. Node ``v``'s entries equal ``ops.adjacent``,
-    ``ops.parents``, and ``ops.undirected_neighbors`` of ``v``.
+    sets and lists but iterates only its targets ``[y0, y1)``. Node ``v``'s entries hold the nodes
+    of ``ops.adjacent`` (a set), ``ops.parents`` (an ascending list), and
+    ``ops.undirected_neighbors`` (a set) of ``v``.
     """
-    adj_sets = [set(row.tolist()) for row in _rows(adj != ops.NULL)]
-    par_of = _rows(adj == ops.ARROW)
-    nbr = [set(row.tolist()) for row in _rows((adj == ops.TAIL) & (adj.T == ops.TAIL))]
+    adj_sets = [set(row) for row in _bitset.row_lists(adj != ops.NULL)]
+    par_of = _bitset.row_lists(adj == ops.ARROW)
+    nbr = [set(row) for row in _bitset.row_lists((adj == ops.TAIL) & (adj.T == ops.TAIL))]
     return adj_sets, par_of, nbr
-
-
-def _rows(mask: np.ndarray) -> list[np.ndarray]:
-    """The column indices of each row's ``True`` entries, ascending, one array per row."""
-    rows, cols = np.nonzero(mask)
-    return np.split(cols, np.searchsorted(rows, np.arange(1, mask.shape[0])))
 
 
 def _over_cap(cap: float | None, parents: int) -> bool:
@@ -276,11 +272,31 @@ def backward_chunk_best(
 # A candidate kept for selection: ``(lowest exact delta, x, t_index, T, base)``.
 _Screened = tuple[float, int, int, tuple[int, ...], tuple[int, ...]]
 
-# A base's group at one target: ``(clique, sources, batch, deltas, bounds)``. ``clique`` and
-# ``sources`` are bitmasks of NA u T and of the group's sources; ``deltas`` and ``bounds`` map each
-# source of ``batch``, a set of sources scored in one call that covers the group's, to its
-# screening delta and bound.
-_Group = tuple[int, int, frozenset[int], dict[int, float], dict[int, float]]
+# A base's group at one target: ``(clique, sources, batch, deltas, bounds)``. ``clique``,
+# ``sources``, and ``batch`` are bitmasks of NA u T, of the group's sources, and of the sources
+# scored in one call that covers the group's. ``deltas`` and ``bounds`` hold the screening delta
+# and bound of each source of ``batch`` in ascending source order, at its :func:`_position`.
+_Group = tuple[int, int, int, "array[float]", "array[float]"]
+# A base's exact deltas at one target: ``(passing, deltas, batch)``. ``deltas`` holds the delta of
+# each source of ``batch``, a bitmask of sources scored in one call, in ascending source order; it
+# serves while the sources of the bitmask ``passing`` pass.
+_Exact = tuple[int, "array[float]", int]
+
+
+def _position(batch: int, x: int) -> int:
+    """The index of source ``x`` among the ascending sources of the bitmask ``batch``."""
+    return (batch & ((1 << x) - 1)).bit_count()
+
+
+def _drop(values: array[float], at: list[int]) -> array[float]:
+    """``values`` without the entries at the ascending positions ``at``."""
+    out = array("d")
+    start = 0
+    for i in at:
+        out += values[start:i]
+        start = i + 1
+    out += values[start:]
+    return out
 
 
 def _touched(before: np.ndarray | None, after: np.ndarray) -> np.ndarray:
@@ -333,7 +349,10 @@ class _ForwardScan:
     :func:`move_key`; a move in ``excluded`` is never selected. With ``forbidden`` (``[i, j]``: no
     edge ``i -> j``), neither a source nor a member of ``T`` is forbidden into the target. Under
     ``cap``, an Insert whose family exceeds it is left out before scoring and one whose CPDAG,
-    rebuilt by ``insert``, breaks it is never selected.
+    rebuilt by ``insert``, breaks it is never selected. With ``screen`` (a bitmask per target of
+    the sources it admits, from :func:`one_edge_screen`), no other source is a candidate for the
+    target. With ``cover``, the candidates of a target are the sources :func:`cover_sources` gives
+    on the graph being scanned, and a target whose sources changed is enumerated again.
     """
 
     def __init__(
@@ -346,6 +365,8 @@ class _ForwardScan:
         forbidden: np.ndarray | None = None,
         cap: float | None = None,
         insert: Callable[..., np.ndarray] = ops.insert_cpdag,
+        screen: Sequence[int] | None = None,
+        cover: bool = False,
     ) -> None:
         self.targets = list(targets)
         self.delta_engine = delta_engine
@@ -356,15 +377,18 @@ class _ForwardScan:
         self.ranks = ranks
         self.everyone = (1 << n) - 1
         self.forbidden = forbidden
+        self.screen = screen
+        self.cover = cover
+        # Per target, the sources admitted on the graph the kept candidates were enumerated on.
+        self.sources: Sequence[int] | None = None
         # Per target, the nodes forbidden into it, as bitmasks; None without knowledge.
         self.into = None if forbidden is None else _bitset.row_masks(forbidden.T)
         self.adj: np.ndarray | None = None  # the graph the kept candidates were enumerated on
         # Per target: each base's group; the candidates that can improve, sorted by lowest exact
-        # delta; and each base's last exact deltas with a mask of the passing sources they were
-        # scored for.
+        # delta; and each base's last exact deltas.
         self.groups: dict[int, dict[tuple[int, ...], _Group]] = {}
         self.screened: dict[int, list[_Screened]] = {}
-        self.exact: dict[int, dict[tuple[int, ...], tuple[int, dict[int, float]]]] = {}
+        self.exact: dict[int, dict[tuple[int, ...], _Exact]] = {}
         # Each (target, clique mask)'s semi-directed reach set on the kept graph, and the graph's
         # semi-directed successor masks, those of the empty graph before the first pass.
         self.reach: dict[tuple[int, int], int] = {}
@@ -375,7 +399,7 @@ class _ForwardScan:
         self._refresh(adj)
         heap = [(moves[0][0], y, 0) for y, moves in self.screened.items() if moves]
         heapq.heapify(heap)
-        scored: dict[tuple[int, tuple[int, ...]], tuple[dict[int, float], int]] = {}
+        scored: dict[tuple[int, tuple[int, ...]], _Exact] = {}
         best: ForwardResult = None
         limit = -EPS_IMPROVE  # no candidate whose exact delta exceeds this can be selected
         while heap and heap[0][0] <= limit:
@@ -387,10 +411,12 @@ class _ForwardScan:
             exact = scored.get((y, base))  # this pass's exact deltas and passing sources
             if exact is None:
                 exact = scored[(y, base)] = self._exact(y, base)
-            deltas, passing = exact
-            if not (passing >> x) & 1 or not deltas[x] < -EPS_IMPROVE:
-                continue  # a y ~> x path misses the clique, or the Insert does not improve
-            delta = deltas[x]
+            passing, deltas, batch = exact
+            if not (passing >> x) & 1:
+                continue  # a y ~> x path misses the clique
+            delta = deltas[_position(batch, x)]
+            if not delta < -EPS_IMPROVE:
+                continue  # the Insert does not improve
             key = move_key(delta, self.n, x, y, T, self.ranks)
             if best is None or key < best[0]:
                 if excluded and key[1:] in excluded:
@@ -404,11 +430,26 @@ class _ForwardScan:
                 limit = min(-EPS_IMPROVE, self.n * (key[0] + 2 * 10.0**-KEY_DP))
         return best
 
+    def pending(self, adj: np.ndarray) -> tuple[Sequence[int] | None, np.ndarray]:
+        """The sources admitted on ``adj`` and a mask of the targets to enumerate again there.
+
+        Those are the targets :func:`_touched` marks and, under ``cover``, the targets whose
+        sources differ from those of the kept graph.
+        """
+        redo = _touched(self.adj, adj)
+        if not self.cover:
+            return self.screen, redo
+        sources = cover_sources(adj)
+        if self.sources is not None:
+            moved = [new != old for new, old in zip(sources, self.sources, strict=True)]
+            redo = redo | np.array(moved, dtype=bool)
+        return sources, redo
+
     def _refresh(self, adj: np.ndarray) -> None:
         """Enumerate again the targets whose candidates differ from the kept graph's."""
         succ = _bitset.row_masks(adj == ops.TAIL)
         self.reach = _kept_reach(self.reach, self.succ, succ)
-        touched = _touched(self.adj, adj)
+        self.sources, touched = self.pending(adj)
         redo = [y for y in self.targets if touched[y]]
         if redo:
             adjacent = _bitset.row_masks(adj != ops.NULL)
@@ -442,6 +483,10 @@ class _ForwardScan:
         pa_set = set(parents)
         nbrs = lines[y]
         nonadjacent = self.everyone & ~adjacent[y] & ~(1 << y)
+        if self.sources is not None:
+            nonadjacent &= self.sources[y]
+            if not nonadjacent:
+                return  # the screen admits no non-adjacent source for y.
         free = nbrs  # the undirected neighbors T may hold
         if self.into is not None:
             nonadjacent &= ~self.into[y]
@@ -470,28 +515,32 @@ class _ForwardScan:
             cands.sort()  # ascending sources
             sources = [x for x, _, _ in cands]
             kept = previous.get(base)
-            if kept is not None and kept[2].issuperset(sources):
+            scored: Iterable[tuple[float, float]]  # each candidate's screening delta and bound
+            if kept is not None and kept[2] & mask == mask:
                 batch, deltas, bounds = kept[2:]
+                if batch == mask:
+                    scored = zip(deltas, bounds)
+                else:  # leave out the batch's sources that the group no longer has
+                    at = [_position(batch, x) for x in _bitset.nodes(batch & ~mask)]
+                    scored = zip(_drop(deltas, at), _drop(bounds, at))
             else:
                 bound_list: list[float] = []
                 delta_list = self.delta_engine.delta_many_with_base(
                     y, base, [("add", x) for x in sources], bounds=bound_list
                 )
-                batch = frozenset(sources)
-                deltas = dict(zip(sources, delta_list, strict=True))
-                bounds = dict(zip(sources, bound_list, strict=True))
+                batch, deltas, bounds = mask, array("d", delta_list), array("d", bound_list)
+                scored = zip(delta_list, bound_list)
             groups[base] = (_bitset.bitmask(set(base) - pa_set), mask, batch, deltas, bounds)
             if base in exact:
                 self.exact[y][base] = exact[base]
-            for x, t_index, T in cands:
-                bound = bounds[x]
-                low = -math.inf if bound == math.inf else deltas[x] - bound
+            for (x, t_index, T), (delta, bound) in zip(cands, scored, strict=True):
+                low = -math.inf if bound == math.inf else delta - bound
                 if low < -EPS_IMPROVE:
                     screened.append((low, x, t_index, T, base))
         screened.sort(key=lambda move: move[:3])
 
-    def _exact(self, y: int, base: tuple[int, ...]) -> tuple[dict[int, float], int]:
-        """Exact deltas of ``base``'s group at ``y`` by source, and a mask of its passing sources.
+    def _exact(self, y: int, base: tuple[int, ...]) -> _Exact:
+        """The exact deltas of ``base``'s group at ``y`` and a mask of its passing sources.
 
         A source passes when no semi-directed ``y ~> x`` path avoids the group's clique. The
         passing sources are scored in one batch. The group's batch serves when it holds exactly the
@@ -503,33 +552,31 @@ class _ForwardScan:
         if reach is None:
             reach = self.reach[(y, clique)] = _bitset.semidirected_reach_set(self.succ, y, clique)
         passing = sources & ~reach
-        if passing.bit_count() == len(batch):
-            return deltas, passing
+        if passing.bit_count() == batch.bit_count():
+            return passing, deltas, batch
         last = self.exact[y].get(base)
         if last is not None and last[0] == passing:
-            return last[1], passing
+            return last
         valid = _bitset.nodes(passing)
-        if all(bounds[x] == 0.0 for x in valid):
-            self.exact[y][base] = (passing, deltas)
-            return deltas, passing
+        if not any(bounds) or all(bounds[_position(batch, x)] == 0.0 for x in valid):
+            self.exact[y][base] = (passing, deltas, batch)
+            return passing, deltas, batch
         moves = [("add", x) for x in valid]
-        exact = dict(
-            zip(valid, self.delta_engine.delta_many_with_base(y, base, moves), strict=True)
-        )
-        self.exact[y][base] = (passing, exact)
-        return exact, passing
+        exact = array("d", self.delta_engine.delta_many_with_base(y, base, moves))
+        self.exact[y][base] = (passing, exact, passing)
+        return passing, exact, passing
 
 
 # ---- GES worker glue (module-level so forkserver/spawn can pickle it by name) --------------------
 #
-# Each worker is seeded with the read-only ``cov`` once (via the initializer) and owns a fixed
-# target partition; a pass then sends only the current ``adj`` snapshot (int8, d*d bytes). Workers
-# score through a private PURE Schur delta engine over the shared cov, so every process feeds
-# identical bytes into ``local_score_bic`` -- bit-identical to serial under one BLAS thread.
-# The task functions take their targets positionally, so ``StableWorkerSet.dispatch`` drives them
-# directly. A worker always receives the same targets, so it keeps their forward candidates in
-# one :class:`_ForwardScan` across the passes it runs. Background knowledge and the moves to skip
-# travel with each pass.
+# Each worker is seeded with the read-only ``cov`` once (via the initializer, from one shared copy
+# where :class:`~andrey.search._parallel.PoolMatrix` makes one) and owns a fixed target partition;
+# a pass then sends only the current ``adj`` snapshot (int8, d*d bytes). Workers score through a
+# private PURE Schur delta engine over the shared cov, so every process feeds identical bytes into
+# ``local_score_bic`` -- bit-identical to serial under one BLAS thread. The task functions take
+# their targets positionally, so ``StableWorkerSet.dispatch`` drives them directly. A worker always
+# receives the same targets, so it keeps their forward candidates in one :class:`_ForwardScan`
+# across the passes it runs. Background knowledge and the moves to skip travel with each pass.
 
 # Per-worker state installed once by ``_init_worker`` and reused across every task and pass, so the
 # delta engine's pure inv-cov cache persists across passes -- the cross-pass reuse lever.
@@ -556,10 +603,11 @@ def _init_worker(
 
     Runs once per worker process. Caps BLAS to one thread (a 128-worker pool would otherwise
     oversubscribe, and multi-thread BLAS reduction order is not bit-stable) and builds the PURE
-    Schur delta engine over the parent's exact ``cov`` bytes. Its inv-cov cache is a pure function
-    of the parent set, so it persists across tasks and passes for free. ``n_samples`` is the
-    observation count the BIC penalty uses, ``penalty_discount`` and ``ebic_gamma`` its weights;
-    ``n_vars`` is the graph's node count; ``ranks`` holds each column's tie rank.
+    Schur delta engine over the parent's exact ``cov`` bytes, a read-only map of the shared copy
+    where there is one. Its inv-cov cache is a pure function of the parent set, so it persists
+    across tasks and passes for free. ``n_samples`` is the observation count the BIC penalty uses,
+    ``penalty_discount`` and ``ebic_gamma`` its weights; ``n_vars`` is the graph's node count;
+    ``ranks`` holds each column's tie rank.
     """
     global _WORKER_DELTA, _WORKER_N, _WORKER_TOKEN, _WORKER_BLAS, _WORKER_RANKS
     from threadpoolctl import threadpool_limits
@@ -581,6 +629,8 @@ def _forward_task(
     constraints: Constraints | None = None,
     excluded: Excluded = None,
     cap: float | None = None,
+    screen: Sequence[int] | None = None,
+    cover: bool = False,
 ) -> ForwardResult:
     """Worker side of one forward chunk: refresh the kept candidates, scan, return the best."""
     global _WORKER_SCAN
@@ -588,10 +638,23 @@ def _forward_task(
         raise RuntimeError("GES worker pool reused across runs (cov/token mismatch)")
     assert _WORKER_DELTA is not None  # _init_worker runs before any task
     n = _WORKER_N
-    if _WORKER_SCAN is None or _WORKER_SCAN.targets != list(targets):
+    if (
+        _WORKER_SCAN is None
+        or _WORKER_SCAN.targets != list(targets)
+        or _WORKER_SCAN.cover != cover
+        or _WORKER_SCAN.screen != screen
+    ):
         forbidden = None if constraints is None else constraints.forbidden
         _WORKER_SCAN = _ForwardScan(
-            targets, _WORKER_DELTA, n, max_parents, _WORKER_RANKS, forbidden, cap
+            targets,
+            _WORKER_DELTA,
+            n,
+            max_parents,
+            _WORKER_RANKS,
+            forbidden,
+            cap,
+            screen=screen,
+            cover=cover,
         )
     return _WORKER_SCAN.best(adj, excluded)
 
@@ -656,18 +719,26 @@ def _min_work() -> int:
 
 
 def forward_work_per_target(
-    n: int, state: NeighborState, max_parents: float | None, cap: float | None = None
+    n: int,
+    state: NeighborState,
+    max_parents: float | None,
+    cap: float | None = None,
+    screen: Sequence[int] | None = None,
 ) -> list[int]:
     """Estimated candidate evaluations for each forward target ``y`` (0 for a parent-capped target).
 
     ``n_nonadj(y) * 2^min(deg(y), CAP)``: ``n_nonadj(y)`` non-adjacent sources enumerate at most
     ``2^deg(y)`` subsets (``t0(x, y)`` sits in ``y``'s undirected neighbors). Drives both the gate
-    (its sum) and the degree-aware chunker (its per-target profile).
+    (its sum) and the degree-aware chunker (its per-target profile). Under a ``screen``, the
+    sources are the admitted ones.
     """
     adj_sets, par_of, nbr = state
     work = []
     for y in range(n):
-        n_nonadj = n - 1 - len(adj_sets[y])
+        if screen is None:
+            n_nonadj = n - 1 - len(adj_sets[y])
+        else:
+            n_nonadj = (screen[y] & ~_bitset.bitmask(adj_sets[y])).bit_count()
         capped = (max_parents is not None and len(par_of[y]) > max_parents) or _over_cap(
             cap, len(par_of[y]) + 1
         )
@@ -694,14 +765,20 @@ def _create_pool(
     workers: int,
     ranks: list[int],
 ) -> par.StableWorkerSet:
-    """Build the persistent stable-assignment worker set -- the seam tests spy on (created once)."""
-    return par.StableWorkerSet(
-        n_vars,
-        workers,
-        _init_worker,
-        (cov, n_samples, n_vars, penalty_discount, ebic_gamma, run_token, ranks),
-        context=par.pick_context(),
-    )
+    """Build the persistent stable-assignment worker set -- the seam tests spy on (created once).
+
+    Every worker has mapped the shared ``cov`` when the set is built, so the caller's descriptor of
+    it is closed then.
+    """
+    context = par.pick_context()
+    with par.PoolMatrix(cov, context) as shared:
+        return par.StableWorkerSet(
+            n_vars,
+            workers,
+            _init_worker,
+            (shared.payload, n_samples, n_vars, penalty_discount, ebic_gamma, run_token, ranks),
+            context=context,
+        )
 
 
 class _LazyWorkerSet:
@@ -726,7 +803,7 @@ class _LazyWorkerSet:
         if self._wset is None:
             score = self._score
             self.token = hash(
-                (score.cov.tobytes(), score.n, score.penalty_discount, score.ebic_gamma)
+                (par.digest(score.cov), score.n, score.penalty_discount, score.ebic_gamma)
             )
             self._wset = _create_pool(
                 score.cov,
@@ -744,6 +821,47 @@ class _LazyWorkerSet:
         if self._wset is not None:
             self._wset.close()
             self._wset = None
+
+
+def one_edge_screen(engine: DeltaEngine, n: int) -> list[int]:
+    """Each target's admitted sources under one-edge faithfulness, as bitmasks.
+
+    A pair is admitted when the DAG of that one edge scores better than the empty graph under the
+    plain score, by the margin a forward move needs (``EPS_IMPROVE``). The plain score has the
+    likelihood and the ``penalty_discount`` penalty and leaves out the extended-BIC term: FGES
+    skips a pair whose single-edge bump over the empty graph is not positive (Ramsey et al. 2017),
+    and the reference implementation's bump is the plain BIC difference. The extended-BIC term of
+    a first parent, ``2 * ebic_gamma * log(n - 1)``, is a prior over parent sets for the search
+    and is not part of that bump. Equivalent one-edge DAGs score alike, so the relation is
+    symmetric for the BIC; a score that differs between the two directions admits the pair when
+    either improves.
+    """
+    gamma = getattr(engine.score_obj, "ebic_gamma", 0.0)
+    ebic_first = ebic_step(0, n, gamma) if gamma and n > 1 else 0.0
+    gain = np.zeros((n, n), dtype=bool)
+    for y in range(n):
+        sources = [x for x in range(n) if x != y]
+        deltas = engine.delta_many_with_base(y, (), [("add", x) for x in sources])
+        gain[sources, y] = np.asarray(deltas) - ebic_first < -EPS_IMPROVE
+    return _bitset.row_masks(gain | gain.T)
+
+
+def cover_sources(adj: np.ndarray) -> list[int]:
+    """Each target's candidate sources for covering the unshielded noncolliders of ``adj``.
+
+    Returns one bitmask per target. A source ``m`` of target ``y`` is non-adjacent to ``y`` and
+    adjacent to a neighbor ``n`` of ``y`` such that ``m -> n <- y`` does not hold: the pair ends a
+    path ``m *-* n *-* y`` that is not a collider (the marriage step of fGES, Ramsey et al. 2017).
+    """
+    adjacent = _bitset.row_masks(adj != ops.NULL)
+    parents = _bitset.row_masks(adj == ops.ARROW)
+    sources = []
+    for y, near in enumerate(adjacent):
+        reach = 0
+        for n in _bitset.nodes(near):
+            reach |= adjacent[n] & ~parents[n] if (parents[n] >> y) & 1 else adjacent[n]
+        sources.append(reach & ~near & ~(1 << y))
+    return sources
 
 
 def _admitted(
@@ -779,6 +897,8 @@ def run_ges(
     constraints: Constraints | None = None,
     cap: float | None = None,
     sources: tuple[int, ...] = (),
+    one_edge: bool = False,
+    all_pairs: bool = False,
 ) -> np.ndarray:
     """Both GES phases with per-pass parallelism: a pass fans out only above the fixed work gate.
 
@@ -805,6 +925,13 @@ def run_ges(
     the edges at ``sources`` out of them; ``constraints`` then admit a move when its class holds a
     DAG that satisfies them and gives no source a parent. The passes run in-process, whatever
     ``workers``.
+
+    ``one_edge`` limits the first forward phase to the pairs :func:`one_edge_screen` admits, which
+    the backward phase does not read: it can still remove an edge that a required edge or an
+    earlier move put on a screened pair. A second forward and backward pass then takes, per target,
+    the sources of :func:`cover_sources` on the graph at hand. With ``all_pairs``, a third forward
+    and backward pass scans every pair on the graph the first two reached, which drops the one-edge
+    assumption: an edge between variables that show no link on their own can still be added.
     """
     global largest_pass_work
     workers = 1 if sources else max(1, min(workers, n))
@@ -830,69 +957,118 @@ def run_ges(
             constraints = Constraints(into_sources, constraints.required, constraints.tier)
     forbidden = None if constraints is None else constraints.forbidden
     targets = [y for y in range(n) if y not in sources]
-    scan = _ForwardScan(targets, engine, n, max_parents, ranks, forbidden, cap, insert)
+    # Each phase is a forward then a backward pass. One-edge faithfulness follows its screen with
+    # the cover phase, which has no screen and takes the sources of ``cover_sources`` on the graph;
+    # ``all_pairs`` then adds a phase over every pair, the search of ges from the graph reached.
+    phases = [(one_edge_screen(engine, n), False), (None, True)] if one_edge else [(None, False)]
+    if one_edge and all_pairs:
+        phases.append((None, False))
     kept: dict[tuple[int, tuple[int, ...], int], float] = {}  # the in-process backward deltas
     excluded: set[tuple[int, int, tuple[int, ...]]] = (
         set()
     )  # the moves rejected on the current graph
     try:
-        while True:  # forward phase
-            work = [0]
-            if workers > 1:
-                # The in-process scan enumerates again every target touched since the graph it
-                # kept, which after pooled passes is an older one (none before its first pass).
-                touched = _touched(scan.adj, adj)
-                per_target = forward_work_per_target(n, neighborhood_state(adj), max_parents, cap)
-                work = [w for w, redo in zip(per_target, touched, strict=True) if redo]
-            largest = max(largest, sum(work))
-            if warn and sum(work) >= calibrate.WARN_FRACTION * w_min:
-                calibrate.warn_default_cutoff("ges", w_min)
-                warn = False
-            # The full-score engine never fans out: pooled workers only run Schur on BIC.
-            if lazy is not None and workers > 1 and sum(work) > w_min:
-                # Each worker scans its own fixed target partition (stable assignment); reduce keys
-                # on the global order, so this is bit-identical to the whole-range serial scan.
-                wset = lazy.get()
-                best = reduce_best(
-                    wset.dispatch(
-                        _forward_task, adj, max_parents, lazy.token, constraints, excluded, cap
+        for screen, cover in phases:
+            scan = _ForwardScan(
+                targets,
+                engine,
+                n,
+                max_parents,
+                ranks,
+                forbidden,
+                cap,
+                insert,
+                screen=screen,
+                cover=cover,
+            )
+            excluded.clear()
+            while True:  # forward phase
+                work = [0]
+                if workers > 1:
+                    # The in-process scan enumerates again every target touched since the graph it
+                    # kept, which after pooled passes is an older one (none before its first pass).
+                    admitted, touched = scan.pending(adj)
+                    per_target = forward_work_per_target(
+                        n, neighborhood_state(adj), max_parents, cap, admitted
                     )
-                )
-            else:
-                best = scan.best(adj, excluded)
-            if best is None:
-                break
-            key, x, y, T = best
-            if constraints is None:
-                adj = insert(adj, x, y, T)
-            else:
-                moved = insert(adj.copy(), x, y, T)
-                adj = _admitted(moved, adj, constraints, excluded, key, bool(sources))
-        excluded.clear()  # forward and backward moves share the key shape
-        while True:  # backward phase
-            state = neighborhood_state(adj)
-            work = backward_work_per_target(n, state) if workers > 1 else [0]
-            largest = max(largest, sum(work))
-            if warn and sum(work) >= calibrate.WARN_FRACTION * w_min:
-                calibrate.warn_default_cutoff("ges", w_min)
-                warn = False
-            if lazy is not None and workers > 1 and sum(work) > w_min:  # full scores stay serial
-                wset = lazy.get()
-                best = reduce_best(
-                    wset.dispatch(_backward_task, adj, lazy.token, constraints, excluded, cap)
-                )
-            else:
-                best = backward_chunk_best(
-                    range(n), adj, engine, n, state, ranks, kept, constraints, excluded, cap, delete
-                )
-            if best is None:
-                break
-            key, x, y, H = best
-            if constraints is None:
-                adj = delete(adj, x, y, H)
-            else:
-                moved = delete(adj.copy(), x, y, H)
-                adj = _admitted(moved, adj, constraints, excluded, key, bool(sources))
+                    work = [w for w, redo in zip(per_target, touched, strict=True) if redo]
+                largest = max(largest, sum(work))
+                if warn and sum(work) >= calibrate.WARN_FRACTION * w_min:
+                    calibrate.warn_default_cutoff("ges", w_min)
+                    warn = False
+                # The full-score engine never fans out: pooled workers only run Schur on BIC.
+                if lazy is not None and workers > 1 and sum(work) > w_min:
+                    # Each worker scans its own fixed target partition (stable assignment); reduce
+                    # keys on the global order, so this is bit-identical to the whole-range scan.
+                    wset = lazy.get()
+                    best = reduce_best(
+                        wset.dispatch(
+                            _forward_task,
+                            adj,
+                            max_parents,
+                            lazy.token,
+                            constraints,
+                            excluded,
+                            cap,
+                            screen,
+                            cover,
+                        )
+                    )
+                else:
+                    best = scan.best(adj, excluded)
+                if best is None:
+                    break
+                key, x, y, T = best
+                if constraints is None:
+                    adj = insert(adj, x, y, T)
+                else:
+                    moved = insert(adj.copy(), x, y, T)
+                    adj = _admitted(moved, adj, constraints, excluded, key, bool(sources))
+                    if adj is not moved:
+                        continue  # a rejected move changes nothing, so it records nothing
+                if (take := _checkpoint.TAKE.get()) is not None:
+                    take("ges.forward", move=(x, y, T), key=key, cpdag=adj)
+            excluded.clear()  # forward and backward moves share the key shape
+            while True:  # backward phase
+                state = neighborhood_state(adj)
+                work = backward_work_per_target(n, state) if workers > 1 else [0]
+                largest = max(largest, sum(work))
+                if warn and sum(work) >= calibrate.WARN_FRACTION * w_min:
+                    calibrate.warn_default_cutoff("ges", w_min)
+                    warn = False
+                if (
+                    lazy is not None and workers > 1 and sum(work) > w_min
+                ):  # full scores stay serial
+                    wset = lazy.get()
+                    best = reduce_best(
+                        wset.dispatch(_backward_task, adj, lazy.token, constraints, excluded, cap)
+                    )
+                else:
+                    best = backward_chunk_best(
+                        range(n),
+                        adj,
+                        engine,
+                        n,
+                        state,
+                        ranks,
+                        kept,
+                        constraints,
+                        excluded,
+                        cap,
+                        delete,
+                    )
+                if best is None:
+                    break
+                key, x, y, H = best
+                if constraints is None:
+                    adj = delete(adj, x, y, H)
+                else:
+                    moved = delete(adj.copy(), x, y, H)
+                    adj = _admitted(moved, adj, constraints, excluded, key, bool(sources))
+                    if adj is not moved:
+                        continue  # a rejected move changes nothing, so it records nothing
+                if (take := _checkpoint.TAKE.get()) is not None:
+                    take("ges.backward", move=(x, y, H), key=key, cpdag=adj)
     finally:
         if lazy is not None:
             lazy.close()

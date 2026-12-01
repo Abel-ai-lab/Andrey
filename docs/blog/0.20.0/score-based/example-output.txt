@@ -1,0 +1,64 @@
+ges  cpdag  |  4 nodes  |  4 edges (4 directed)
+
+  x2 -> x0
+  x3 -> x0
+  x1 -> x3
+  x2 -> x3
+
+  score: 22.61
+  score_func: bic
+  penalty_discount: 1
+  ebic_gamma: 1
+  tie_break: rank
+
+hc  cpdag  |  4 nodes  |  4 edges (4 directed)
+
+  x0 -> x3
+  x2 -> x1
+  x3 -> x1
+  x2 -> x3
+
+  score: 22.3
+  score_func: bic
+  penalty_discount: 1
+  ebic_gamma: 1
+  tie_break: rank
+
+tabu  cpdag  |  4 nodes  |  4 edges (1 undirected, 3 directed)
+
+  x0 -- x1
+  x0 -> x3
+  x1 -> x3
+  x2 -> x3
+
+  score: 17.31
+  score_func: bic
+  penalty_discount: 1
+  ebic_gamma: 1
+  tie_break: rank
+
+xges  cpdag  |  4 nodes  |  4 edges (1 undirected, 3 directed)
+
+  x0 -- x1
+  x0 -> x3
+  x1 -> x3
+  x2 -> x3
+
+  score: 17.31
+  score_func: bic
+  penalty_discount: 1
+  ebic_gamma: 1
+  tie_break: rank
+
+xges  cpdag  |  4 nodes  |  4 edges (4 directed)
+
+  x2 -> x0
+  x3 -> x0
+  x1 -> x3
+  x2 -> x3
+
+  score: 22.61
+  score_func: bic
+  penalty_discount: 1
+  ebic_gamma: 1
+  tie_break: rank

@@ -25,7 +25,7 @@ import os
 import sys
 import threading
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -428,6 +428,8 @@ def select(
         # checks liveness first so the *decision* to stay on numpy never imports anything.
         if b in ("cuda", "mps") and not amortized and not _is_live(b):
             continue
+        if b == "cuda" and "torch" not in sys.modules and _torch_is_cpu_build():
+            continue  # a CPU build has no CUDA device, so the answer needs no torch import
         if not _is_available(b):
             continue
         return _record_dispatch(op, b)
@@ -600,25 +602,85 @@ def worker_count(n_jobs: int | None = None) -> int:
     return max(1, n)
 
 
+_pool_workers = 1
+
+
+def pool_workers() -> int:
+    """Return the worker processes of the pool this process belongs to, ``1`` outside a pool.
+
+    Code that holds memory in proportion to its work takes ``1 / pool_workers()`` of its cap, so a
+    pool of workers holds the cap in all.
+    """
+    return _pool_workers
+
+
+def join_pool(workers: int) -> None:
+    """Record, in a worker process, how many workers its pool has; a pool's initializer calls it."""
+    global _pool_workers
+    _pool_workers = max(1, workers)
+
+
 @lru_cache(maxsize=1)
-def _thread_pools():
+def _thread_pools(imported: frozenset[str]):
+    """The thread pools of the libraries loaded when the modules named in ``imported`` were."""
     from threadpoolctl import ThreadpoolController
 
     return ThreadpoolController()
 
 
+def _loaded_pools():
+    """The thread pools of the libraries loaded at this call."""
+    return _thread_pools(frozenset(sys.modules))
+
+
 def one_blas_thread() -> contextlib.AbstractContextManager:
     """Limit the loaded BLAS and OpenMP thread pools to one thread inside a ``with`` block.
 
-    The libraries are found once per process; one loaded after the first call is not limited.
+    The libraries are found again whenever the set of imported module names changes, so one loaded
+    later, such as torch's, is limited too, even when other modules were removed meanwhile.
     """
-    return _thread_pools().limit(limits=1)
+    return _loaded_pools().limit(limits=1)
+
+
+_torch_limit = threading.Lock()
+_torch_limit_depth = 0  # blocks inside one_torch_thread, in every thread
+_torch_limit_before = 0  # torch's thread count when the first of them began
+
+
+@contextlib.contextmanager
+def one_torch_thread() -> Generator[None]:
+    """Run torch's CPU operations on one thread inside a ``with`` block, and restore its count.
+
+    :func:`one_blas_thread` does not always reach torch's thread pool, which depends on which
+    libraries were loaded first and on ``MKL_NUM_THREADS``, so a fit that computes in torch also
+    sets torch's own count. Enter this block first, so that the count it restores is the one torch
+    had before any limit, and :func:`one_blas_thread` inside it. Torch's count belongs to the whole
+    process, so blocks that overlap in several threads share one limit: the first to begin saves the
+    count and the last to end restores it. Without torch it does nothing.
+    """
+    global _torch_limit_depth, _torch_limit_before
+    t = torch()
+    if t is None:
+        yield
+        return
+    with _torch_limit:
+        if _torch_limit_depth == 0:
+            _torch_limit_before = t.get_num_threads()
+            t.set_num_threads(1)
+        _torch_limit_depth += 1
+    try:
+        yield
+    finally:
+        with _torch_limit:
+            _torch_limit_depth -= 1
+            if _torch_limit_depth == 0:
+                t.set_num_threads(_torch_limit_before)
 
 
 def blas_threads() -> int:
     """The number of threads the loaded BLAS libraries use at this call, ``1`` if none is found."""
     return max(
-        (p["num_threads"] for p in _thread_pools().info() if p["user_api"] == "blas"), default=1
+        (p["num_threads"] for p in _loaded_pools().info() if p["user_api"] == "blas"), default=1
     )
 
 
@@ -626,8 +688,8 @@ def thread_limits_now() -> Callable[[], contextlib.AbstractContextManager]:
     """The loaded BLAS and OpenMP thread pools' limits at this call, as a function that opens a
     ``with`` block under them: work deferred from here into a block that pins one thread
     (:func:`one_blas_thread`) runs on the threads it would have had here."""
-    limits = {pool["prefix"]: pool["num_threads"] for pool in _thread_pools().info()}
-    return lambda: _thread_pools().limit(limits=limits)
+    limits = {pool["prefix"]: pool["num_threads"] for pool in _loaded_pools().info()}
+    return lambda: _loaded_pools().limit(limits=limits)
 
 
 # ---- tensor transfer (torch backends) -----------------------------------------------------------
@@ -718,6 +780,16 @@ def _torch_gpu_build() -> bool:
     except Exception:  # noqa: BLE001 - an unknown build is checked by importing torch
         return True
     return getattr(module, "cuda", True) is not None or getattr(module, "hip", True) is not None
+
+
+@lru_cache(maxsize=1)
+def _torch_is_cpu_build() -> bool:
+    """Whether torch is installed and was built for neither CUDA nor ROCm, read once per process.
+
+    Reads the answer from ``torch/version.py`` without importing torch, so the automatic choice
+    of a device can rule out CUDA on a CPU build before any import.
+    """
+    return _installed("torch") and not _torch_gpu_build()
 
 
 def describe() -> Backend:

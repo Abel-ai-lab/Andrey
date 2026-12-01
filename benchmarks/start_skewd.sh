@@ -28,7 +28,9 @@ fi
 git -C "$DEST" cat-file -e "$COMMIT^{commit}" 2>/dev/null ||
     git -C "$DEST" fetch --filter=blob:none origin "$COMMIT"
 git -C "$DEST" checkout "$COMMIT"  # a fresh clone has no files yet, whatever its HEAD
-git -C "$DEST" diff --quiet "$COMMIT" -- src || { echo "$DEST/src differs from $COMMIT" >&2; exit 1; }
+# The repository tracks compiled files under src/__pycache__, which Python rewrites on first import.
+git -C "$DEST" diff --quiet "$COMMIT" -- src ':(exclude)src/__pycache__' ||
+    { echo "$DEST/src differs from $COMMIT" >&2; exit 1; }
 
 echo ">> skewd-env"
 uv venv "$VENV" --python 3.11 --clear

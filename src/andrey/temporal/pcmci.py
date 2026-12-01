@@ -36,8 +36,9 @@ p-values is asked one query at a time and its candidates are ranked by p-value, 
 A partial correlation is the correlation of the residuals of ``x`` and ``y`` after a least-squares
 fit on the conditioning columns. The partial-correlation tests, ``"student_t"``
 (:class:`~andrey.core.ci.StudentT`) and ``"fisherz"`` (:class:`~andrey.core.ci.FisherZ`), take it
-from the inverse of the ``[x, y, *S]`` correlation submatrix; when that submatrix is singular to
-working precision, as lagged copies of a strongly autocorrelated series can make it,
+from the ``[x, y, *S]`` correlation submatrix, by the closed form for two conditioners and the
+Cholesky factor for more, or by its inverse where it is nearly singular; when that submatrix is
+singular to working precision, as lagged copies of a strongly autocorrelated series can make it,
 :class:`DesignTest` takes it from the residuals of the design instead (:func:`design_test`).
 
 References
@@ -164,9 +165,11 @@ class DesignTest:
             statistics[k], p_values[k] = statistic[0], p_value[0]
         return statistics, p_values
 
-    def conditionable(self, x: int, y: int, ordered: Iterable[int]) -> list[int]:
+    def conditionable(
+        self, x: int, y: int, ordered: Iterable[int], limit: int | None = None
+    ) -> list[int]:
         """:func:`conditionable` of ``test``."""
-        return conditionable(self.test, x, y, ordered)
+        return conditionable(self.test, x, y, ordered, limit)
 
     def count_not_tested(self, x: int, y: int, queries: int) -> None:
         """:func:`count_not_tested` of ``test``."""
@@ -245,12 +248,14 @@ class RankedDesignTest:
         moved = np.sort(self._moved(conditions), axis=1)
         return self.test.statistic_pvalues(self._moved(x), self._moved(y), moved)
 
-    def conditionable(self, x: int, y: int, ordered: Iterable[int]) -> list[int]:
+    def conditionable(
+        self, x: int, y: int, ordered: Iterable[int], limit: int | None = None
+    ) -> list[int]:
         """:func:`conditionable` of ``test``, asked and answered in data columns."""
         ordered = list(ordered)
         moved = self._moved(np.array([x, y, *ordered], dtype=np.intp)).tolist()
         back = dict(zip(moved[2:], ordered))
-        return [back[c] for c in conditionable(self.test, moved[0], moved[1], moved[2:])]
+        return [back[c] for c in conditionable(self.test, moved[0], moved[1], moved[2:], limit)]
 
     def count_not_tested(self, x: int, y: int, queries: int) -> None:
         """:func:`count_not_tested` of ``test``, asked in data columns."""
@@ -450,14 +455,19 @@ def count_not_tested(test: object, x: int, y: int, queries: int = 1) -> None:
         count_not_tested(inner, x, y, queries)
 
 
-def conditionable(test: object, x: int, y: int, ordered: Iterable[int]) -> list[int]:
+def conditionable(
+    test: object, x: int, y: int, ordered: Iterable[int], limit: int | None = None
+) -> list[int]:
     """Columns from ``ordered``, strongest first, for conditioning ``x`` and ``y``: on missing data,
     those keeping the block testable
     (:meth:`~andrey.core.ci_missing.TestwiseDeletion.conditionable`), excluding columns never
     observed together; all on complete data. Wrappers use their own ``conditionable`` in their
-    columns."""
+    columns. With ``limit``, the first ``limit`` of those columns, found without scanning the rest
+    of ``ordered``; a wrapper's ``conditionable`` takes ``limit`` only when one is given."""
     method = getattr(test, "conditionable", None)
-    return list(ordered) if method is None else method(x, y, ordered)
+    if method is None:
+        return list(ordered)[:limit]
+    return method(x, y, ordered) if limit is None else method(x, y, ordered, limit)
 
 
 def _conditionable_others(
@@ -472,7 +482,7 @@ def _conditionable_others(
     listed = columns.tolist()
     for k, column in enumerate(listed):
         ordered = [c for c in listed if c != column]
-        kept = conditionable(test, column, target, ordered)[:p]
+        kept = conditionable(test, column, target, ordered, p)[:p]
         if kept != ordered[:p]:
             count_not_tested(test, column, target)
         if len(kept) < p:
@@ -668,7 +678,7 @@ def pcmci(
         rows=rows,
     )
     ranks = tie_ranks(data, categorical).tolist()
-    with backend.one_blas_thread():  # the stacked inversions then give the same bits on any host
+    with backend.one_blas_thread():  # the stacked kernels then give the same bits on any host
         parents = tuple(
             pc1(test, n_vars, j, tau_max, pc_alpha, ranks, constraints, max_depth)
             for j in range(n_vars)

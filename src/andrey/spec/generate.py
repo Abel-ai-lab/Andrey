@@ -299,7 +299,8 @@ def cli_meta() -> dict:
             "environment": "andrey config --help --json -- environment defaults and effects",
             "calibrate": (
                 "andrey calibrate -- measure the worker-pool cutoffs (GES, skeleton, RCoT, "
-                "possible-d-separation) here"
+                "possible-d-separation, IAMB-family full-graph search, Regime-PCMCI, RESIT, CPCM "
+                "exact search) here"
             ),
             "skill": "andrey --skill -- the SKILL.md guide",
         },
@@ -617,9 +618,9 @@ def render_skill() -> str:
         "the graph logs a warning, and data in which two columns share no observed row are "
         "refused. `em` is supported in "
         + ", ".join(f"`{name}`" for name in EM_SUPPORTED)
-        + ", where it measured no less accurate than a reference implementation, and "
-        "experimental in the others, which have none to compare with. Every other method refuses "
-        "a missing value with a data error that says what to do instead."
+        + ", where it measured no less accurate than its reference, or, for `calm`, which has "
+        "none, better than the empty graph. Every other method refuses a missing value with a "
+        "data error that says what to do instead."
     )
     a("")
     a("## Background knowledge")
@@ -662,7 +663,9 @@ def render_skill() -> str:
         "installs it, and why each unavailable backend is off. Suggest a missing extra to the user "
         "rather than installing it. On many cores, `ANDREY_N_JOBS=-1` runs GES on all "
         "of them, and `andrey calibrate` measures the pool cutoffs of GES, the skeleton "
-        "search, and the possible-d-separation search on this machine. Set "
+        "search, the possible-d-separation search, the full-graph search of IAMB, "
+        "Inter-IAMB, and MMPC, the starts of Regime-PCMCI, RESIT, and the exact search of CPCM "
+        "on this machine. Set "
         "`ANDREY_SEED` when a stochastic method's result must repeat."
     )
     a("")

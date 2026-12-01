@@ -68,7 +68,8 @@ method's boundary warns with a {py:class}`~andrey.BoundaryWarning`, and
 `tests/unit/test_boundary.py` fails when the table and the newest published boundary differ.
 
 **Exceptions.** The map covers the methods Andrey had at 0.10.0. A method added since has no map and
-no warning; its **Limitations.** paragraph gives the sizes its campaign measured.
+no warning; its **Limitations.** paragraph links the release card with the sizes its campaign
+measured.
 
 ## Column order
 
@@ -100,7 +101,10 @@ same graph, mark for mark. The registry marks {{ reads_units_names }} as `reads_
 change its graph there instead, so the mark cannot go stale, and its page says how it reads the
 units. `tests/unit/test_offset_invariance.py` shifts every column, or scales and shifts them all
 alike, and requires the same graph from every method. Each check runs on one small dataset per kind
-of input, so it covers the code those data reach.
+of input, so it covers the code those data reach. The order search of DirectLiNGAM and
+MultiGroupDirectLiNGAM has a wider check of its own in the same file: exchangeable, binary,
+mirrored, and skewed columns on many seeds, offsets from `1e3` to `1e9`, and all three measures. It
+catches the search reading an offset; it does not show that no other step does.
 
 **Benchmark data.** A benchmark must not reward a method for reading the simulation's units: in
 linear data drawn with the usual weights, a variable's variance, and the share of it the other
@@ -128,7 +132,7 @@ that take both read the values, so a monotone transform can change their graph e
 rank-based test. The file also refits every method that takes `"chisq"` or `"gsq"` with each
 column's categories recoded in order. A method that scores categorical data without a test, such as
 `ges` with `score_func="bdeu"`, is checked through its score alone. Both `"normal_scores"` options
-are experimental and take no `env`.
+take no `env`.
 
 ## Faster paths, the same output
 
@@ -157,8 +161,9 @@ ranks computed from the data, and most methods run their linear algebra on one B
 host's thread count cannot change their result.
 
 **Exceptions.** [Across machines](guides/column-order.md#across-machines) names the methods whose
-result can change on another machine, and why. No check compares outputs across machines; the one
-published measurement is ICA-LiNGAM's, on six BLAS kernels, in the same guide.
+result can change on another machine, and why. No check compares outputs across machines; the
+published measurements are ICA-LiNGAM's, on six BLAS kernels, and those of NOTEARS with EM, on two
+types of CPU, in the same guide.
 
 ## Release checks
 
@@ -172,6 +177,7 @@ environments, since continuous integration runs only some of them.
 
 | Release | Outputs against the release before | Quality gate | Reference comparisons | Harness tests |
 |---|---|---|---|---|
+| 0.20.0 | 57 methods, 2,703 outputs, 417 changed (185 PC and FCI outputs under the majority collider rule, 147 of them graphs; 184 p-values and statistics of PCMCI, PCMCI+, LPCMCI, J-PCMCI+, and Regime-PCMCI; 36 LGES graphs under ConservativeInsert; 12 CALM graphs with no weight threshold) | 164 checks, 0 failed | 3,220 rows, 0 failed | 1,650 passed, 0 failed, 1 skipped |
 | 0.19.0 | 50 methods, 2,107 outputs, none changed; 5 methods new (DAS, CPCM, CPCM-graph, SkewD, SkewD-MV), and target lists on IAMB, Inter-IAMB, and MMPC | 152 checks, 0 failed | 3,138 rows, 0 failed | 1,584 passed, 0 failed, 1 skipped |
 | 0.18.0 | 49 methods, 1,963 outputs, 124 changed (6 GIN graphs, a renumbering of latents; 118 p-values and statistics of ANM, PNL, LOCI, PCMCI+, and J-PCMCI+); 1 method new | 146 checks, 0 failed | 3,031 rows, 0 failed | 1,570 passed, 0 failed, 1 skipped |
 | 0.17.1 | 49 methods, 1,963 outputs, none changed | 145 checks, 0 failed | 2,971 rows, 0 failed | 1,519 passed, 0 failed, 20 skipped |
