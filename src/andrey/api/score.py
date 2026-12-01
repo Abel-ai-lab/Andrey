@@ -86,20 +86,21 @@ def ges(
         so with ``"bic"`` and three or more environments, the order of the list can change the
         result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors and more correctly oriented edges than pooling the rows, when each environment
-        shifts a few variables; it gives up accuracy when one index holds many environments read as
-        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
-        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
-        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
-        When the environments together shift every variable, the index identifies no direction
-        beyond the pooled graph's, and the result can direct edges the data leave open.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
+        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
+        when one index holds many environments read as numbers: shifts that do not follow the
+        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
+        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
+        beats pooling given enough rows per environment. When the environments together shift every
+        variable, the index identifies no direction beyond the pooled graph's, and the result can
+        direct edges the data leave open.
     score_func : str or None, default=None
         Local score objective: ``"bic"``, the linear-Gaussian BIC, for continuous data.
         ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
@@ -123,34 +124,35 @@ def ges(
         type, never by its values. See Notes. ``metadata["score_func"]`` names the score the fit
         used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
-        the standard BIC. Must be finite and non-negative. BDeu ignores it; for the multinomial BIC
-        it weighs ``log(n)`` per free parameter of a variable's conditional probability table.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
+        ``ebic_gamma=0.0`` is the standard BIC. Must be finite and non-negative. BDeu ignores it;
+        for the multinomial BIC it weighs ``log(n)`` per free parameter of a variable's conditional
+        probability table.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: no DAG the returned CPDAG represents gives a
+        A cap on every node's parents, at least ``0``. No DAG the returned CPDAG represents gives a
         node more than ``max_parents`` parents, and some DAG reaches each node's count. A move whose
         CPDAG would break the cap, in either phase, is skipped for the next best move. A cap can
         stop the search short of the lowest-scoring graph, which GES otherwise finds. ``None`` sets
         no cap; the forward phase then keeps its gate of ``n_variables / 2``. With ``env``, the
         index counts as a parent of each variable it points into. See Notes.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -168,15 +170,15 @@ def ges(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
-        removes a required one, and the search starts from the required edges. The result directs
-        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes. With ``env``, the environment index is unconstrained.
-        In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. No
+        move adds a forbidden edge or removes a required one, and the search starts from the
+        required edges. The result directs every edge the knowledge decides, then Meek's rules
+        direct the edges that follow, as :class:`~andrey.Knowledge` describes. With ``env``, the
+        environment index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths``
+        keep the DAGs the graph stands for in which each listed path holds or does not, as
+        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -498,11 +500,11 @@ def ages(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names become
         the structure's ``labels``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parent, the minimum penalty of the
-        solution path: the result has the skeleton of the CPDAG that :func:`~andrey.ges` returns
-        with this ``penalty_discount``, ``ebic_gamma=0.0``, and ``max_parents=n_variables - 1``
-        (see Notes). Larger values give sparser graphs; ``1.0`` is the standard BIC, the minimum the
-        method's paper uses [1]_. Must be finite and non-negative.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parent, the solution path's minimum
+        penalty. The result has the skeleton of the CPDAG that :func:`~andrey.ges` returns with this
+        ``penalty_discount``, ``ebic_gamma=0.0``, and ``max_parents=n_variables - 1`` (see Notes).
+        Larger values give sparser graphs; ``1.0`` is the standard BIC, the minimum the method's
+        paper uses [1]_. Must be finite and non-negative.
 
     Returns
     -------
@@ -686,48 +688,49 @@ def fges(
         type, never by its values. See Notes. ``metadata["score_func"]`` names the score the fit
         used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
-        the standard BIC. Must be finite and non-negative. BDeu ignores it; for the multinomial BIC
-        it weighs ``log(n)`` per free parameter of a variable's conditional probability table.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
+        ``ebic_gamma=0.0`` is the standard BIC. Must be finite and non-negative. BDeu ignores it;
+        for the multinomial BIC it weighs ``log(n)`` per free parameter of a variable's conditional
+        probability table.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term [7]_ of the linear-Gaussian BIC: each variable's score adds
-        ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
-        parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
-        standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
-        with another score raises ``ValueError``. See Notes.
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds the
+        term [7]_, ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the
+        number of parent sets a variable can choose from. Larger values give sparser graphs; ``0.0``
+        is the standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it:
+        passing it with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: no DAG the returned CPDAG represents gives a
+        A cap on every node's parents, at least ``0``. No DAG the returned CPDAG represents gives a
         node more than ``max_parents`` parents, and some DAG reaches each node's count. A move whose
         CPDAG would break the cap, in either phase, is skipped for the next best move. A cap can
         stop the search short of the lowest-scoring graph, which GES otherwise finds. ``None`` sets
         no cap; the forward phase then keeps its gate of ``n_variables / 2``. See Notes.
     categorical : sequence of str or int, optional
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     one_edge_faithfulness : bool, default=False
-        Whether to assume one-edge faithfulness [2]_: no edge is added between two variables whose
-        one-edge graph does not improve the score over the empty graph, unless the pass that covers
-        the unshielded noncolliders adds it. ``False``, the default, drops the assumption: a third
-        forward and backward pass scans every pair on the graph the first two passes reached, as
-        GES does, so such an edge can still be added. It favors the graphs GES finds and gives up
-        part of the time and memory ``True`` saves. ``True`` favors time and memory on large sparse
-        graphs and gives up the edges the one-edge screen skips. See Notes.
+        Whether to assume one-edge faithfulness. With it, as in [2]_, no edge is added between two
+        variables whose one-edge graph does not improve the score over the empty graph, unless the
+        pass that covers the unshielded noncolliders adds it. ``False``, the default, drops the
+        assumption: a third forward and backward pass scans every pair on the graph the first two
+        passes reached, as GES does, so such an edge can still be added. It favors the graphs GES
+        finds and gives up part of the time and memory ``True`` saves. ``True`` favors time and
+        memory on large sparse graphs and gives up the edges the one-edge screen skips. See Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
-        removes a required one, and the search starts from the required edges. The result directs
-        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. No
+        move adds a forbidden edge or removes a required one, and the search starts from the
+        required edges. The result directs every edge the knowledge decides, then Meek's rules
+        direct the edges that follow, as :class:`~andrey.Knowledge` describes.
 
     Returns
     -------
@@ -918,9 +921,10 @@ def gies(
         position ``0, 1, ...``, and a mapping labels each by its key: the rows are stacked in that
         order, ``env`` stays ``None``, and ``targets`` maps those labels to their variables.
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. ``None`` takes the environments
-        from ``targets``: its distinct values, or none, for observational data.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. ``None`` takes the environments from ``targets``: its distinct values, or
+        none, for observational data.
     targets : mapping, str, array-like of shape (n_samples, n_variables), or None, default=None
         The variables intervened on in each environment, named by column label or 0-based position.
         A mapping ``{label: [variables]}`` takes each label of ``env`` to a list of its targets;
@@ -948,40 +952,40 @@ def gies(
         ``metadata["score_func"]`` names the score the fit used: the one picked from the
         declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC. ``n_samples`` counts every row. Larger values give sparser graphs;
-        ``1.0`` with ``ebic_gamma=0.0`` is the standard BIC. Must be finite and non-negative. BDeu
-        ignores it; for the multinomial BIC it weighs ``log(n_samples)`` per free parameter of a
-        variable's conditional probability table.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC. ``n_samples`` counts every row. Larger values give sparser
+        graphs; ``1.0`` with ``ebic_gamma=0.0`` is the standard BIC. Must be finite and
+        non-negative. BDeu ignores it; for the multinomial BIC it weighs ``log(n_samples)`` per free
+        parameter of a variable's conditional probability table.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` uses it: passing it with another score
         raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: no DAG the returned graph represents gives a
+        A cap on every node's parents, at least ``0``. No DAG the returned graph represents gives a
         node more than ``max_parents`` parents (every DAG of a class has the same largest number of
         parents). A step that would give a node more is skipped for the next best step. A cap can
         stop the search short of the lowest-scoring graph. ``None`` sets no cap. See Notes.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
-        removes a required one, and the search starts from the required edges. The result directs
-        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. No
+        move adds a forbidden edge or removes a required one, and the search starts from the
+        required edges. The result directs every edge the knowledge decides, then Meek's rules
+        direct the edges that follow, as :class:`~andrey.Knowledge` describes.
 
     Returns
     -------
@@ -1224,12 +1228,12 @@ def gnies(
         order, ``env`` stays ``None``, and ``targets``, when given, maps
         those labels to their known variables.
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. GnIES needs two or more
-        environments, each with at least two rows, and at least as many rows as variables once each
-        environment's mean is taken out: ``n_samples - n_environments >= n_variables``. One of them
-        may be observational, but none has to be. ``None`` takes the environments from ``targets``,
-        as a column or a 0/1 matrix.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. GnIES needs two or more environments, each with at least two rows, and at
+        least as many rows as variables once each environment's mean is taken out:
+        ``n_samples - n_environments >= n_variables``. One of them may be observational, but none
+        has to be. ``None`` takes the environments from ``targets``, as a column or a 0/1 matrix.
     targets : mapping, str, array-like of shape (n_samples, n_variables), or None, default=None
         The variables known to be intervened on, by column label or 0-based position. ``None``,
         the setting GnIES is built for, leaves every environment's targets unknown, and the search
@@ -1244,26 +1248,27 @@ def gnies(
         give each row's targets, or a 0/1 array that is ``True`` where the row's value of the
         variable was intervened on), the targets are fixed and only the graph is searched.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent, and per extra
-        noise variance of a target, ``n_environments - 1`` each. ``n_samples`` counts every row.
-        Larger values give sparser graphs and fewer targets; ``1.0`` with ``ebic_gamma=0.0`` is
-        the standard BIC. Must be finite and non-negative.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per
+        parent, and per extra noise variance of a target, ``n_environments - 1`` each. ``n_samples``
+        counts every row. Larger values give sparser graphs and fewer targets; ``1.0`` with
+        ``ebic_gamma=0.0`` is the standard BIC. Must be finite and non-negative.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term: each variable's score adds ``2 * ebic_gamma * log
-        C(n_variables - 1, n_parents)``, which grows with the number of parent sets a variable can
-        choose from. Larger values give sparser graphs; ``0.0`` is the standard BIC. The term
-        charges parents only, not targets. Must be from 0 to 1. See Notes.
+        Weight on the extended-BIC term. Each variable's score adds
+        ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
+        parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
+        standard BIC. The term charges parents only, not targets. Must be from 0 to 1. See Notes.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: no DAG the returned graph represents gives a
-        node more than ``max_parents`` parents. Each search over graphs skips a step that would
-        give a node more for the next best step, so a cap can stop it short of the lowest-scoring
-        graph. ``None`` sets no cap.
+        A cap on every node's parents, at least ``0``. No DAG the returned graph represents gives a
+        node more than ``max_parents`` parents. Each search over graphs skips a step that would give
+        a node more for the next best step, so a cap can stop it short of the lowest-scoring graph.
+        ``None`` sets no cap.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored in each search over graphs. No
-        move adds a forbidden edge or removes a required one, and each search starts from the
-        required edges. The result directs every edge the knowledge decides, then Meek's rules
-        direct the edges that follow, as :class:`~andrey.Knowledge` describes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored in each
+        search over graphs. Its parts are required and forbidden edges, the pairs allowed to be
+        adjacent, and temporal tiers. No move adds a forbidden edge or removes a required one, and
+        each search starts from the required edges. The result directs every edge the knowledge
+        decides, then Meek's rules direct the edges that follow, as :class:`~andrey.Knowledge`
+        describes.
 
     Returns
     -------
@@ -1530,23 +1535,24 @@ def xges(
         values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
         declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
-        the standard BIC. Must be finite and non-negative. BDeu ignores it; for the multinomial BIC
-        it weighs ``log(n)`` per free parameter of a variable's conditional probability table.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
+        ``ebic_gamma=0.0`` is the standard BIC. Must be finite and non-negative. BDeu ignores it;
+        for the multinomial BIC it weighs ``log(n)`` per free parameter of a variable's conditional
+        probability table.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: no DAG the returned CPDAG represents gives a
+        A cap on every node's parents, at least ``0``. No DAG the returned CPDAG represents gives a
         node more than ``max_parents`` parents (every DAG of a class has the same largest number of
         parents). A move that would give a node more is never taken, in the base or the extended
         search. A cap can stop the search short of the lowest-scoring graph. ``None`` sets no cap.
@@ -1556,11 +1562,11 @@ def xges(
         denser graphs; it gives up time. ``False`` returns the base search's graph and favors time;
         it gives up that accuracy.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -1578,14 +1584,15 @@ def xges(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
-        removes a required one, and the search starts from the required edges. The result directs
-        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes. In a CPDAG, ``required_paths`` and ``forbidden_paths``
-        keep the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. No
+        move adds a forbidden edge or removes a required one, and the search starts from the
+        required edges. The result directs every edge the knowledge decides, then Meek's rules
+        direct the edges that follow, as :class:`~andrey.Knowledge` describes. In a CPDAG,
+        ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in which each
+        listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG
+        meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -1836,22 +1843,21 @@ def lges(
         ``category``, ``bool``, or text type, never by its values. ``metadata["score_func"]`` names
         the score used, including the choice for ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0``,
-        the defaults, is the standard BIC, the score of the method's paper [1]_. Must be finite and
-        non-negative.
-        BDeu ignores it; for the multinomial BIC it weighs ``log(n)`` per free parameter of a
-        variable's conditional probability table.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
+        ``ebic_gamma=0.0``, the defaults, is the standard BIC, the score of the method's paper [1]_.
+        Must be finite and non-negative. BDeu ignores it; for the multinomial BIC it weighs
+        ``log(n)`` per free parameter of a variable's conditional probability table.
     ebic_gamma : float, default=0.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0``, the
         default, is the standard BIC, the score of the method's paper [1]_. Must be from 0 to 1.
         Only ``"bic"`` and ``"normal_scores"`` use it: passing it with another score raises
         ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     insertion : {"conservative", "safe"}, default="conservative"
@@ -1874,11 +1880,11 @@ def lges(
         the score. ``"lges"`` favors accuracy on denser graphs; it gives up time.
         ``"lges0_released"`` favors time; it gives up accuracy on denser graphs.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
 
     Returns
@@ -2069,25 +2075,26 @@ def hc(
         so with ``"bic"`` and three or more environments, the order of the list can change the
         result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors and more correctly oriented edges than pooling the rows, when each environment
-        shifts a few variables; it gives up accuracy when one index holds many environments read as
-        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
-        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
-        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
-        When the environments together shift every variable, the index identifies no direction
-        beyond the pooled graph's, and the result can direct edges the data leave open.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
+        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
+        when one index holds many environments read as numbers: shifts that do not follow the
+        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
+        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
+        beats pooling given enough rows per environment. When the environments together shift every
+        variable, the index identifies no direction beyond the pooled graph's, and the result can
+        direct edges the data leave open.
     score_func : str or None, default=None
-        Local score objective: ``"bic"``, a covariance-based Gaussian BIC for continuous data;
-        ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the multinomial BIC, for categorical data
-        coded by whole numbers; or ``"degen_gauss"`` and ``"cond_gauss"``, the degenerate and
-        conditional Gaussian BICs for mixed data, as for :func:`~andrey.ges`. On mixed data
+        Local score objective, as for :func:`~andrey.ges`. It is ``"bic"``, a covariance-based
+        Gaussian BIC for continuous data; ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the
+        multinomial BIC, for categorical data coded by whole numbers; or ``"degen_gauss"`` and
+        ``"cond_gauss"``, the degenerate and conditional Gaussian BICs for mixed data. On mixed data
         ``"degen_gauss"`` favors time and ``"cond_gauss"`` gives up time, with neither ahead at
         every size. On categorical data ``"bdeu"`` favors accuracy, at about the time of
         ``"discrete_bic"``. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
@@ -2104,14 +2111,14 @@ def hc(
         Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
         standard BIC. Must be finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_iter : int or None, default=None
@@ -2119,9 +2126,9 @@ def hc(
         terminates, since each move lowers the score. A given ``max_iter`` also bounds the edge
         count of the first climb, as each move adds at most one edge.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random edge changes that begin each
-        climb after the first, which only ``n_starts`` above ``1`` makes.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random edge
+        changes that begin each climb after the first, which only ``n_starts`` above ``1`` makes.
     n_starts : int, default=1
         Number of climbs, at least ``1``. The first starts from the empty graph, or the required
         edges of ``knowledge``; each later one from the best DAG so far after ``n_perturbations``
@@ -2130,21 +2137,21 @@ def hc(
         than ``1e-6``. Each climb builds its own caches and drops the previous one's, so more starts
         take more time but little more memory. See Notes.
     n_perturbations : int or None, default=None
-        Number of random edge additions, removals, or reversals made to the best DAG so far before
-        each climb after the first, at least ``1``; ``None`` uses the number of variables. It
-        changes nothing when ``n_starts`` is ``1``. See Notes.
+        Number of random edge additions, removals, or reversals before each climb after the first.
+        They are made to the best DAG so far; it is at least ``1``, and ``None`` uses the number of
+        variables. It changes nothing when ``n_starts`` is ``1``. See Notes.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the search takes no move that gives a node
+        A cap on every node's parents, at least ``0``. The search takes no move that gives a node
         more, so no DAG the returned CPDAG represents gives a node more than ``max_parents`` parents
         (every DAG of a class has the same largest number of parents). A cap can stop the search
         short of the lowest-scoring graph. ``None`` sets no cap. With ``env``, the index counts as a
         parent of each variable it points into.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -2162,15 +2169,15 @@ def hc(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
-        removes a required one, and the search starts from the required edges. The result directs
-        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes. With ``env``, the environment index is unconstrained.
-        In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. No
+        move adds a forbidden edge or removes a required one, and the search starts from the
+        required edges. The result directs every edge the knowledge decides, then Meek's rules
+        direct the edges that follow, as :class:`~andrey.Knowledge` describes. With ``env``, the
+        environment index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths``
+        keep the DAGs the graph stands for in which each listed path holds or does not, as
+        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -2440,27 +2447,28 @@ def tabu(
         so with ``"bic"`` and three or more environments, the order of the list can change the
         result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors and more correctly oriented edges than pooling the rows, when each environment
-        shifts a few variables; it gives up accuracy when one index holds many environments read as
-        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
-        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
-        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
-        When the environments together shift every variable, the index identifies no direction
-        beyond the pooled graph's, and the result can direct edges the data leave open.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
+        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
+        when one index holds many environments read as numbers: shifts that do not follow the
+        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
+        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
+        beats pooling given enough rows per environment. When the environments together shift every
+        variable, the index identifies no direction beyond the pooled graph's, and the result can
+        direct edges the data leave open.
     score_func : str or None, default=None
-        Local score objective: ``"bic"``, a covariance-based Gaussian BIC for continuous data;
-        ``"bdeu"`` or ``"discrete_bic"``, the BDeu score or the multinomial BIC for categorical data
-        coded by whole numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or
-        conditional Gaussian BIC for mixed data; each as for :func:`~andrey.ges`.
-        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
-        are Gaussian only after an unknown increasing transformation of each column, as
+        Local score objective, each choice as for :func:`~andrey.ges`. It is ``"bic"``, a
+        covariance-based Gaussian BIC for continuous data; ``"bdeu"`` or ``"discrete_bic"``, the
+        BDeu score or the multinomial BIC for categorical data coded by whole numbers; or
+        ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian BIC for mixed
+        data. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data
+        that are Gaussian only after an unknown increasing transformation of each column, as
         :func:`~andrey.ges` describes, with its limits; the consistency result for this score covers
         GES, so with this search it is the analogous construction, not a proven result. ``None``
         picks from the declared column types: ``"bdeu"`` when every column is categorical,
@@ -2473,14 +2481,14 @@ def tabu(
         Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
         standard BIC. Must be finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     tabu_length : int, default=10
@@ -2493,9 +2501,9 @@ def tabu(
         search still terminates: non-improving runs are bounded by ``max_tabu``, and each new best
         DAG scores strictly lower.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random edge changes that begin each
-        search after the first, which only ``n_starts`` above ``1`` makes.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random edge
+        changes that begin each search after the first, which only ``n_starts`` above ``1`` makes.
     n_starts : int, default=1
         Number of searches, at least ``1``. The first starts from the empty graph, or the required
         edges of ``knowledge``; each later one from the best DAG so far after ``n_perturbations``
@@ -2504,21 +2512,21 @@ def tabu(
         scores better by more than ``1e-6``. Each search builds its own caches and drops the
         previous one's, so more starts take more time but little more memory. See Notes.
     n_perturbations : int or None, default=None
-        Number of random edge additions, removals, or reversals made to the best DAG so far before
-        each search after the first, at least ``1``; ``None`` uses the number of variables. It
-        changes nothing when ``n_starts`` is ``1``. See Notes.
+        Number of random edge additions, removals, or reversals before each search after the first.
+        They are made to the best DAG so far; it is at least ``1``, and ``None`` uses the number of
+        variables. It changes nothing when ``n_starts`` is ``1``. See Notes.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the search takes no move that gives a node
+        A cap on every node's parents, at least ``0``. The search takes no move that gives a node
         more, so no DAG the returned CPDAG represents gives a node more than ``max_parents`` parents
         (every DAG of a class has the same largest number of parents). A cap can stop the search
         short of the lowest-scoring graph. ``None`` sets no cap. With ``env``, the index counts as a
         parent of each variable it points into.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -2536,15 +2544,15 @@ def tabu(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. No move adds a forbidden edge or
-        removes a required one, and the search starts from the required edges. The result directs
-        every edge the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes. With ``env``, the environment index is unconstrained.
-        In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. No
+        move adds a forbidden edge or removes a required one, and the search starts from the
+        required edges. The result directs every edge the knowledge decides, then Meek's rules
+        direct the edges that follow, as :class:`~andrey.Knowledge` describes. With ``env``, the
+        environment index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths``
+        keep the DAGs the graph stands for in which each listed path holds or does not, as
+        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -2809,11 +2817,11 @@ def exact_search(
     search_method : {"astar"}, default="astar"
         Exact search strategy: A* search over the order graph, the only one.
     score_func : str or None, default=None
-        Local score: ``"bic"``, the linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"``, the BDeu
-        score or the multinomial BIC for categorical data coded by whole numbers; or
-        ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian BIC for mixed
-        data, as for :func:`~andrey.ges`. ``"normal_scores"`` is ``"bic"`` on each column's normal
-        scores, for continuous data that are Gaussian only after an unknown increasing
+        Local score, as for :func:`~andrey.ges`. It is ``"bic"``, the linear-Gaussian BIC;
+        ``"bdeu"`` or ``"discrete_bic"``, the BDeu score or the multinomial BIC for categorical data
+        coded by whole numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or
+        conditional Gaussian BIC for mixed data. ``"normal_scores"`` is ``"bic"`` on each column's
+        normal scores, for continuous data that are Gaussian only after an unknown increasing
         transformation of each column, as :func:`~andrey.ges` describes, with its limits; the
         consistency result for this score covers GES, so with this search it is the analogous
         construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
@@ -2822,32 +2830,34 @@ def exact_search(
         text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
         one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
-        the standard BIC. Must be finite and non-negative. BDeu ignores it; for the multinomial BIC
-        it weighs ``log(n)`` per free parameter of a variable's conditional probability table.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
+        ``ebic_gamma=0.0`` is the standard BIC. Must be finite and non-negative. BDeu ignores it;
+        for the multinomial BIC it weighs ``log(n)`` per free parameter of a variable's conditional
+        probability table.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the search scores only parent sets within it
+        A cap on every node's parents, at least ``0``. The search scores only parent sets within it
         and finds the best-scoring DAG whose every node keeps within it, so no DAG the returned
         CPDAG represents gives a node more than ``max_parents`` parents (every DAG of a class has
-        the same largest number of parents). ``None`` sets no cap.
+        the same largest number of parents). A cap can stop the search short of the lowest-scoring
+        graph. ``None`` sets no cap.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -2865,14 +2875,14 @@ def exact_search(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each variable's parent sets exclude
-        the forbidden parents and include the required ones, so the DAG found is the best one that
-        satisfies the knowledge, and the returned graph directs the edges the knowledge decides. In
-        a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        variable's parent sets exclude the forbidden parents and include the required ones, so the
+        DAG found is the best one that satisfies the knowledge, and the returned graph directs the
+        edges the knowledge decides. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the
+        DAGs the graph stands for in which each listed path holds or does not, as
+        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -3149,7 +3159,7 @@ def calm(
         time on sparse graphs; it gives up missed edges on columns that are not standardized, where
         ``False`` finds more of the true edges.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        Scale each column to unit variance first, so the fit does not read the columns' units. The
         weights are then those of the scaled columns. ``True`` favors fewer extra edges; it gives up
         missed edges, and whether the distance falls depends on how dense the graph is and on the
         moral screen.
@@ -3178,12 +3188,12 @@ def calm(
         The acyclicity residual of the noise-free gates at or below which the rounds end, at
         least ``0``.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the optimizer's torch random number
-        generator. Repeated calls return the same graph on one machine with the same torch version.
-        The draws go to the columns in order of each column's rank, as in :func:`~andrey.hc` (the
-        :doc:`column-order guide </docs/guides/column-order>`). ``metadata["seed"]`` records the
-        seed used.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the optimizer's
+        torch random number generator. Repeated calls return the same graph on one machine with the
+        same torch version. The draws go to the columns in order of each column's rank, as in
+        :func:`~andrey.hc` (the :doc:`column-order guide </docs/guides/column-order>`).
+        ``metadata["seed"]`` records the seed used.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
         expectation-maximization (EM) over the expected covariance of the data, which assumes values
@@ -3200,12 +3210,13 @@ def calm(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The candidate edges are the pairs
-        the moral-graph screen keeps and the pairs of the required edges; the screen reads the data
-        alone. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set have
-        their gates held at zero. A required edge's gate is held at one, so the acyclicity term
-        counts it, the penalty and both thresholds leave it, and the cycle repair never removes it.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        candidate edges are the pairs the moral-graph screen keeps and the pairs of the required
+        edges; the screen reads the data alone. Forbidden edges, edges into an earlier tier, and
+        pairs outside the allowed set have their gates held at zero. A required edge's gate is held
+        at one, so the acyclicity term counts it, the penalty and both thresholds leave it, and the
+        cycle repair never removes it.
 
     Returns
     -------

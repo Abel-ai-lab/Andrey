@@ -100,21 +100,21 @@ def cam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a parent stays when its smooth term's
+        Significance level of the pruning test, in ``(0, 1)``. A parent stays when its smooth term's
         p-value is at most ``alpha``. ``0.001`` is the paper's value at every sample size. A larger
         value keeps more of the true edges a small sample tests weakly, and more false edges with
         them: with few rows, a larger value found a few more true adjacencies and more false ones.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the order search adds no edge that gives a
+        A cap on every node's parents, at least ``0``. The order search adds no edge that gives a
         node more, so no node of the returned DAG has more than ``max_parents`` parents. A cap can
         stop the search short of the best-scoring DAG. ``None`` sets no cap, as in the paper.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Forbidden edges, edges into an
-        earlier tier, and pairs outside the allowed set are never possible parents; the boosting
-        that preselects the possible parents reads the data alone. The search starts from the
-        required edges and the pruning never removes one. The causal order puts the cause of each
-        required edge, and every earlier tier, first.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers.
+        Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are never
+        possible parents; the boosting that preselects the possible parents reads the data alone.
+        The search starts from the required edges and the pruning never removes one. The causal
+        order puts the cause of each required edge, and every earlier tier, first.
 
     Returns
     -------
@@ -306,16 +306,16 @@ def resit(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.05
-        Significance level of the edge-removal tests, in ``(0, 1)``: a parent goes when the residual
+        Significance level of the edge-removal tests, in ``(0, 1)``. A parent goes when the residual
         without it is independent of the variable's predecessors at a p-value above ``alpha``. The
         causal order does not read it. ``0.05`` is the paper's value.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next sink only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are in
-        no regression and never in the result; each test still reads every remaining variable or
-        predecessor. The edge removal never removes a required edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next sink only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are in no regression and never in the result; each test still reads
+        every remaining variable or predecessor. The edge removal never removes a required edge.
 
     Returns
     -------
@@ -486,20 +486,21 @@ def cpcm_graph(
         Observed data, one row per sample, at least 2 columns. Coerced to ``float64``. A
         DataFrame's column names become the structure's ``labels``.
     family : str or list of str, default="gaussian"
-        The family of each variable given its parents, one name for every column or a list of one
-        name per column: ``"gaussian"`` (mean and scale change with the parents),
+        The family of each variable given its parents: one name for every column, or one per column.
+        The names are ``"gaussian"`` (mean and scale change with the parents),
         ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale 1,
         values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape), ``"gamma_fixed_shape"``
-        (the mean alone), ``"gumbel"`` (location and scale), ``"gumbel_fixed_scale"`` (the
-        location alone), or ``"negative_binomial"`` (the mean, one size for all rows). A
-        variable without parents is not modeled. See **Families.** in :func:`~andrey.cpcm`.
+        (the mean alone), ``"gumbel"`` (location and scale), ``"gumbel_fixed_scale"`` (the location
+        alone), or ``"negative_binomial"`` (the mean, one size for all rows). A variable without
+        parents is not modeled. See **Families.** in :func:`~andrey.cpcm`.
     edge_penalty : float, default=2.0
         Added to the score per edge, at least ``0``. ``2`` is the paper's value. A larger penalty
         keeps fewer edges.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of the count families,
-        ``"poisson"`` and ``"negative_binomial"``; the other families draw nothing.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
+        the count families, ``"poisson"`` and ``"negative_binomial"``; the other families draw
+        nothing.
 
     Returns
     -------
@@ -669,16 +670,16 @@ def score_matching(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a parent stays when its smooth term's
+        Significance level of the pruning test, in ``(0, 1)``. A parent stays when its smooth term's
         p-value is at most ``alpha``. The causal order does not read it. ``0.001`` is the value of
         the paper's experiments.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next leaf only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are in
-        no pruning fit and never in the result; the score estimate still reads every remaining
-        variable. The pruning never removes a required edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next leaf only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are in no pruning fit and never in the result; the score estimate
+        still reads every remaining variable. The pruning never removes a required edge.
 
     Returns
     -------
@@ -850,16 +851,17 @@ def nogam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a parent stays when its smooth term's
+        Significance level of the pruning test, in ``(0, 1)``. A parent stays when its smooth term's
         p-value is at most ``alpha``. The causal order does not read it. ``0.001`` is the value of
         the paper's experiments.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next leaf only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are in
-        no pruning fit and never in the result; the score estimate and the residual regressions
-        still read every remaining variable. The pruning never removes a required edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next leaf only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are in no pruning fit and never in the result; the score estimate
+        and the residual regressions still read every remaining variable. The pruning never removes
+        a required edge.
 
     Returns
     -------
@@ -1036,21 +1038,21 @@ def das(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a candidate parent stays when its
+        Significance level of the pruning test, in ``(0, 1)``. A candidate parent stays when its
         smooth term's p-value is at most ``alpha``. Neither the causal order nor the edge screen
         reads it. ``0.001`` is the cutoff of the SCORE experiments the paper follows.
     max_parents : int or None, default=20
-        A cap on every node's parents, at least ``0``: the edge screen keeps at most
-        ``max_parents`` candidate parents per variable, required edges included, so no node of the
-        returned DAG has more. ``20`` is the paper's value. ``None`` sets no cap.
+        A cap on every node's parents, at least ``0``. The edge screen keeps at most ``max_parents``
+        candidate parents per variable, required edges included, so no node of the returned DAG has
+        more. ``20`` is the paper's value. ``None`` sets no cap.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next leaf only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are
-        never candidates, but the edge screen still ranks them and may take one as its reference;
-        the score estimate still reads every remaining variable. A required edge is a candidate
-        that the pruning never removes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next leaf only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are never candidates, but the edge screen still ranks them and may
+        take one as its reference; the score estimate still reads every remaining variable. A
+        required edge is a candidate that the pruning never removes.
 
     Returns
     -------
@@ -1237,24 +1239,25 @@ def camuv(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.01
-        Significance level of every HSIC independence test, in ``(0, 1)``: of the sink tests, the
-        tests that remove a candidate parent, and the tests that mark a pair. ``0.01`` is the
+        Significance level of every HSIC independence test, in ``(0, 1)``. These are the sink tests,
+        the tests that remove a candidate parent, and the tests that mark a pair. ``0.01`` is the
         paper's value.
     max_depth : int, default=2
-        The maximum conditioning-set size of a sink test, at least ``1``: the most variables
-        tested together as a variable's new candidate parents, so the search runs over sets of up
-        to ``max_depth + 1`` variables. Each sink test also regresses on the variable's candidates
+        The maximum conditioning-set size of a sink test, at least ``1``. It is the most variables
+        tested together as a variable's new candidate parents, so the search runs over sets of up to
+        ``max_depth + 1`` variables. Each sink test also regresses on the variable's candidates
         found so far, however many. Larger values find parents that only show together and take
         longer. The default ``2`` is the paper's setting, sets of at most 3 variables.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A forbidden edge, an edge into an
-        earlier tier, and a pair outside ``allowed`` never make a variable a candidate parent, so a
-        variable is not tried as the sink of a set that holds a forbidden parent of it, and none
-        is in the result. A required edge's cause is a candidate parent from the start, and no
-        step removes it; its pair is never marked. A pair forbidden in both directions is never
-        marked; on a marked pair, a forbidden ``i -> j`` whose reverse is not forbidden, such as an
-        edge into an earlier tier, puts an arrowhead at ``i``, as in :func:`~andrey.fci`.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        forbidden edge, an edge into an earlier tier, and a pair outside ``allowed`` never make a
+        variable a candidate parent, so a variable is not tried as the sink of a set that holds a
+        forbidden parent of it, and none is in the result. A required edge's cause is a candidate
+        parent from the start, and no step removes it; its pair is never marked. A pair forbidden in
+        both directions is never marked; on a marked pair, a forbidden ``i -> j`` whose reverse is
+        not forbidden, such as an edge into an earlier tier, puts an arrowhead at ``i``, as in
+        :func:`~andrey.fci`.
 
     Returns
     -------
@@ -1471,35 +1474,35 @@ def skewd_mv(
     alpha : float, default=0.05
         Significance level of PC's conditional-independence tests, in ``(0, 1)``.
     indep_test : str or None, default="kci"
-        PC's conditional-independence test for continuous data, as in :func:`~andrey.pc`:
+        PC's conditional-independence test for continuous data, as in :func:`~andrey.pc`. It can be
         ``"fisherz"``, ``"student_t"``, ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
         ``"wgcm"``, or ``"pcm"``, but not ``"normal_scores"``: the likelihood stage reads the
         values, which ranks would hide. The default is the kernel test [3]_, the authors' choice.
         ``None`` picks ``"fisherz"``.
     tuning_iter : int, default=20
-        The penalty settings, at least 1, that the Bayesian optimization scores by
-        cross-validation for each conditional model; the first half, rounded up, are Latin
-        hypercube points.
+        The penalty settings, at least 1, that the Bayesian optimization scores by cross-validation.
+        It scores them for each conditional model; the first half, rounded up, are Latin hypercube
+        points.
     max_iter : int, default=3000
-        The most iterations, at least 1, of the expectation conditional maximization that refines
-        each conditional model.
+        The most iterations, at least 1, of the expectation conditional maximization. That
+        maximization refines each conditional model.
     max_fits : int or None, default=100
-        The most conditional models, at least 1, the class's DAGs may need before the call refuses
-        to list more of them (``ValueError``); 100 is the order up to which the paper expects the
-        method to apply [1]_. ``None`` sets no cap, and the call can then run for days.
-        While it is set, a group of undirected edges with more than 65,536 orientations is
-        refused too, and so are groups that share a cycle and have more than 65,536 acyclic
-        combinations.
+        The most conditional models the class's DAGs may need, at least 1, before the call refuses.
+        Past the cap the call refuses to list more of them with ``ValueError``; 100 is the order up
+        to which the paper expects the method to apply [1]_. ``None`` sets no cap, and the call can
+        then run for days. While it is set, a group of undirected edges with more than 65,536
+        orientations is refused too, and so are groups that share a cycle and have more than 65,536
+        acyclic combinations.
     optimizer : {"cmaes", "lbfgs"}, default="cmaes"
-        The optimizer of each search of a conditional model's penalized likelihood, as in
-        :func:`~andrey.skewd`: ``"cmaes"`` is CMA-ES, the paper's heuristic; ``"lbfgs"`` is L-BFGS-B
+        The optimizer of each search of a conditional model's penalized likelihood. As in
+        :func:`~andrey.skewd`, ``"cmaes"`` is CMA-ES, the paper's heuristic; ``"lbfgs"`` is L-BFGS-B
         with the analytic gradient, from the same starts within the same bounds. ``"cmaes"`` favors
         the paper's optimizer; it gives up time. ``"lbfgs"`` favors time; it gives up the paper's
         optimizer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed of PC's randomized tests and of the random
-        draws of each fit.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed of PC's randomized tests
+        and of the random draws of each fit.
 
     Returns
     -------

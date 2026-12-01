@@ -77,53 +77,55 @@ def boss(
         so with ``"bic"`` and three or more environments, the order of the list can change the
         result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors and more correctly oriented edges than pooling the rows, when each environment
-        shifts a few variables; it gives up accuracy when one index holds many environments read as
-        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
-        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
-        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
-        When the environments together shift every variable, the index identifies no direction
-        beyond the pooled graph's, and the result can direct edges the data leave open.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
+        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
+        when one index holds many environments read as numbers: shifts that do not follow the
+        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
+        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
+        beats pooling given enough rows per environment. When the environments together shift every
+        variable, the index identifies no direction beyond the pooled graph's, and the result can
+        direct edges the data leave open.
     score_func : str or None, default=None
-        Local score objective: ``"bic"``, the covariance-based linear-Gaussian BIC; ``"bdeu"`` and
-        ``"discrete_bic"`` are the BDeu score and the multinomial BIC for categorical data coded by
-        whole numbers, and ``"degen_gauss"`` and ``"cond_gauss"`` are the degenerate and conditional
-        Gaussian BICs for mixed data, as for :func:`~andrey.ges`. ``"normal_scores"`` is ``"bic"``
-        on each column's normal scores, for continuous data that are Gaussian only after an unknown
-        increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits;
-        the consistency result for this score covers GES, so with this search it is the analogous
-        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
-        one picked from the declared column types when this is ``None``.
+        Local score objective, as for :func:`~andrey.ges`. ``"bic"`` is the covariance-based
+        linear-Gaussian BIC; ``"bdeu"`` and ``"discrete_bic"`` are the BDeu score and the
+        multinomial BIC for categorical data coded by whole numbers, and ``"degen_gauss"`` and
+        ``"cond_gauss"`` are the degenerate and conditional Gaussian BICs for mixed data.
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column, as
+        :func:`~andrey.ges` describes, with its limits; the consistency result for this score covers
+        GES, so with this search it is the analogous construction, not a proven result. ``None``
+        picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC, per free parameter of the conditional probability table for the
-        multinomial BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
-        standard BIC. Must be finite and non-negative. BDeu ignores it.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC, and per free parameter of the conditional probability table for
+        the multinomial BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
+        the standard BIC. Must be finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random order in which the search
-        visits variables. Different seeds can reach different graphs.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random order in
+        which the search visits variables. Different seeds can reach different graphs.
     n_starts : int, default=1
         Number of searches, at least ``1``. The first starts from the order described in Notes;
         each later one starts from a random order drawn from ``seed`` and its own index. The result
@@ -131,18 +133,18 @@ def boss(
         by more than ``1e-6``. Each search builds its own caches and drops the previous one's, so
         more starts take more time but little more memory. See Notes.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the grow step of each variable's parent
+        A cap on every node's parents, at least ``0``. The grow step of each variable's parent
         search adds no parent to a set that holds ``max_parents`` members, so no DAG the returned
         CPDAG represents gives a node more than ``max_parents`` parents (every DAG of a class has
         the same largest number of parents). A cap can stop the search short of the lowest-scoring
         graph. ``None`` sets no cap. With ``env``, the index counts as a parent of each variable it
         points into.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -160,16 +162,16 @@ def boss(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each variable's parents exclude the
-        forbidden ones and include the required ones, and every causal order the search visits puts
-        the cause of each required edge, and each earlier tier, first. The result directs every edge
-        the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes. With ``env``, the environment index is unconstrained.
-        In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        variable's parents exclude the forbidden ones and include the required ones, and every
+        causal order the search visits puts the cause of each required edge, and each earlier tier,
+        first. The result directs every edge the knowledge decides, then Meek's rules direct the
+        edges that follow, as :class:`~andrey.Knowledge` describes. With ``env``, the environment
+        index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs
+        the graph stands for in which each listed path holds or does not, as
+        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -452,47 +454,49 @@ def grasp(
         so with ``"bic"`` and three or more environments, the order of the list can change the
         result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors and more correctly oriented edges than pooling the rows, when each environment
-        shifts a few variables; it gives up accuracy when one index holds many environments read as
-        numbers: shifts that do not follow the labels' order go unnoticed, and the search adds edges
-        to explain them. Reading the labels as categories (``score_func="cond_gauss"`` with
-        ``categorical=[]``) avoids those edges and beats pooling given enough rows per environment.
-        When the environments together shift every variable, the index identifies no direction
-        beyond the pooled graph's, and the result can direct edges the data leave open.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
+        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
+        when one index holds many environments read as numbers: shifts that do not follow the
+        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
+        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
+        beats pooling given enough rows per environment. When the environments together shift every
+        variable, the index identifies no direction beyond the pooled graph's, and the result can
+        direct edges the data leave open.
     score_func : str or None, default=None
-        Local score objective: ``"bic"``, the covariance-based linear-Gaussian BIC; ``"bdeu"`` and
-        ``"discrete_bic"`` are the BDeu score and the multinomial BIC for categorical data coded by
-        whole numbers, and ``"degen_gauss"`` and ``"cond_gauss"`` are the degenerate and conditional
-        Gaussian BICs for mixed data, as for :func:`~andrey.ges`. ``"normal_scores"`` is ``"bic"``
-        on each column's normal scores, for continuous data that are Gaussian only after an unknown
-        increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits;
-        the consistency result for this score covers GES, so with this search it is the analogous
-        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
-        one picked from the declared column types when this is ``None``.
+        Local score objective, as for :func:`~andrey.ges`. ``"bic"`` is the covariance-based
+        linear-Gaussian BIC; ``"bdeu"`` and ``"discrete_bic"`` are the BDeu score and the
+        multinomial BIC for categorical data coded by whole numbers, and ``"degen_gauss"`` and
+        ``"cond_gauss"`` are the degenerate and conditional Gaussian BICs for mixed data.
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column, as
+        :func:`~andrey.ges` describes, with its limits; the consistency result for this score covers
+        GES, so with this search it is the analogous construction, not a proven result. ``None``
+        picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        declared column types when this is ``None``.
     penalty_discount : float, default=1.0
-        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
-        linear-Gaussian BIC, per free parameter of the conditional probability table for the
-        multinomial BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
-        standard BIC. Must be finite and non-negative. BDeu ignores it.
+        Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
+        for the linear-Gaussian BIC, and per free parameter of the conditional probability table for
+        the multinomial BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is
+        the standard BIC. Must be finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     grasp_depth : int, default=3
@@ -501,31 +505,32 @@ def grasp(
         reaches ``grasp_depth`` tucks. ``1`` tries single tucks only; larger depths search more
         chains, which can reach a better score, and run longer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random starting order and the order
-        in which the search visits variables. Different seeds can reach different graphs.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random starting
+        order and the order in which the search visits variables. Different seeds can reach
+        different graphs.
     n_starts : int, default=1
-        Number of searches, at least ``1``, each from its own random starting order: the first from
-        ``seed``'s, each later one from an order drawn from ``seed`` and its own index. The result
-        is the best-scoring search; a later one replaces an earlier one only when it scores better
-        by more than ``1e-6``. Each search builds its own caches and drops the previous one's, so
-        more starts take more time but little more memory. Raise it on dense graphs, where one
-        search can stop at a much worse order: on simulated dense graphs at the standard BIC, more
-        starts made clearly fewer errors, at a time that grows in proportion to the starts; on
+        Number of searches, at least ``1``, each from its own random starting order. The first is
+        from ``seed``'s, each later one from an order drawn from ``seed`` and its own index. The
+        result is the best-scoring search; a later one replaces an earlier one only when it scores
+        better by more than ``1e-6``. Each search builds its own caches and drops the previous
+        one's, so more starts take more time but little more memory. Raise it on dense graphs, where
+        one search can stop at a much worse order: on simulated dense graphs at the standard BIC,
+        more starts made clearly fewer errors, at a time that grows in proportion to the starts; on
         sparse graphs one start was enough. See Notes.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the grow step of each variable's parent
+        A cap on every node's parents, at least ``0``. The grow step of each variable's parent
         search adds no parent to a set that holds ``max_parents`` members, so no DAG the returned
         CPDAG represents gives a node more than ``max_parents`` parents (every DAG of a class has
         the same largest number of parents). A cap can stop the search short of the lowest-scoring
         graph. ``None`` sets no cap. With ``env``, the index counts as a parent of each variable it
         points into.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data score: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical score reads every column as
-        categorical, and a continuous score raises ``ValueError`` on a declared column, named here
-        or by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data score. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical score reads every
+        column as categorical, and a continuous score raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
@@ -543,16 +548,16 @@ def grasp(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each variable's parents exclude the
-        forbidden ones and include the required ones, and every causal order the search visits puts
-        the cause of each required edge, and each earlier tier, first. The result directs every edge
-        the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes. With ``env``, the environment index is unconstrained.
-        In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        variable's parents exclude the forbidden ones and include the required ones, and every
+        causal order the search visits puts the cause of each required edge, and each earlier tier,
+        first. The result directs every edge the knowledge decides, then Meek's rules direct the
+        edges that follow, as :class:`~andrey.Knowledge` describes. With ``env``, the environment
+        index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs
+        the graph stands for in which each listed path holds or does not, as
+        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -844,9 +849,9 @@ def igsp(
         ``0, 1, ...``, and a mapping labels each by its key: the rows are stacked in that order,
         ``env`` stays ``None``, and ``targets`` maps those labels to their variables.
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. ``None`` takes the environments
-        from ``targets``: its distinct values.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. ``None`` takes the environments from ``targets``: its distinct values.
     targets : mapping, str, array-like of shape (n_samples, n_variables), or None, default=None
         The variables intervened on in each environment, named by column label or 0-based position.
         A mapping ``{label: [variables]}`` takes each label of ``env`` to a list of its targets;
@@ -860,17 +865,16 @@ def igsp(
         the same targets are one environment. At least one environment must be observational and
         one not, and every environment needs at least 3 rows. See Notes.
     alpha : float or None, default=None
-        Significance level of the conditional-independence tests, in ``(0, 1)``: two variables
-        are independent when a test's p-value exceeds it. Smaller values keep more edges out.
-        ``None`` uses one over the number of observational rows, 0.001 at 1,000 rows, so the level
-        falls as the rows grow. Also the level of the invariance tests when ``invariance_alpha``
-        is ``None``. ``metadata["alpha"]`` gives the level used. See Notes for the choice of the
-        default.
+        Significance level of the conditional-independence tests, in ``(0, 1)``. Two variables are
+        independent when a test's p-value exceeds it. Smaller values keep more edges out. ``None``
+        uses one over the number of observational rows, 0.001 at 1,000 rows, so the level falls as
+        the rows grow. Also the level of the invariance tests when ``invariance_alpha`` is ``None``.
+        ``metadata["alpha"]`` gives the level used. See Notes for the choice of the default.
     invariance_alpha : float or None, default=None
-        Significance level of the invariance tests, in ``(0, 1)``: a variable's distribution
-        given a set of others differs between a setting and the observational rows when the test
-        gives a p-value at most this level. ``None`` uses the level of the conditional-independence
-        tests, ``metadata["alpha"]``.
+        Significance level of the invariance tests, in ``(0, 1)``. A variable's distribution given a
+        set of others differs between a setting and the observational rows when the test gives a
+        p-value at most this level. ``None`` uses the level of the conditional-independence tests,
+        ``metadata["alpha"]``.
     indep_test : str or None, default=None
         The conditional-independence test, on the observational rows. For continuous data, on the
         partial correlation: ``"fisherz"`` and ``"student_t"``; for categorical data coded by whole
@@ -895,8 +899,8 @@ def igsp(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     invariance_test : {"gaussian", "indicator"} or None, default=None
-        The invariance test, which asks whether a variable's distribution given a set of others is
-        the same in a setting as in the observational rows. ``"gaussian"`` compares the linear
+        The invariance test. It asks whether a variable's distribution given a set of others is the
+        same in a setting as in the observational rows. ``"gaussian"`` compares the linear
         regressions of the two groups of rows: their coefficients and intercept by the Chow test and
         their residual variances by an F-test, each at half the level. ``"indicator"`` runs
         ``indep_test`` between the variable and a 0/1 indicator of the setting's rows given the
@@ -911,30 +915,30 @@ def igsp(
         ``ut_igsp`` some unknown targets of perfect interventions. ``metadata["invariance_test"]``
         names the test the fit used. See Notes.
     n_starts : int, default=10
-        Number of searches, at least ``1``, each from a minimum-degree order of the variables:
-        the first breaks ties by each column's rank, and each later one draws them, and the order
-        in which it visits moves, from ``seed`` and its own index. Returns the best-scoring search,
-        the one that found the fewest edges, then the fewest contradicted ones; a later one
-        replaces an earlier one only when it is strictly better. See Notes for the choice of the
-        default.
+        Number of searches, at least ``1``, each from a minimum-degree order of the variables. The
+        first breaks ties by each column's rank, and each later one draws them, and the order in
+        which it visits moves, from ``seed`` and its own index. Returns the best-scoring search, the
+        one that found the fewest edges, then the fewest contradicted ones; a later one replaces an
+        earlier one only when it is strictly better. See Notes for the choice of the default.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the searches after the first, and for the
-        random draws of ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``.
-        With ``n_starts=1`` and another test, the result does not depend on it.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the searches after
+        the first, and for the random draws of ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
+        ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and another test, the result does not depend
+        on it.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here
-        or by its type.
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Every DAG the search visits has
-        the required edges and none of the forbidden ones, and every order it visits puts the
-        cause of each required edge, and each earlier tier, first. The result directs every edge
-        the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers.
+        Every DAG the search visits has the required edges and none of the forbidden ones, and every
+        order it visits puts the cause of each required edge, and each earlier tier, first. The
+        result directs every edge the knowledge decides, then Meek's rules direct the edges that
+        follow, as :class:`~andrey.Knowledge` describes.
 
     Returns
     -------
@@ -1170,9 +1174,9 @@ def ut_igsp(
         ``0, 1, ...``, and a mapping labels each by its key: the rows are stacked in that order,
         ``env`` stays ``None``, and ``targets`` maps those labels to their variables.
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. ``None`` takes the environments
-        from ``targets``: its distinct values.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. ``None`` takes the environments from ``targets``: its distinct values.
     targets : mapping, str, array-like of shape (n_samples, n_variables), or None, default=None
         The known targets of each environment, named by column label or 0-based position. A
         mapping ``{label: [variables]}`` takes a label of ``env`` to its known targets: ``[]``
@@ -1190,16 +1194,15 @@ def ut_igsp(
         unknown targets, which leaves none observational and raises. Every environment needs at
         least 3 rows. See Notes.
     alpha : float or None, default=None
-        Significance level of the conditional-independence tests, in ``(0, 1)``: two variables
-        are independent when a test's p-value exceeds it. Smaller values keep more edges out.
-        ``None`` uses one over the number of observational rows, 0.001 at 1,000 rows, so the level
-        falls as the rows grow. Also the level of the invariance tests when ``invariance_alpha``
-        is ``None``. ``metadata["alpha"]`` gives the level used. See Notes for the choice of the
-        default.
+        Significance level of the conditional-independence tests, in ``(0, 1)``. Two variables are
+        independent when a test's p-value exceeds it. Smaller values keep more edges out. ``None``
+        uses one over the number of observational rows, 0.001 at 1,000 rows, so the level falls as
+        the rows grow. Also the level of the invariance tests when ``invariance_alpha`` is ``None``.
+        ``metadata["alpha"]`` gives the level used. See Notes for the choice of the default.
     invariance_alpha : float or None, default=None
-        Significance level of the invariance tests, in ``(0, 1)``: a variable is a target of a
-        setting when the test of its distribution given its parents, there against the
-        observational rows, gives a p-value at most this level. ``None`` uses the level of the
+        Significance level of the invariance tests, in ``(0, 1)``. A variable is a target of a
+        setting when the test of its distribution given its parents, there against the observational
+        rows, gives a p-value at most this level. ``None`` uses the level of the
         conditional-independence tests, ``metadata["alpha"]``.
     indep_test : str or None, default=None
         The conditional-independence test, on the observational rows. For continuous data, on the
@@ -1224,8 +1227,8 @@ def ut_igsp(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     invariance_test : {"gaussian", "indicator"} or None, default=None
-        The invariance test, which asks whether a variable's distribution given a set of others is
-        the same in a setting as in the observational rows. ``"gaussian"`` compares the linear
+        The invariance test. It asks whether a variable's distribution given a set of others is the
+        same in a setting as in the observational rows. ``"gaussian"`` compares the linear
         regressions of the two groups of rows: their coefficients and intercept by the Chow test and
         their residual variances by an F-test, each at half the level. ``"indicator"`` runs
         ``indep_test`` between the variable and a 0/1 indicator of the setting's rows given the
@@ -1240,29 +1243,30 @@ def ut_igsp(
         ``ut_igsp`` some unknown targets of perfect interventions. ``metadata["invariance_test"]``
         names the test the fit used. See Notes.
     n_starts : int, default=10
-        Number of searches, at least ``1``, each from a minimum-degree order of the variables:
-        the first breaks ties by each column's rank, and each later one draws them, and the order
-        in which it visits moves, from ``seed`` and its own index. Returns the best-scoring search,
-        the one that found the lowest objective; a later one replaces an earlier one only when it
-        is strictly lower. See Notes for the choice of the default.
+        Number of searches, at least ``1``, each from a minimum-degree order of the variables. The
+        first breaks ties by each column's rank, and each later one draws them, and the order in
+        which it visits moves, from ``seed`` and its own index. Returns the best-scoring search, the
+        one that found the lowest objective; a later one replaces an earlier one only when it is
+        strictly lower. See Notes for the choice of the default.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the searches after the first, and for the
-        random draws of ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``.
-        With ``n_starts=1`` and another test, the result does not depend on it.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the searches after
+        the first, and for the random draws of ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
+        ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and another test, the result does not depend
+        on it.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here
-        or by its type.
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Every DAG the search visits has
-        the required edges and none of the forbidden ones, and every order it visits puts the
-        cause of each required edge, and each earlier tier, first. The result directs every edge
-        the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers.
+        Every DAG the search visits has the required edges and none of the forbidden ones, and every
+        order it visits puts the cause of each required edge, and each earlier tier, first. The
+        result directs every edge the knowledge decides, then Meek's rules direct the edges that
+        follow, as :class:`~andrey.Knowledge` describes.
 
     Returns
     -------
@@ -1536,19 +1540,20 @@ def boss_fci(
         so with ``"bic"`` and ``"fisherz"`` and three or more environments, the order of the list
         can change the result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors over the data variables and more true arrowheads than pooling the rows, also
-        when a hidden variable drives the environment; it gives up a few false arrowheads on small
-        graphs, and accuracy when one index holds many environments that together shift every
-        variable: read as numbers it adds false arrowheads, and read as categories it misses edges.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors over the data variables and more
+        true arrowheads than pooling the rows, also when a hidden variable drives the environment;
+        it gives up a few false arrowheads on small graphs, and accuracy when one index holds many
+        environments that together shift every variable: read as numbers it adds false arrowheads,
+        and read as categories it misses edges.
     score_func : str or None, default=None
-        Local score driving the BOSS phase, as for :func:`~andrey.boss`: ``"bic"``, the
+        Local score driving the BOSS phase, as for :func:`~andrey.boss`. It is ``"bic"``, the
         linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"`` for categorical data, coded by whole
         numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian
         BIC for mixed data. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
@@ -1565,24 +1570,24 @@ def boss_fci(
         values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the standard BIC. Must be
         finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=0.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC, the default as for :func:`~andrey.gfci`. Must be from 0 to 1. Only ``"bic"``
         uses it: passing it with another score raises ``ValueError``.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     indep_test : str or None, default=None
-        Conditional-independence test for the FCI phase, as for :func:`~andrey.gfci`: ``"fisherz"``,
-        ``"student_t"``, and ``"normal_scores"`` for continuous data, ``"chisq"`` and ``"gsq"`` for
-        categorical data, ``"degen_gauss"`` and ``"cond_gauss"`` for mixed data, and ``"kci"``,
-        ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``, which also
-        detect nonlinear dependence in continuous data, at a far higher cost per test. It must read
-        the same kind of data as ``score_func``. ``None`` picks from the declared column types:
-        ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are, else
+        Conditional-independence test for the FCI phase, as for :func:`~andrey.gfci`. The choices
+        are ``"fisherz"``, ``"student_t"``, and ``"normal_scores"`` for continuous data, ``"chisq"``
+        and ``"gsq"`` for categorical data, ``"degen_gauss"`` and ``"cond_gauss"`` for mixed data,
+        and ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``,
+        which also detect nonlinear dependence in continuous data, at a far higher cost per test. It
+        must read the same kind of data as ``score_func``. ``None`` picks from the declared column
+        types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are, else
         ``"fisherz"``. A column is declared categorical by ``categorical`` or by a DataFrame's
         ``category``, ``bool``, or text type, never by its values. ``metadata["indep_test"]`` names
         the test used, including the choice for ``None``.
@@ -1601,22 +1606,22 @@ def boss_fci(
         Significance level of the conditional-independence test. Smaller values give sparser graphs.
     collider_rule : {"sepsets", "conservative", "majority"}, default="sepsets"
         How a collider is decided on a triple ``x - z - y`` where the tests removed the BOSS edge
-        between ``x`` and ``y``, as for :func:`~andrey.gfci`: by the recorded separating set
+        ``x - y``. As for :func:`~andrey.gfci`, it is decided by the recorded separating set
         (``"sepsets"``), or by a vote over the subsets of ``x``'s and ``y``'s neighbors that
         separate them, which, if at least one subset separates them, makes ``z`` a collider when
-        none of them contains it and a non-collider when all do (``"conservative"``), or when
-        fewer than half and when more than half do (``"majority"``). Any other triple is
-        ambiguous, and no rule orients through it. On the other triples whose ends are not
-        adjacent, the BOSS CPDAG decides.
+        none of them contains it and a non-collider when all do (``"conservative"``), or when fewer
+        than half and when more than half do (``"majority"``). Any other triple is ambiguous, and no
+        rule orients through it. On the other triples whose ends are not adjacent, the BOSS CPDAG
+        decides.
     categorical : sequence of str or int, optional
-        The categorical columns of ``data``, for the mixed-data score and test: DataFrame column
-        names or 0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text
-        columns, never a column by its values. ``[]`` marks none. A categorical setting reads every
-        column as categorical, and a continuous setting raises ``ValueError`` on a declared column,
-        named here or by its type. See *Data types* in the
+        The categorical columns of ``data``, for the mixed-data score and test. Each is a DataFrame
+        column name or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and
+        text columns, never a column by its values. ``[]`` marks none. A categorical setting reads
+        every column as categorical, and a continuous setting raises ``ValueError`` on a declared
+        column, named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     edge_removal : {"all", "triangles"}, default="all"
-        Which edges of the BOSS CPDAG the adjacency search may remove: ``"all"`` tests every edge,
+        Which edges of the BOSS CPDAG the adjacency search may remove. ``"all"`` tests every edge,
         and ``"triangles"`` only the edges in a triangle of the CPDAG, whose ends share a neighbor
         in it, as Section 5 of GFCI's paper [2]_ does. An edge in no triangle then stays in the PAG
         and still conditions the tests of the other pairs. The triangles come from the CPDAG, so the
@@ -1625,28 +1630,28 @@ def boss_fci(
         the false edges in no triangle, which costs accuracy at the defaults on sparse graphs, and
         it saves no time. See Notes.
     confounded_index : bool, default=True
-        With ``env``, whether a hidden variable may cause both the index and a data variable, as for
-        :func:`~andrey.fci_jci`: FCI-JCI1. ``False`` assumes the index is set from outside, as in a
-        randomized experiment, so every edge the index keeps points out of it. ``False`` favors
-        finding which variables the environments act on directly, when they are assigned from
-        outside; it gives up correct marks at the index when a hidden variable drives both the
-        environment and a variable, where it reports the environment as a cause of that variable.
-        ``True`` favors correct marks at the index when a hidden variable may drive both; it gives
-        up the direct targets of randomized environments, whose edges it leaves partly undetermined.
-        The graph over the data variables is the same or nearly so. Without ``env``, it has no
-        effect.
+        With ``env``, whether a hidden variable may cause both the index and a data variable. As for
+        :func:`~andrey.fci_jci`, allowing it is FCI-JCI1. ``False`` assumes the index is set from
+        outside, as in a randomized experiment, so every edge the index keeps points out of it.
+        ``False`` favors finding which variables the environments act on directly, when they are
+        assigned from outside; it gives up correct marks at the index when a hidden variable drives
+        both the environment and a variable, where it reports the environment as a cause of that
+        variable. ``True`` favors correct marks at the index when a hidden variable may drive both;
+        it gives up the direct targets of randomized environments, whose edges it leaves partly
+        undetermined. The graph over the data variables is the same or nearly so. Without ``env``,
+        it has no effect.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random order in which the BOSS phase
-        visits variables, as for :func:`~andrey.boss`, and for the random draws of ``indep_test``,
-        which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make.
-        Different seeds can reach different graphs.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random order in
+        which the BOSS phase visits variables, as for :func:`~andrey.boss`, and for the random draws
+        of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``,
+        and ``"pcm"`` make. Different seeds can reach different graphs.
     n_starts : int, default=1
-        Number of BOSS searches, at least ``1``, as for :func:`~andrey.boss`: the first starts from
+        Number of BOSS searches, at least ``1``, as for :func:`~andrey.boss`. The first starts from
         the columns' tie-rank order, each later one from a random order drawn from ``seed`` and its
         own index. The test phase starts from the best-scoring search's CPDAG.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It caps every test of
         the FCI phase, as for :func:`~andrey.gfci`, but not the BOSS phase.
@@ -1657,18 +1662,18 @@ def boss_fci(
         orientation rules put at a node. ``None`` sets no cap. With ``env``, the index counts as a
         parent in the BOSS phase of each variable it points into.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The BOSS phase honors it as
-        :func:`~andrey.boss` does and also puts the cause of each ``required_paths`` pair before its
-        effect in every causal order it visits, and the test phase starts from the adjacencies BOSS
-        found and never removes a required pair. In the PAG, a forbidden ``a -> b`` on an adjacent
-        pair puts an arrowhead at ``a`` and can leave a circle at ``b``, and a required one is
-        ``a -> b``. With ``env``, the environment index is unconstrained. In the PAG,
-        ``required_paths`` makes an adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead
-        at the cause, and no test removes a ``confounded`` pair, as :class:`~andrey.Knowledge`
-        describes; these marks, and the check that drops a claim the PAG does not meet with a
-        :class:`~andrey.KnowledgeWarning` and lists it in ``metadata["unmet_knowledge"]``, assume no
-        selection bias.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        BOSS phase honors it as :func:`~andrey.boss` does and also puts the cause of each
+        ``required_paths`` pair before its effect in every causal order it visits, and the test
+        phase starts from the adjacencies BOSS found and never removes a required pair. In the PAG,
+        a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave a circle
+        at ``b``, and a required one is ``a -> b``. With ``env``, the environment index is
+        unconstrained. In the PAG, ``required_paths`` makes an adjacent pair ``a -> b``,
+        ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
+        pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
+        the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
+        ``metadata["unmet_knowledge"]``, assume no selection bias.
 
     Returns
     -------
@@ -1872,19 +1877,20 @@ def grasp_fci(
         so with ``"bic"`` and ``"fisherz"`` and three or more environments, the order of the list
         can change the result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors over the data variables and more true arrowheads than pooling the rows, also
-        when a hidden variable drives the environment; it gives up a few false arrowheads on small
-        graphs, and accuracy when one index holds many environments that together shift every
-        variable: read as numbers it adds false arrowheads, and read as categories it misses edges.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors over the data variables and more
+        true arrowheads than pooling the rows, also when a hidden variable drives the environment;
+        it gives up a few false arrowheads on small graphs, and accuracy when one index holds many
+        environments that together shift every variable: read as numbers it adds false arrowheads,
+        and read as categories it misses edges.
     score_func : str or None, default=None
-        Local score driving the GRaSP phase, as for :func:`~andrey.grasp`: ``"bic"``, the
+        Local score driving the GRaSP phase, as for :func:`~andrey.grasp`. It is ``"bic"``, the
         linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"`` for categorical data, coded by whole
         numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian
         BIC for mixed data. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
@@ -1901,14 +1907,14 @@ def grasp_fci(
         values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the standard BIC. Must be
         finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=0.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC, the default as for :func:`~andrey.gfci`. Must be from 0 to 1. Only ``"bic"``
         uses it: passing it with another score raises ``ValueError``.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     grasp_depth : int, default=3
@@ -1916,13 +1922,13 @@ def grasp_fci(
         :func:`~andrey.grasp`. Larger depths search more chains, which can reach a better score,
         and run longer.
     indep_test : str or None, default=None
-        Conditional-independence test for the FCI phase, as for :func:`~andrey.gfci`: ``"fisherz"``,
-        ``"student_t"``, and ``"normal_scores"`` for continuous data, ``"chisq"`` and ``"gsq"`` for
-        categorical data, ``"degen_gauss"`` and ``"cond_gauss"`` for mixed data, and ``"kci"``,
-        ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``, which also
-        detect nonlinear dependence in continuous data, at a far higher cost per test. It must read
-        the same kind of data as ``score_func``. ``None`` picks from the declared column types:
-        ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are, else
+        Conditional-independence test for the FCI phase, as for :func:`~andrey.gfci`. The choices
+        are ``"fisherz"``, ``"student_t"``, and ``"normal_scores"`` for continuous data, ``"chisq"``
+        and ``"gsq"`` for categorical data, ``"degen_gauss"`` and ``"cond_gauss"`` for mixed data,
+        and ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``,
+        which also detect nonlinear dependence in continuous data, at a far higher cost per test. It
+        must read the same kind of data as ``score_func``. ``None`` picks from the declared column
+        types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are, else
         ``"fisherz"``. A column is declared categorical by ``categorical`` or by a DataFrame's
         ``category``, ``bool``, or text type, never by its values. ``metadata["indep_test"]`` names
         the test used, including the choice for ``None``.
@@ -1941,22 +1947,22 @@ def grasp_fci(
         Significance level of the conditional-independence test. Smaller values give sparser graphs.
     collider_rule : {"sepsets", "conservative", "majority"}, default="sepsets"
         How a collider is decided on a triple ``x - z - y`` where the tests removed the GRaSP edge
-        between ``x`` and ``y``, as for :func:`~andrey.gfci`: by the recorded separating set
+        ``x - y``. As for :func:`~andrey.gfci`, it is decided by the recorded separating set
         (``"sepsets"``), or by a vote over the subsets of ``x``'s and ``y``'s neighbors that
         separate them, which, if at least one subset separates them, makes ``z`` a collider when
-        none of them contains it and a non-collider when all do (``"conservative"``), or when
-        fewer than half and when more than half do (``"majority"``). Any other triple is
-        ambiguous, and no rule orients through it. On the other triples whose ends are not
-        adjacent, the GRaSP CPDAG decides.
+        none of them contains it and a non-collider when all do (``"conservative"``), or when fewer
+        than half and when more than half do (``"majority"``). Any other triple is ambiguous, and no
+        rule orients through it. On the other triples whose ends are not adjacent, the GRaSP CPDAG
+        decides.
     categorical : sequence of str or int, optional
-        The categorical columns of ``data``, for the mixed-data score and test: DataFrame column
-        names or 0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text
-        columns, never a column by its values. ``[]`` marks none. A categorical setting reads every
-        column as categorical, and a continuous setting raises ``ValueError`` on a declared column,
-        named here or by its type. See *Data types* in the
+        The categorical columns of ``data``, for the mixed-data score and test. Each is a DataFrame
+        column name or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and
+        text columns, never a column by its values. ``[]`` marks none. A categorical setting reads
+        every column as categorical, and a continuous setting raises ``ValueError`` on a declared
+        column, named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     edge_removal : {"all", "triangles"}, default="all"
-        Which edges of the GRaSP CPDAG the adjacency search may remove: ``"all"`` tests every edge,
+        Which edges of the GRaSP CPDAG the adjacency search may remove. ``"all"`` tests every edge,
         and ``"triangles"`` only the edges in a triangle of the CPDAG, whose ends share a neighbor
         in it, as Section 5 of GFCI's paper [2]_ does. An edge in no triangle then stays in the PAG
         and still conditions the tests of the other pairs. The triangles come from the CPDAG, so the
@@ -1965,28 +1971,28 @@ def grasp_fci(
         the false edges in no triangle, which costs accuracy at the defaults on sparse graphs, and
         it saves no time. See Notes.
     confounded_index : bool, default=True
-        With ``env``, whether a hidden variable may cause both the index and a data variable, as for
-        :func:`~andrey.fci_jci`: FCI-JCI1. ``False`` assumes the index is set from outside, as in a
-        randomized experiment, so every edge the index keeps points out of it. ``False`` favors
-        finding which variables the environments act on directly, when they are assigned from
-        outside; it gives up correct marks at the index when a hidden variable drives both the
-        environment and a variable, where it reports the environment as a cause of that variable.
-        ``True`` favors correct marks at the index when a hidden variable may drive both; it gives
-        up the direct targets of randomized environments, whose edges it leaves partly undetermined.
-        The graph over the data variables is the same or nearly so. Without ``env``, it has no
-        effect.
+        With ``env``, whether a hidden variable may cause both the index and a data variable. As for
+        :func:`~andrey.fci_jci`, allowing it is FCI-JCI1. ``False`` assumes the index is set from
+        outside, as in a randomized experiment, so every edge the index keeps points out of it.
+        ``False`` favors finding which variables the environments act on directly, when they are
+        assigned from outside; it gives up correct marks at the index when a hidden variable drives
+        both the environment and a variable, where it reports the environment as a cause of that
+        variable. ``True`` favors correct marks at the index when a hidden variable may drive both;
+        it gives up the direct targets of randomized environments, whose edges it leaves partly
+        undetermined. The graph over the data variables is the same or nearly so. Without ``env``,
+        it has no effect.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random starting order and the order
-        in which the GRaSP phase visits variables, as for :func:`~andrey.grasp`, and for the random
-        draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
-        ``"wgcm"``, and ``"pcm"`` make. Different seeds can reach different graphs.
+        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
+        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random starting
+        order and the order in which the GRaSP phase visits variables, as for :func:`~andrey.grasp`,
+        and for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``,
+        ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make. Different seeds can reach different graphs.
     n_starts : int, default=1
-        Number of GRaSP searches, at least ``1``, as for :func:`~andrey.grasp`, each from its own
-        random starting order: the first from ``seed``'s, each later one from an order drawn from
+        Number of GRaSP searches, at least ``1``, as for :func:`~andrey.grasp`. Each starts from its
+        own random order: the first from ``seed``'s, each later one from an order drawn from
         ``seed`` and its own index. The test phase starts from the best-scoring search's CPDAG.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It caps every test of
         the FCI phase, as for :func:`~andrey.gfci`, but not the GRaSP phase.
@@ -1997,18 +2003,18 @@ def grasp_fci(
         orientation rules put at a node. ``None`` sets no cap. With ``env``, the index counts as a
         parent in the GRaSP phase of each variable it points into.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The GRaSP phase honors it as
-        :func:`~andrey.grasp` does and also puts the cause of each ``required_paths`` pair before
-        its effect in every causal order it visits, and the test phase starts from the adjacencies
-        GRaSP found and never removes a required pair. In the PAG, a forbidden ``a -> b`` on an
-        adjacent pair puts an arrowhead at ``a`` and can leave a circle at ``b``, and a required one
-        is ``a -> b``. With ``env``, the environment index is unconstrained. In the PAG,
-        ``required_paths`` makes an adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead
-        at the cause, and no test removes a ``confounded`` pair, as :class:`~andrey.Knowledge`
-        describes; these marks, and the check that drops a claim the PAG does not meet with a
-        :class:`~andrey.KnowledgeWarning` and lists it in ``metadata["unmet_knowledge"]``, assume no
-        selection bias.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        GRaSP phase honors it as :func:`~andrey.grasp` does and also puts the cause of each
+        ``required_paths`` pair before its effect in every causal order it visits, and the test
+        phase starts from the adjacencies GRaSP found and never removes a required pair. In the PAG,
+        a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave a circle
+        at ``b``, and a required one is ``a -> b``. With ``env``, the environment index is
+        unconstrained. In the PAG, ``required_paths`` makes an adjacent pair ``a -> b``,
+        ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
+        pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
+        the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
+        ``metadata["unmet_knowledge"]``, assume no selection bias.
 
     Returns
     -------

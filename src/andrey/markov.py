@@ -189,16 +189,16 @@ def markov_check(
         column types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are,
         else ``"fisherz"``. ``metadata["indep_test"]`` names the one used. See Notes.
     alpha : float, default=0.05
-        The level of the uniformity test, in ``(0, 1)``, and the level at which
+        The level of the uniformity test, in ``(0, 1)``. It is also the level at which
         ``share_dependent`` counts a p-value as small.
     categorical : sequence of str or int or None, default=None
-        The categorical columns, by label or 0-based position, as the methods take them; ``None``
+        The categorical columns, by label or 0-based position, as the methods take them. ``None``
         reads them from a DataFrame's ``category``, ``bool``, and text columns, and ``[]`` declares
         none.
     sample_fraction : float, default=0.5
-        The share of the rows each test reads, in ``(0, 1]``: a random subset drawn without
-        replacement for each test, so that the tests do not all read the same rows [1]_. ``1.0``
-        reads every row in every test. See Notes. The same meaning as in :func:`~andrey.bootstrap`.
+        The share of the rows each test reads, in ``(0, 1]``. Each test reads a random subset drawn
+        without replacement, so that the tests do not all read the same rows [1]_. ``1.0`` reads
+        every row in every test. See Notes. The same meaning as in :func:`~andrey.bootstrap`.
     seed : int or None, default=None
         The seed of the row draws and of the randomized tests, a non-negative integer. ``None``
         uses ``ANDREY_SEED``, or 0 when it is unset, so a check repeats.
