@@ -19,7 +19,6 @@ import pandas as pd
 import pytest
 
 import andrey
-from andrey.api import _method as method_wrapper
 from andrey.api._method import PENALTIES, SCORE_ONLY
 from andrey.core import ci, warning_policy
 from andrey.core import score as score_module
@@ -1164,29 +1163,6 @@ def test_the_global_seed_does_not_change_a_fit_that_passes_a_seed(method, monkey
     assert repr(results[0][1]) == repr(results[1][1])
 
 
-#: (method, former words, current words) for each former name and value the registry accepts and
-#: each argument it drops.
-FORMER = [
-    *(
-        pytest.param(m, {old}, {a.name}, id=f"{m}-{old}")
-        for m, spec in REGISTRY.items()
-        for a in (*spec.data.inputs, *spec.params)
-        for old in a.aliases
-    ),
-    *(
-        pytest.param(m, {p.name, old}, {p.name, new}, id=f"{m}-{old}")
-        for m, spec in REGISTRY.items()
-        for p in spec.params
-        for old, new in p.choice_aliases
-    ),
-    *(
-        pytest.param(m, {arg}, set(), id=f"{m}-{arg}")
-        for m, spec in REGISTRY.items()
-        for arg in spec.dropped_args
-    ),
-]
-
-
 @functools.cache
 def changelog_rows() -> list[list[set[str]]]:
     """Each CHANGELOG table row, as the words in each cell's code spans."""
@@ -1198,17 +1174,6 @@ def changelog_rows() -> list[list[set[str]]]:
                 [set(re.findall(r"\w+", " ".join(re.findall(r"`([^`]*)`", c)))) for c in cells]
             )
     return rows
-
-
-@pytest.mark.parametrize(("method", "former", "current"), FORMER)
-def test_each_former_name_is_in_a_changelog_table(method, former, current):
-    """A CHANGELOG table row names the method, the former name or value, and the current one, so
-    the upgrade tables list everything the registry still maps or drops. Released sections keep
-    their tables, so the rows of a later release's renames sit in its own section."""
-    assert any(
-        len(cells) >= 3 and method in cells[0] and former <= cells[1] and current <= cells[2]
-        for cells in changelog_rows()
-    ), f"{method}: {sorted(former)} -> {sorted(current)} has no CHANGELOG table row"
 
 
 #: The rows of the table of removed argument names and choices, one for each method.
@@ -1237,9 +1202,6 @@ def call_with(method: str, **named):
 
 @pytest.mark.parametrize(("method", "row"), REMOVED_NAMES)
 def test_a_removed_name_is_an_unknown_argument_that_says_what_it_is_called_now(method, row):
-    spec = REGISTRY[method]
-    assert row.name not in spec.dropped_args
-    assert all(row.name not in p.aliases for p in spec.params)
     with pytest.raises(TypeError, match=rf"{method}\(\) got an unexpected keyword argument") as e:
         call_with(method, **{row.name: 3})
     message = str(e.value)
@@ -1250,7 +1212,6 @@ def test_a_removed_name_is_an_unknown_argument_that_says_what_it_is_called_now(m
 @pytest.mark.parametrize(("method", "row"), REMOVED_CHOICES)
 def test_a_removed_score_name_is_refused_with_the_score_it_is_called_now(method, row):
     param = next(p for p in REGISTRY[method].params if p.name == row.name)
-    assert not param.choice_aliases
     assert row.value not in param.choices
     assert row.now is None or row.now in param.choices  # a dropped value has no current one
     with pytest.raises(ValueError, match=f"{method}: {row.name}.*{row.value}") as error:
@@ -1317,71 +1278,6 @@ def test_each_removed_name_is_in_a_changelog_table(row):
             and (row.now is None or {row.now} <= cells[2])
             for cells in changelog_rows()
         ), f"{method}: {row.value or row.name} has no CHANGELOG table row"
-
-
-def renamed(monkeypatch, method: str, name: str, **update) -> None:
-    """Give ``method``'s parameter ``name`` the former names or values in ``update``."""
-    spec = REGISTRY[method]
-    params = tuple(p.model_copy(update=update) if p.name == name else p for p in spec.params)
-    monkeypatch.setattr(
-        method_wrapper, "spec_of", lambda _: spec.model_copy(update={"params": params})
-    )
-
-
-def test_a_former_name_maps_to_the_current_one_with_one_warning(monkeypatch):
-    renamed(monkeypatch, "pc", "alpha", aliases=("significance",))
-    data = inputs("pc", codes=False)
-    expected = andrey.pc(*data, alpha=0.5)
-    assert expected != andrey.pc(*data)  # the value tells a forwarded name from an ignored one
-    warning_policy._warned.clear()
-    with pytest.warns(andrey.DeprecatedArgumentWarning, match="significance is now alpha"):
-        out = andrey.pc(*data, significance=0.5)
-    assert out == expected
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        andrey.pc(*data, significance=0.5)  # the message warns once
-    with pytest.raises(ValueError, match="pass only alpha"):
-        andrey.pc(*data, alpha=0.5, significance=0.5)
-
-
-def test_a_former_input_name_maps_to_the_current_one_with_one_warning(monkeypatch):
-    spec = REGISTRY["cdnod"]
-    env = spec.data.inputs[1].model_copy(update={"aliases": ("domain",)})
-    data = spec.data.model_copy(update={"inputs": (spec.data.inputs[0], env)})
-    monkeypatch.setattr(method_wrapper, "spec_of", lambda _: spec.model_copy(update={"data": data}))
-    x, index = inputs("cdnod", codes=False)
-    warning_policy._warned.clear()
-    with pytest.warns(andrey.DeprecatedArgumentWarning, match="domain is now env"):
-        out = andrey.cdnod(x, domain=index)
-    assert out == andrey.cdnod(x, index)
-    with pytest.raises(ValueError, match="pass only env"):
-        andrey.cdnod(x, env=index, domain=index)
-
-
-def test_a_dropped_argument_is_ignored_with_one_warning(monkeypatch):
-    spec = REGISTRY["pc"]
-    monkeypatch.setattr(
-        method_wrapper, "spec_of", lambda _: spec.model_copy(update={"dropped_args": ("former",)})
-    )
-    data = inputs("pc", codes=False)
-    expected = andrey.pc(*data)
-    warning_policy._warned.clear()
-    with pytest.warns(andrey.DeprecatedArgumentWarning, match="former is ignored"):
-        assert andrey.pc(*data, former=3) == expected
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        andrey.pc(*data, former=3)  # the message warns once
-
-
-def test_a_former_value_maps_to_the_current_one_with_one_warning(monkeypatch):
-    renamed(monkeypatch, "pc", "indep_test", choice_aliases=(("student", "student_t"),))
-    data = inputs("pc", codes=False)
-    expected = andrey.pc(*data, indep_test="student_t")
-    assert expected != andrey.pc(*data)  # the value tells a forwarded value from an ignored one
-    warning_policy._warned.clear()
-    with pytest.warns(andrey.DeprecatedArgumentWarning, match="indep_test='student' is now"):
-        out = andrey.pc(*data, indep_test="student")
-    assert out == expected
 
 
 # --- surfaces -------------------------------------------------------------------------------------
@@ -1493,19 +1389,16 @@ def test_each_cli_input_flag_names_the_methods_that_take_the_input():
         assert helps[flag].startswith(f"{', '.join(methods)} only:"), flag
 
 
-def test_schema_carries_bounds_aliases_and_concepts():
+def test_schema_carries_bounds_and_concepts():
     from andrey.spec import help_schema
 
     schema = help_schema()
     for name, spec in REGISTRY.items():
-        assert schema["methods"][name]["dropped_args"] == list(spec.dropped_args)
         assert schema["methods"][name]["output"]["metadata"] == list(spec.output.metadata)
         properties = schema["methods"][name]["params"]["properties"]
         for p in spec.params:
             entry = properties[p.name]
             assert entry["concept"] == p.concept
-            assert entry["aliases"] == list(p.aliases)
-            assert entry["choice_aliases"] == dict(p.choice_aliases)
             # JSON Schema bounds a number only, so a pair's bounds are on each of its items.
             number = entry["items"] if p.type == "int_pair" else entry
             low = "exclusiveMinimum" if p.exclusive_minimum else "minimum"

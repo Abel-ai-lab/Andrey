@@ -7,8 +7,7 @@ method its theory makes suitable. Each concept lists:
   none for a behavior such as a warning or a metadata key;
 - the suitable methods, and the exempt ones with the reason;
 - the recorded deviations: each cell that differs (another name, default, meaning, or choices, or
-  the parameter missing), its value, and why, with the former names or values that a change keeps
-  working for one release.
+  the parameter missing), its value, and why.
 
 A cell with two differences has one record. The registry takes each conforming cell's parameter
 from here, and ``tests/unit/test_concepts.py`` checks every concept against every method: a new
@@ -65,7 +64,6 @@ class Deviation(Spec):
     name: str | None = None  # the parameter or input name; None: absent
     default: Any = None  # its default
     choices: tuple[str, ...] | None = None  # its choices
-    aliases: tuple[str, ...] = ()  # former names or values kept for one release by the change
     fragment: str | None = None  # the docstring phrase when the meaning differs; "" checks none
 
 

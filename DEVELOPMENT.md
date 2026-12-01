@@ -227,14 +227,13 @@ Change the facade **and** its `ParamSpec` in the same commit; the signature-agre
 when they differ. A new enumerated value goes in `ParamSpec.choices`, so the schema, the CLI's
 `key=value` coercion, and `andrey run <method> --help` all learn it at once. A parameter that
 implements a concept changes in `src/andrey/spec/concepts.py`: bringing a method to the template
-deletes its deviation, and `tests/unit/test_concepts.py` fails until it does. A parameter or a
-choice renamed after a release keeps its former name in `ParamSpec.aliases` or
-`ParamSpec.choice_aliases` for one release, and a data input in `InputSpec.aliases`, which
-`method_spec` maps with a `DeprecatedArgumentWarning`; the deviation's `aliases` lists the names
-that shipped. A parameter
-removed after a release goes in `MethodSpec.dropped_args` for one release: the wrapper drops it
-with the same warning. Bounds go in the `ParamSpec`, which the wrapper checks; a facade checks only
-what depends on the data or on another parameter.
+deletes its deviation, and `tests/unit/test_concepts.py` fails until it does. A parameter, a
+choice, or a data input renamed or removed after a release gets a row in `REMOVED`
+(`src/andrey/core/removed.py`): a call that passes the former name fails as an unknown argument or
+value does, and the error gives the current name and the release that changed it. The upgrade
+guide's tables and the CHANGELOG table of that release list the same row, which
+`tests/unit/test_concepts.py` checks. Bounds go in the `ParamSpec`, which the wrapper checks; a
+facade checks only what depends on the data or on another parameter.
 
 A method that draws random numbers takes `seed` (`concept_param("seed")`), which makes its spec
 `seeded` and `stochastic`, and the wrapper resolves it and records `metadata["seed"]`. A search
