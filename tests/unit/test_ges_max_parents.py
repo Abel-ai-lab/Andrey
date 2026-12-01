@@ -23,6 +23,7 @@ from andrey.core.ties import tie_ranks
 from andrey.search import _parallel_ges as pg
 from andrey.search import operators as ops
 from andrey.search.ges import ges
+from tests.recovery.helpers.references import max_parents_in_class
 
 
 def _sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
@@ -93,19 +94,19 @@ def test_a_nodes_most_parents_is_its_directed_parents_plus_its_largest_clique_of
 ):
     """A chain and a star leave every node one parent; a triangle two; a collider keeps both."""
     chain = _undirected(3, [(0, 1), (1, 2)])
-    assert ops.max_parents_in_class(chain).tolist() == [1, 1, 1]
+    assert max_parents_in_class(chain).tolist() == [1, 1, 1]
     assert not ops.exceeds_parent_cap(chain, 1)
     assert ops.exceeds_parent_cap(chain, 0)
     star = _undirected(4, [(0, 1), (0, 2), (0, 3)])
-    assert ops.max_parents_in_class(star).tolist() == [1, 1, 1, 1]
+    assert max_parents_in_class(star).tolist() == [1, 1, 1, 1]
     triangle = _undirected(3, [(0, 1), (1, 2), (0, 2)])
-    assert ops.max_parents_in_class(triangle).tolist() == [2, 2, 2]
+    assert max_parents_in_class(triangle).tolist() == [2, 2, 2]
     assert ops.exceeds_parent_cap(triangle, 1) and not ops.exceeds_parent_cap(triangle, 2)
     # u1 -- b -- u2, with a -> b and the collider b -> c <- d: b has a and one neighbor, c two.
     mixed = _undirected(6, [(0, 1), (1, 2)])
     for tail, head in [(3, 1), (1, 4), (5, 4)]:
         mixed[tail, head], mixed[head, tail] = TAIL, ARROW
-    assert ops.max_parents_in_class(mixed).tolist() == [1, 2, 1, 0, 2, 0]
+    assert max_parents_in_class(mixed).tolist() == [1, 2, 1, 0, 2, 0]
 
 
 @pytest.mark.parametrize("seed", range(40))
@@ -117,7 +118,7 @@ def test_the_bound_is_the_most_parents_over_the_class(seed: int) -> None:
     cpdag = _random_cpdag(rng, n, float(rng.uniform(0.2, 0.9)))
     while ((cpdag == TAIL) & (cpdag.T == TAIL)).sum() // 2 > 11:  # too many to list the class
         cpdag = _random_cpdag(rng, n, float(rng.uniform(0.2, 0.9)))
-    bound = ops.max_parents_in_class(cpdag)
+    bound = max_parents_in_class(cpdag)
     assert np.array_equal(bound, _most_parents_by_listing(cpdag))
     for cap in range(n):
         assert ops.exceeds_parent_cap(cpdag, cap) == bool((bound > cap).any())
@@ -135,11 +136,11 @@ def test_no_dag_of_the_returned_class_gives_a_node_more_than_k_parents(
 ) -> None:
     """Every node is within ``k``, some DAG reaches the bound, and the old gate was not within."""
     x = _sem(seed, n, d, p)
-    assert ops.max_parents_in_class(ges(x)[0].to_numpy()).max() > k, "the cap does not bind"
+    assert max_parents_in_class(ges(x)[0].to_numpy()).max() > k, "the cap does not bind"
     gated = ges(x, max_parents=k, _parent_rule="gate")[0].to_numpy()
-    assert ops.max_parents_in_class(gated).max() > k, "the gate already holds"
+    assert max_parents_in_class(gated).max() > k, "the gate already holds"
     cpdag = ges(x, max_parents=k)[0].to_numpy()
-    bound = ops.max_parents_in_class(cpdag)
+    bound = max_parents_in_class(cpdag)
     assert (bound <= k).all()
     assert (_in_degrees(pdag2dag(cpdag)) <= bound).all()
     if d <= 7:
@@ -181,7 +182,7 @@ def test_the_cap_holds_under_background_knowledge(k: int) -> None:
         required=[(0, 5)], forbidden=[(1, 2), (3, 4)], tiers=[[0, 1, 2, 3], [4, 5, 6], [7, 8, 9]]
     )
     cpdag = andrey.ges(x, max_parents=k, knowledge=knowledge).structure.to_numpy()
-    assert ops.max_parents_in_class(ges(x)[0].to_numpy()).max() > k, "the cap does not bind"
+    assert max_parents_in_class(ges(x)[0].to_numpy()).max() > k, "the cap does not bind"
     assert not ops.exceeds_parent_cap(cpdag, k)
     assert cpdag[0, 5] != 0, "the required edge is missing"
 

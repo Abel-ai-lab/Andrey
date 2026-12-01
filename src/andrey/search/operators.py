@@ -71,30 +71,16 @@ def _undirected_clique(lines: np.ndarray, node: int, stop: int) -> int:
     return _largest_clique(masks, stop)
 
 
-def max_parents_in_class(adj: np.ndarray) -> np.ndarray:
-    """The most parents each node has in any DAG of the class of the CPDAG ``adj``.
+def exceeds_parent_cap(adj: np.ndarray, cap: float) -> bool:
+    """Whether some DAG of the class of the CPDAG ``adj`` gives a node more than ``cap`` parents.
 
     A DAG of the class gives a node its parents in ``adj`` and a subset of its undirected neighbors;
     two of those neighbors that are not adjacent would add a v-structure, so the subset is a clique,
     and some DAG of the class directs the largest clique into the node. A node's most parents are
     so its directed parents plus the size of the largest clique among its undirected neighbors.
-
-    The search calls :func:`exceeds_parent_cap`, which decides ``max_parents_in_class(adj).max() >
-    cap`` in less work; this function is the reference that check is tested against.
-    """
-    out = (adj == ARROW).sum(axis=1)
-    lines = (adj == TAIL) & (adj.T == TAIL)
-    for node in np.flatnonzero(lines.any(axis=1)).tolist():
-        out[node] += _undirected_clique(lines, node, adj.shape[0])
-    return out
-
-
-def exceeds_parent_cap(adj: np.ndarray, cap: float) -> bool:
-    """Whether some DAG of the class of the CPDAG ``adj`` gives a node more than ``cap`` parents.
-
-    The same test as ``max_parents_in_class(adj).max() > cap``, in less work: a node's most parents
-    lie between its directed parents plus one, when it has an undirected neighbor, and its directed
-    parents plus all its undirected neighbors, so only a node between the two needs a clique.
+    They lie between its directed parents plus one, when it has an undirected neighbor, and its
+    directed parents plus all its undirected neighbors, so only a node between the two needs a
+    clique.
     """
     parents = (adj == ARROW).sum(axis=1)
     lines = (adj == TAIL) & (adj.T == TAIL)

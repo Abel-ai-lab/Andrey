@@ -16,7 +16,7 @@ only for the targets a move touches (:class:`_ForwardScan`); it selects the move
 every target selects.
 
 A parent cap (``cap``) holds on the CPDAG after every move of either phase: no DAG of its class
-gives a node more than ``cap`` parents (:func:`~andrey.search.operators.max_parents_in_class`). A
+gives a node more than ``cap`` parents (:func:`~andrey.search.operators.exceeds_parent_cap`). A
 scan never selects a move whose rebuilt CPDAG breaks it (:func:`_breaks_cap`), so the move it
 returns is the best of those that keep it; an Insert whose scored family alone exceeds it is left
 out before scoring (:func:`_over_cap`).
