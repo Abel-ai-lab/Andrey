@@ -12,6 +12,15 @@ names its pull request.
 
 ### Changed
 
+- `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
+  type line (choices, bounds, null), then the first sentence of its docstring entry. The full
+  text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
+  the command's function. In `--help --json`, a parameter's `description` is its whole docstring
+  entry, with two new keys, `title` (the first sentence) and `example` (a `key=value` token), and
+  the output's `description` is the docstring's `Returns` section; no key was removed. The flag help
+  of `bootstrap` and `markov-check` comes from their docstrings. Help and `--doc` need the
+  docstrings, so under `python -OO` they exit with `missing_docstrings`. ([#1442])
+
 - For contributors, every parameter entry of a method's docstring opens with a sentence of at
   most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
   and renders them as plain text, and a test checks the rule. ([#1435])
@@ -3620,3 +3629,4 @@ First alpha release.
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
+[#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
