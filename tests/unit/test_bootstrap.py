@@ -12,7 +12,15 @@ import pytest
 import andrey
 from andrey import BootstrapOutput, bootstrap, resample
 from andrey.constraint.fci import fci_orient
-from andrey.core import ARROW, CIRCLE, TAIL, GraphStructure, StructureOutput, TemporalStructure
+from andrey.core import (
+    ARROW,
+    CIRCLE,
+    TAIL,
+    GraphStructure,
+    StructureOutput,
+    TemporalStructure,
+    backend,
+)
 from andrey.core._convert import _canonical_dag, _observed_ancestors_of, mag_of_pag
 from andrey.core.knowledge import Knowledge, resolve
 from andrey.core.orient import cpdag_of_pdag, dag2cpdag, pdag2dag
@@ -292,7 +300,9 @@ def test_pc_resamples_that_no_dag_extends_do_not_become_the_averaged_graph():
     columns = [f"x{i}" for i in range(10)]
     data = np.exp(pd.DataFrame(truth.data, columns=columns)).iloc[:2000]
     with andrey.config(n_jobs=1), pytest.warns(andrey.AndreyWarning, match="no valid cpdag"):
-        out = bootstrap("pc", data, n_resamples=100, seed=0, indep_test="normal_scores")
+        out = bootstrap(
+            "pc", data, n_resamples=100, seed=0, indep_test="normal_scores", collider_rule="sepsets"
+        )
     assert out.metadata["averaged_graph"] == "nearest_resample"  # the vote has no valid cpdag
     assert is_valid(out.structure)
     assert out.structure.markov_blanket("x0")
@@ -310,7 +320,7 @@ def test_fci_resamples_that_are_not_pags_do_not_become_the_averaged_graph():
 
 def test_the_pag_the_check_rejects_holds_an_almost_directed_cycle_from_test_errors():
     ds = andrey.data.sample_scm(d=8, n=1000, seed=16, density=3.0)
-    marks = andrey.fci(ds.data).structure.to_numpy()
+    marks = andrey.fci(ds.data, collider_rule="sepsets").structure.to_numpy()
     assert not is_valid(GraphStructure.from_numpy(marks, kind="pag"))
     # The marks contradict each other, whatever MAG is built from them: a tail at a on a directed
     # path to b makes a an ancestor of b in every MAG of the class, and a <-> b says it is not.
@@ -881,7 +891,8 @@ def test_the_workers_follow_the_configured_count_and_never_nest(
 ):
     """The fits run in this process at one job, else on ``min(n_jobs, n_resamples)`` worker
     processes, and each worker fits with one job on one BLAS thread whatever ``ANDREY_N_JOBS``
-    it inherits, so a method never starts workers of its own."""
+    it inherits, so a method never starts workers of its own. Each worker also learns the size of
+    its pool, so code that holds memory takes its share of a cap."""
     pools = []
 
     class Pool(resample.ProcessPoolExecutor):
@@ -899,10 +910,12 @@ def test_the_workers_follow_the_configured_count_and_never_nest(
     monkeypatch.setattr(resample, "_JOB", None)
     monkeypatch.setattr(resample, "_BLAS", None)
     monkeypatch.setenv("ANDREY_N_JOBS", "4")
+    monkeypatch.setattr(backend, "_pool_workers", 1)  # restored after the test
     assert andrey.config.n_jobs == 4
     pools[0]["initializer"](*pools[0]["initargs"])  # what each worker runs before its fits
     assert andrey.config.n_jobs == 1
     assert limits == [{"limits": 1}]
+    assert backend.pool_workers() == workers
 
 
 def test_knowledge_travels_to_the_workers():

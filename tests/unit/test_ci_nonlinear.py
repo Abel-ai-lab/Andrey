@@ -15,6 +15,7 @@ import subprocess
 import sys
 import warnings
 from functools import partial
+from itertools import combinations
 
 import numpy as np
 import pytest
@@ -372,6 +373,72 @@ def test_cmiknn_local_shuffle_stays_near_in_z():
     assert np.corrcoef(x[perm], z)[0, 1] == pytest.approx(np.corrcoef(x, z)[0, 1], abs=0.02)
 
 
+class _EqualKeys:
+    """A generator whose draws are all equal, so every row at the same distance has the same key."""
+
+    @staticmethod
+    def random(shape):
+        return np.full(shape, 0.5)
+
+
+def _keys(kind: str):
+    """The generator of the tie-breaking keys: a seeded one, or :class:`_EqualKeys`."""
+    return np.random.default_rng(7) if kind == "random" else _EqualKeys()
+
+
+def _two_variable_distances(seed: int, n: int) -> np.ndarray:
+    """The max-norm distances of the ranks of two columns of ``n`` rows: many equal distances."""
+    columns = np.random.default_rng(seed).standard_normal((n, 2))
+    ranks = _rank_columns(columns, np.random.default_rng(seed))
+    return np.maximum(_distances(ranks[:, 0], np.int16), _distances(ranks[:, 1], np.int16))
+
+
+def _nearest_by_distance_key_and_index(dz, k_perm, rng) -> np.ndarray:
+    """Each row's ``k_perm`` nearest rows sorted by distance, then the random key, then index."""
+    keyed = dz + 0.5 * rng.random(dz.shape)
+    return np.array([sorted(range(len(r)), key=lambda j: (r[j], j))[:k_perm] for r in keyed])
+
+
+@pytest.mark.parametrize("keys", ["random", "equal"])
+@pytest.mark.parametrize("k_perm", [1, 4, 5, 9, 60])
+def test_cmiknn_nearest_rows_sort_by_distance_key_and_index(keys, k_perm):
+    """Rows at the same distance in z come in the order of their random key, and those with the
+    same key (all of them under ``equal``) by index, nearest first."""
+    dz = _two_variable_distances(seed=2, n=60)
+    got = _nearest_in_z(dz, k_perm, _keys(keys))
+    assert got.tolist() == _nearest_by_distance_key_and_index(dz, k_perm, _keys(keys)).tolist()
+
+
+def _scrambled_partition(a: np.ndarray, kth: int, axis: int = -1, **_) -> np.ndarray:
+    """What ``np.argpartition(a, kth, axis=1)`` may return that differs from NumPy's: each row's
+    indices before and after the ``kth`` place reversed, and of equal values the higher index
+    first."""
+    assert axis == 1
+    out = np.empty(a.shape, dtype=np.intp)
+    for i, row in enumerate(a):
+        order = np.lexsort((-np.arange(len(row)), row))
+        out[i] = np.concatenate([order[:kth][::-1], order[kth : kth + 1], order[kth + 1 :][::-1]])
+    return out
+
+
+def test_cmiknn_nearest_rows_do_not_depend_on_the_order_numpy_partitions(monkeypatch):
+    """The neighbors and the p-values stay the same when ``np.partition`` and ``np.argpartition``
+    return another valid arrangement of each row, as other NumPy versions and CPUs do."""
+    dz = _two_variable_distances(seed=2, n=60)
+    data = _common_cause(seed=3, n=120, n_cond=2)
+    queries = [(0, 1, (2,)), (0, 1, (2, 3)), (1, 3, (2,))]
+    nearest = [_nearest_in_z(dz, k, _keys("random")).tolist() for k in (4, 5)]
+    pvalues = [CMIknn(data, n_permutations=100)(*query) for query in queries]
+    monkeypatch.setattr(np, "argpartition", _scrambled_partition)
+    monkeypatch.setattr(
+        np,
+        "partition",
+        lambda a, kth, axis=-1: np.take_along_axis(a, _scrambled_partition(a, kth, axis), axis),
+    )
+    assert [_nearest_in_z(dz, k, _keys("random")).tolist() for k in (4, 5)] == nearest
+    assert [CMIknn(data, n_permutations=100)(*query) for query in queries] == pvalues
+
+
 def test_gpdc_statistic_is_the_squared_distance_correlation():
     """The V-statistic ``dCov^2 = S1 + S2 - 2 S3`` of Szekely, Rizzo, and Bakirov (2007), over the
     product of the two distance variances."""
@@ -416,6 +483,117 @@ def test_kci_decomposes_each_conditioning_set_once(monkeypatch):
         pvalues = [test(*query) for query in queries]
         assert len(calls) == 2  # sets {2}, {2, 3}
         assert [KCI(data)(*query) for query in queries] == pvalues
+
+
+def _earlier_kci(test: KCI, x: int, y: int, cond: tuple[int, ...]) -> tuple[float, float]:
+    """The statistic and p-value of an exact conditional query as it was computed before ``A`` was
+    kept: ``R Kxs R`` built inside the query, from an ``R`` decomposed afresh."""
+    x_int, y_int, ranked = ci._canonical_ranked(x, y, cond, test._tie_rank)
+    data = test._data
+    xs = np.column_stack([data[:, x_int], 0.5 * data[:, ranked]])
+    kxs = ci_kernel._centered_gaussian_kernel(xs, test._width(len(ranked)))
+    resid = test._residual_maker(tuple(ranked))
+    moments = _kci_moments(resid @ kxs @ resid, test._residualized_kernel(y_int, tuple(ranked)))
+    return moments[0] / moments[1], _gamma_pvalue(*moments)
+
+
+def _joint_kernel_builds(monkeypatch) -> list[tuple[int, tuple[int, ...]]]:
+    """The ``(x, conditioning set)`` of each ``A`` that a KCI test builds from here on."""
+    built = []
+    joint = KCI._residualized_joint_kernel
+    monkeypatch.setattr(
+        KCI,
+        "_residualized_joint_kernel",
+        lambda self, x, cond: built.append((x, cond)) or joint(self, x, cond),
+    )
+    return built
+
+
+@pytest.mark.parametrize("cache_bytes", [None, 0], ids=["default caches", "one entry each"])
+def test_kci_builds_each_joint_kernel_once_and_the_cache_changes_no_bit(monkeypatch, cache_bytes):
+    """Queries with the same ``x`` and conditioning set share ``A = R Kxs R``. Each statistic and
+    p-value equals that of the expression that builds ``A`` inside the query, whatever the cache's
+    size."""
+    if cache_bytes is not None:
+        monkeypatch.setattr(ci_kernel, "_CACHE_BYTES", cache_bytes)
+    built = _joint_kernel_builds(monkeypatch)
+    data = _common_cause(seed=3, n=120, n_cond=3)
+    queries = [
+        (0, 1, (2,)),
+        (0, 3, (2,)),
+        (1, 3, (2,)),
+        (3, 0, (2,)),
+        (0, 1, (2, 3)),
+        (1, 0, (3, 2)),
+        (0, 1, (2, 3)),
+        (3, 1, (2,)),
+    ]
+    test = KCI(data)
+    with andrey.config(backend="numpy"):
+        got = [test._statistic_pvalue(*query) for query in queries]
+    assert got == [_earlier_kci(test, *query) for query in queries]
+    if cache_bytes is None:
+        ranked = [ci._canonical_ranked(*query, test._tie_rank) for query in queries]
+        assert len(built) == len({(x, tuple(cond)) for x, _, cond in ranked}) < len(queries)
+
+
+@pytest.mark.parametrize("size", [0, 1, 2, 3])
+def test_kci_grouped_pvalues_equal_its_queries_in_any_order(monkeypatch, size):
+    """``_canonical_pvalues`` returns each query's own p-value, bit for bit, whatever the order of
+    the queries, and with one entry in each cache it decomposes each conditioning set and builds
+    each ``A`` once."""
+    data = np.random.default_rng(5).standard_normal((120, 6))
+    data[:, 1] += np.sin(2 * data[:, 0])
+    data[:, 4] += data[:, 2] * data[:, 3]
+    queries = [
+        (x, y, cond)
+        for x, y in combinations(range(6), 2)
+        for cond in combinations(sorted(set(range(6)) - {x, y}), size)
+    ]
+    with andrey.config(backend="numpy"):
+        want = [KCI(data)(*query) for query in queries]
+    monkeypatch.setattr(ci_kernel, "_CACHE_BYTES", 0)  # one entry in each cache
+    decompositions = []
+    eigh = np.linalg.eigh
+    monkeypatch.setattr(np.linalg, "eigh", lambda a: decompositions.append(1) or eigh(a))
+    built = _joint_kernel_builds(monkeypatch)
+    rng = np.random.default_rng(size)
+    for order in (np.arange(len(queries)), rng.permutation(len(queries))):
+        test = KCI(data)
+        decompositions.clear()
+        built.clear()
+        xs, ys, conds = (np.array([queries[i][k] for i in order]) for k in range(3))
+        with andrey.config(backend="numpy"):
+            got = test._canonical_pvalues(xs, ys, conds.reshape(len(order), size))
+        assert got.tolist() == [want[i] for i in order]
+        if size:
+            ranked = [ci._canonical_ranked(*queries[i], test._tie_rank) for i in order]
+            assert len(decompositions) == len({tuple(cond) for _, _, cond in ranked})
+            assert len(built) == len({(x, tuple(cond)) for x, _, cond in ranked})
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_failing_kci_stack_raises_the_error_of_the_first_failing_query(monkeypatch, reverse):
+    """When two queries of a stack raise, the first in the stack's order raises, though the grouped
+    order reaches the other one first in one of the two orders."""
+    data = _common_cause(seed=3, n=120, n_cond=3)
+    queries = [(0, 1, (2,)), (0, 3, (2,)), (2, 3, (1,)), (1, 3, (0,)), (1, 2, (3,)), (0, 2, (3,))]
+    failing = {queries[1], queries[4]}
+    call = KCI.__call__
+
+    def raising(test, x, y, condition_set=()):
+        query = (x, y, tuple(condition_set))
+        if query in failing:
+            raise FloatingPointError(f"query {query}")
+        return call(test, x, y, condition_set)
+
+    monkeypatch.setattr(KCI, "__call__", raising)
+    queries = queries[::-1] if reverse else queries
+    xs, ys, conds = (np.array([q[k] for q in queries]) for k in range(3))
+    first = next(query for query in queries if query in failing)
+    with pytest.raises(FloatingPointError) as raised, andrey.config(backend="numpy"):
+        KCI(data)._canonical_pvalues(xs, ys, conds)
+    assert str(raised.value) == f"query {first}"
 
 
 def test_kci_builds_each_marginal_kernel_once_and_the_cache_changes_no_bit(monkeypatch):
@@ -804,7 +982,10 @@ def test_skeleton_pins_blas_as_the_test_sets(method, pin_blas, monkeypatch):
     with threadpool_limits(limits=2, user_api="blas"):
         if _blas_threads() < 2:
             pytest.skip("threadpoolctl finds no BLAS library that runs more than one thread")
-        getattr(andrey, method)(_common_cause(seed=0, n=60, n_cond=2), indep_test="recording")
+        # The skeleton scan alone: the tests of the majority rule's vote run on every thread.
+        getattr(andrey, method)(
+            _common_cause(seed=0, n=60, n_cond=2), indep_test="recording", collider_rule="sepsets"
+        )
     assert seen and set(seen) == {1 if pin_blas else 2}
 
 

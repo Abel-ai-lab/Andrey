@@ -20,9 +20,9 @@ import pytest
 
 import andrey
 from andrey.api._method import _not_tested_notice
-from andrey.constraint.blanket import LocalSearch
+from andrey.constraint.blanket import LocalSearch, markov_blanket
 from andrey.core import ARROW, ci
-from andrey.core.ci_missing import NOT_TESTED
+from andrey.core.ci_missing import NOT_TESTED, not_tested
 from andrey.temporal.pcmci import pc1
 
 COHORT = 300
@@ -254,6 +254,39 @@ def test_total_conditioning_leaves_a_variable_not_tested_given_the_rest_undecide
     assert search.run("total_conditioning", 0) == ([1], {2: (1, 3)})
 
 
+def _blanket(answers: dict, d: int, *, interleaved: bool) -> tuple[list[int], dict]:
+    """Target 0's blanket and separating sets by IAMB or Inter-IAMB over a test answering
+    ``answers[(candidate, sorted set)]``, any other query not tested."""
+
+    def test(x, y, condition_set=()):
+        return answers.get((max(x, y), tuple(sorted(condition_set))), NOT_TESTED)
+
+    sepsets: dict = {}
+    blanket = markov_blanket(test, 0, d, 0.05, range(d), interleaved=interleaved, sepsets=sepsets)
+    return blanket, sepsets
+
+
+def test_markov_blanket_keeps_a_candidate_not_tested_when_its_blanket_repeats():
+    """2 joins; given 2, 3 joins and 1 is not tested; the shrink drops both, and 2 joins again,
+    which ends the search. 1 tests dependent on 0 alone and no test separated it: it stays, as in
+    IAMB."""
+    answers = {(1, ()): 0.0067, (2, ()): 0.0002, (3, ()): 0.0575, (3, (2,)): 0.0458}
+    answers[2, (3,)] = 0.2262
+    assert _blanket(answers, 4, interleaved=True) == ([2, 1], {3: ()})
+    assert _blanket(answers, 4, interleaved=False)[0] == [2, 3, 1]
+
+
+def test_markov_blanket_keeps_out_a_candidate_a_shrink_separated():
+    """1, 2, and 3 join; the shrink drops 1 given 2 and 3, then 2 given 3, and 1 is not tested
+    given 3 after: the shrink's test separated it, so it stays out, as in IAMB."""
+    answers = {
+        **{(1, ()): 0.001, (2, ()): 0.002, (3, ()): 0.003, (2, (1,)): 0.001, (1, (2,)): 0.001},
+        **{(3, (1, 2)): 0.001, (1, (2, 3)): 0.5, (2, (3,)): 0.5},
+    }
+    for interleaved in (True, False):
+        assert _blanket(answers, 4, interleaved=interleaved) == ([3], {1: (2, 3), 2: (3,)})
+
+
 class _InfiniteStatistic:
     """A link test answering every query of ``given`` columns: candidate 2 has an infinite statistic
     and a p-value of 0, candidate 3 is not tested."""
@@ -267,6 +300,22 @@ def test_a_tested_candidate_with_an_infinite_statistic_stays_a_parent():
     undecided: list = []
     parents = pc1(_InfiniteStatistic(), 2, 0, 1, 0.05, [0, 1], max_depth=0, undecided=undecided)
     assert parents == ((0, 1),) and undecided == [(1, 1)]
+
+
+@pytest.mark.parametrize("p", [float("nan"), float("inf"), -float("inf"), 0.0, -0.0, 1e-300, 0.5])
+def test_a_python_float_is_marked_not_tested_as_a_zero_dimensional_array_is(p):
+    """A p-value read one at a time, a Python float, is marked as the same value in an array is:
+    the same ``np.bool_``, true only for NaN, and the same for NumPy scalars, lists, and arrays."""
+    want = not_tested(np.array(p))
+    got = not_tested(p)
+    assert type(got) is type(want) is np.bool_
+    assert got == want == (p != p)
+    assert bool(got) is (p != p)
+    assert (~got) == (not got)
+    assert not_tested(np.float64(p)) == want
+    assert not_tested(np.float32(p)) == want
+    np.testing.assert_array_equal(not_tested([p, 0.25]), [want, False])
+    np.testing.assert_array_equal(not_tested(np.array([p, 0.25])), [want, False])
 
 
 def test_markov_check_rejects_a_nan_no_deletion_counted(monkeypatch):

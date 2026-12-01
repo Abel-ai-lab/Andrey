@@ -60,23 +60,36 @@ from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Se
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from functools import partial
-from itertools import combinations, islice
+from itertools import chain, combinations
 from time import perf_counter
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar, cast
 
 import numpy as np
 
 from andrey.constraint._skeleton import (
     CHUNK,
+    MaskedMapping,
+    _runs,
     adjacent_pairs,
+    canonical_capable,
     flagged_triples,
     kept_apart,
     scan_conditioning_sets,
+    subset_rows,
 )
-from andrey.core import ARROW, NULL, TAIL, backend
-from andrey.core.ci import CITest, counting_tests, kept_answers, make_indep_test, pins_blas
+from andrey.core import ARROW, NULL, TAIL, _checkpoint, backend
+from andrey.core.ci import (
+    CITest,
+    PartialCorrelationTest,
+    count_tests,
+    counting_tests,
+    kept_answers,
+    make_indep_test,
+    pins_blas,
+)
 from andrey.core.ci_missing import (
     NOT_TESTED,
+    RowCounts,
     TestwiseDeletion,
     counts_its_tests,
     not_tested,
@@ -95,10 +108,16 @@ from andrey.core.ties import (
     tie_ranks,
 )
 
+_T = TypeVar("_T")
+
 # The sets of one size a collider test asks first; each later chunk is twice as large.
 _FIRST_CHUNK = 32
 #: A separating set for each candidate a learner dropped, ascending, keyed by the candidate.
 Sepsets = dict[int, tuple[int, ...]]
+#: The :data:`Sepsets` one run of a learner records: a dict, or, for an MMPC run where that takes
+#: fewer bytes, a :class:`~andrey.constraint._skeleton.MaskedMapping` that holds the candidates the
+#: empty set separates as a mask and reads as the dict.
+RunSepsets = Sepsets | MaskedMapping
 #: A query as the tests canonicalize it: the lower and the higher variable and the sorted set.
 Query = tuple[int, int, tuple[int, ...]]
 #: A step a :class:`LocalSearch` keeps: ``("run", learner, variable)`` or ``("spouses", learner,
@@ -113,6 +132,43 @@ def _tests_every_set(test: CITest) -> bool:
     return isinstance(test, TestwiseDeletion)
 
 
+_Scan = Callable[[int, Sequence[int], Sequence[int]], tuple[np.ndarray, np.ndarray]]
+
+
+def _dependence_scan(test: CITest) -> _Scan | None:
+    """The function that answers two or more candidates against one conditioning set in one call,
+    as :func:`_scan` reads it, or ``None`` for a test that has none.
+
+    A partial-correlation test with ``statistic_pvalues_given`` answers from one factor of the
+    set's correlation block on complete data, equal to the calls one by one up to rounding, and the
+    test-wise deletion test of :class:`~andrey.core.ci_missing.GaussianDeletion` with the bits of
+    separate calls. A test with ``pvalues_given`` and no ``statistic_pvalue`` (the chi-square
+    tests, with or without missing values) answers with the same bits as separate calls, and its
+    strength is the negated p-value.
+    """
+    given = getattr(test, "statistic_pvalues_given", None)
+    if given is not None and getattr(test, "statistic_pvalue", None) is not None:
+
+        def by_factor(
+            target: int, xs: Sequence[int], cond: Sequence[int]
+        ) -> tuple[np.ndarray, np.ndarray]:
+            r, p = given(target, xs, cond)
+            return np.abs(np.asarray(r, dtype=np.float64)), np.asarray(p, dtype=np.float64)
+
+        return by_factor
+    scan = getattr(test, "pvalues_given", None)
+    if scan is not None and getattr(test, "statistic_pvalue", None) is None:
+
+        def by_scan(
+            target: int, xs: Sequence[int], cond: Sequence[int]
+        ) -> tuple[np.ndarray, np.ndarray]:
+            p = np.asarray(scan(target, xs, cond), dtype=np.float64)
+            return -p, p
+
+        return by_scan
+    return None
+
+
 def _scan(
     test: CITest, target: int, xs: Sequence[int], cond: Sequence[int]
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -121,18 +177,16 @@ def _scan(
 
     A test with ``statistic_pvalue`` (a partial-correlation test) reports the absolute partial
     correlation as the strength. It answers two or more candidates in one call: a
-    partial-correlation test on complete data with ``statistic_pvalues_given``, from one factor of
-    the set's correlation block, equal to the calls one by one up to rounding; another with
-    ``statistic_pvalues``, equal bit for bit. Another test's strength is the negated p-value; a
-    test with ``pvalues_given`` (the chi-square tests) answers two or more candidates in one call,
-    with the same bits, and any other test answers them one call at a time.
+    partial-correlation test with ``statistic_pvalues_given`` (:func:`_dependence_scan`); another
+    with ``statistic_pvalues``, equal bit for bit. Another test's strength is the negated p-value;
+    a test with ``pvalues_given`` (the chi-square tests) answers two or more candidates in one
+    call, with the same bits, and any other test answers them one call at a time.
     """
+    scan = _dependence_scan(test)
+    if scan is not None and len(xs) > 1:
+        return scan(target, xs, cond)
     one = getattr(test, "statistic_pvalue", None)
     if one is not None:
-        given = getattr(test, "statistic_pvalues_given", None)
-        if given is not None and len(xs) > 1:
-            r, p = given(target, xs, cond)
-            return np.abs(np.asarray(r, dtype=np.float64)), np.asarray(p, dtype=np.float64)
         many = getattr(test, "statistic_pvalues", None)
         if many is not None and len(xs) > 1:
             k = len(xs)
@@ -141,11 +195,7 @@ def _scan(
             return np.abs(np.asarray(r, dtype=np.float64)), np.asarray(p, dtype=np.float64)
         answers = np.array([one(target, x, cond) for x in xs], dtype=np.float64).reshape(-1, 2)
         return np.abs(answers[:, 0]), answers[:, 1]
-    given = getattr(test, "pvalues_given", None)
-    if given is not None and len(xs) > 1:
-        p = np.asarray(given(target, xs, cond), dtype=np.float64)
-    else:
-        p = np.array([test(target, x, cond) for x in xs], dtype=np.float64)
+    p = np.array([test(target, x, cond) for x in xs], dtype=np.float64)
     return -p, p
 
 
@@ -234,16 +284,13 @@ def markov_blanket(
     interleaved: bool = False,
     max_depth: int | None = None,
     constraints: Constraints | None = None,
-    sepsets: Sepsets | None = None,
+    sepsets: RunSepsets | None = None,
 ) -> list[int]:
     """Estimate ``target``'s Markov blanket with IAMB, or with Inter-IAMB when ``interleaved``.
 
     Grow: add the candidate most dependent on ``target`` given the current blanket, among those
     whose p-value is at or below ``alpha``, until none is; a p-value strength is compared to
-    ``KEY_DP`` significant digits; then add, in rank order, each candidate whose test given the
-    blanket was not tested and that no earlier test separated, since a test without rows separates
-    no pair; a candidate with no test that had rows, as one never observed with ``target``, is
-    undecided and left out (:func:`_count_beside_undecided`).
+    ``KEY_DP`` significant digits.
     Shrink: visit the members in the order they joined and drop each one
     the test finds independent of ``target`` (a p-value above ``alpha``) given the other current
     members. IAMB
@@ -252,6 +299,11 @@ def markov_blanket(
     ends. Every grow test conditions on
     the whole blanket, so with ``max_depth`` the grow phase also stops once the blanket holds more
     than ``max_depth`` members, and every test conditions on at most ``max_depth`` variables.
+    When the grow stops short of that cap, each candidate whose test given the final blanket was
+    not tested and that no test with rows separated, a shrink's included, joins in rank order,
+    since a test without rows separates no pair; Inter-IAMB then shrinks once more. A candidate
+    with no test that had rows, as one never observed with ``target``, is undecided and left out
+    (:func:`_count_beside_undecided`).
     Returns the members in the order they joined.
 
     With ``constraints``, each variable a required edge joins to ``target`` is a member from the
@@ -271,7 +323,7 @@ def markov_blanket(
 def _grow_shrink(
     search: LocalSearch,
     target: int,
-    sepsets: Sepsets | None,
+    sepsets: RunSepsets | None,
     *,
     interleaved: bool,
     shrink: bool = True,
@@ -284,8 +336,11 @@ def _grow_shrink(
     required = _required(constraints, target, search.ranks)
     blanket: list[int] = list(required)
     seen: set[frozenset[int]] = set()
-    separated: set[int] = set()
+    separated: set[int] = set()  # the candidates a test with rows found independent, a shrink's too
     decided: set[int] = set()  # the candidates with a test that had rows
+    # The candidates not tested given each blanket a grow step scanned.
+    untested: dict[frozenset[int], list[int]] = {}
+    capped = True
     while max_depth is None or len(blanket) <= max_depth:
         candidates = [x for x in range(search.d) if x != target and x not in blanket]
         strengths, pvalues = search.scan(target, candidates, blanket)
@@ -297,27 +352,30 @@ def _grow_shrink(
             sepsets.update((candidates[i], given) for i in apart)
         missing = not_tested(pvalues).tolist()
         decided.update(x for x, m in zip(candidates, missing, strict=True) if not m)
+        untested[frozenset(blanket)] = [x for x, m in zip(candidates, missing, strict=True) if m]
         if not dependent:
-            # A candidate whose blanket test was not tested stays if no earlier test separated it: a
-            # test without rows separates no pair. One with no tested query, such as a variable
-            # never observed with the target, is undecided and left out.
-            stay = [
-                x
-                for x, m in zip(candidates, missing, strict=True)
-                if m and x in decided and x not in separated
-            ]
-            blanket.extend(sorted(stay, key=lambda x: search.ranks[x]))
-            if interleaved and stay:
-                _shrink(search, target, blanket, required, sepsets)
+            capped = False
             break
         xs = [candidates[i] for i in dependent]
         blanket.append(search.by_strength(xs, strengths[dependent])[0])
         if interleaved:
-            _shrink(search, target, blanket, required, sepsets)
+            separated.update(_shrink(search, target, blanket, required, sepsets))
             state = frozenset(blanket)
             if state in seen:
+                capped = False
                 break
             seen.add(state)
+    if not capped:
+        # A candidate whose test given the final blanket was not tested stays if a test with rows
+        # asked it and none separated it: a test without rows separates no pair. One with no tested
+        # query, such as a variable never observed with the target, is undecided and left out. A
+        # repeated blanket was scanned when it first held, so its candidates' answers are known.
+        stay = [x for x in untested[frozenset(blanket)] if x in decided and x not in separated]
+        blanket.extend(sorted(stay, key=lambda x: search.ranks[x]))
+        if interleaved and stay:
+            _shrink(search, target, blanket, required, sepsets)
+    if (take := _checkpoint.TAKE.get()) is not None:
+        take("blanket.grow", target=target, members=blanket)
     if shrink and not interleaved:
         _shrink(search, target, blanket, required, sepsets)
     if sepsets is not None:
@@ -331,6 +389,8 @@ def _grow_shrink(
         blanket = [x for x in blanket if support[x]]
     if undecided:
         _count_beside_undecided(search.test, target, blanket, required, max_depth, undecided)
+    if (take := _checkpoint.TAKE.get()) is not None:
+        take("blanket.shrink", target=target, members=blanket, sepsets=sepsets)
     return blanket
 
 
@@ -359,22 +419,47 @@ def _shrink(
     target: int,
     blanket: list[int],
     keep: Sequence[int] = (),
-    sepsets: Sepsets | None = None,
-) -> None:
+    sepsets: RunSepsets | None = None,
+) -> list[int]:
     """Drop, in place and in joining order, each member independent of ``target`` given the rest;
     the members in ``keep`` are not tested. With ``sepsets``, a dropped member's entry is set to the
-    rest."""
-    for x in list(blanket):
-        if x in keep:
-            continue
+    rest. Returns the members dropped.
+
+    A test that answers stacked queries (:func:`~andrey.constraint._skeleton.canonical_capable`)
+    asks every member not yet visited in one call (:meth:`LocalSearch.scan_until_separated`),
+    which returns the p-values up to the first member found independent. That member is dropped and
+    the members after it are asked again given the smaller blanket, so the tests used are those of
+    one query at a time.
+    """
+    dropped = []
+    pending = [x for x in blanket if x not in keep]
+    test = search.test
+    stacked = isinstance(test, PartialCorrelationTest) and canonical_capable(test)
+    while pending:
+        if stacked and len(pending) > 1:
+            pvalues = search.scan_until_separated(
+                target, pending, [[z for z in blanket if z != x] for x in pending]
+            )
+            if not pvalues[-1] > search.alpha:
+                break
+            first = len(pvalues) - 1
+        else:
+            rest = [z for z in blanket if z != pending[0]]
+            if not search.scan(target, [pending[0]], rest)[1][0] > search.alpha:
+                pending = pending[1:]
+                continue
+            first = 0
+        x = pending[first]
         rest = [z for z in blanket if z != x]
-        if search.scan(target, [x], rest)[1][0] > search.alpha:
-            blanket.remove(x)
-            if sepsets is not None:
-                sepsets[x] = tuple(sorted(rest))
+        blanket.remove(x)
+        dropped.append(x)
+        if sepsets is not None:
+            sepsets[x] = tuple(sorted(rest))
+        pending = pending[first + 1 :]
+    return dropped
 
 
-def _gs(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _gs(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     """``target``'s Markov blanket by Grow-Shrink (GS) [1]_ [2]_, in the order its members joined.
 
     The candidates are visited in one fixed order, the most dependent on ``target`` first: by their
@@ -483,7 +568,7 @@ def _gs(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
 CELL_ROWS = 5
 
 
-def _fast_iamb(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _fast_iamb(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     """``target``'s Markov blanket by Fast-IAMB [1]_, in the order its members joined.
 
     Each round tests every variable outside the blanket given the blanket in one
@@ -574,7 +659,7 @@ def _weakest(
     test: CITest,
     target: int,
     xs: Sequence[int],
-    conds: Sequence[tuple[int, ...]],
+    conds: Sequence[tuple[int, ...]] | np.ndarray,
     pvalues: list[np.ndarray] | None = None,
     alpha: float | None = None,
 ) -> list[tuple[float, float]]:
@@ -589,10 +674,17 @@ def _weakest(
     of one conditioning-set size in one call, else the negated p-value from ``batched_call`` or the
     scalar test. With ``pvalues``, the p-values are appended to it as one ``(len(xs),
     len(conds))`` array, a row per candidate and a column per set in the order of ``conds``.
+    ``conds`` is a list of tuples or an ``(N, m)`` int array of the sets of one size; one candidate
+    and an array go to the test as they are (:func:`_weakest_rows`), and any other array is read as
+    the tuples of its rows.
     """
     if not xs:
         return []
     batch = getattr(test, "statistic_pvalues", None)
+    if isinstance(conds, np.ndarray):
+        if batch is not None and len(xs) == 1 and pvalues is None and len(conds):
+            return [_weakest_rows(batch, target, xs[0], conds, alpha)]
+        conds = [tuple(row) for row in conds.tolist()]
     if batch is None:
         batched = getattr(test, "batched_call", None)
         out = []
@@ -637,6 +729,23 @@ def _weakest(
     return list(zip(pmax.tolist(), rmin.tolist(), strict=True))
 
 
+def _weakest_rows(
+    batch: Callable, target: int, x: int, rows: np.ndarray, alpha: float | None
+) -> tuple[float, float]:
+    """:func:`_weakest` of the one candidate ``x`` over the sets in the rows, at least one, of the
+    ``(N, m)`` int array ``rows``, by one call of ``batch``, the test's ``statistic_pvalues``."""
+    n = len(rows)
+    r, p = batch(np.full(n, target, dtype=np.intp), np.full(n, x, dtype=np.intp), rows)
+    p = np.asarray(p, dtype=np.float64)
+    pmax = float(np.fmax(-np.inf, np.fmax.reduce(p)))
+    rmin = float(np.fmin(np.inf, np.fmin.reduce(np.abs(np.asarray(r)))))
+    if math.isinf(pmax):
+        pmax = NOT_TESTED
+    if alpha is not None and not_tested(p).any() and not pmax > alpha:
+        pmax = NOT_TESTED
+    return pmax, rmin
+
+
 def _weaker(p: float, skipped: bool, alpha: float) -> float:
     """The largest tested p-value ``p``, or :data:`~andrey.core.ci_missing.NOT_TESTED` when a set
     was not tested (``skipped``) and ``p`` does not exceed ``alpha``: a tested separating set
@@ -671,7 +780,7 @@ def parents_children(
     ranks: Sequence[int],
     max_depth: int | None = None,
     constraints: Constraints | None = None,
-    sepsets: Sepsets | None = None,
+    sepsets: RunSepsets | None = None,
 ) -> list[int]:
     """Estimate ``target``'s parents and children with the forward and backward phases of MMPC.
 
@@ -711,7 +820,7 @@ def parents_children(
     return _max_min(search, target, sepsets)
 
 
-def _max_min(search: LocalSearch, target: int, sepsets: Sepsets | None) -> list[int]:
+def _max_min(search: LocalSearch, target: int, sepsets: RunSepsets | None) -> list[int]:
     """:func:`parents_children` on the engine: each candidate's association is
     :meth:`LocalSearch.weakest`, :meth:`LocalSearch.strongest` picks the candidate to add, and the
     backward phase asks :meth:`LocalSearch.separating`."""
@@ -732,7 +841,11 @@ def _max_min(search: LocalSearch, target: int, sepsets: Sepsets | None) -> list[
     weakest = dict(zip(others, search.weakest(target, others, [()]), strict=True))
     undecided = [x for x, (p, _) in weakest.items() if not_tested(p)]
     if sepsets is not None:
-        sepsets.update({x: () for x, (p, _) in weakest.items() if p > alpha})
+        separated = [x for x, (p, _) in weakest.items() if p > alpha]
+        if isinstance(sepsets, MaskedMapping):
+            sepsets.mark(separated)
+        else:
+            sepsets.update({x: () for x in separated})
     members: list[int] = []
 
     def admit(new: int, pool: dict[int, tuple[float, float]]) -> None:
@@ -771,6 +884,8 @@ def _max_min(search: LocalSearch, target: int, sepsets: Sepsets | None) -> list[
         del open_[best]
         admit(best, open_)
         weakest = open_
+    if (take := _checkpoint.TAKE.get()) is not None:
+        take("blanket.grow", target=target, members=members)
     for x in list(members):
         if x in required:
             continue
@@ -786,6 +901,8 @@ def _max_min(search: LocalSearch, target: int, sepsets: Sepsets | None) -> list[
                 break
     if undecided:
         _count_beside_undecided(search.test, target, members, required, max_depth, undecided)
+    if (take := _checkpoint.TAKE.get()) is not None:
+        take("blanket.shrink", target=target, members=members, sepsets=sepsets)
     return members
 
 
@@ -814,7 +931,7 @@ def mmpc_sets(
 HITON_CELL_ROWS = 5
 
 
-def _hiton_pc(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _hiton_pc(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     """``target``'s parents and children by semi-interleaved HITON-PC without its symmetry check
     [1]_, in the order the members joined.
 
@@ -919,7 +1036,7 @@ def _hiton_pc(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
 PCMB_DF_ROWS = 5
 
 
-def _get_pcd(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _get_pcd(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     """``target``'s parents and children by GetPCD of PCMB [1]_, the set before PCMB's symmetry
     check, in the order the members joined.
 
@@ -1100,19 +1217,27 @@ def prune_spouses(
 
 
 def _side_sets(sides: list[list[int]]) -> list[tuple[list[int], set[int] | None]]:
-    """The sides of :func:`_collider_sets` as :func:`~andrey.constraint._skeleton.kept_apart`
+    """The sides of :func:`_collider_rows` as :func:`~andrey.constraint._skeleton.kept_apart`
     reads them: each later side skips the subsets the first side holds."""
     return [(side, None if n == 0 else set(sides[0])) for n, side in enumerate(sides)]
 
 
-def _collider_sets(sides: list[list[int]], size: int, middle: int) -> Iterator[tuple[int, ...]]:
-    """The conditioning sets of a collider test, each once: ``middle`` with every size-``size``
-    subset of ``sides[0]``, then of the other side, less the subsets the first side holds."""
-    first = set(sides[0])
-    for n, side in enumerate(sides):
-        for rest in combinations(side, size):
-            if n == 0 or not first.issuperset(rest):
-                yield tuple(sorted((*rest, middle)))
+def _collider_rows(
+    kept: list[tuple[list[int], set[int] | None]], size: int, middle: int, first: int
+) -> Iterator[np.ndarray]:
+    """The conditioning sets of a collider test, each once, as the sorted rows of ``(N, size + 1)``
+    int arrays: ``middle`` with every size-``size`` subset of the first side of ``kept``, then of
+    each other side, in the order of :func:`itertools.combinations`, less the subsets the side's
+    skip set holds (:func:`_side_sets`, :func:`~andrey.constraint._skeleton.subset_rows`). The
+    arrays hold ``first`` rows, then twice as many each time, at most ``CHUNK``, and the last one
+    fewer."""
+    subsets = chain.from_iterable(subset_rows(side, size, skip) for side, skip in kept)
+    for rest in _runs([subsets], first, CHUNK):
+        rows = np.empty((len(rest), size + 1), dtype=np.intp)
+        rows[:, :size] = rest
+        rows[:, size] = middle
+        rows.sort(axis=1)
+        yield rows
 
 
 def blanket_colliders(
@@ -1168,14 +1293,16 @@ def blanket_colliders(
             p, strength = -np.inf, np.inf
             for size in range(top + 1):
                 kept, left = kept_apart(test, (a, c, b), _side_sets(sides), size)
-                conds = iter(()) if kept is None else _collider_sets([s for s, _ in kept], size, b)
-                width = CHUNK if every else min(_FIRST_CHUNK, CHUNK)
-                while (every or p <= alpha) and (chunk := list(islice(conds, width))):
+                chunks = (
+                    iter(())
+                    if kept is None
+                    else _collider_rows(kept, size, b, CHUNK if every else min(_FIRST_CHUNK, CHUNK))
+                )
+                while (every or p <= alpha) and (chunk := next(chunks, None)) is not None:
                     [(p_chunk, strength_chunk)] = _weakest(test, a, [c], chunk, alpha=alpha)
                     skipped = bool(not_tested([p, p_chunk]).any())
                     p = _weaker(float(np.fmax(p, p_chunk)), skipped, alpha)
                     strength = float(np.fmin(strength, strength_chunk))
-                    width = min(2 * width, CHUNK)
                 if left:  # a set left out keeps no rows: not tested
                     p = _weaker(p, True, alpha)
                 if p > alpha:
@@ -1318,7 +1445,7 @@ class LazyTieRanks(Sequence[int]):
 
 #: Runs one learner for one target of a :class:`LocalSearch` and returns the target's set in the
 #: order its members joined, adding to the :data:`Sepsets` each candidate a test dropped.
-Search = Callable[["LocalSearch", int, Sepsets], list[int]]
+Search = Callable[["LocalSearch", int, RunSepsets], list[int]]
 
 
 @dataclass(frozen=True)
@@ -1349,18 +1476,18 @@ class Learner:
             raise ValueError("only a 'pc_spouses' learner takes cell_rows or df_rows")
 
 
-def _iamb(search: LocalSearch, target: int, sepsets: Sepsets, *, interleaved: bool) -> list[int]:
+def _iamb(search: LocalSearch, target: int, sepsets: RunSepsets, *, interleaved: bool) -> list[int]:
     return _grow_shrink(search, target, sepsets, interleaved=interleaved)
 
 
-def _iamb_forward(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _iamb_forward(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     """IAMB's grow phase without its shrink, the blanket learner of MB-by-MB's runs (Wang, Zhou,
     Zhao, and Geng 2014, Sections 3.4 and 5): a variable added in error stays, so the set holds
     the blanket under correct tests and may hold more."""
     return _grow_shrink(search, target, sepsets, interleaved=False, shrink=False)
 
 
-def _total_conditioning(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _total_conditioning(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     """``target``'s Markov blanket by total conditioning (TC) [1]_: every other variable that the
     test finds dependent on ``target`` given all the rest at the level ``search.total_alpha``, from
     the strongest dependence to the weakest (:meth:`LocalSearch.by_strength`), ties by rank.
@@ -1407,7 +1534,7 @@ def _total_conditioning(search: LocalSearch, target: int, sepsets: Sepsets) -> l
     return [x for x in blanket if support[x]]
 
 
-def _mmpc(search: LocalSearch, target: int, sepsets: Sepsets) -> list[int]:
+def _mmpc(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:
     return _max_min(search, target, sepsets)
 
 
@@ -1426,6 +1553,12 @@ LEARNERS: dict[str, Learner] = {
     "get_pcd": Learner("pc", _get_pcd),
     "pcmb": Learner("pc_spouses", pc="get_pcd", df_rows=PCMB_DF_ROWS),
 }
+
+
+#: The learners whose target lists on data with missing values answer every target with one search
+#: (:func:`~andrey.constraint._parallel_targets.answers`) and whose full-graph fit makes its runs on
+#: the worker pool when it is large enough (:meth:`LocalSearch.structure`).
+SHARED_LEARNERS = frozenset({"iamb", "inter_iamb", "mmpc"})
 
 
 @dataclass(slots=True)
@@ -1467,7 +1600,10 @@ class Reading:
     tests it computed outside them, not counting those answered from kept answers, the pairs of its
     own queries answered from kept answers (:func:`~andrey.core.ci.kept_answers`), and the rows
     every test of its steps and its own read (:func:`~andrey.core.ci_missing.rows_tested`),
-    whichever answer computed the step."""
+    whichever answer computed the step. After :meth:`LocalSearch.keep_rows`, ``rows`` is a
+    :class:`~andrey.core.ci_missing.RowCounts` that holds, besides the rows, the queries not
+    tested and the pairs no test decided: the counts of the steps it read, each once, in the order
+    it first read them, and then those of its own tests."""
 
     steps: list[Step]
     own: int
@@ -1513,6 +1649,27 @@ def first_reads(readings: Sequence[Reading], tests: Mapping[Step, int]) -> list[
         seen.update(new)
         counts.append(reading.own + sum(tests[step] for step in new))
     return counts
+
+
+#: The counter every step that read no row holds, so that a run on complete data keeps no counter of
+#: its own; it is never changed.
+_NO_ROWS = RowCounts()
+
+
+def _holds_no_rows(rows: Counter[int]) -> bool:
+    """Whether ``rows``, the counts of a step, hold no row, no query not tested, and no pair a test
+    decided: the step ran on complete data."""
+    if rows:
+        return False
+    if not isinstance(rows, RowCounts):
+        return True
+    return not (
+        rows.p_one
+        or rows.not_tested
+        or rows.not_tested_elsewhere
+        or rows.largest
+        or rows.untested_sets
+    )
 
 
 class LocalSearch:
@@ -1564,7 +1721,7 @@ class LocalSearch:
         # Whether a scan's strengths are negated p-values, as for a test without statistic_pvalue.
         self._pvalue_strengths = getattr(test, "statistic_pvalue", None) is None
         self._measuring = False
-        self._runs: dict[tuple[str, int], tuple[list[int], Sepsets]] = {}
+        self._runs: dict[tuple[str, int], tuple[list[int], RunSepsets]] = {}
         self._spouses: dict[tuple[str, int], list[int]] = {}
         # The tests each kept step computed when it ran, outside the kept answers, the pairs it
         # asked of the kept answers when it ran inside a reading() block, and the rows its tests
@@ -1577,6 +1734,9 @@ class LocalSearch:
         self._kept_tests = 0
         self._reading = False
         self._read: dict[Step, None] | None = None
+        # Whether each run keeps its rows apart from those of the tests outside runs
+        # (:meth:`keep_rows`).
+        self._keep_rows = False
 
     def scan(
         self, target: int, xs: Sequence[int], cond: Sequence[int] = ()
@@ -1623,6 +1783,38 @@ class LocalSearch:
                 for x in xs
             )
         return strengths, pvalues
+
+    def scan_until_separated(
+        self, target: int, xs: Sequence[int], conds: Sequence[Sequence[int]]
+    ) -> np.ndarray:
+        """The p-values of ``target`` against each of ``xs`` given its own set in ``conds``, up to
+        and including the first above ``alpha``, or all of them when none is: the queries a loop
+        that stops at that candidate asks, answered in one call by a stacked-query test
+        (:func:`~andrey.constraint._skeleton.canonical_capable`).
+
+        Only the p-values returned count as queries and as tests, as the loop counts them; the
+        queries after the first separation, which the call computes ahead and drops, count as
+        neither. ``conds`` is a list of equally long sets.
+        """
+        start = perf_counter()
+        with counting_tests() as computed:
+            pvalues = self.test.pvalues_until_separated(  # ty: ignore[unresolved-attribute]
+                np.full(len(xs), target, dtype=np.intp),
+                np.asarray(xs, dtype=np.intp),
+                np.asarray(conds, dtype=np.intp),
+                self.alpha,
+            )
+        if computed.n > len(pvalues):  # the queries computed ahead and dropped are not tests
+            count_tests(len(pvalues) - computed.n)
+        counts = self.counts
+        counts.test_seconds += perf_counter() - start
+        counts.issued += len(pvalues)
+        if counts.queries is not None:
+            counts.queries.update(
+                (min(target, x), max(target, x), tuple(sorted(int(z) for z in cond)))
+                for x, cond in zip(xs[: len(pvalues)], conds[: len(pvalues)], strict=True)
+            )
+        return pvalues
 
     def weakest(
         self,
@@ -1827,6 +2019,14 @@ class LocalSearch:
             reading.steps, self._read, self._reading = list(self._read), None, False
         reading.own = tests.n - answers.computed - (self._kept_tests - kept)
         reading.kept = answers.asked
+        if self._keep_rows:
+            # A run kept its rows apart, so the block's counter holds the tests outside runs.
+            counts = RowCounts()
+            for step in reading.steps:
+                counts.merge(self.step_rows[step])  # ty: ignore[invalid-argument-type]
+            counts.merge(rows)
+            reading.rows = counts
+            return
         reading.rows = rows - self._rows_of(before)
         for step in reading.steps:
             reading.rows.update(self.step_rows[step])
@@ -1846,10 +2046,10 @@ class LocalSearch:
         self.step_tests[step] = n
         if self._reading:
             self.step_kept[step] = kept
-        self.step_rows[step] = rows
+        self.step_rows[step] = _NO_ROWS if _holds_no_rows(rows) else rows
         self._kept_tests += n
 
-    def run(self, method: str, target: int) -> tuple[list[int], Sepsets]:
+    def run(self, method: str, target: int) -> tuple[list[int], RunSepsets]:
         """``target``'s set by the ``"blanket"`` or ``"pc"`` learner ``method``, in joining order,
         and the separating set of each candidate its tests dropped.
 
@@ -1863,17 +2063,52 @@ class LocalSearch:
             search = LEARNERS[method].search
             if search is None:
                 raise ValueError(f"{method!r} has no search of its own; ask LocalSearch.local")
-            sepsets: Sepsets = {}
+            # MMPC marks the candidates the empty set separates in a mask of d bytes, kept where a
+            # dict entry for each takes more.
+            sepsets: RunSepsets = (
+                MaskedMapping(np.zeros(self.d, dtype=bool)) if search is _mmpc else {}
+            )
             with (
                 self._measured(),
                 counting_tests() as tests,
                 kept_answers() as answers,
-                search_outcomes() as rows,
+                rows_tested() if self._keep_rows else search_outcomes() as rows,
             ):
                 members = search(self, target, sepsets)
+            if isinstance(sepsets, MaskedMapping):
+                sepsets = sepsets.compact()
             self._runs[key] = (members, sepsets)
             self._kept(("run", method, target), tests.n - answers.computed, answers.asked, rows)
         return self._runs[key]
+
+    def keep_rows(self) -> None:
+        """Count the rows of each run apart from those of the tests outside runs, so that a
+        :meth:`reading` holds its :class:`~andrey.core.ci_missing.RowCounts` (:class:`Reading`).
+
+        A run counts its rows, the queries not tested, and the pairs no test decided in a counter
+        of its own, which the readings that read it merge. A search that made a run before this
+        call has no such counter for it, so the call raises ``ValueError``; a second call does
+        nothing.
+        """
+        if not self._keep_rows:
+            if self._runs:
+                raise ValueError(
+                    "rows are kept only by a search that has made no run before its first call"
+                )
+            self._keep_rows = True
+
+    def counted(self, answer: Callable[[], _T]) -> tuple[_T, RowCounts]:
+        """``answer()`` and the rows its tests read (:func:`~andrey.core.ci_missing.rows_tested`).
+
+        The counter returned merges those of the runs ``answer`` read, each once, in the order it
+        first read them (:meth:`keep_rows`), and then the tests ``answer`` made outside any run, as
+        a new search that runs only ``answer`` counts them. A search counts every run it makes
+        after its first call, so a search that made a run before it raises ``ValueError``.
+        """
+        self.keep_rows()
+        with self.reading() as reading:
+            found = answer()
+        return found, cast("RowCounts", reading.rows)
 
     def parents_children(self, method: str, target: int) -> list[int]:
         """``target``'s parents and children by the ``"pc"`` learner ``method``: the members of its
@@ -1897,11 +2132,11 @@ class LocalSearch:
         learner = LEARNERS[method]
         if learner.kind == "blanket":
             members, sepsets = self.run(method, target)
-            return None, list(members), dict(sepsets)
+            return None, list(members), sepsets.copy()
         name = method if learner.pc is None else learner.pc
         pc = self.parents_children(name, target)
         members, own = self.run(name, target)
-        sepsets = dict(own)
+        sepsets = own.copy()
         for x in members:
             if x not in pc:
                 sepsets[x] = self.run(name, x)[1][target]
@@ -1997,9 +2232,17 @@ class LocalSearch:
 
     def structure(self, method: str, structure: str) -> np.ndarray:
         """Every variable's set by the learner ``method`` joined into the graph ``structure``
-        names, as an endpoint-mark matrix (:func:`local_structure`)."""
+        names, as an endpoint-mark matrix (:func:`local_structure`).
+
+        With more than one worker, a large enough fit of a learner in :data:`SHARED_LEARNERS`
+        makes the variables' runs on the worker processes
+        (:func:`~andrey.constraint._parallel_targets.pooled_runs`), and the sets and bits are the
+        ones a single process gives.
+        """
         learner = LEARNERS[method]
         name = method if learner.pc is None else learner.pc
+        if method in SHARED_LEARNERS:
+            self._make_runs(name)
         sets = self._sets(lambda i: self.run(name, i)[0])
         if learner.kind == "pc":
             skeleton, blankets = sets & sets.T, reach(sets)
@@ -2016,11 +2259,34 @@ class LocalSearch:
             mb = self._sets(lambda i: self.local(method, i)[1] or [])
             blankets = mb & mb.T
             skeleton = blankets if structure == "moral" else sets & sets.T
+        if (take := _checkpoint.TAKE.get()) is not None:
+            take("blanket.structure", sets=sets, skeleton=skeleton)
         if structure != "cpdag":
             return np.where(skeleton, TAIL, NULL).astype(np.int8)
         return blanket_cpdag(
             self.test, skeleton, blankets, self.alpha, self.max_depth, self.constraints
         )
+
+    def _make_runs(self, method: str) -> None:
+        """Make every run of ``method`` the search has not made, on the worker pool when the fit
+        is large enough (:func:`~andrey.constraint._parallel_targets.pooled_runs`); otherwise
+        :meth:`run` makes each when it is read. The tests the workers computed count as the
+        search's own: in :attr:`counts`, :attr:`step_tests`, and the caller's
+        :func:`~andrey.core.ci.counting_tests`."""
+        from andrey.constraint._parallel_targets import pooled_runs
+
+        targets = [t for t in range(self.d) if (method, t) not in self._runs]
+        start = perf_counter()
+        found = pooled_runs(self, method, targets)
+        if found is None:
+            return
+        for t, (run, tests, issued) in zip(targets, found, strict=True):
+            self._runs[method, t] = run
+            self._kept(("run", method, t), tests, set(), RowCounts())
+            self.counts.computed += tests
+            self.counts.issued += issued
+        count_tests(sum(tests for _, tests, _ in found))
+        self.counts.search_seconds += perf_counter() - start
 
     def _sets(self, members: Callable[[int], list[int]]) -> np.ndarray:
         """``[i, j]`` when ``j`` is in ``members(i)``, a boolean ``(d, d)`` matrix."""

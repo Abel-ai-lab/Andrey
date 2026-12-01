@@ -18,6 +18,7 @@ Spirtes, and Ramsey (2016) does.
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 from itertools import combinations
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ from andrey.constraint._skeleton import (
     check_collider_rule,
     marginal_separated,
     separating_subsets,
+    separating_unions,
     vote_triples,
 )
 from andrey.constraint.fci import (
@@ -41,14 +43,16 @@ from andrey.constraint.fci import (
 )
 from andrey.constraint.fci_jci import mark_index
 from andrey.constraint.pc import adjacency_search, check_knowledge_cycle, knowledge_masks
-from andrey.core import ARROW, NULL, TAIL, GraphStructure, backend
-from andrey.core.ci import CITest, make_indep_test
+from andrey.core import ARROW, NULL, TAIL, GraphStructure, _checkpoint, backend
+from andrey.core.ci import CITest, make_indep_test, pins_blas
 from andrey.core.orient import from_structure
 from andrey.search.boss import boss
 from andrey.search.ges import ges
 from andrey.search.grasp import grasp
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from andrey.core.knowledge import Constraints
 
 #: The pattern edges the test phase may remove: every one, or those in a triangle of the pattern.
@@ -328,7 +332,11 @@ def fci_from_pattern(
     :func:`gfci`) runs the possible-d-separation step between the two, after a first collider pass
     that sets the arrowheads its sets read; ``None`` leaves the step out, as Algorithm 5 of Ramsey,
     Andrews, and Spirtes (2025) does. ``max_depth``, ``constraints``, ``workers`` (a worker count),
-    ``seed``, and ``_ambiguous`` act on the test phase as for :func:`gfci`.
+    ``seed``, and ``_ambiguous`` act on the test phase as for :func:`gfci`. The test is built from
+    the data on one BLAS thread, and the whole test phase runs with BLAS limited to one thread, the
+    separating sets, the collider votes, and the orientation rules included, and torch too under
+    the ``cpu`` backend, for a test built on matrix algebra (:func:`~andrey.core.ci.pins_blas`), so
+    the machine's thread count does not change its p-values.
 
     ``edge_removal="triangles"`` tests only the pattern's edges that lie in a triangle of the
     pattern, whose ends share a neighbor in it, as Section 5 of Ogarrio, Spirtes, and Ramsey (2016)
@@ -354,82 +362,100 @@ def fci_from_pattern(
         untested = outside_triangles(pattern != NULL)
         keep = untested if keep is None else keep | untested
 
-    test = make_indep_test(
-        indep_test, X, categorical=categorical, seed=seed, degrees_of_freedom=degrees_of_freedom
-    )
-    support = pattern != NULL
-    confounded = None if constraints is None else constraints.confounded
-    if confounded is not None:
-        support = support | confounded
-    skeleton, sepsets, _ = adjacency_search(
-        test,
-        X.shape[1],
-        alpha,
-        support=support,
-        keep=keep,
-        max_depth=max_depth,
-        workers=workers,
-    )
-    derived = _derive_sepsets(
-        pattern, test, alpha, max_depth=max_depth, in_column_order=in_column_order
-    )
-    if confounded is not None:  # a confounded pair stays adjacent, so it has no separating set
-        derived = {pair: found for pair, found in derived.items() if not confounded[pair]}
-    sepsets.update(derived)
+    with backend.one_blas_thread():  # the test computes its correlations or kernels from the data
+        test = make_indep_test(
+            indep_test, X, categorical=categorical, seed=seed, degrees_of_freedom=degrees_of_freedom
+        )
+    with _one_thread(test):
+        support = pattern != NULL
+        confounded = None if constraints is None else constraints.confounded
+        if confounded is not None:
+            support = support | confounded
+        skeleton, sepsets, _ = adjacency_search(
+            test,
+            X.shape[1],
+            alpha,
+            support=support,
+            keep=keep,
+            max_depth=max_depth,
+            workers=workers,
+        )
+        derived = _derive_sepsets(
+            pattern, test, alpha, max_depth=max_depth, in_column_order=in_column_order
+        )
+        if confounded is not None:  # a confounded pair stays adjacent, so it has no separating set
+            derived = {pair: found for pair, found in derived.items() if not confounded[pair]}
+        sepsets.update(derived)
+        if (take := _checkpoint.TAKE.get()) is not None:
+            take("gfci.sepsets", sepsets=sepsets)
 
-    marks = circle_pag(skeleton)
-    knowledge_marks(marks, constraints)
-    if possible_dsep is None:
-        if constraints is not None:
-            check_knowledge_cycle((marks == TAIL) & (marks.T == ARROW), closing=(marks == ARROW).T)
-    else:
+        marks = circle_pag(skeleton)
+        knowledge_marks(marks, constraints)
+        if possible_dsep is None:
+            if constraints is not None:
+                check_knowledge_cycle(
+                    (marks == TAIL) & (marks.T == ARROW), closing=(marks == ARROW).T
+                )
+        else:
+            if context is not None:
+                mark_index(marks, context, confounded_index)
+            orient_colliders(marks, sepsets, pattern=pattern)
+            marks = possible_dsep_step(
+                marks,
+                X,
+                test,
+                alpha,
+                sepsets,
+                possible_dsep=possible_dsep,
+                indep_test=indep_test,
+                degrees_of_freedom=degrees_of_freedom,
+                categorical=categorical,
+                seed=seed,
+                max_depth=max_depth,
+                constraints=constraints,
+                keep=untested,
+                workers=workers,
+            )
         if context is not None:
             mark_index(marks, context, confounded_index)
-        orient_colliders(marks, sepsets, pattern=pattern)
-        marks = possible_dsep_step(
+        ambiguous = (
+            frozenset(
+                triple
+                for triple in vote_triples(
+                    marks, test, alpha, sepsets, collider_rule, max_depth=max_depth
+                )
+                if _adjacent(pattern, triple[0], triple[2])
+            )
+            if collider_rule != "sepsets"
+            else frozenset()
+        )
+        if _ambiguous is not None:
+            _ambiguous.update(ambiguous)
+        orient_colliders(marks, sepsets, ambiguous, pattern=pattern)
+        fci_orient(
             marks,
-            X,
             test,
             alpha,
             sepsets,
-            possible_dsep=possible_dsep,
-            indep_test=indep_test,
-            degrees_of_freedom=degrees_of_freedom,
-            categorical=categorical,
-            seed=seed,
+            ambiguous,
             max_depth=max_depth,
-            constraints=constraints,
-            keep=untested,
-            workers=workers,
+            in_column_order=in_column_order,
+            selection_bias=context is None,
         )
-    if context is not None:
-        mark_index(marks, context, confounded_index)
-    ambiguous = (
-        frozenset(
-            triple
-            for triple in vote_triples(
-                marks, test, alpha, sepsets, collider_rule, max_depth=max_depth
-            )
-            if _adjacent(pattern, triple[0], triple[2])
-        )
-        if collider_rule != "sepsets"
-        else frozenset()
-    )
-    if _ambiguous is not None:
-        _ambiguous.update(ambiguous)
-    orient_colliders(marks, sepsets, ambiguous, pattern=pattern)
-    fci_orient(
-        marks,
-        test,
-        alpha,
-        sepsets,
-        ambiguous,
-        max_depth=max_depth,
-        in_column_order=in_column_order,
-        selection_bias=context is None,
-    )
 
-    return GraphStructure.from_numpy(marks, kind="pag")
+        return GraphStructure.from_numpy(marks, kind="pag")
+
+
+@contextmanager
+def _one_thread(test: CITest) -> Generator[None]:
+    """Limit BLAS to one thread for a test that :func:`~andrey.core.ci.pins_blas` pins, and torch
+    too when the ``cpu`` backend runs its kernels in torch; any other test keeps every thread."""
+    with ExitStack() as limits:
+        if pins_blas(test):
+            if backend.config.backend == "cpu":
+                limits.enter_context(backend.one_torch_thread())
+            limits.enter_context(backend.one_blas_thread())
+        yield
 
 
 def _derive_sepsets(
@@ -450,17 +476,27 @@ def _derive_sepsets(
     subset found in column order is recorded instead, and no subset after it is tested. The
     orientation rules that read a separating set use these for the pairs GES left non-adjacent.
 
-    A FisherZ, StudentT, or degenerate Gaussian test answers the size-0 query of every pair in one
-    canonical query array (:func:`~andrey.constraint._skeleton.marginal_separated`) and evaluates
-    each nonempty size's subsets in chunks of them
-    (:func:`~andrey.constraint._skeleton.separating_subsets`), with the p-values of the scalar
-    calls. Every query of another test, or of ``in_column_order``, is a
+    A FisherZ, StudentT, NormalScores, or degenerate Gaussian test answers the size-0 query of every
+    pair in one canonical query array (:func:`~andrey.constraint._skeleton.marginal_separated`) and
+    evaluates each nonempty size's subsets of all the pairs still unseparated in stacks of them
+    (:func:`~andrey.constraint._skeleton.separating_unions`), with the p-values of the scalar
+    calls. A test that deletes rows per test, and a test that raises in a stack, evaluate each
+    pair's subsets in chunks of canonical queries
+    (:func:`~andrey.constraint._skeleton.separating_subsets`), pair by pair, which raises the error
+    of the first pair that fails. Every query of another test, or of ``in_column_order``, is a
     scalar call.
     """
     adjacent = cpdag != NULL
     sepsets: dict[tuple[int, int], tuple[int, ...]] = {}
     xs, ys = np.nonzero(np.triu(~adjacent, 1))
     marginal = None if in_column_order else marginal_separated(test, xs, ys, alpha)
+    if marginal is not None:
+        unions = separating_unions(test, adjacent, xs, ys, marginal, alpha, max_depth)
+        if unions is not None:
+            for k, union in sorted(unions.items()):
+                x, y = int(xs[k]), int(ys[k])
+                sepsets[(x, y)] = sepsets[(y, x)] = union
+            return sepsets
     for k, (x, y) in enumerate(zip(xs.tolist(), ys.tolist())):
         pool = [v for v in np.flatnonzero(adjacent[x] | adjacent[y]).tolist() if v != x and v != y]
         for size in range(_largest_size(len(pool), max_depth) + 1):

@@ -136,6 +136,7 @@ CI_SEARCHES = (
 PCMCI_FAMILY = ("pcmci", "pcmciplus", "lpcmci")
 SCORE_SEARCHES = (
     "ges",
+    "fges",
     "gies",
     "xges",
     "hc",
@@ -149,7 +150,7 @@ SCORE_SEARCHES = (
     "boss_fci",
     "grasp_fci",
 )
-PURE_SCORE = ("ges", "gies", "xges", "lges", "hc", "tabu", "exact_search", "boss", "grasp")
+PURE_SCORE = ("ges", "fges", "gies", "xges", "lges", "hc", "tabu", "exact_search", "boss", "grasp")
 CONTINUOUS = ("notears", "dagma")
 LINGAM = (
     "direct_lingam",
@@ -570,8 +571,8 @@ _CONCEPTS = (
             None,
             "Invariance test: gaussian = Chow and variance F-tests of the linear regressions, "
             "not with a categorical or mixed-data indep_test; indicator = indep_test against an "
-            "environment indicator; null picks gaussian under the partial-correlation tests, else "
-            "indicator.",
+            "environment indicator, not with fisherz or student_t, which see only a shift of the "
+            "mean; null picks gaussian under the partial-correlation tests, else indicator.",
             choices=TWO_GROUP_INVARIANCE_TESTS,
             nullable=True,
         ),
@@ -736,6 +737,13 @@ _CONCEPTS = (
                 "al. 2024, App. E.1), applied to the demixing matrix of the standardized "
                 "columns.",
                 fragment="in magnitude read as zero",
+            ),
+            Deviation(
+                method="calm",
+                name="w_threshold",
+                default=0.0,
+                reason="The paper and the authors' code keep an edge where its gate reaches the "
+                "gate threshold, with no weight threshold.",
             ),
         ),
     ),
@@ -1439,6 +1447,7 @@ _CONCEPTS = (
         suitable=(
             *CI_SEARCHES,
             "ges",
+            "fges",
             "hc",
             "exact_search",
             "boss",
@@ -1519,10 +1528,11 @@ _CONCEPTS = (
                 "The independent components unmix every local variable over the same rows.",
                 "local_isa_ling",
             ),
-            *_exempt(
-                "Its score phase reads every column.",
-                *("gfci", "boss_fci", "grasp_fci", "mmhc", "rsmax2"),
-            ),
+            *_exempt("Its GES phase scores every variable over the same rows.", "gfci"),
+            *_exempt("Its BOSS phase scores every variable over the same rows.", "boss_fci"),
+            *_exempt("Its GRaSP phase scores every variable over the same rows.", "grasp_fci"),
+            *_exempt("Its hill-climbing phase scores every variable over the same rows.", "mmhc"),
+            *_exempt("Its score phase scores every variable over the same rows.", "rsmax2"),
             *_exempt(
                 "Its score reads data from several environments, and no published EM covers them.",
                 "gies",
@@ -1537,27 +1547,89 @@ _CONCEPTS = (
                 "Not taken yet: the paper defines the search for complete data; structural EM "
                 "would suit it as it suits ges.",
                 "lges",
+                "fges",
             ),
             *_exempt(
-                "A score or a regression reads every column.",
+                "Its regressions on the other variables, and the tests of their smooth terms, "
+                "read every row of every variable.",
                 "cam",
+            ),
+            *_exempt(
+                "Its regressions, and the tests of their residuals, read every row of every "
+                "variable.",
                 "resit",
-                "skewd_mv",
-                "score_matching",
-                "nogam",
-                "das",
-                "cpcm",
-                "cpcm_graph",
-                *LINGAM,
-                "gin",
-                "rcd",
-                "bottom_up_parce_lingam",
                 "camuv",
+            ),
+            *_exempt(
+                "Its skew-normal fits read every row of a variable and its parents.", "skewd_mv"
+            ),
+            *_exempt(
+                "Its estimate of the score's Jacobian reads every row of every variable.",
+                "score_matching",
+                "das",
+            ),
+            *_exempt(
+                "Its estimates of the score and of the residuals read every row of every variable.",
+                "nogam",
+            ),
+            *_exempt("Its fit of one column given the other reads every row of both.", "cpcm"),
+            *_exempt(
+                "Its test of the residuals' joint independence compares every variable's residual "
+                "over the same rows.",
+                "cpcm_graph",
+            ),
+            *_exempt(
+                "Its causal order compares the residuals of every variable over the same rows.",
+                "direct_lingam",
+                "multi_group_direct_lingam",
+                "bottom_up_parce_lingam",
+            ),
+            *_exempt(
+                "Its regressions on common ancestors, and the tests of their residuals, read every "
+                "row of every variable.",
+                "rcd",
+            ),
+            *_exempt(
+                "Its independent components need complete rows to unmix every variable.",
+                "ica_lingam",
+            ),
+            *_exempt(
+                "A series cannot drop a step, and its VARMA fit and the LiNGAM step on the "
+                "residuals need every step.",
+                "varma_lingam",
+            ),
+            *_exempt(
+                "Each time point's fit compares the residuals of every variable over the same "
+                "units.",
+                "longitudinal_lingam",
+            ),
+            *_exempt("Its tests compare clusters of variables over the same rows.", "gin"),
+            *_exempt(
+                "Each invariance test compares the regression of the target on a set of the other "
+                "variables across the environments.",
                 "icp",
+            ),
+            *_exempt(
+                "Each invariance test compares the observational rows with one setting's, and "
+                "regresses or tests a variable on its conditioning variables over all of them.",
                 "igsp",
                 "ut_igsp",
             ),
-            *_exempt("A series cannot drop a step.", "granger", "dynotears", "rpcmci"),
+            *_exempt(
+                "A series cannot drop a step, and each variable's regression reads every row of "
+                "the lagged design.",
+                "granger",
+            ),
+            *_exempt(
+                "A series cannot drop a step, and each row of its loss reads a step and the steps "
+                "before it.",
+                "dynotears",
+            ),
+            *_exempt(
+                "A series cannot drop a step: a missing value would remove its step from every "
+                "regime's fit and leave its regime unknown.",
+                "rpcmci",
+            ),
             *_exempt("Its stacked design reads every step of every dataset.", "jpcmciplus"),
         ),
         deviations=(
@@ -1768,6 +1840,7 @@ _CONCEPTS = (
                 "Not taken yet: the paper defines the search for data from one environment; ges "
                 "is the score search that takes env.",
                 "lges",
+                "fges",
             ),
             *_exempt(
                 "Its model reads the noise of continuous variables, which an environment label "
@@ -2103,7 +2176,7 @@ _CONCEPTS = (
         param=_template(
             "collider_rule",
             "str",
-            "sepsets",
+            "majority",
             "How colliders are decided on x - z - y: sepsets = z is a collider when it is not in "
             "the separating set of x and y; conservative and majority = test x and y given every "
             "subset of each one's neighbors and, if at least one subset separates them, z is a "
@@ -2163,13 +2236,13 @@ _CONCEPTS = (
             Deviation(
                 method=m,
                 name="collider_rule",
-                default="majority",
+                default="sepsets",
                 choices=COLLIDER_RULES,
-                reason="majority orients the same-step links without regard to the order of the "
-                "variables, where sepsets reads the one separating set the skeleton phase stored, "
-                "which can change with it (Runge 2020).",
+                reason="The rule's default was measured in pc and fci, where majority makes fewer "
+                "errors overall than sepsets in most settings measured, with far fewer false "
+                "arrowheads; this method keeps sepsets until the rule is measured in it.",
             )
-            for m in ("pcmciplus", "jpcmciplus")
+            for m in ("gfci", "boss_fci", "grasp_fci", "cdnod", "fci_jci")
         ),
     ),
     Concept(
