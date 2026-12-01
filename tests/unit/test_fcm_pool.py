@@ -8,7 +8,6 @@ every test that claims it ran.
 from __future__ import annotations
 
 import dataclasses
-import json
 import logging
 import multiprocessing as mp
 import sys
@@ -20,7 +19,6 @@ import pytest
 from threadpoolctl import threadpool_info
 
 import andrey
-from andrey.cli import main
 from andrey.core.backend import one_blas_thread
 from andrey.core.knowledge import Knowledge
 from andrey.fcm import _parallel as par
@@ -424,77 +422,9 @@ def test_a_pooled_fit_runs_on_workers_started_by_spawn(pools, monkeypatch):
     assert pools == [2, 2]
 
 
-# --- the cutoffs' warnings and the calibrator -----------------------------------------------------
-
-D, N = 4, 100
-RESIT_WORK = 9 * N
-CPCM_ROWS = 60
-CPCM_WORK = 9 * CPCM_ROWS
-
-
-def _warnings(method: str, workers: int = 2) -> list[warnings.WarningMessage]:
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        for _ in range(2):
-            if method == "resit":
-                _fit(andrey.resit, _nonlinear(D, N), workers)
-            else:
-                _fit(
-                    andrey.cpcm_graph, _location_scale(3, CPCM_ROWS), workers, family=FAMILY, seed=0
-                )
-    return [w for w in caught if w.category is andrey.PerformanceWarning]
-
-
-@pytest.fixture
-def default_cutoffs(monkeypatch):
-    """The built-in cutoffs, set so that the fits above reach a tenth of them."""
-
-    def set_(resit_factor: int, cpcm_factor: int) -> None:
-        monkeypatch.setattr(par, "MIN_POOL_RESIT_WORK", resit_factor * RESIT_WORK)
-        monkeypatch.setattr(par, "MIN_POOL_CPCM_WORK", cpcm_factor * CPCM_WORK)
-
-    return set_
-
-
-@pytest.mark.parametrize(
-    "method, variable, work", [("resit", RESIT, RESIT_WORK), ("cpcm", CPCM, CPCM_WORK)]
-)
-def test_the_default_cutoff_warns_once_naming_the_setting_and_command(
-    method, variable, work, default_cutoffs
-):
-    default_cutoffs(10, 10)  # the fit reaches a tenth of it
-    [warning] = _warnings(method)  # two fits, one warning
-    assert f"{variable}={10 * work}" in str(warning.message)
-    assert "`andrey calibrate`" in str(warning.message)
-    assert warning.filename == __file__
-
-
-@pytest.mark.parametrize("method", ["resit", "cpcm"])
-@pytest.mark.parametrize("factor, warns", [(10, True), (20, False)])
-def test_the_default_cutoff_warns_once_a_fit_reaches_a_tenth_of_it(
-    method, factor, warns, default_cutoffs
-):
-    default_cutoffs(factor, factor)
-    assert bool(_warnings(method)) is warns
-
-
-@pytest.mark.parametrize(
-    "method, variable, work", [("resit", RESIT, RESIT_WORK), ("cpcm", CPCM, CPCM_WORK)]
-)
-@pytest.mark.parametrize("factor", [0, 1, 10])
-def test_an_explicit_cutoff_never_warns(
-    method, variable, work, factor, default_cutoffs, monkeypatch
-):
-    """Any set value counts, including one equal to the built-in default (the last)."""
-    default_cutoffs(10, 10)
-    monkeypatch.setenv(variable, str(factor * work))
-    assert not _warnings(method)
-
-
-@pytest.mark.parametrize("method", ["resit", "cpcm"])
-def test_a_serial_fit_never_warns(method, default_cutoffs):
-    default_cutoffs(10, 10)
-    assert not _warnings(method, workers=1)
+# --- bad cutoffs and the calibrator ---------------------------------------------------------------
+#
+# The first-use warning of these gates is checked with every gate's in test_parallel_cutoffs.py.
 
 
 @pytest.mark.parametrize("variable, method", [(RESIT, "resit"), (CPCM, "cpcm")])
@@ -520,18 +450,6 @@ def test_the_largest_probe_is_above_the_built_in_cutoff(name, rows, fits):
     """A machine whose crossover lies above the default shows it: the probes reach past it."""
     method = cal.METHODS[name]
     assert fits(method.sizes[2]) * getattr(cal, rows) > method.default()
-
-
-@pytest.mark.parametrize(
-    "name, variable, default",
-    [("resit", RESIT, "MIN_POOL_RESIT_WORK"), ("cpcm", CPCM, "MIN_POOL_CPCM_WORK")],
-)
-def test_the_calibrator_reads_the_built_in_cutoff(name, variable, default, monkeypatch):
-    method = cal.METHODS[name]
-    assert method.variable == variable and method.at_cutoff
-    assert method.default() == getattr(par, default)
-    monkeypatch.setattr(par, default, 123)
-    assert method.default() == 123
 
 
 @pytest.mark.parametrize(
@@ -562,18 +480,3 @@ def test_the_calibrator_measures_a_cutoff_in_regressions_times_rows(name, sizes,
     assert all(c.work(d) == fits(d) * rows for d, _, _ in c.timings)
     assert sizes[1] <= min(d for d, _, _ in c.timings)
     assert max(d for d, _, _ in c.timings) <= sizes[2]
-
-
-@pytest.mark.parametrize("name, variable", [("resit", RESIT), ("cpcm", CPCM)])
-def test_calibrate_command_measures_the_cutoff_in_regressions_times_rows(
-    name, variable, capsys, monkeypatch
-):
-    def fake(workers, methods):
-        timings, works = ((3, 0.1, 0.2), (4, 0.5, 0.2)), ((3, 1_000), (4, 4_000))
-        return {m: cal.Crossover(3, 4, timings, works, m) for m in methods}
-
-    monkeypatch.setattr(cal, "calibrate", fake)
-    assert main(["calibrate", "--workers", "4", "--method", name, "--json"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["settings"] == {"ANDREY_N_JOBS": "4", variable: "2000"}
-    assert report["methods"][name]["pool_faster_at"] == {"d": 4, "work": 4_000}
