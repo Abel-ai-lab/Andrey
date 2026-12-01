@@ -513,10 +513,14 @@ def test_counting_a_stacked_shrink_gives_the_counts_of_the_loop_that_asks_one_me
     monkeypatch.setattr(ci.PartialCorrelationTest, "statistic_pvalues", spied)
     members_stacked, members_alone = [3, 0, 2], [3, 0, 2]  # column 3 is independent of column 1
     with identity.counting(alpha=0.05) as stacked:
-        blanket._shrink(ci.FisherZ(x), 1, 0.05, members_stacked)
+        blanket._shrink(blanket.LocalSearch(ci.FisherZ(x), range(1), 0.05), 1, members_stacked)
     stacked_rows = list(asked)
     with identity.counting(alpha=0.05) as alone:
-        blanket._shrink(Alone(ci.FisherZ(x)), 1, 0.05, members_alone)  # type: ignore[arg-type]
+        blanket._shrink(
+            blanket.LocalSearch(Alone(ci.FisherZ(x)), range(1), 0.05),  # type: ignore[arg-type]
+            1,
+            members_alone,
+        )
     assert members_stacked == members_alone == [0, 2]
     assert stacked_rows == [3, 2]  # five queries computed
     assert stacked.summary() == alone.summary()  # three of them are the loop's

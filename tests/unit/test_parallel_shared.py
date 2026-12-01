@@ -25,7 +25,7 @@ import pytest
 import andrey
 from andrey.constraint import _parallel_skeleton as sk
 from andrey.constraint import _parallel_targets as tg
-from andrey.constraint.blanket import local_search
+from andrey.constraint.blanket import LazyTieRanks, local_search
 from andrey.core.ci import make_indep_test
 from andrey.core.knowledge import Knowledge, resolve
 from andrey.core.score import BICScore
@@ -384,9 +384,15 @@ def test_a_target_worker_rebuilds_the_callers_search(name):
         assert type(a) is type(b)
         if isinstance(a, np.ndarray):
             assert a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes()
+        elif isinstance(a, tuple):  # the data and the mask a ``LazyTieRanks`` holds
+            assert len(a) == len(b)
+            for held, rebuilt_held in zip(a, b, strict=True):
+                same(held, rebuilt_held)
         elif hasattr(a, "__dict__") and not isinstance(a, type):
             assert vars(a).keys() == vars(b).keys()
-            for key in vars(a):
+            # A worker computes the ranks under its own thread limits, not the caller's.
+            own = {"_threads"} if isinstance(a, LazyTieRanks) else set()
+            for key in vars(a).keys() - own:
                 same(vars(a)[key], vars(b)[key])
         else:
             assert a == b

@@ -414,10 +414,10 @@ def _shrink(
     blanket: list[int],
     keep: Sequence[int] = (),
     sepsets: RunSepsets | None = None,
-) -> None:
+) -> list[int]:
     """Drop, in place and in joining order, each member independent of ``target`` given the rest;
     the members in ``keep`` are not tested. With ``sepsets``, a dropped member's entry is set to the
-    rest.
+    rest. Returns the members dropped.
 
     A test that answers stacked queries (:func:`~andrey.constraint._skeleton.canonical_capable`)
     asks every member not yet visited in one call (:meth:`LocalSearch.scan_until_separated`),
@@ -425,6 +425,7 @@ def _shrink(
     the members after it are asked again given the smaller blanket, so the tests used are those of
     one query at a time.
     """
+    dropped = []
     pending = [x for x in blanket if x not in keep]
     test = search.test
     stacked = isinstance(test, PartialCorrelationTest) and canonical_capable(test)
@@ -445,9 +446,11 @@ def _shrink(
         x = pending[first]
         rest = [z for z in blanket if z != x]
         blanket.remove(x)
+        dropped.append(x)
         if sepsets is not None:
             sepsets[x] = tuple(sorted(rest))
         pending = pending[first + 1 :]
+    return dropped
 
 
 def _gs(search: LocalSearch, target: int, sepsets: RunSepsets) -> list[int]:

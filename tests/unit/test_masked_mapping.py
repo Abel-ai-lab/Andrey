@@ -233,6 +233,7 @@ def test_mmpc_runs_keep_a_few_bytes_per_candidate() -> None:
     d = 300
     x = np.random.default_rng(5).standard_normal((200, d))
     search = local_search(x, alpha=0.05, indep_test="fisherz", max_depth=0)
+    search.test.to_seed()  # the search computes its correlation rows lazily: not the runs' cost
     search.run("mmpc", 0)  # the first run's lazy imports are not the runs' cost
     kept = _kept_bytes(lambda: [search.run("mmpc", t) for t in range(1, d)])
     assert kept < 8 * d * d, f"{kept / 2**20:.1f} MiB kept at d={d}"
