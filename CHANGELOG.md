@@ -10,6 +10,15 @@ names its pull request.
 
 ## [Unreleased]
 
+### Fixed
+
+- On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
+  the objective of the hyperparameter search of `anm` give the same bits on every run. On an Apple
+  M2 Pro, Accelerate's Cholesky solve sums a right-hand side of 64 rows or more by whether it starts
+  on a 256-byte boundary, and SciPy solves a fresh copy, which starts on any 16-byte boundary when
+  it is under 1 KiB, so these could change in the last bit from one run to the next. They now solve
+  a copy that starts on a 16 KiB boundary. ([#1422])
+
 ## [0.20.0] - 2026-11-30
 
 ### Highlights
@@ -3593,3 +3602,4 @@ First alpha release.
 [#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
+[#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
