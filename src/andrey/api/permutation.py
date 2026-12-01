@@ -123,9 +123,10 @@ def boss(
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random order in
-        which the search visits variables. Different seeds can reach different graphs.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random order in which the search visits variables. Different seeds can
+        reach different graphs.
     n_starts : int, default=1
         Number of searches, at least ``1``. The first starts from the order described in Notes;
         each later one starts from a random order drawn from ``seed`` and its own index. The result
@@ -505,10 +506,10 @@ def grasp(
         reaches ``grasp_depth`` tucks. ``1`` tries single tucks only; larger depths search more
         chains, which can reach a better score, and run longer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random starting
-        order and the order in which the search visits variables. Different seeds can reach
-        different graphs.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random starting order and the order in which the search visits
+        variables. Different seeds can reach different graphs.
     n_starts : int, default=1
         Number of searches, at least ``1``, each from its own random starting order. The first is
         from ``seed``'s, each later one from an order drawn from ``seed`` and its own index. The
@@ -921,11 +922,11 @@ def igsp(
         one that found the fewest edges, then the fewest contradicted ones; a later one replaces an
         earlier one only when it is strictly better. See Notes for the choice of the default.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the searches after
-        the first, and for the random draws of ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
-        ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and another test, the result does not depend
-        on it.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the searches after the first, and for the random draws of ``"rcot"``,
+        ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and
+        another test, the result does not depend on it.
     categorical : sequence of str or int, or None, default=None
         The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
         string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
@@ -1249,11 +1250,11 @@ def ut_igsp(
         one that found the lowest objective; a later one replaces an earlier one only when it is
         strictly lower. See Notes for the choice of the default.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the searches after
-        the first, and for the random draws of ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
-        ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and another test, the result does not depend
-        on it.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the searches after the first, and for the random draws of ``"rcot"``,
+        ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and
+        another test, the result does not depend on it.
     categorical : sequence of str or int, or None, default=None
         The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
         string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
@@ -1641,11 +1642,12 @@ def boss_fci(
         undetermined. The graph over the data variables is the same or nearly so. Without ``env``,
         it has no effect.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random order in
-        which the BOSS phase visits variables, as for :func:`~andrey.boss`, and for the random draws
-        of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``,
-        and ``"pcm"`` make. Different seeds can reach different graphs.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random order in which the BOSS phase visits variables, as for
+        :func:`~andrey.boss`, and for the random draws of ``indep_test``, which only ``"rcot"``,
+        ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make. Different seeds can
+        reach different graphs.
     n_starts : int, default=1
         Number of BOSS searches, at least ``1``, as for :func:`~andrey.boss`. The first starts from
         the columns' tie-rank order, each later one from a random order drawn from ``seed`` and its
@@ -1982,11 +1984,12 @@ def grasp_fci(
         undetermined. The graph over the data variables is the same or nearly so. Without ``env``,
         it has no effect.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random starting
-        order and the order in which the GRaSP phase visits variables, as for :func:`~andrey.grasp`,
-        and for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``,
-        ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make. Different seeds can reach different graphs.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random starting order and the order in which the GRaSP phase visits
+        variables, as for :func:`~andrey.grasp`, and for the random draws of ``indep_test``, which
+        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make.
+        Different seeds can reach different graphs.
     n_starts : int, default=1
         Number of GRaSP searches, at least ``1``, as for :func:`~andrey.grasp`. Each starts from its
         own random order: the first from ``seed``'s, each later one from an order drawn from

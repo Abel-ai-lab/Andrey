@@ -2126,9 +2126,10 @@ def hc(
         terminates, since each move lowers the score. A given ``max_iter`` also bounds the edge
         count of the first climb, as each move adds at most one edge.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random edge
-        changes that begin each climb after the first, which only ``n_starts`` above ``1`` makes.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random edge changes that begin each climb after the first, which only
+        ``n_starts`` above ``1`` makes.
     n_starts : int, default=1
         Number of climbs, at least ``1``. The first starts from the empty graph, or the required
         edges of ``knowledge``; each later one from the best DAG so far after ``n_perturbations``
@@ -2501,9 +2502,10 @@ def tabu(
         search still terminates: non-improving runs are bounded by ``max_tabu``, and each new best
         DAG scores strictly lower.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random edge
-        changes that begin each search after the first, which only ``n_starts`` above ``1`` makes.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random edge changes that begin each search after the first, which only
+        ``n_starts`` above ``1`` makes.
     n_starts : int, default=1
         Number of searches, at least ``1``. The first starts from the empty graph, or the required
         edges of ``knowledge``; each later one from the best DAG so far after ``n_perturbations``
@@ -3188,12 +3190,13 @@ def calm(
         The acyclicity residual of the noise-free gates at or below which the rounds end, at
         least ``0``.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the optimizer's
-        torch random number generator. Repeated calls return the same graph on one machine with the
-        same torch version. The draws go to the columns in order of each column's rank, as in
-        :func:`~andrey.hc` (the :doc:`column-order guide </docs/guides/column-order>`).
-        ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the optimizer's torch random number generator. Repeated calls return the
+        same graph on one machine with the same torch version. The draws go to the columns in order
+        of each column's rank, as in :func:`~andrey.hc` (the
+        :doc:`column-order guide </docs/guides/column-order>`). ``metadata["seed"]`` records the
+        seed used.
     missing : {"em"} or None, default=None
         How missing values (``NaN``) are handled. ``"em"`` fits the method by structural
         expectation-maximization (EM) over the expected covariance of the data, which assumes values

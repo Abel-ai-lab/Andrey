@@ -192,12 +192,12 @@ def pc(
         parents or parents with missing values, accuracy on large graphs. See **Missing values.** in
         Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make, and of the permutations of ``missing="mvpc"``; the other tests ignore it.
-        With those tests, or with ``"mvpc"`` on data with missing values, ``metadata["seed"]``
-        records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make, and of the permutations of
+        ``missing="mvpc"``; the other tests ignore it. With those tests, or with ``"mvpc"`` on data
+        with missing values, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -750,11 +750,11 @@ def fci(
         depend on the column order; it gives up time on some large graphs, where its order needs
         more tests. ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -1221,11 +1221,11 @@ def gfci(
         undetermined. The graph over the data variables is the same or nearly so. Without ``env``,
         it has no effect.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -1583,11 +1583,11 @@ def cdnod(
         given it, whose measure is at most the threshold count as changing independently. ``None``
         skips the step. See Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -1991,11 +1991,11 @@ def fci_jci(
         whose edges it leaves partly undetermined. The graph over the data variables is the same or
         nearly so. See Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -2269,8 +2269,8 @@ def icp(
         rows apart, or else from ``targets`` given as a column or a 0/1 matrix: rows with the same
         targets are one environment.
     target : str, int, list of them, or None
-        Required. The variable whose parents to find: a column label (a string) or a 0-based
-        position (an integer), or a list of them, each answered in turn. ``None`` raises
+        The variable whose parents to find, which must be given. It is a column label (a string) or
+        a 0-based position (an integer), or a list of them, each answered in turn. ``None`` raises
         ``ValueError``.
     targets : mapping, str, array-like of shape (n_samples, n_variables), or None, default=None
         The variables intervened on in each environment, by column label or 0-based position. As for

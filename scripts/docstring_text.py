@@ -113,8 +113,9 @@ SHARED = {
         "Parameters",
         "seed",
         "first",
-        "``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. "
-        "The configured seed is ``ANDREY_SEED``, or ``0`` when it is unset.",
+        "Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh "
+        "random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is "
+        "unset.",
         lambda m: REGISTRY[m].seeded,
     ),
     # The time-series methods read knowledge over lags, and gnies honors it in each of its

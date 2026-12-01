@@ -701,10 +701,10 @@ def cpcm(
         changes with the cause; ``"gaussian_fixed_scale"``, an additive-noise family that models the
         mean alone, gives up such effects.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        the count families, ``"poisson"`` and ``"negative_binomial"``; the other families draw
-        nothing.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of the count families, ``"poisson"`` and
+        ``"negative_binomial"``; the other families draw nothing.
 
     Returns
     -------
@@ -939,9 +939,9 @@ def skewd(
         Notes. ``"cmaes"`` favors the paper's optimizer; it gives up time. ``"lbfgs"`` favors time;
         it gives up the paper's optimizer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed of the random draws of
-        the optimization.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed of the random draws of the optimization.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's

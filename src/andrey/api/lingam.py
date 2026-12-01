@@ -286,9 +286,10 @@ def ica_lingam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for FastICA's starting
-        point, from ``0`` to ``2**32 - 1``. ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for FastICA's starting point, from ``0`` to ``2**32 - 1``. ``metadata["seed"]``
+        records the seed used.
     max_iter : int, default=1000
         Most FastICA iterations, at least ``1``. Reaching it before FastICA converges warns with
         :class:`~andrey.SearchLimitWarning`.
