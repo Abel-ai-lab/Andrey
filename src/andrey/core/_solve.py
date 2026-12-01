@@ -2,9 +2,9 @@
 
 Apple's Accelerate on an M2 Pro solves a right-hand side of 64 rows or more in LAPACK ``potrs`` one
 way when its data start on a 256-byte boundary and another way otherwise, and the two can differ in
-the last bit. ``scipy.linalg.cho_solve`` solves a fresh copy of the right-hand side, and the
-allocator starts a copy under 1 KiB on any 16-byte boundary, so the same solve can give other bits
-from one run to the next. :func:`cho_solve_placed` solves a copy that starts on a
+the last bit. ``scipy.linalg.cho_solve`` solves a fresh copy of the right-hand side, which the
+allocator can start on or off such a boundary, so the same solve can give other bits from one run
+to the next. :func:`cho_solve_placed` solves a copy that starts on a
 :data:`PLACEMENT`-byte boundary instead. OpenBLAS on x86-64 Linux showed no such dependence, and
 there the bits are those of ``cho_solve``.
 """

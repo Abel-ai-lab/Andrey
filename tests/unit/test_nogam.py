@@ -183,7 +183,7 @@ def plain_cross_predict(kernel: np.ndarray, y: np.ndarray) -> np.ndarray:
 
     Each fold's response is solved in place on a 16 KiB boundary, where ``cross_predict`` solves it:
     Accelerate's ``potrs`` on an M2 Pro sums by whether the response starts on a 256-byte boundary,
-    and the copy ``cho_solve`` would make starts on any 16-byte one.
+    and the copy ``cho_solve`` would make can start on or off one.
     """
     n = y.shape[0]
     predicted = np.empty(n)

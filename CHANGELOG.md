@@ -16,8 +16,8 @@ names its pull request.
   the objective of the hyperparameter search of `anm` no longer change in the last bit with where
   the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
   side of 64 rows or more by whether it starts on a 256-byte boundary, and SciPy solves a fresh
-  copy, which starts on any 16-byte boundary when it is under 1 KiB, so the bits could differ from
-  one run to the next. Both now solve a copy that starts on a 16 KiB boundary. ([#1422])
+  copy, which the allocator can start on or off such a boundary, so the bits could differ from one
+  run to the next. Both now solve a copy that starts on a 16 KiB boundary. ([#1422])
 
 ## [0.20.0] - 2026-11-30
 
