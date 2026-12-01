@@ -64,6 +64,7 @@ from .ci import (
     _canonical,
     _nonempty_rule,
     count_tests,
+    counting_tests,
     p_value_statistics,
     per_query,
 )
@@ -1453,7 +1454,15 @@ class ChiSquareDeletion(TestwiseDeletion):
                         recoded, k = _compact(layer[rows], configurations_held, len(rows))
                         coded.append(recoded)
                         cards.append(k)
-                    p = self._block_pvalue(np.stack(coded, axis=1), np.array(cards), bool(cond))
+                    stacked = np.stack(coded, axis=1)
+                    p, block_test = self._block_pvalue(stacked, np.array(cards), bool(cond))
+                    if not cond and self._reuse and stacked.nbytes <= _CACHE_BYTES:
+                        # The test keeps the answer of an unconditional query, so a scan holds the
+                        # block as a query asked alone does, and the answer counts once.
+                        self._cache[a, b] = (block_test, len(rows), stacked.nbytes)
+                        self._held += stacked.nbytes
+                        while self._held > _CACHE_BYTES:
+                            self._held -= self._cache.popitem(last=False)[1][2]
                 out[i] = p
                 if counter is not None:
                     rows_of.append(len(rows))
@@ -1463,19 +1472,24 @@ class ChiSquareDeletion(TestwiseDeletion):
             count_asked()
         return out
 
-    def _block_pvalue(self, coded: np.ndarray, cardinalities: np.ndarray, given: bool) -> float:
+    def _block_pvalue(
+        self, coded: np.ndarray, cardinalities: np.ndarray, given: bool
+    ) -> tuple[float, CITest]:
         """The p-value of the first two columns of the encoded block ``coded``, given its third
-        column when ``given``; the answer of :meth:`_query` on a block it builds, ``NaN`` for zero
-        degrees of freedom, and the same error."""
+        column when ``given``, and the test over the block; the answer of :meth:`_query` on a block
+        it builds, ``NaN`` for zero degrees of freedom, and the same error."""
         test = ChiSquare._from_codes(coded, cardinalities, **self._settings)
         test.zero_dof_pvalue = NOT_TESTED
         try:
-            p = float(test(0, 1, [2] if given else []))
+            with counting_tests() as computed:
+                p = float(test(0, 1, [2] if given else []))
         except (ValueError, ArithmeticError) as error:
             raise self._failed(len(coded), f": {error}") from error
         if np.isinf(p):
             raise self._failed(len(coded), " gives no p-value")
-        return p
+        if p != p:  # zero degrees of freedom: not tested, counted in not_tested only
+            count_tests(-computed.n)
+        return p, test
 
 
 def testwise_deletion(

@@ -290,10 +290,7 @@ def markov_blanket(
 
     Grow: add the candidate most dependent on ``target`` given the current blanket, among those
     whose p-value is at or below ``alpha``, until none is; a p-value strength is compared to
-    ``KEY_DP`` significant digits; then add, in rank order, each candidate whose test given the
-    blanket was not tested and that no earlier test separated, since a test without rows separates
-    no pair; a candidate with no test that had rows, as one never observed with ``target``, is
-    undecided and left out (:func:`_count_beside_undecided`).
+    ``KEY_DP`` significant digits.
     Shrink: visit the members in the order they joined and drop each one
     the test finds independent of ``target`` (a p-value above ``alpha``) given the other current
     members. IAMB
@@ -302,6 +299,11 @@ def markov_blanket(
     ends. Every grow test conditions on
     the whole blanket, so with ``max_depth`` the grow phase also stops once the blanket holds more
     than ``max_depth`` members, and every test conditions on at most ``max_depth`` variables.
+    When the grow stops short of that cap, each candidate whose test given the final blanket was
+    not tested and that no test with rows separated, a shrink's included, joins in rank order,
+    since a test without rows separates no pair; Inter-IAMB then shrinks once more. A candidate
+    with no test that had rows, as one never observed with ``target``, is undecided and left out
+    (:func:`_count_beside_undecided`).
     Returns the members in the order they joined.
 
     With ``constraints``, each variable a required edge joins to ``target`` is a member from the
@@ -334,8 +336,11 @@ def _grow_shrink(
     required = _required(constraints, target, search.ranks)
     blanket: list[int] = list(required)
     seen: set[frozenset[int]] = set()
-    separated: set[int] = set()
+    separated: set[int] = set()  # the candidates a test with rows found independent, a shrink's too
     decided: set[int] = set()  # the candidates with a test that had rows
+    # The candidates not tested given each blanket a grow step scanned.
+    untested: dict[frozenset[int], list[int]] = {}
+    capped = True
     while max_depth is None or len(blanket) <= max_depth:
         candidates = [x for x in range(search.d) if x != target and x not in blanket]
         strengths, pvalues = search.scan(target, candidates, blanket)
@@ -347,27 +352,28 @@ def _grow_shrink(
             sepsets.update((candidates[i], given) for i in apart)
         missing = not_tested(pvalues).tolist()
         decided.update(x for x, m in zip(candidates, missing, strict=True) if not m)
+        untested[frozenset(blanket)] = [x for x, m in zip(candidates, missing, strict=True) if m]
         if not dependent:
-            # A candidate whose blanket test was not tested stays if no earlier test separated it: a
-            # test without rows separates no pair. One with no tested query, such as a variable
-            # never observed with the target, is undecided and left out.
-            stay = [
-                x
-                for x, m in zip(candidates, missing, strict=True)
-                if m and x in decided and x not in separated
-            ]
-            blanket.extend(sorted(stay, key=lambda x: search.ranks[x]))
-            if interleaved and stay:
-                _shrink(search, target, blanket, required, sepsets)
+            capped = False
             break
         xs = [candidates[i] for i in dependent]
         blanket.append(search.by_strength(xs, strengths[dependent])[0])
         if interleaved:
-            _shrink(search, target, blanket, required, sepsets)
+            separated.update(_shrink(search, target, blanket, required, sepsets))
             state = frozenset(blanket)
             if state in seen:
+                capped = False
                 break
             seen.add(state)
+    if not capped:
+        # A candidate whose test given the final blanket was not tested stays if a test with rows
+        # asked it and none separated it: a test without rows separates no pair. One with no tested
+        # query, such as a variable never observed with the target, is undecided and left out. A
+        # repeated blanket was scanned when it first held, so its candidates' answers are known.
+        stay = [x for x in untested[frozenset(blanket)] if x in decided and x not in separated]
+        blanket.extend(sorted(stay, key=lambda x: search.ranks[x]))
+        if interleaved and stay:
+            _shrink(search, target, blanket, required, sepsets)
     if (take := _checkpoint.TAKE.get()) is not None:
         take("blanket.grow", target=target, members=blanket)
     if shrink and not interleaved:
