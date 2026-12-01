@@ -16,6 +16,15 @@ names its pull request.
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
 
+### Fixed
+
+- On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
+  the objective of the hyperparameter search of `anm` no longer change in the last bit with where
+  the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
+  side of 64 rows or more by whether it starts on a 256-byte boundary, and SciPy solves a fresh
+  copy, which the allocator can start on or off such a boundary, so the bits could differ from one
+  run to the next. Both now solve a copy that starts on a 16 KiB boundary. ([#1422])
+
 ## [0.20.0] - 2026-11-30
 
 ### Highlights
@@ -3600,3 +3609,4 @@ First alpha release.
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
+[#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422

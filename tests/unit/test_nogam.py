@@ -168,8 +168,23 @@ def same_bits(a, b) -> bool:
     return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
+def page_placed(values: np.ndarray, dtype) -> np.ndarray:
+    """A copy of ``values`` in ``dtype`` whose data start on a 16 KiB boundary."""
+    size = values.size * np.dtype(dtype).itemsize
+    block = np.empty(size + 16384, dtype=np.uint8)
+    start = -block.ctypes.data % 16384
+    placed = block[start : start + size].view(dtype).reshape(values.shape)
+    placed[...] = values
+    return placed
+
+
 def plain_cross_predict(kernel: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """``cross_predict`` with each fold's system gathered by ``np.ix_`` and every input checked."""
+    """``cross_predict`` with each fold's system gathered by ``np.ix_`` and every input checked.
+
+    Each fold's response is solved in place on a 16 KiB boundary, where ``cross_predict`` solves it:
+    Accelerate's ``potrs`` on an M2 Pro sums by whether the response starts on a 256-byte boundary,
+    and the copy ``cho_solve`` would make can start on or off one.
+    """
     n = y.shape[0]
     predicted = np.empty(n)
     held_out = np.zeros(n, dtype=bool)
@@ -179,7 +194,10 @@ def plain_cross_predict(kernel: np.ndarray, y: np.ndarray) -> np.ndarray:
         train = np.flatnonzero(~held_out)
         system = kernel[np.ix_(train, train)]
         system[np.diag_indices(train.size)] += core.RIDGE
-        weights = cho_solve(cho_factor(system, lower=True, overwrite_a=True), y[train])
+        response = page_placed(y[train], np.result_type(system.dtype, y.dtype))
+        factor = cho_factor(system, lower=True, overwrite_a=True)
+        weights = cho_solve(factor, response, overwrite_b=True)
+        assert response.size == 0 or np.shares_memory(weights, response)  # solved in place
         predicted[fold] = kernel[np.ix_(fold, train)] @ weights
     return predicted
 
