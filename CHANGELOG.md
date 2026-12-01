@@ -15,6 +15,11 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, branches that no caller can reach are gone from the FCI orientation rules, the
+  cluster search of `gin`, the eigensolver operator of the additive-model fits, the fast Pearson
+  p-value of `rcd`, and the path-claim check of `lpcmci`, along with the unused
+  `longitudinal_lingam` function of `andrey.temporal.longitudinal`. `andrey.longitudinal_lingam`
+  and every output are unchanged. ([#1440])
 
 ### Fixed
 
@@ -3610,3 +3615,4 @@ First alpha release.
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
