@@ -529,11 +529,11 @@ def pcmci(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test of the PC1 step. It
         is at least ``0``: round ``p`` of PC1 conditions on the ``p`` strongest other candidates,
@@ -866,11 +866,11 @@ def pcmciplus(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test of the lagged
         skeleton. It is at least ``0``, and ``None`` sets no limit; the lagged skeleton is phase 1,
@@ -1193,11 +1193,11 @@ def jpcmciplus(
         distributions. ``None`` picks ``"fisherz"``. ``metadata["indep_test"]`` names the test the
         fit used.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test of the lagged
         phase. It is at least ``0``, and ``None`` sets no limit; the lagged phase is PC1, as in
@@ -1465,11 +1465,11 @@ def lpcmci(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_p_global : int or None, default=None
         The most conditions a test takes beyond the default conditions, at least ``0``. Every test
         of the removal phases conditions on the parents of both ends, the default conditions, and on
@@ -2214,11 +2214,11 @@ def rpcmci(
         Maximum iterations per start, at least ``1``. One iteration learns every regime's graph and
         then reassigns the steps.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Start ``0`` draws its first
-        regime weights from ``seed``, start ``a > 0`` from ``SeedSequence(seed, spawn_key=(a,))``,
-        so each start depends on ``seed`` and ``a`` only. ``metadata["seed"]`` records the seed
-        used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Start ``0`` draws its first regime weights from ``seed``, start ``a > 0`` from
+        ``SeedSequence(seed, spawn_key=(a,))``, so each start depends on ``seed`` and ``a`` only.
+        ``metadata["seed"]`` records the seed used.
 
     Returns
     -------

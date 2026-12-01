@@ -230,11 +230,11 @@ def iamb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -512,11 +512,11 @@ def inter_iamb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
@@ -794,11 +794,11 @@ def mmpc(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer

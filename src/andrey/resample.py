@@ -1085,9 +1085,9 @@ def bootstrap(
         frequent edge must also be in more fits than no edge is, which needs more than half of them,
         so a value below 0.5 would change nothing.
     strict : bool, default=False
-        What happens when the vote of the fits has no valid graph of the method's kind. ``False``
-        returns the valid resample graph nearest the others with a warning, and ``True`` raises
-        ``ValueError``.
+        Whether to raise ``ValueError`` when the vote of the fits has no valid graph of the method's
+        kind. ``False``, the default, returns the valid resample graph nearest the others with a
+        warning.
     resampling : {"subsample", "bootstrap"}, default="subsample"
         How a resample is drawn. ``"subsample"`` draws ``round(sample_fraction * n_samples)``
         distinct rows, kept in their original order; for a time-series method it is one stretch of

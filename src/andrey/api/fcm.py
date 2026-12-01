@@ -498,10 +498,10 @@ def cpcm_graph(
         Added to the score per edge, at least ``0``. ``2`` is the paper's value. A larger penalty
         keeps fewer edges.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        the count families, ``"poisson"`` and ``"negative_binomial"``; the other families draw
-        nothing.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of the count families, ``"poisson"`` and
+        ``"negative_binomial"``; the other families draw nothing.
 
     Returns
     -------
@@ -1501,9 +1501,9 @@ def skewd_mv(
         the paper's optimizer; it gives up time. ``"lbfgs"`` favors time; it gives up the paper's
         optimizer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed of PC's randomized tests
-        and of the random draws of each fit.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed of PC's randomized tests and of the random draws of each fit.
 
     Returns
     -------

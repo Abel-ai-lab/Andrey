@@ -189,8 +189,8 @@ def markov_check(
         column types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are,
         else ``"fisherz"``. ``metadata["indep_test"]`` names the one used. See Notes.
     alpha : float, default=0.05
-        The level of the uniformity test, in ``(0, 1)``. It is also the level at which
-        ``share_dependent`` counts a p-value as small.
+        The level of the Anderson-Darling test of the p-values' uniformity, in ``(0, 1)``. It is
+        also the level at which ``share_dependent`` counts a p-value as small.
     categorical : sequence of str or int or None, default=None
         The categorical columns, by label or 0-based position, as the methods take them. ``None``
         reads them from a DataFrame's ``category``, ``bool``, and text columns, and ``[]`` declares

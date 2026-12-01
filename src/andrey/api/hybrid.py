@@ -171,11 +171,11 @@ def mmhc(
         The categorical columns of ``data``, for a mixed-data test and score, as for
         :func:`~andrey.pc`. A continuous setting raises ``ValueError`` on a declared column.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test in the MMPC phase.
         It is at least ``0``: ``0`` runs only unconditional tests, and ``None`` sets no limit. A
@@ -435,11 +435,11 @@ def rsmax2(
         The categorical columns of ``data``, for a mixed-data test and score, as for
         :func:`~andrey.pc`. A continuous setting raises ``ValueError`` on a declared column.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
-        configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
-        ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and
-        ``"pcm"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
-        the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test in the restrict
         phase. It is at least ``0``: ``0`` runs only unconditional tests, and ``None`` sets no
