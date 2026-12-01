@@ -333,6 +333,7 @@ def cli_meta() -> dict:
             "list": "andrey list -- enumerate every method with its status and a one-line summary",
             "help": "andrey --help --json -- the complete package contract",
             "method": "andrey run <method> --help --json -- one method contract",
+            "doc": "andrey run <method> --doc -- the method's docstring, its full reference",
             "config": "andrey config --json -- current configuration and available backends",
             "environment": "andrey config --help --json -- environment defaults and effects",
             "calibrate": (
@@ -547,10 +548,11 @@ def render_skill() -> str:
         "`'order=[1,1]'`, `criterion=null`); a `--config <file>` (YAML/JSON) is a base that "
         "`key=value` overrides. "
         "`andrey run <method> --help` lists its params; adding `--json` returns its versioned "
-        "contract without reading data or running the method. `andrey --help --json` returns "
-        "all contracts. On failure the exit code is non-zero and a JSON error envelope goes to "
-        "stderr: `valid_options` lists the accepted values, `did_you_mean` gives the `key=value` "
-        "form of a parameter given as a `--flag`, and `next` lists runnable follow-up commands."
+        "contract without reading data or running the method, and `--doc` prints its docstring, "
+        "the full reference. `andrey --help --json` returns all contracts. On failure the exit "
+        "code is non-zero and a JSON error envelope goes to stderr: `valid_options` lists the "
+        "accepted values, `did_you_mean` gives the `key=value` form of a parameter given as a "
+        "`--flag`, and `next` lists runnable follow-up commands."
     )
     a("")
     a("## Reading the result")
