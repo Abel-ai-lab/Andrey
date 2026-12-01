@@ -13,8 +13,10 @@ names its pull request.
 ### Changed
 
 - For contributors, the test files share the helpers they copied, in
-  `tests/recovery/helpers/cases.py`, `boss_fci` and `grasp_fci` share one engine, and the worker
-  pools pin BLAS through one function. No test loses a check and no fit changes. ([#1421])
+  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
+  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
+  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
+  ([#1421])
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
