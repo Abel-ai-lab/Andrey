@@ -12,6 +12,10 @@ names its pull request.
 
 ### Changed
 
+- For contributors, every parameter entry of a method's docstring opens with a sentence of at
+  most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
+  and renders them as plain text, and a test checks the rule. ([#1435])
+
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
@@ -3615,3 +3619,4 @@ First alpha release.
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
+[#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435

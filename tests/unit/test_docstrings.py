@@ -71,6 +71,7 @@ def test_an_entry_is_read_with_its_lines_joined():
         "data": "Observed data, one row per sample.",
         "alpha": "Significance level of the test, in ``(0, 1)``. Smaller values give sparser "
         "graphs [1]_.",
+        "method_kwargs": "Ignored.",
     }
 
 
@@ -118,6 +119,11 @@ def test_first_sentence(text, expected):
     assert first_sentence(text) == expected
 
 
+@pytest.mark.parametrize("first", ["A value, etc.", "As in Smith vs. Jones.", "Data are i.i.d."])
+def test_the_rule_catches_an_abbreviation_that_ends_the_first_sentence(first):
+    assert ABBREVIATION.search(re.sub(r"``.*?``", "", first))
+
+
 def test_a_function_without_a_docstring_raises_a_clear_error():
     def bare(x):
         return x
@@ -136,7 +142,9 @@ def test_every_entry_is_read_and_names_the_arguments(name):
 def test_every_citation_names_a_reference_of_its_docstring(name):
     doc = getdoc(getattr(andrey, name))
     cited = {n for text in parameters(doc).values() for n in re.findall(r"\[(\d+)\]_", text)}
-    assert cited <= set(references(doc))
+    refs = references(doc)
+    assert cited <= set(refs)
+    assert not [refs[n] for n in cited if re.search(r"\b[A-Z]\.", refs[n])], "initials left"
 
 
 @pytest.mark.parametrize("name", FUNCTIONS)
@@ -151,7 +159,7 @@ def test_every_first_sentence_is_a_one_line_summary(name):
         summary = rendered[argument].summary
         assert 0 < len(summary) <= SUMMARY_WIDTH, f"{name}.{argument}: {len(summary)}: {summary}"
         assert not re.search(r"\[\d+\]_", first), f"{name}.{argument} cites in its first sentence"
-        prose = re.sub(r"``.*?``", "", first[:-1])
+        prose = re.sub(r"``.*?``", "", first)
         assert not ABBREVIATION.search(prose), f"{name}.{argument}: abbreviation in {first!r}"
         rest = text[len(first) :].strip()
         assert not rest or re.match(r"[A-Z`\"(:*]", rest), f"{name}.{argument}: {rest[:40]!r}"

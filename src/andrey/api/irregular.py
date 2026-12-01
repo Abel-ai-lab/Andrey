@@ -691,15 +691,15 @@ def cpcm(
         pairs it leaves undecided. On Pareto pairs with few rows the conservative estimate is not
         supported. See Notes.
     family : str or list of str, default="gaussian"
-        The family of each variable given the other: one name for both columns, or one name per
-        column. The names are ``"gaussian"`` (mean and scale change with the cause),
-        ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale 1,
-        values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape), ``"gamma_fixed_shape"``
-        (the mean alone), ``"gumbel"`` (location and scale), ``"gumbel_fixed_scale"`` (the location
-        alone), or ``"negative_binomial"`` (the mean, one size for all rows). See **Families.** in
-        Notes. ``"gaussian"`` favors effects whose spread changes with the cause;
-        ``"gaussian_fixed_scale"``, an additive-noise family that models the mean alone, gives up
-        such effects.
+        The family of each variable given the other: one name, or a list of two, one per column. One
+        name applies to both columns. The names are ``"gaussian"`` (mean and scale change with the
+        cause), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale
+        1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
+        ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
+        size for all rows). See **Families.** in Notes. ``"gaussian"`` favors effects whose spread
+        changes with the cause; ``"gaussian_fixed_scale"``, an additive-noise family that models the
+        mean alone, gives up such effects.
     seed : int or None, default=None
         ``None``, the default, is the configured seed, not a fresh random one, so a fit repeats. The
         configured seed is ``ANDREY_SEED``, or ``0`` when it is unset. Seed for the random draws of
@@ -926,9 +926,9 @@ def skewd(
         established pair benchmarks [1]_ and gives a p-value, which ``alpha`` can test at a level;
         it gives up accuracy on Gaussian location-scale pairs.
     tuning_iter : int, default=60
-        The penalty settings, at least 1, that the Bayesian optimization scores by cross-validation.
-        It scores them in each direction; the first two thirds, rounded up, are Latin hypercube
-        points. See Notes.
+        Number of penalty settings scored by cross-validation, at least 1. The Bayesian optimization
+        scores them in each direction; the first two thirds, rounded up, are Latin hypercube points.
+        See Notes.
     max_iter : int, default=5000
         The most iterations, at least 1, of the expectation conditional maximization. That
         maximization refines each direction's fit.
