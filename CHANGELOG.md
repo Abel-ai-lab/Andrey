@@ -15,6 +15,10 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
+  pool, the residual statistics and the search for copied columns of a partial-correlation test on
+  data with missing values, explicit lag values of a time-lag grid, and a given covariance with
+  `standardize`. ([#1441])
 
 ### Fixed
 
@@ -3610,3 +3614,4 @@ First alpha release.
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
