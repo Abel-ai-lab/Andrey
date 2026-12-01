@@ -118,7 +118,11 @@ registry. Every facade docstring has, in order:
 - **Summary**: one imperative line naming what it learns and the graph kind ("Learn a CPDAG ...").
 - **Extended summary**: a sentence or two on the method, where it helps.
 - **Parameters**: every argument with its type or shape and, for enums, the `{"a", "b"}` choices,
-  named as in the signature (the drift guard checks them).
+  named as in the signature (the drift guard checks them). An entry's first sentence says what the
+  argument is in at most 96 characters once rendered as plain text, with no citation and no
+  abbreviation that ends in a period. `src/andrey/spec/docstrings.py` reads the entries and
+  renders them, and `tests/unit/test_docstrings.py` checks the rule on every method, `bootstrap`,
+  and `markov_check`.
 - **Returns**: `StructureOutput` (`multi_group_direct_lingam`, one per group; `rpcmci`, a
   `RegimeOutput` with one per regime), naming the wrapped kind (`cpdag`, `dag`, `pag`, temporal)
   and the contents of `.metadata`, and of `.ordering` and `.weighted_adjacency` when the method
