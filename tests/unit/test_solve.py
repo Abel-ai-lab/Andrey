@@ -77,3 +77,10 @@ def test_an_empty_right_hand_side():
     got = cho_solve_placed(factor, np.empty((3, 0)))
     assert got.shape == (3, 0)
     assert got.dtype == np.float64
+
+
+@pytest.mark.parametrize("factor_shape, b_shape", [((2, 1, 1), (1,)), ((3, 3), (2, 3, 1))])
+def test_a_stack_raises(factor_shape, b_shape):
+    """SciPy would solve every member of a stack against the one placed copy."""
+    with pytest.raises(ValueError, match="2-D factor"):
+        cho_solve_placed((np.ones(factor_shape), True), np.ones(b_shape))
