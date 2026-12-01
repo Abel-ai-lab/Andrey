@@ -5,10 +5,11 @@ openers of the Raises entries, the seed, knowledge, and env entries, the closing
 **Missing values.**, the ``tie_break`` record, and the Warns entries of the shared data checks.
 ``SHARED`` holds each once, with its place and the methods that hold it. A place is the first or
 last sentences of a docstring entry or of a labeled Notes paragraph, as many as the text has, or a
-whole entry. Writing
-replaces each copy with the table's text and rewraps its paragraph at 100 columns. A copy is found
-by its place and its first three words, so a method that should hold a sentence and has no copy is
-named, for the first copy to be written in by hand.
+whole entry. Writing replaces each copy with the table's text and rewraps its paragraph at 100
+columns. A copy is found by its place and its first three words, so a method that should hold a
+sentence and has no copy is named, for the first copy to be written in by hand. A write replaces as
+many sentences as the table's text has, so a text that gains or loses a sentence is first changed
+in every copy by hand, and ``--check`` then confirms the copies.
 
     uv run python scripts/docstring_text.py
     uv run python scripts/docstring_text.py --check

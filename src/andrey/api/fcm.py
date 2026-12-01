@@ -486,13 +486,14 @@ def cpcm_graph(
         Observed data, one row per sample, at least 2 columns. Coerced to ``float64``. A
         DataFrame's column names become the structure's ``labels``.
     family : str or list of str, default="gaussian"
-        The family of each variable given its parents: one name for every column, or one per column.
-        The names are ``"gaussian"`` (mean and scale change with the parents),
-        ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale 1,
-        values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape), ``"gamma_fixed_shape"``
-        (the mean alone), ``"gumbel"`` (location and scale), ``"gumbel_fixed_scale"`` (the location
-        alone), or ``"negative_binomial"`` (the mean, one size for all rows). A variable without
-        parents is not modeled. See **Families.** in :func:`~andrey.cpcm`.
+        The family of each variable given its parents: one name, or a list of one per column. One
+        name applies to every column. The names are ``"gaussian"`` (mean and scale change with the
+        parents), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"``
+        (scale 1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
+        ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
+        size for all rows). A variable without parents is not modeled. See **Families.** in
+        :func:`~andrey.cpcm`.
     edge_penalty : float, default=2.0
         Added to the score per edge, at least ``0``. ``2`` is the paper's value. A larger penalty
         keeps fewer edges.
@@ -1480,8 +1481,8 @@ def skewd_mv(
         values, which ranks would hide. The default is the kernel test [3]_, the authors' choice.
         ``None`` picks ``"fisherz"``.
     tuning_iter : int, default=20
-        The penalty settings, at least 1, that the Bayesian optimization scores by cross-validation.
-        It scores them for each conditional model; the first half, rounded up, are Latin hypercube
+        Number of penalty settings scored by cross-validation, at least 1. The Bayesian optimization
+        scores them for each conditional model; the first half, rounded up, are Latin hypercube
         points.
     max_iter : int, default=3000
         The most iterations, at least 1, of the expectation conditional maximization. That

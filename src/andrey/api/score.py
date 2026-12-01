@@ -2138,8 +2138,8 @@ def hc(
         take more time but little more memory. See Notes.
     n_perturbations : int or None, default=None
         Number of random edge additions, removals, or reversals before each climb after the first.
-        They are made to the best DAG so far; it is at least ``1``, and ``None`` uses the number of
-        variables. It changes nothing when ``n_starts`` is ``1``. See Notes.
+        The number is at least ``1``, and ``None`` uses the number of variables; the changes are
+        made to the best DAG so far. It changes nothing when ``n_starts`` is ``1``. See Notes.
     max_parents : int or None, default=None
         A cap on every node's parents, at least ``0``. The search takes no move that gives a node
         more, so no DAG the returned CPDAG represents gives a node more than ``max_parents`` parents
@@ -2513,8 +2513,8 @@ def tabu(
         previous one's, so more starts take more time but little more memory. See Notes.
     n_perturbations : int or None, default=None
         Number of random edge additions, removals, or reversals before each search after the first.
-        They are made to the best DAG so far; it is at least ``1``, and ``None`` uses the number of
-        variables. It changes nothing when ``n_starts`` is ``1``. See Notes.
+        The number is at least ``1``, and ``None`` uses the number of variables; the changes are
+        made to the best DAG so far. It changes nothing when ``n_starts`` is ``1``. See Notes.
     max_parents : int or None, default=None
         A cap on every node's parents, at least ``0``. The search takes no move that gives a node
         more, so no DAG the returned CPDAG represents gives a node more than ``max_parents`` parents

@@ -147,11 +147,11 @@ def plain(text: str, refs: dict[str, str] | None = None) -> str:
     ``**bold**``, ``*italic*``, and ```text``` lose their marks. Whitespace collapses to single
     spaces.
     """
-    refs = refs or {}
+    known = refs or {}
 
     def cite(match: re.Match) -> str:
         numbers = re.findall(r"\[(\d+)\]_", match.group())
-        return "(" + "; ".join(refs.get(n, f"[{n}]") for n in numbers) + ")"
+        return "(" + "; ".join(known.get(n, f"[{n}]") for n in numbers) + ")"
 
     def role(match: re.Match) -> str:
         return match.group(2).split(".")[-1] if match.group(1) else match.group(2)
