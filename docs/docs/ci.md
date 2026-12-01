@@ -15,8 +15,8 @@ cheap recovery check per method, and the fast consistency tests. The heavy accur
 large-input repeats and campaign-style recovery cells, are marked `release`: a pull request into a
 release or topic branch skips them, and the release pull request into `main`, a push to `main`, a
 manual run, and the tag's site deploy run them. Each job uses all of the runner's cores with
-pytest-xdist, and the suite is split into two jobs per Python version, which together run every test
-once with the same results as one core. A pull request that changes the code also builds and
+pytest-xdist, and the suite is split into three jobs per Python version, which together run every
+test once with the same results as one core. A pull request that changes the code also builds and
 installs the wheel, and one that changes the code, the documentation, or the notebooks builds this
 website and reruns every notebook, which must reproduce the outputs the website shows. NumPy in
 float64 is the reference: the PyTorch paths must match its results and repeat exactly.
