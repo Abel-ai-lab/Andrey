@@ -15,6 +15,12 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, a parameter, a choice, or a data input renamed or removed after a release gets a
+  row in `REMOVED` (`src/andrey/core/removed.py`), and the call that passes the former name fails
+  with an error that gives the current one. The fields that kept a former name working for one
+  release (`ParamSpec.aliases`, `ParamSpec.choice_aliases`, `InputSpec.aliases`, and
+  `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` no longer lists
+  the keys `aliases`, `choice_aliases`, and `dropped_args`, which were always empty. ([#1434])
 
 ### Fixed
 
@@ -3610,3 +3616,4 @@ First alpha release.
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1434]: https://github.com/Abel-ai-lab/Andrey/pull/1434
