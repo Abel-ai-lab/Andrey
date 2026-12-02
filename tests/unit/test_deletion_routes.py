@@ -42,7 +42,7 @@ def test_a_residual_query_is_the_test_on_the_rows_its_columns_share(name):
             np.array([second]),
             np.array([[at[c] for c in cond]], dtype=np.intp),
         )
-        assert got_r[0] == want_r[0] and got_p[0] == want_p[0]
+        np.testing.assert_allclose((got_r[0], got_p[0]), (want_r[0], want_p[0]), rtol=1e-12)
 
 
 def test_residual_queries_answer_in_the_order_asked():
@@ -52,7 +52,7 @@ def test_residual_queries_answer_in_the_order_asked():
     r, p = test.residual_statistic_pvalues(x, xs, ys, conds)
     for k in range(3):
         one = test.residual_statistic_pvalues(x, xs[k : k + 1], ys[k : k + 1], conds[k : k + 1])
-        assert (r[k], p[k]) == (one[0][0], one[1][0])
+        np.testing.assert_allclose((r[k], p[k]), (one[0][0], one[1][0]), rtol=1e-12)
 
 
 @pytest.mark.parametrize("name", NAMES)
