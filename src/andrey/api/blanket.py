@@ -279,10 +279,10 @@ def iamb(
         ``metadata["markov_blanket"]`` lists the members in the order they joined, by column label
         or 0-based position. ``metadata["algorithm"]`` is ``"iamb"``. Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``. With ``required_paths`` or
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
         ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
-        CPDAG cannot show as directed edges, as ``knowledge`` describes.
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -566,10 +566,10 @@ def inter_iamb(
         ``metadata["markov_blanket"]`` lists the members in the order they joined, by column label
         or 0-based position. ``metadata["algorithm"]`` is ``"inter_iamb"``. Under a mixed-data
         setting, ``metadata["categorical"]`` lists the categorical columns it read. With a
-        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]``
-        is the tie-break rule the fit ran under, ``andrey.config.tie_break``. With
-        ``required_paths`` or ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]``
-        lists the clauses the CPDAG cannot show as directed edges, as ``knowledge`` describes.
+        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -850,10 +850,10 @@ def mmpc(
         ``metadata["parents_and_children"]`` lists the members in the order they joined, by column
         label or 0-based position. ``metadata["algorithm"]`` is ``"mmpc"``. Under a mixed-data
         setting, ``metadata["categorical"]`` lists the categorical columns it read. With a
-        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]``
-        is the tie-break rule the fit ran under, ``andrey.config.tie_break``. With
-        ``required_paths`` or ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]``
-        lists the clauses the CPDAG cannot show as directed edges, as ``knowledge`` describes.
+        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------

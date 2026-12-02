@@ -199,11 +199,11 @@ def boss(
         index is only a cause and no hidden common cause acts. Their descendants change in
         distribution too, through them, and are not listed. Both are empty for a single
         environment, and ``metadata["score"]`` is the score of the DAG over the data and the
-        index. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names. With ``required_paths`` or ``forbidden_paths`` in
-        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
-        directed edges, as ``knowledge`` describes.
+        index. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------
@@ -590,11 +590,11 @@ def grasp(
         index is only a cause and no hidden common cause acts. Their descendants change in
         distribution too, through them, and are not listed. Both are empty for a single
         environment, and ``metadata["score"]`` is the score of the DAG over the data and the
-        index. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names. With ``required_paths`` or ``forbidden_paths`` in
-        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
-        directed edges, as ``knowledge`` describes.
+        index. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------

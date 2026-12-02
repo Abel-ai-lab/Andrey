@@ -210,11 +210,11 @@ def mmhc(
         ``"mmhc"``, ``metadata["score"]`` the score of the DAG found, computed as for
         :func:`andrey.ges` (lower is better). Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names. With ``required_paths`` or
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
         ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
-        CPDAG cannot show as directed edges, as ``knowledge`` describes.
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also
+        records the penalties its score used, under their parameter names.
 
     Raises
     ------
@@ -492,11 +492,11 @@ def rsmax2(
         ``"rsmax2"``, ``metadata["score"]`` the score of the DAG found, computed as for
         :func:`andrey.ges` (lower is better). Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names. With ``required_paths`` or
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
         ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
-        CPDAG cannot show as directed edges, as ``knowledge`` describes.
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also
+        records the penalties its score used, under their parameter names.
 
     Raises
     ------

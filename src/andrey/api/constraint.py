@@ -245,10 +245,10 @@ def pc(
         of corrected tests that returned ``p = 1`` (``"p_one_tests"``); both name a DataFrame's
         columns and number an array's from 0, and ``metadata["seed"]`` is the seed of the
         permutations. With a randomized ``indep_test``, ``metadata["seed"]`` is the seed used.
-        ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``. With ``required_paths`` or ``forbidden_paths`` in
-        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
-        directed edges, as ``knowledge`` describes.
+        With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -1656,10 +1656,10 @@ def cdnod(
         between variables that two colliders ask to orient both ways, as ``[x, y]`` pairs of 0-based
         column positions with ``x < y``, in ascending order, decided as in :func:`~andrey.pc`. With
         a randomized ``indep_test``, ``metadata["seed"]`` is the seed used.
-        ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``. With ``required_paths`` or ``forbidden_paths`` in
-        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
-        directed edges, as ``knowledge`` describes.
+        With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
