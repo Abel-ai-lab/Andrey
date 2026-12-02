@@ -91,16 +91,13 @@ _SELF_CHECK = (
 
 
 def _load_kernels() -> _ExpmKernels | None:
-    """The kernels of ``scipy.linalg.expm`` when SciPy is 1.15 or later and they reproduce it.
+    """The kernels of ``scipy.linalg.expm`` when they reproduce it.
 
-    The kernels are private to SciPy, and their arguments changed in 1.15. They are used only when
-    :func:`_kernel_expm` gives ``scipy.linalg.expm``'s bytes on each matrix of ``_SELF_CHECK``, so
-    any other SciPy, and any failure of the import or of a kernel, leaves ``scipy.linalg.expm``.
+    The kernels are private to SciPy. They are used only when :func:`_kernel_expm` gives
+    ``scipy.linalg.expm``'s bytes on each matrix of ``_SELF_CHECK``, so any failure of the import
+    or of a kernel leaves ``scipy.linalg.expm``.
     """
     try:
-        major, minor = (int(part) for part in scipy.__version__.split(".")[:2])
-        if (major, minor) < (1, 15):
-            return None
         from scipy.linalg._matfuncs_expm import pade_UV_calc, pick_pade_structure
 
         kernels = _ExpmKernels(
