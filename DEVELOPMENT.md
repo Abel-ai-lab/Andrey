@@ -25,9 +25,11 @@ Each public method (`andrey.pc`, `andrey.ges`, ...) is a facade in `src/andrey/a
 typed [`MethodSpec`](src/andrey/spec/registry.py) per name in `andrey.api.__all__`.
 `src/andrey/spec/generate.py` builds every agent interface from the registry: the JSON tool schema
 (`--help --json`), the agent skill (`andrey --skill`), and the flags of `andrey run`, `list`,
-`config`, and `calibrate`. Every `ANDREY_*` variable is described once, in
+`config`, and `calibrate`. The text of each argument is its entry in the facade's docstring, which
+`andrey run <method> --help`, `--help --json`, `--doc`, and the API reference all read; the registry
+holds none. Every `ANDREY_*` variable is described once, in
 [`src/andrey/spec/environment.py`](src/andrey/spec/environment.py), and reaches the same surfaces.
-Edit the spec, not the surfaces.
+Edit the spec and the docstring, not the surfaces.
 
 | File | Role |
 |---|---|
@@ -37,6 +39,7 @@ Edit the spec, not the surfaces.
 | `src/andrey/spec/environment.py` | Every `ANDREY_*` variable, and the precedence rules (`PRECEDENCE`). |
 | `src/andrey/core/env.py` | One parser per `ANDREY_*` variable, used by the package, `andrey config`, and `andrey run`. |
 | `src/andrey/spec/generate.py` | `to_json_schema` / `help_schema` / `render_skill`; `SCHEMA_VERSION`, the exit codes, and each command's invocation. |
+| `src/andrey/spec/docstrings.py` | Reads each argument's docstring entry and the `Returns` section, takes an entry's first sentence, and renders reST as plain text for the CLI and the schema. |
 | `src/andrey/cli.py` | The `andrey` console script (Typer): `list`, `config`, `calibrate`, `run`, `bootstrap`, and `markov-check`; `run` and `bootstrap` validate `<method>` and its `key=value` overrides (and `--config`) against the registry. |
 | `src/andrey/resample.py` | `andrey.bootstrap` and `BootstrapOutput`: the refits on resamples, the counts of each edge by endpoint marks, and the averaged graph, a valid graph of the method's kind. |
 | `src/andrey/markov.py` | `andrey.markov_check` and `MarkovCheckOutput`: the independences a DAG or CPDAG implies, tested against the data. |
@@ -122,9 +125,10 @@ registry. Every facade docstring has, in order:
 - **Parameters**: every argument with its type or shape and, for enums, the `{"a", "b"}` choices,
   named as in the signature (the drift guard checks them). An entry's first sentence says what the
   argument is in at most 96 characters once rendered as plain text, with no citation and no
-  abbreviation that ends in a period. `src/andrey/spec/docstrings.py` reads the entries and
-  renders them, and `tests/unit/test_docstrings.py` checks the rule on every method, `bootstrap`,
-  and `markov_check`.
+  abbreviation that ends in a period; `andrey run <method> --help` prints it as the argument's
+  summary. `src/andrey/spec/docstrings.py` reads the entries and renders them, and
+  `tests/unit/test_docstrings.py` checks the rule on every method, `bootstrap`, and
+  `markov_check`.
 - **Returns**: `StructureOutput` (`multi_group_direct_lingam`, one per group; `rpcmci`, a
   `RegimeOutput` with one per regime), naming the wrapped kind (`cpdag`, `dag`, `pag`, temporal)
   and the contents of `.metadata`, and of `.ordering` and `.weighted_adjacency` when the method
@@ -230,8 +234,10 @@ through, and a change that moves a stage boundary moves its call with it.
 ### Change a parameter or default
 
 Change the facade **and** its `ParamSpec` in the same commit; the signature-agreement test fails
-when they differ. A new enumerated value goes in `ParamSpec.choices`, so the schema, the CLI's
-`key=value` coercion, and `andrey run <method> --help` all learn it at once. A parameter that
+when they differ. The parameter's text is its docstring entry alone: `andrey run <method> --help`
+prints its first sentence, and `--help --json` gives it whole. A new enumerated value goes in
+`ParamSpec.choices`, so the schema, the CLI's `key=value` coercion, and
+`andrey run <method> --help` all learn it at once. A parameter that
 implements a concept changes in `src/andrey/spec/concepts.py`: bringing a method to the template
 deletes its deviation, and `tests/unit/test_concepts.py` fails until it does. A parameter or a
 choice renamed after a release keeps its former name in `ParamSpec.aliases` or
@@ -589,6 +595,10 @@ from the Typer app. A change keeps this contract:
 - `--help` selects introspection and `--json` the representation: method help reads no data or
   configuration file and never runs the method, while `andrey run hc --json` still runs HC and needs
   data. `andrey --help --json` returns every method contract.
+- `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of the command's function:
+  `andrey run <method> --doc` the method's, and `andrey bootstrap [<method>] --doc` that of
+  `andrey.bootstrap`. A method's help, the help of `bootstrap` and `markov-check`, `--help --json`,
+  and `--doc` read the docstrings; under `python -OO` they exit 2 with `missing_docstrings`.
 - Structured help, configuration reports, and run results carry `schema_version: "2"`
   (`SCHEMA_VERSION`), versioned apart from a saved graph's `format_version`; changes within a
   version are additive, and consumers check it first. Help and configuration reports carry

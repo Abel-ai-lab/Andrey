@@ -187,3 +187,24 @@ def entries(obj: object) -> dict[str, Entry]:
         name: Entry(plain(first_sentence(text), refs), plain(text, refs))
         for name, text in parameters(doc).items()
     }
+
+
+def returns(obj: object) -> str:
+    """Return the ``Returns`` section of ``obj``'s docstring as plain text.
+
+    Each entry reads ``Type: description``; entries are joined by a space.
+
+    Raises
+    ------
+    MissingDocstringError
+        If ``obj`` has no docstring (``python -OO``).
+    """
+    doc = getdoc(obj)
+    refs = references(doc)
+    found: list[list[str]] = []
+    for line in sections(doc).get("Returns", "").splitlines():
+        if line and not line.startswith(" "):
+            found.append([line.strip() + ":"])
+        elif found:
+            found[-1].append(line)
+    return " ".join(plain(" ".join(lines), refs) for lines in found)
