@@ -12,6 +12,9 @@ names its pull request.
 
 ### Changed
 
+- For contributors, the method registry no longer holds the sentences on background knowledge
+  that nothing read: help and the JSON schema take that text from the docstrings. Every method's
+  spec and the output of `andrey --help --json` are unchanged. ([#1447])
 - For contributors, the test files share the helpers they copied, in
   `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
   table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
@@ -3662,6 +3665,7 @@ First alpha release.
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
+[#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
 [#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
