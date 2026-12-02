@@ -14,8 +14,6 @@ through the arithmetic decides the sign of the skew measure.
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import pytest
 
@@ -35,14 +33,7 @@ GRID = 2.0**-23
 SHIFTS = {"offset": (1.0, 1e9), "scale_and_offset": (3.7, 1e6)}
 
 
-@pytest.fixture(autouse=True)
-def _quiet():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
-        warnings.simplefilter("ignore", andrey.DataTypeWarning)
-        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
-        warnings.simplefilter("ignore", andrey.SearchLimitWarning)
-        yield
+pytestmark = pytest.mark.usefixtures("quiet_fits")
 
 
 def on_grid(x: np.ndarray) -> np.ndarray:

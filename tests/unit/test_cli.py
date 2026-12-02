@@ -315,7 +315,6 @@ def test_nan_data_is_data_error(capsys, tmp_path):
 
 def test_coerce_scalars_and_choices():
     from andrey.cli import CliError, _checked, _coerce
-    from andrey.spec import get_spec
 
     pc = {p.name: p for p in get_spec("pc").params}
     assert _coerce("0.05", pc["alpha"]) == 0.05
@@ -331,7 +330,6 @@ def test_coerce_scalars_and_choices():
 
 def test_coerce_bool_pair_list_and_null():
     from andrey.cli import CliError, _coerce
-    from andrey.spec import get_spec
 
     varma = {p.name: p for p in get_spec("varma_lingam").params}
     labels = next(p for p in get_spec("pc").params if p.name == "categorical")
@@ -373,7 +371,6 @@ def test_a_str_or_list_value_is_one_string_or_a_bracket_list():
 
 def test_coerce_quoted_is_literal_string():
     from andrey.cli import CliError, _coerce
-    from andrey.spec import get_spec
 
     pc = {p.name: p for p in get_spec("pc").params}
     assert _coerce('"fisherz"', pc["indep_test"]) == "fisherz"  # quoted -> literal str
@@ -486,8 +483,6 @@ def test_unexpected_input_error(capsys, csv_path):
 def test_method_help_defaults_are_grammar_not_repr():
     """A default renders in key=value grammar (order=[1,1], prune=false), not a Python repr that
     would fail to parse if copy-pasted back."""
-    from andrey.cli import render_method_help
-    from andrey.spec import get_spec
 
     text = render_method_help(get_spec("varma_lingam"))
     assert "order=[1,1]" in text and "order=(1, 1)" not in text
@@ -645,7 +640,6 @@ def test_seed_flag_help_names_the_default_seed(capsys, command):
 
 
 def test_edges_are_the_oriented_edges_for_every_mark_pair():
-    from andrey.cli import graph_view
     from andrey.core import ARROW, CIRCLE, TAIL, GraphStructure
 
     marks = (TAIL, ARROW, CIRCLE)
@@ -761,7 +755,6 @@ def test_seeded_run_reports_resolved_seed(capsys, csv_path):
 def test_output_envelope_matches_spec(name, capsys, csv_path, nongaussian_path, pair_path):
     """The result envelope reflects the method's OutputSpec claims (kind / ordering / weighted),
     on one method of each distinct output shape."""
-    from andrey.spec import get_spec
 
     path = nongaussian_path if name in ("direct_lingam", "gin", "rcd") else csv_path
     data = str(pair_path if name == "pnl" else path)
@@ -1088,7 +1081,6 @@ def test_panel_headers_name_every_group(capsys, tmp_path, named_path):
 
 @pytest.mark.parametrize("method", ["fci", "gfci"])
 def test_run_majority_colliders(method, csv_path, capsys):
-    import andrey
 
     code, out, _ = _run(["run", method, "--data", str(csv_path), "collider_rule=majority"], capsys)
     assert code == 0
@@ -1110,8 +1102,6 @@ def test_run_majority_colliders(method, csv_path, capsys):
     ],
 )
 def test_method_contract_flag_order_and_no_io(args, capsys, monkeypatch, tmp_path):
-    from andrey import cli
-    from andrey.spec import help_schema
 
     def forbidden(*args, **kwargs):
         pytest.fail("Introspection must not read run inputs or execute a method")
@@ -1128,7 +1118,6 @@ def test_method_contract_flag_order_and_no_io(args, capsys, monkeypatch, tmp_pat
 
 @pytest.mark.parametrize("args", [["--help", "--json"], ["--json", "-h"]])
 def test_package_contract_matches_generator(args, capsys):
-    from andrey.spec import help_schema
 
     code, out, err = _run(args, capsys)
     assert code == 0 and not err
@@ -1140,7 +1129,6 @@ def test_direct_typer_entry_returns_method_contract(args):
     from typer.testing import CliRunner
 
     from andrey.cli import app
-    from andrey.spec import help_schema
 
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
@@ -1256,7 +1244,6 @@ def test_config_report_is_readable_when_piped(capsys, monkeypatch):
 
 def test_config_report_describes_the_machine_and_how_to_fill_its_gaps(capsys, monkeypatch):
     # A faked machine: torch installed without a GPU, viz half installed, not macOS.
-    from andrey import cli
     from andrey.core.backend import Backend
 
     monkeypatch.setattr(
@@ -1292,10 +1279,6 @@ def test_config_report_describes_the_machine_and_how_to_fill_its_gaps(capsys, mo
 
 
 def test_the_reported_extras_are_the_packages_extras():
-    import tomllib
-    from pathlib import Path
-
-    from andrey import cli
 
     pyproject = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text())
     extras = set(pyproject["project"]["optional-dependencies"]) - {"all"}
@@ -1408,8 +1391,6 @@ def test_missing_method_suggests_next_command(args, hint, capsys):
     ],
 )
 def test_documented_schema_version_matches_code(path):
-    import re
-    from pathlib import Path
 
     text = (Path(__file__).parents[2] / path).read_text()
     assert set(re.findall(r'`schema_version`?:? \(?`?"(\d+)"', text)) == {SCHEMA_VERSION}
