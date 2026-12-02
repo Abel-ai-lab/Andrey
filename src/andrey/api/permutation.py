@@ -1687,11 +1687,11 @@ def boss_fci(
         check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
         lists it in ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a
         non-adjacent pair sets no mark, and neither does a required path on an adjacent pair that
-        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the edge parts or
-        the tiers, or a cycle the edge ``a -> b`` would close with them. The claims dropped are a
-        required path whose adjacent pair is not ``a -> b`` in the final PAG or whose non-adjacent
-        pair has no possibly directed path from ``a`` to ``b``, and a forbidden path with a directed
-        path from ``a`` to ``b``.
+        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and
+        forbidden edges or the tiers, or a cycle the edge ``a -> b`` would close with them. The
+        claims dropped are a required path whose adjacent pair is not ``a -> b`` in the final PAG or
+        whose non-adjacent pair has no possibly directed path from ``a`` to ``b``, and a forbidden
+        path with a directed path from ``a`` to ``b``.
 
     Returns
     -------
@@ -2035,11 +2035,11 @@ def grasp_fci(
         check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
         lists it in ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a
         non-adjacent pair sets no mark, and neither does a required path on an adjacent pair that
-        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the edge parts or
-        the tiers, or a cycle the edge ``a -> b`` would close with them. The claims dropped are a
-        required path whose adjacent pair is not ``a -> b`` in the final PAG or whose non-adjacent
-        pair has no possibly directed path from ``a`` to ``b``, and a forbidden path with a directed
-        path from ``a`` to ``b``.
+        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and
+        forbidden edges or the tiers, or a cycle the edge ``a -> b`` would close with them. The
+        claims dropped are a required path whose adjacent pair is not ``a -> b`` in the final PAG or
+        whose non-adjacent pair has no possibly directed path from ``a`` to ``b``, and a forbidden
+        path with a directed path from ``a`` to ``b``.
 
     Returns
     -------
