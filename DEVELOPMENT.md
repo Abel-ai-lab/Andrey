@@ -233,8 +233,9 @@ through, and a change that moves a stage boundary moves its call with it.
 
 Change the facade **and** its `ParamSpec` in the same commit; the signature-agreement test fails
 when they differ. The parameter's text is its docstring entry alone: `andrey run <method> --help`
-prints its first sentence, and `--help --json` gives it whole. A new enumerated value goes in `ParamSpec.choices`, so the schema, the CLI's
-`key=value` coercion, and `andrey run <method> --help` all learn it at once. A parameter that
+prints its first sentence, and `--help --json` gives it whole. A new enumerated value goes in
+`ParamSpec.choices`, so the schema, the CLI's `key=value` coercion, and
+`andrey run <method> --help` all learn it at once. A parameter that
 implements a concept changes in `src/andrey/spec/concepts.py`: bringing a method to the template
 deletes its deviation, and `tests/unit/test_concepts.py` fails until it does. A parameter or a
 choice renamed after a release keeps its former name in `ParamSpec.aliases` or

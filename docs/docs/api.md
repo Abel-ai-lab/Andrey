@@ -1733,7 +1733,8 @@ configuration file and never executes the method, while `andrey run hc --data da
 hill climbing. `--doc` prints the docstring of the command's function: `andrey run <method> --doc`
 the method's, and `andrey bootstrap --doc` and `andrey markov-check --doc` their own. A method's
 help, the help of `bootstrap` and `markov-check`, and `--doc` read the docstrings, so under
-`python -OO`, which strips them, they exit with a usage error. Configuration reports list detected backends, not the backend an operation will use.
+`python -OO`, which strips them, they exit with a usage error. Configuration reports list
+detected backends, not the backend an operation will use.
 
 `andrey bootstrap <method>` takes the inputs, parameters, and options of `andrey run`, and
 `--n-resamples`, `--seed`, `--threshold`, `--strict`, `--resampling`, `--sample-fraction`, and

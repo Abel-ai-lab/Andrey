@@ -2353,16 +2353,23 @@ def cmd_bootstrap(
     )
 
 
+def _introspection(ctx: typer.Context, value: bool) -> bool:
+    """Let `--help` or `--doc` run without the required arguments, which then read ``None``."""
+    if value:
+        ctx.resilient_parsing = True
+    return value
+
+
 @app.command("markov-check", add_help_option=False)
 def cmd_markov_check(
     ctx: typer.Context,
-    graph: str | None = typer.Argument(
-        None,
+    graph: str = typer.Argument(
+        ...,
         metavar="GRAPH",
         help="A DAG or CPDAG: the JSON of `andrey run <method> -o`, or a saved result.",
     ),
-    data: str | None = typer.Argument(
-        None, metavar="DATA", help="The data to check against: CSV, TSV, whitespace text, or .npy."
+    data: str = typer.Argument(
+        ..., metavar="DATA", help="The data to check against: CSV, TSV, whitespace text, or .npy."
     ),
     indep_test: str | None = typer.Option(
         None,
@@ -2404,9 +2411,18 @@ def cmd_markov_check(
     show_doc: bool = typer.Option(
         False,
         "--doc",
+        is_eager=True,
+        callback=_introspection,
         help="Print the reference of andrey.markov_check: its signature and docstring.",
     ),
-    show_help: bool = typer.Option(False, "--help", "-h", help="Show this message and exit."),
+    show_help: bool = typer.Option(
+        False,
+        "--help",
+        "-h",
+        is_eager=True,
+        callback=_introspection,
+        help="Show this message and exit.",
+    ),
 ) -> None:
     """Check a DAG or CPDAG against data: the p-values of the independences it implies."""
     check_doc_flags(show_doc, show_help, as_json)
@@ -2417,13 +2433,6 @@ def cmd_markov_check(
         docstrings.getdoc(andrey.markov_check)  # its flags' help is andrey.markov_check's docstring
         typer.echo(ctx.get_help())
         return
-    if graph is None or data is None:
-        raise CliError(
-            "usage_error",
-            "Give the graph and the data: andrey markov-check <graph> <data>.",
-            EXIT_USAGE,
-            next=["andrey markov-check --help"],
-        )
     check_environment()
     execute_markov_check(
         graph,
