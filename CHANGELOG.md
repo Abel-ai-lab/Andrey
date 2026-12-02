@@ -22,6 +22,9 @@ names its pull request.
 
 ### Fixed
 
+- `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
+  it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
+  ([#1428])
 - On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
   the objective of the hyperparameter search of `anm` no longer change in the last bit with where
   the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
@@ -3614,4 +3617,5 @@ First alpha release.
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
