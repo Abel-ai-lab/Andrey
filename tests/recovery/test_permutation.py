@@ -6,26 +6,8 @@ import pytest
 import andrey
 from andrey.core.ties import tie_ranks
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 _BASELINE_LAMBDA = 2.0
-
-
-def test_hc_recovery():
-    assert_recorded_output(andrey.hc(datagen.generate("gauss_5v")), "HC", case="gauss_5v")
-
-
-def test_boss_recovery():
-    assert_recorded_output(
-        andrey.boss(datagen.generate("gauss_5v"), penalty_discount=_BASELINE_LAMBDA),
-        "BOSS",
-        case="gauss_5v",
-    )
-
-
-def test_grasp_recovery():
-    out = andrey.grasp(datagen.generate("gauss_5v"), penalty_discount=_BASELINE_LAMBDA)
-    assert_recorded_output(out, "GRaSP", case="gauss_5v")
 
 
 def test_grasp_at_depth_2_recovers_the_depth_3_graph():

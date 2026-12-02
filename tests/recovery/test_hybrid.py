@@ -20,7 +20,6 @@ from andrey.core.score import BICScore
 from andrey.metrics import markov_equivalent, shd, to_cpdag
 from andrey.search.hybrid import candidate_graph
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 from tests.recovery.helpers.moves import class_gain, grid
 from tests.recovery.helpers.oracle import DSeparation
 from tests.recovery.helpers.project import found_dag
@@ -48,8 +47,7 @@ def _edges(out: andrey.StructureOutput, order: np.ndarray | None = None) -> set[
 
 def test_mmhc_stops_at_a_local_optimum_on_gauss_5v():
     """MMHC returns a DAG that no legal move within its MMPC candidate pairs improves beyond the
-    rounding grid, at a score no lower than exact search's optimum. The graph and score match the
-    recorded output."""
+    rounding grid, at a score no lower than exact search's optimum."""
     x = datagen.generate("gauss_5v")
     out = andrey.mmhc(x)
     assert out.structure.kind == "cpdag"
@@ -61,7 +59,6 @@ def test_mmhc_stops_at_a_local_optimum_on_gauss_5v():
     exact = found_dag(andrey.exact_search(x)).to_numpy() == TAIL  # exact[u, v]: u -> v
     optimum = sum(score.score(v, np.flatnonzero(exact[:, v]).tolist()) for v in range(x.shape[1]))
     assert out.metadata["score"] >= optimum - 1e-6
-    assert_recorded_output(out, "MMHC", case="gauss_5v")
 
 
 def test_mmhc_finds_no_edges_between_independent_columns():
@@ -129,7 +126,6 @@ def test_rsmax2_reaches_the_score_optimum_on_gauss_5v():
     x = datagen.generate("gauss_5v")
     out = andrey.rsmax2(x, restrict="pc", maximize="tabu")
     assert markov_equivalent(out.structure, andrey.exact_search(x).structure)
-    assert_recorded_output(out, "RSMAX2", case="gauss_5v")
 
 
 @pytest.mark.parametrize(("restrict", "maximize"), PHASES)

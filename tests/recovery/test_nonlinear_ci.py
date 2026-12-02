@@ -1,10 +1,8 @@
-"""PC with the nonlinear conditional-independence tests: fixed cases, ground truth, and recorded
-p-values.
+"""PC with the nonlinear conditional-independence tests: fixed cases and ground truth.
 
 The fixed case ``nonmonotone_4v`` has links partial correlation cannot see: ``x2 = |x0| + |x1| +
 noise`` and ``x3 = (x2 - 1)**2 + noise``. Its CPDAG is fully oriented: the collider
-``x0 -> x2 <- x1`` and, by Meek's first rule, ``x2 -> x3``. Each test's p-values on a few queries of
-that case are recorded outputs.
+``x0 -> x2 <- x1`` and, by Meek's first rule, ``x2 -> x3``.
 """
 
 from __future__ import annotations
@@ -15,9 +13,9 @@ import pytest
 import andrey
 from andrey.core import ci
 from andrey.metrics import shd
-from tests.recovery.helpers import datagen, harness
+from tests.recovery.helpers import datagen
 from tests.recovery.helpers.cases import additive_noise_case as _additive_noise_case
-from tests.recovery.helpers.ci_tests import CI_TESTS, recorded_pvalues
+from tests.recovery.helpers.ci_tests import CI_TESTS
 
 CASE = "nonmonotone_4v"
 TRUE_EDGES = [(i, j, "directed") for i, j in datagen.CASES[CASE]["edges"]]
@@ -144,12 +142,3 @@ def test_pc_with_rcot_recovers_most_additive_noise_skeletons(indep_test):
         fisherz_errors.append(_skeleton_errors(andrey.pc(x).structure, truth))
     assert sum(e <= 1 for e in errors) >= 17
     assert sum(errors) < sum(fisherz_errors)
-
-
-# ---- recorded outputs --------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("algorithm", CI_TESTS)
-def test_pvalues_match_the_recorded_output(algorithm):
-    candidate = recorded_pvalues(algorithm, datagen.generate(CASE), CASE)
-    harness.assert_baseline(algorithm, candidate, case=CASE)

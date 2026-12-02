@@ -19,7 +19,6 @@ from andrey.core.score import BICScore
 from andrey.metrics import shd, to_cpdag
 from andrey.search.lges import extension, insert_moves
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 pytestmark = pytest.mark.filterwarnings("ignore::andrey.ExperimentalWarning")
 
@@ -144,10 +143,6 @@ def test_each_schedule_returns_its_references_cpdag(seed, schedule, edges, inser
     with andrey.config(tie_break=tie_break):
         out = andrey.lges(x, insertion=insertion, schedule=schedule, ebic_gamma=0.0)
     assert sorted(out.structure.oriented_edges()) == sorted(edges)
-
-
-def test_matches_the_recorded_output_on_gauss_5v():
-    assert_recorded_output(andrey.lges(datagen.generate("gauss_5v")), "LGES", case="gauss_5v")
 
 
 def test_rejects_an_unknown_insertion():

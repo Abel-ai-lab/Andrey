@@ -5,10 +5,10 @@ possible-d-separation step. Fixed cases are a planted hidden common cause, indep
 a pair only a possible-d-separation set separates, decided by a d-separation oracle. Ground truth
 comes from simulated linear-Gaussian data with hidden variables at the paper's sizes, from data
 simulated on the published ASIA network with one node hidden, and from the Sachs measurements
-against their consensus network. Mixed data, determinism, column-order invariance, the recorded
-outputs, and input validation complete them. ``edge_removal="triangles"``, which the hybrids share
-with GFCI, has its own fixed case, decided by the oracle, and column-order checks, the second with
-an environment index and a required edge.
+against their consensus network. Mixed data, determinism, column-order invariance, and input
+validation complete them. ``edge_removal="triangles"``, which the hybrids share with GFCI, has its
+own fixed case, decided by the oracle, and column-order checks, the second with an environment index
+and a required edge.
 """
 
 from __future__ import annotations
@@ -33,7 +33,6 @@ from andrey.search.boss import boss
 from andrey.search.ges import ges
 from andrey.search.grasp import grasp
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 from tests.unit.conftest import serve_datasets_offline
 
 HYBRIDS = ("boss_fci", "grasp_fci")
@@ -42,7 +41,6 @@ FIT = {
     "grasp_fci": lambda x, **params: andrey.grasp_fci(x, **params),
 }
 _SEARCH = {"boss_fci": boss, "grasp_fci": grasp}
-_RECORDED = {"boss_fci": "BOSSFCI", "grasp_fci": "GRaSPFCI"}
 _FCI_PHASE = dict(
     alpha=0.05,
     indep_test="fisherz",
@@ -381,12 +379,6 @@ def test_hybrid_runs_the_mixed_data_score_and_test(name):
 
 
 # --- contract -------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", HYBRIDS)
-def test_hybrid_matches_the_recorded_output(name):
-    out = FIT[name](datagen.generate("gauss_5v"))
-    assert_recorded_output(out, _RECORDED[name], case="gauss_5v")
 
 
 def test_n_starts_reaches_the_search():

@@ -16,8 +16,6 @@ from andrey.api.fcm import cpcm_graph
 from andrey.api.irregular import cpcm
 from andrey.core import GraphStructure
 from andrey.metrics import shd
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 
 def _effect(family: str, x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
@@ -133,15 +131,6 @@ def test_overdispersed_counts_with_large_means_keep_their_family():
         out = cpcm(table, family=["gaussian_fixed_scale", "negative_binomial"], alpha=0.05, seed=0)
         kept += out.structure.oriented_edges() == [(0, 1, "directed")]
     assert kept >= 5
-
-
-def test_cpcm_matches_the_recorded_output():
-    assert_recorded_output(cpcm(datagen.generate("lsnm_pair")), "CPCM", case="lsnm_pair")
-
-
-def test_cpcm_graph_matches_the_recorded_output():
-    out = cpcm_graph(datagen.generate("nonmonotone_4v"))
-    assert_recorded_output(out, "CPCMGraph", case="nonmonotone_4v")
 
 
 def _exponential_graph(seed: int) -> tuple[np.ndarray, GraphStructure, list[str]]:

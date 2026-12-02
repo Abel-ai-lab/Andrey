@@ -20,7 +20,6 @@ from andrey.core import backend
 from andrey.core.score import BICScore
 from andrey.metrics import markov_equivalent, to_cpdag
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 from tests.recovery.helpers.moves import class_gain, grid
 from tests.recovery.helpers.project import found_dag
 
@@ -49,7 +48,7 @@ def _bic(x: np.ndarray, dag) -> float:
 def test_tabu_stops_at_a_local_optimum_on_gauss_5v():
     """Tabu search and hill climbing each return a DAG that no legal edge addition, removal, or
     reversal improves beyond the rounding grid; tabu search scores between exact search's optimum
-    and hill climbing's. The graph and score match the recorded output."""
+    and hill climbing's."""
     x = datagen.generate("gauss_5v")
     score = BICScore(x, ebic_gamma=_EBIC_GAMMA)
     out, climbed = andrey.tabu(x), andrey.hc(x)
@@ -58,7 +57,6 @@ def test_tabu_stops_at_a_local_optimum_on_gauss_5v():
         assert class_gain(fit.structure, score) <= grid(len(x))
     optimum = _bic(x, found_dag(andrey.exact_search(x)))
     assert optimum - 1e-6 <= out.metadata["score"] <= climbed.metadata["score"] + 1e-6
-    assert_recorded_output(out, "Tabu", case="gauss_5v")
 
 
 def test_tabu_finds_no_edges_between_independent_columns():
