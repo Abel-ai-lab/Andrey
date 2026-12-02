@@ -14,6 +14,9 @@ names its pull request.
 
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
+- For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
+  of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
+  on its case. Every recorded output is still checked on every run. ([#1457])
 - For contributors, `andrey.core.score_delta` no longer holds the one-move delta that no search
   called: `local_score_bic_delta`, `DeltaBICScore.delta`, `FullScoreDelta.delta`, and the residual
   cache of `DeltaBICScore`. Every search reads its score differences through the batched functions,
@@ -3692,3 +3695,4 @@ First alpha release.
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
+[#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457

@@ -10,7 +10,6 @@ import andrey
 from andrey.core.independence import hsic_statistic_log_p
 from andrey.irregular.anm import anm
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 
 def hsic_test(x: np.ndarray, y: np.ndarray) -> float:
@@ -25,11 +24,6 @@ def hsic_test(x: np.ndarray, y: np.ndarray) -> float:
 # The columns of ``anm_pair_cubic``'s cause and effect.
 _CAUSE, _EFFECT = (int(column) for column in datagen.column_of("anm_pair_cubic"))
 _PLANTED = [(_CAUSE, _EFFECT, "directed")]
-
-
-def test_pnl_matches_the_recorded_output():
-    out = andrey.pnl(datagen.generate("anm_pair_cubic"))
-    assert_recorded_output(out, "PNL", case="anm_pair_cubic")
 
 
 @pytest.mark.parametrize("method", ["anm", "pnl"])
@@ -121,11 +115,6 @@ def test_pnl_names_the_direction_whatever_the_column_order():
     for columns in (["cause", "effect"], ["effect", "cause"]):
         edges = pnl_facade(df[columns]).structure.oriented_edges()
         assert edges == [("cause", "effect", "directed")]
-
-
-def test_anm_matches_the_recorded_output():
-    out = andrey.anm(datagen.generate("anm_pair_cubic"))
-    assert_recorded_output(out, "ANM", case="anm_pair_cubic")
 
 
 def test_anm_hyperparameter_objective_is_scikit_learns():

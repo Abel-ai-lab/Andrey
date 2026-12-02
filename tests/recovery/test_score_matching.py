@@ -1,12 +1,11 @@
-"""SCORE recovers nonlinear additive-noise graphs with Gaussian noise: fixed cases, seeded ground
-truth, and a recorded output.
+"""SCORE recovers nonlinear additive-noise graphs with Gaussian noise: fixed cases and seeded ground
+truth.
 
 The fixed cases have one certain answer: independent columns give no edge, a cause with a
 nonlinear effect points to it in either column order, and a chain of two nonlinear effects is found
 with its order. The ground truth is the simulation of the method's paper at test size, links drawn
 from a Gaussian process on a random graph, whose errors stay within half the empty graph's, the
-fit's edges following its causal order. The recorded output pins the graph and the causal order on
-one fixed case.
+fit's edges following its causal order.
 """
 
 from __future__ import annotations
@@ -16,10 +15,9 @@ import pytest
 
 import andrey
 from andrey.metrics import shd
-from tests.recovery.helpers import datagen, gp
+from tests.recovery.helpers import gp
 from tests.recovery.helpers.cases import sine_chain as _chain
 from tests.recovery.helpers.cases import sine_pair as _pair
-from tests.recovery.helpers.harness import assert_recorded_output
 
 N = 400
 
@@ -57,8 +55,3 @@ def test_a_graph_of_the_papers_simulation_is_recovered():
     assert shd(out.structure, truth) <= len(truth.oriented_edges()) / 2
     order = list(out.ordering)
     assert all(order.index(i) < order.index(j) for i, j in _edges(out))
-
-
-def test_the_recorded_output_repeats():
-    out = andrey.score_matching(datagen.generate("rational_chain_4v"))
-    assert_recorded_output(out, "ScoreMatching", case="rational_chain_4v")

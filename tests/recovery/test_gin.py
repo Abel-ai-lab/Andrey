@@ -1,4 +1,4 @@
-"""Test GIN on fixed cases, on a planted measurement model, and against its recorded output."""
+"""Test GIN on fixed cases and on a planted measurement model."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import andrey
 from andrey.core import LATENT, OBSERVED, GraphStructure, StructureOutput
 from andrey.core.ties import tie_ranks
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 _CASE = "measurement_6v"
 
@@ -118,11 +117,6 @@ def test_gin_numbers_unordered_latents_by_position_under_the_position_tie_break(
             _marks_moved_back(data, np.array(order)) for order in (first + second, second + first)
         ]
     assert (marks[0] != marks[1]).any()
-
-
-def test_gin_matches_its_recorded_output(fit) -> None:
-    _, out = fit
-    assert_recorded_output(out, "GIN", case=_CASE)
 
 
 def test_gin_finds_one_latent_behind_three_indicators() -> None:
