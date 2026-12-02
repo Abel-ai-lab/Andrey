@@ -669,7 +669,8 @@ def test_seed_flag_help_names_the_default_seed(capsys, command):
     """Without ``--seed`` the seed is ``ANDREY_SEED``, else 0; the short help says so."""
     code, out, _ = _run([command, "--help"], capsys)
     assert code == 0
-    assert "[default:(ANDREY_SEED,else0)]" in re.sub(r"[\s\u2502]", "", out)
+    flat = re.sub(r"\x1b\[[0-9;]*m|[\s\u2502]", "", out)  # color codes, spaces, box edges
+    assert "[default:(ANDREY_SEED,else0)]" in flat
 
 
 # --- edge orientation + mark constants ------------------------------------------------------------
