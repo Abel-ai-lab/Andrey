@@ -146,7 +146,7 @@ def ges(
         (:mod:`andrey.search.em`); ``data`` then sets only the rows and the tie-break ranks
         (:func:`~andrey.core.ties.tie_ranks`), and may hold ``NaN``. ``None`` reads the data's.
     one_edge : bool
-        One-edge faithfulness, the search of :func:`~andrey.search.fges.fges`: the first forward
+        One-edge faithfulness, the search of :func:`~andrey.fges`: the first forward
         phase adds an edge only between variables whose one-edge graph scores better than the empty
         graph under the plain BIC, without the extended-BIC term
         (:func:`~andrey.search._parallel_ges.one_edge_screen`); a second forward and backward pass

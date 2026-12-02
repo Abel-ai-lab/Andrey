@@ -858,14 +858,14 @@ def fges(
     >>> fges(pd.DataFrame({"x": x, "y": y, "z": z})).structure.oriented_edges()
     [('x', 'z', 'directed'), ('y', 'z', 'directed')]
     """
-    from andrey.search.fges import fges as _fges
+    from andrey.search.ges import ges as _ges
 
     assert score_func is not None  # method_spec picks it from the column types
     X, mask, labels, constraints = fit_inputs(
         data, "score_func", score_func, categorical, knowledge, method="fges"
     )
     with copies_named(labels):
-        cpdag, score = _fges(
+        cpdag, score = _ges(
             X,
             score_func=score_func,
             penalty_discount=penalty_discount,
@@ -874,7 +874,8 @@ def fges(
             max_parents=max_parents,
             categorical=mask,
             constraints=constraints,
-            one_edge_faithfulness=one_edge_faithfulness,
+            one_edge=True,
+            all_pairs=not one_edge_faithfulness,
         )
     return structure_output(
         cpdag,
