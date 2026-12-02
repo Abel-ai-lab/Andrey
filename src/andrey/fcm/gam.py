@@ -209,9 +209,6 @@ class _CubicKernel(sparse_linalg.LinearOperator):
     def _matvec(self, x: np.ndarray) -> np.ndarray:
         return _cubic_cross(self.t, self.t, x.reshape(-1, 1)).ravel()
 
-    def _matmat(self, X: np.ndarray) -> np.ndarray:
-        return _cubic_cross(self.t, self.t, X)
-
 
 def _cubic_cross(x: np.ndarray, t: np.ndarray, A: np.ndarray) -> np.ndarray:
     """``K @ A`` for ``K_ij = |x_i - t_j|^3`` and sorted ``t``, in ``O((n + m) c)``.

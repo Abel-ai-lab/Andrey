@@ -23,7 +23,7 @@ import andrey
 from andrey import cli
 from andrey.cli import graph_view, render_method_help, resolve_params
 from andrey.core.removed import REMOVED, removal_hint
-from andrey.spec import REGISTRY, SCHEMA_VERSION, get_spec, help_schema
+from andrey.spec import REGISTRY, SCHEMA_VERSION, docstrings, get_spec, help_schema
 from andrey.spec.generate import grammar_default
 from tests.recovery.helpers.cases import run_cli as _run
 
@@ -355,7 +355,7 @@ def test_a_str_or_list_value_is_one_string_or_a_bracket_list():
     from andrey.cli import CliError, _coerce, _validate_config_value
     from andrey.spec.models import ParamSpec
 
-    param = ParamSpec(name="names", type="str_or_list", default="a", doc="", nullable=True)
+    param = ParamSpec(name="names", type="str_or_list", default="a", nullable=True)
     assert _coerce("a", param) == "a"
     assert _coerce('"[a]"', param) == "[a]"  # a quoted value is a literal string
     assert _coerce("[a,b]", param) == ("a", "b")
@@ -542,6 +542,130 @@ def test_per_method_help(capsys):
     assert "Experimental" not in out
     experimental = REGISTRY["pc"].model_copy(update={"status": "experimental"})
     assert "Experimental: not supported" in render_method_help(experimental)
+
+
+@pytest.mark.parametrize("command", ["run", "bootstrap"])
+def test_method_help_prints_each_summary_within_the_width(command):
+    """Every line fits 100 columns, and each argument's line is its docstring entry's summary."""
+    for name, spec in REGISTRY.items():
+        lines = render_method_help(spec, command=command).splitlines()
+        assert max(len(line) for line in lines) <= cli.HELP_WIDTH, name
+        texts = docstrings.entries(getattr(andrey, name))
+        for arg in [*spec.data.inputs, *spec.params]:
+            assert cli.SUMMARY_INDENT + texts[arg.name].summary in lines, f"{name}.{arg.name}"
+
+
+def test_method_help_gives_each_parameter_its_default_and_type():
+    lines = render_method_help(get_spec("pc")).splitlines()
+    assert "  alpha=0.05   number in (0, 1)" in lines
+    assert "  max_depth=null   integer >= 0 or null" in lines
+    assert "  degrees_of_freedom=mean   {mean, nonempty}" in lines
+    assert "Reference: andrey run pc --doc" in lines
+
+
+def test_bootstrap_help_lists_its_flags_with_defaults_and_bounds(capsys):
+    code, out, _ = _run(["bootstrap", "pc", "--help"], capsys)
+    assert code == 0
+    defaults = cli.BOOTSTRAP_DEFAULTS
+    for flag in (
+        f"--n-resamples <n> (default {defaults['n_resamples']})",
+        f"--threshold <share> (default {defaults['threshold']}, in [0.5, 1])",
+        f"--sample-fraction <share> (default {defaults['sample_fraction']}, in (0, 1])",
+        f"--resampling subsample|bootstrap (default {defaults['resampling']})",
+        "--block-length <rows>",
+    ):
+        assert flag in out
+    assert "Reference: andrey run pc --doc, andrey bootstrap --doc" in out
+
+
+@pytest.mark.parametrize(
+    ("command", "function"),
+    [("bootstrap", andrey.bootstrap), ("markov-check", andrey.markov_check)],
+)
+def test_command_flags_help_with_the_summaries_of_the_function_arguments(command, function):
+    """The flags that name files (``--data``) keep the command's own help."""
+    texts = docstrings.entries(function)
+    options = typer.main.get_command(cli.app).commands[command].params
+    helped = {
+        o.name: o.help
+        for o in options
+        if o.name in texts and o.name != "data" and o.param_type_name == "option"
+    }
+    assert len(helped) >= 5
+    for name, text in helped.items():
+        assert text.startswith(texts[name].summary), name
+
+
+@pytest.mark.parametrize(
+    ("argv", "function", "pointer"),
+    [
+        (["run", "pc", "--doc"], andrey.pc, None),
+        (["bootstrap", "--doc"], andrey.bootstrap, None),
+        (["bootstrap", "pc", "--doc"], andrey.bootstrap, "andrey run pc --doc"),
+        (["markov-check", "--doc"], andrey.markov_check, None),
+    ],
+)
+def test_doc_prints_the_docstring_of_the_command(capsys, argv, function, pointer):
+    code, out, _ = _run(argv, capsys)
+    assert code == 0
+    assert inspect.getdoc(function) in out and f"andrey.{function.__name__}(" in out
+    assert "null, true, and false" in out.splitlines()[0]
+    assert (pointer in out) if pointer else "andrey run pc --doc" not in out
+
+
+@pytest.mark.parametrize(
+    ("argv", "code"),
+    [
+        (["run", "--doc"], "missing_method"),
+        (["run", "nope", "--doc"], "unknown_method"),
+        (["run", "pc", "--doc", "--help"], "usage_error"),
+        (["run", "pc", "--doc", "--json"], "usage_error"),
+        (["markov-check", "--doc", "--json"], "usage_error"),
+        (["markov-check", "--help", "--doc"], "usage_error"),
+        (["markov-check"], "usage_error"),
+    ],
+)
+def test_doc_without_a_method_or_with_help_is_a_usage_error(capsys, argv, code):
+    exit_code, _out, err = _run(argv, capsys)
+    assert exit_code == 2 and json.loads(err)["error"]["code"] == code
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["run", "pc", "--help"], ["run", "pc", "--help", "--json"], ["run", "pc", "--doc"]]
+    + [["--help", "--json"], ["bootstrap", "pc", "--help"]],
+)
+def test_help_without_docstrings_is_a_usage_error_naming_pythonoptimize(capsys, monkeypatch, argv):
+    """Under ``python -OO`` the docstrings are gone: no shorter help, an error that says why."""
+    monkeypatch.setattr(andrey.pc, "__doc__", None)
+    code, out, err = _run(argv, capsys)
+    error = json.loads(err)["error"]
+    assert code == 2 and out == "" and error["code"] == "missing_docstrings"
+    assert "PYTHONOPTIMIZE" in error["message"]
+
+
+@pytest.mark.parametrize(
+    ("argv", "code"),
+    [(["run", "pc", "--help"], 2), (["bootstrap", "--help"], 2), (["markov-check", "--help"], 2)]
+    + [(["list"], 0)],
+)
+def test_under_python_oo_help_exits_2_and_a_listing_still_works(argv, code):
+    """``python -OO`` strips every docstring, the ones the flag help reads at import included."""
+    done = subprocess.run(
+        [sys.executable, "-OO", "-m", "andrey.cli", *argv], capture_output=True, text=True
+    )
+    assert done.returncode == code
+    if code:
+        assert json.loads(done.stderr)["error"]["code"] == "missing_docstrings"
+
+
+@pytest.mark.parametrize("command", ["bootstrap", "markov-check"])
+def test_seed_flag_help_names_the_default_seed(capsys, command):
+    """Without ``--seed`` the seed is ``ANDREY_SEED``, else 0; the short help says so."""
+    code, out, _ = _run([command, "--help"], capsys)
+    assert code == 0
+    flat = re.sub(r"\x1b\[[0-9;]*m|[\s\u2502]", "", out)  # color codes, spaces, box edges
+    assert "[default:(ANDREY_SEED,else0)]" in flat
 
 
 # --- edge orientation + mark constants ------------------------------------------------------------
