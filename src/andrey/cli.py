@@ -30,7 +30,7 @@ import time
 import warnings
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 import numpy as np
 import typer
@@ -1192,10 +1192,9 @@ def execute_run(
     positional, fkwargs, labels = prepare_call(spec, positional, fkwargs, labels)
     fn = getattr(andrey, spec.name)
     start = time.perf_counter()
-    with fit_errors():
-        # The fit's warnings travel in the envelope: stderr carries only a failure's JSON.
-        with recorded_warnings() as caught:
-            out = fn(*positional, **fkwargs)
+    # The fit's warnings travel in the envelope: stderr carries only a failure's JSON.
+    with fit_errors(), recorded_warnings() as caught:
+        out = fn(*positional, **fkwargs)
     elapsed = time.perf_counter() - start
     if isinstance(out, list):
         out = [with_labels(o, labels) for o in out]
@@ -1230,6 +1229,17 @@ def _table(data: object, labels: tuple[str, ...] | None) -> object:
     return pd.DataFrame(data, columns=list(labels))
 
 
+def flag_errors(params: dict[str, ParamSpec], function: str, values: dict[str, Any]) -> list[str]:
+    """Return the message of each value its ``function`` parameter rejects, naming the flag."""
+    bad = []
+    for name, value in values.items():
+        try:
+            params[name].check(value, function)
+        except (TypeError, ValueError) as exc:
+            bad.append(str(exc).replace(f"{function}: {name}", f"--{name.replace('_', '-')}", 1))
+    return bad
+
+
 def execute_bootstrap(
     spec: MethodSpec,
     positional: list,
@@ -1237,21 +1247,17 @@ def execute_bootstrap(
     resolved: dict,
     *,
     labels: tuple[str, ...] | None = None,
-    n_resamples: int,
-    seed: int | None,
-    threshold: float,
-    strict: bool,
-    resampling: str,
-    sample_fraction: float,
-    block_length: int | None,
+    options: dict[str, Any],
     output: str | None,
     as_json: bool,
     full: bool,
 ) -> None:
     """Refit the method on resamples of the rows, then emit the edge frequencies (shell-aware).
 
-    The bootstrap seeds a seeded method itself, so ``seed=`` is the bootstrap's ``--seed``.
+    ``options`` are the flags' values, by keyword of :func:`andrey.bootstrap`. The bootstrap seeds
+    a seeded method itself, so ``seed=`` is the bootstrap's ``--seed``.
     """
+    n_resamples, seed, block_length = (options[k] for k in ("n_resamples", "seed", "block_length"))
     if fkwargs.get("seed") is not None:
         raise CliError(
             "bad_value", "the bootstrap seeds each fit itself; set --seed, not seed=", EXIT_USAGE
@@ -1274,21 +1280,14 @@ def execute_bootstrap(
                 f"{spec.name}",
             ),
             (
-                block_length is None or resampling != "subsample",
+                block_length is None or options["resampling"] != "subsample",
                 "--block-length is for --resampling bootstrap, not subsample",
             ),
         )
         if not ok
     ]
-    for flag_, param, value in (
-        ("--threshold", BOOTSTRAP_PARAMS["threshold"], threshold),
-        ("--resampling", BOOTSTRAP_PARAMS["resampling"], resampling),
-        ("--sample-fraction", BOOTSTRAP_PARAMS["sample_fraction"], sample_fraction),
-    ):
-        try:
-            param.check(value, "bootstrap")
-        except (TypeError, ValueError) as exc:
-            bad.append(str(exc).replace(f"bootstrap: {param.name}", flag_, 1))
+    checked = ("threshold", "resampling", "sample_fraction")
+    bad += flag_errors(BOOTSTRAP_PARAMS, "bootstrap", {k: options[k] for k in checked})
     if bad:
         raise CliError("bad_value", "; ".join(bad), EXIT_USAGE)
     fkwargs = {k: v for k, v in fkwargs.items() if k != "seed"}
@@ -1297,21 +1296,8 @@ def execute_bootstrap(
     positional = [_table(positional[0], labels), *positional[1:]]
     aligned = {inp.name: x for inp, x in zip(spec.data.inputs[1:], positional[1:])}
     start = time.perf_counter()
-    with fit_errors():
-        with recorded_warnings() as caught:
-            out = andrey.bootstrap(
-                spec.name,
-                positional[0],
-                n_resamples=n_resamples,
-                seed=seed,
-                threshold=threshold,
-                strict=strict,
-                resampling=resampling,
-                sample_fraction=sample_fraction,
-                block_length=block_length,
-                **aligned,
-                **fkwargs,
-            )
+    with fit_errors(), recorded_warnings() as caught:
+        out = andrey.bootstrap(spec.name, positional[0], **options, **aligned, **fkwargs)
     run = run_info(positional, resolved, time.perf_counter() - start, caught)
     env = bootstrap_envelope(spec, out, run)
     emit(
@@ -1390,52 +1376,34 @@ def execute_markov_check(
     graph_path: str,
     data_path: str,
     *,
-    indep_test: str | None,
-    alpha: float,
+    options: dict[str, Any],
     categorical: list[str] | None,
-    sample_fraction: float,
-    seed: int | None,
     output: str | None,
     as_json: bool,
     full: bool,
 ) -> None:
-    """Test the graph's implied independences against the data, then emit the check."""
+    """Test the graph's implied independences against the data, then emit the check.
+
+    ``options`` are the flags' values, by keyword of :func:`andrey.markov_check`.
+    """
     graph = load_graph(graph_path)
     data, labels = load(data_path)
-    bad = []
-    for flag_, name, value in (
-        ("--alpha", "alpha", alpha),
-        ("--sample-fraction", "sample_fraction", sample_fraction),
-        ("--seed", "seed", seed),
-        ("--indep-test", "indep_test", indep_test),
-    ):
-        try:
-            MARKOV_CHECK_PARAMS[name].check(value, "markov_check")
-        except (TypeError, ValueError) as exc:
-            bad.append(str(exc).replace(f"markov_check: {name}", flag_, 1))
+    checked = ("alpha", "sample_fraction", "seed", "indep_test")
+    bad = flag_errors(MARKOV_CHECK_PARAMS, "markov_check", {k: options[k] for k in checked})
     if bad:
         raise CliError("bad_value", "; ".join(bad), EXIT_USAGE)
     positions = None if categorical is None else column_positions(categorical, labels)
     table = _table(data, labels)
     start = time.perf_counter()
-    with fit_errors():
-        with recorded_warnings() as caught:
-            out = andrey.markov_check(
-                graph,
-                table,  # ty: ignore[invalid-argument-type]  # one table; _table also takes a list
-                indep_test=indep_test,
-                alpha=alpha,
-                categorical=positions,
-                sample_fraction=sample_fraction,
-                seed=seed,
-            )
-    resolved = {
-        "indep_test": out.metadata["indep_test"],
-        "alpha": alpha,
-        "sample_fraction": sample_fraction,
-        "seed": out.metadata["seed"],
-        "categorical": categorical,
-    }
+    with fit_errors(), recorded_warnings() as caught:
+        out = andrey.markov_check(
+            graph,
+            table,  # ty: ignore[invalid-argument-type]  # one table; _table also takes a list
+            categorical=positions,
+            **options,
+        )
+    effective = {k: out.metadata[k] for k in ("indep_test", "seed")}
+    resolved = {**options, **effective, "categorical": categorical}
     run = run_info([table], resolved, time.perf_counter() - start, caught)
     run["seed"] = out.metadata["seed"]
     env = markov_check_envelope(out, run)
@@ -2314,13 +2282,15 @@ def cmd_bootstrap(
         fkwargs,
         resolved,
         labels=labels,
-        n_resamples=n_resamples,
-        seed=seed,
-        threshold=threshold,
-        strict=strict,
-        resampling=resampling,
-        sample_fraction=sample_fraction,
-        block_length=block_length,
+        options={
+            "n_resamples": n_resamples,
+            "seed": seed,
+            "threshold": threshold,
+            "strict": strict,
+            "resampling": resampling,
+            "sample_fraction": sample_fraction,
+            "block_length": block_length,
+        },
         output=output,
         as_json=as_json,
         full=full,
@@ -2412,11 +2382,10 @@ def cmd_markov_check(
     execute_markov_check(
         graph,
         data,
-        indep_test=indep_test,
-        alpha=alpha,
+        options=dict(
+            indep_test=indep_test, alpha=alpha, sample_fraction=sample_fraction, seed=seed
+        ),
         categorical=categorical,
-        sample_fraction=sample_fraction,
-        seed=seed,
         output=output,
         as_json=as_json,
         full=full,
