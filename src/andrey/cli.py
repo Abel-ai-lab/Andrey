@@ -2287,6 +2287,7 @@ def cmd_bootstrap(
         None,
         "--seed",
         help=BOOTSTRAP_HELP.get("seed", ""),
+        show_default="ANDREY_SEED, else 0",
     ),
     threshold: float = typer.Option(
         BOOTSTRAP_DEFAULTS["threshold"], "--threshold", help=BOOTSTRAP_HELP.get("threshold", "")
@@ -2399,6 +2400,7 @@ def cmd_markov_check(
         None,
         "--seed",
         help=MARKOV_CHECK_HELP.get("seed", ""),
+        show_default="ANDREY_SEED, else 0",
     ),
     output: OutputOption = None,
     as_json: JsonOption = False,

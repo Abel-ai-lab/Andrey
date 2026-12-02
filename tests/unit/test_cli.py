@@ -664,6 +664,14 @@ def test_under_python_oo_help_exits_2_and_a_listing_still_works(argv, code):
         assert json.loads(done.stderr)["error"]["code"] == "missing_docstrings"
 
 
+@pytest.mark.parametrize("command", ["bootstrap", "markov-check"])
+def test_seed_flag_help_names_the_default_seed(capsys, command):
+    """Without ``--seed`` the seed is ``ANDREY_SEED``, else 0; the short help says so."""
+    code, out, _ = _run([command, "--help"], capsys)
+    assert code == 0
+    assert "[default:(ANDREY_SEED,else0)]" in re.sub(r"[\s\u2502]", "", out)
+
+
 # --- edge orientation + mark constants ------------------------------------------------------------
 
 
