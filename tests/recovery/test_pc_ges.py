@@ -9,9 +9,9 @@ from andrey.constraint.pc import pc as pc_engine
 from andrey.core import ARROW
 from andrey.metrics import shd, to_cpdag
 from andrey.search.ges import ges as search_ges
-from andrey.search.operators import max_parents_in_class
 from tests.recovery.helpers import datagen
 from tests.recovery.helpers.harness import assert_recorded_output
+from tests.recovery.helpers.references import max_parents_in_class
 
 _BASELINE_LAMBDA = 2.0
 

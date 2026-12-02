@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from andrey.search.operators import max_parents_in_class
+from andrey.search.operators import exceeds_parent_cap
 from andrey_bench.adapters.andrey_ges import AndreyGES, andrey_ges_adapters
 
 
@@ -44,7 +44,7 @@ def test_the_adapter_applies_the_rule_it_records(parent_rule: str, exceeds: bool
     variable reaches two."""
     adapter = _adapter(parent_rule, max_parents=1)
     marks = adapter.fit(_fan_in(2), adapter.params())
-    assert (max_parents_in_class(marks) > 1).any() == exceeds
+    assert exceeds_parent_cap(marks, 1) == exceeds
 
 
 def test_the_ges_lane_gives_both_packages_one_limit_and_one_rule() -> None:

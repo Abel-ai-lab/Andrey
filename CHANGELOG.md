@@ -31,6 +31,12 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, seven helpers that no package code called live with the tests that compare the
+  package with them, not in `src/andrey`: `hsic_test` of `andrey.core.independence`,
+  `compute_residual` of `andrey.lingam.pwling`, `max_parents_in_class` of
+  `andrey.search.operators`, `mmpc_sets` and `table_size` of `andrey.constraint.blanket`, and the
+  private `_null_means` and `_early_stopped`. None was part of the documented API, and no result
+  changes. ([#1437])
 - For contributors, the tests of the repository's own tools (the check of changes to tests, the
   identity check, the release gates' workflows, and the notebook check) are in
   `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
@@ -3644,6 +3650,7 @@ First alpha release.
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1421]: https://github.com/Abel-ai-lab/Andrey/pull/1421
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1437]: https://github.com/Abel-ai-lab/Andrey/pull/1437
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
