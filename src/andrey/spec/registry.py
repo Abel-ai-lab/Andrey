@@ -2436,7 +2436,7 @@ _add(
                 "max_iter",
                 default=100,
                 doc="Most iterations of the likelihood fit, at least 1. A fit stopped before it "
-                "converges gives no warning; raise this to let it converge.",
+                "converges warns with SearchLimitWarning; raise this to let it converge.",
                 nullable=False,
             ),
             concept_param(
