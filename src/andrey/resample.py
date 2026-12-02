@@ -234,8 +234,8 @@ class BootstrapOutput:
         for fit in fits:
             if not isinstance(fit, StructureOutput):
                 raise TypeError(f"fits must hold StructureOutput results, got {type(fit).__name__}")
-        threshold = _check_threshold(threshold)
-        strict = _check_strict(strict)
+        threshold = _checked("threshold", threshold)
+        strict = _checked("strict", strict)
         first = fits[0].structure
         n, labels = first.n_nodes, first.labels
         lags = first.lags if isinstance(first, TemporalStructure) else None
@@ -365,7 +365,7 @@ class BootstrapOutput:
         graph, _ = _average(
             self._slices,
             self._n_resamples,
-            _check_threshold(threshold),
+            _checked("threshold", threshold),
             self._lags,
             structure.n_nodes,
             structure.labels,
@@ -738,33 +738,11 @@ def _graphs(s: Structure, lags: tuple[int, ...] | None) -> list[GraphStructure] 
     return [s]
 
 
-def _check_threshold(threshold: float) -> float:
-    """Return ``threshold`` as a ``float`` in ``[0.5, 1]``; raise as the method wrapper does."""
+def _checked(name: str, value: object) -> Any:
+    """Return ``value`` as ``bootstrap``'s argument ``name``; raise as the method wrapper does."""
     from andrey.spec.concepts import BOOTSTRAP_PARAMS
 
-    checked = BOOTSTRAP_PARAMS["threshold"].check(threshold, "bootstrap")
-    assert isinstance(checked, float)
-    return checked
-
-
-def _check_strict(strict: bool) -> bool:
-    """Return ``strict``; raise ``TypeError`` when it is not a ``bool``."""
-    from andrey.spec.concepts import BOOTSTRAP_PARAMS
-
-    checked = BOOTSTRAP_PARAMS["strict"].check(strict, "bootstrap")
-    assert isinstance(checked, bool)
-    return checked
-
-
-def _check_resampling(resampling: str, sample_fraction: float) -> tuple[str, float]:
-    """Return the checked ``(resampling, sample_fraction)``; raise as the method wrapper does."""
-    from andrey.spec.concepts import BOOTSTRAP_PARAMS
-
-    checked = BOOTSTRAP_PARAMS["resampling"].check(resampling, "bootstrap")
-    fraction = BOOTSTRAP_PARAMS["sample_fraction"].check(sample_fraction, "bootstrap")
-    assert isinstance(checked, str)
-    assert isinstance(fraction, float)
-    return checked, fraction
+    return BOOTSTRAP_PARAMS[name].check(value, "bootstrap")
 
 
 def _widest(kinds: set[Kind]) -> Kind:
@@ -1306,9 +1284,10 @@ def bootstrap(
     if (error := removed_name_error(spec.name, signature, method_kwargs)) is not None:
         raise error
     n_resamples = int_in_range(n_resamples, "n_resamples", 1)
-    threshold = _check_threshold(threshold)
-    strict = _check_strict(strict)
-    resampling, sample_fraction = _check_resampling(resampling, sample_fraction)
+    threshold = _checked("threshold", threshold)
+    strict = _checked("strict", strict)
+    resampling = _checked("resampling", resampling)
+    sample_fraction = _checked("sample_fraction", sample_fraction)
     keep_fits = flag(keep_fits, "keep_fits")
     if spec.output.has_latents:
         raise NotImplementedError(
