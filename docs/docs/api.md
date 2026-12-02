@@ -1243,7 +1243,7 @@ FastICA and LARS, raised again as a `SearchLimitWarning`.
 | {py:class}`~andrey.SearchLimitWarning` | A fit stopped at its iteration cap, such as `max_iter`, rather than on its own stopping rule, or FastICA or LARS did not converge. |
 | {py:class}`~andrey.SampleSizeWarning` | A test runs below its minimum rows, so it may reject a true independence more often than `alpha`: RCoT conditions on fewer than 500 rows. |
 | {py:class}`~andrey.BoundaryWarning` | A fit larger than the largest size its method finished within the caps of the newest boundary lane, at the nearest measured setting. |
-| {py:class}`~andrey.DeprecatedArgumentWarning` | A call uses a deprecated argument name, argument value, function, or class, which is still accepted and is removed in a later release. Nothing warns with it in this release. |
+| {py:class}`~andrey.DeprecatedArgumentWarning` | A call uses a deprecated argument name, argument value, function, or class, which is still accepted and is removed in a later release. |
 | {py:class}`~andrey.KnowledgeWarning` | A fit dropped `required_paths`, `forbidden_paths`, or `confounded` claims the graph it found does not meet, and lists them in `metadata["unmet_knowledge"]`. |
 | {py:class}`~andrey.DataTypeWarning` | A method that reads columns as numbers met columns that look like category codes, or a mixed-data setting inferred categorical columns from their values or found none. |
 

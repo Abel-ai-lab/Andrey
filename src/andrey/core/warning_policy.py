@@ -89,10 +89,7 @@ class BoundaryWarning(AndreyWarning):
 
 class DeprecatedArgumentWarning(AndreyWarning):
     """A deprecated argument name, argument value, function, or class: still accepted, and removed
-    in a later release.
-
-    Nothing warns with it in this release.
-    """
+    in a later release."""
 
 
 class KnowledgeWarning(AndreyWarning):
