@@ -12,6 +12,8 @@ names its pull request.
 
 ### Changed
 
+- Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
+  it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 - For contributors, the method registry no longer holds the sentences on background knowledge
   that nothing read: help and the JSON schema take that text from the docstrings. Every method's
   spec and the output of `andrey --help --json` are unchanged. ([#1447])
@@ -3671,6 +3673,7 @@ First alpha release.
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
+[#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
 [#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
