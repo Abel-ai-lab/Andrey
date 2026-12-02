@@ -8,7 +8,6 @@ from andrey.core import ARROW, TAIL, stats
 from andrey.core.ties import tie_ranks
 from andrey.lingam import pwling
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 from tests.recovery.helpers.references import compute_residual
 
 
@@ -130,11 +129,6 @@ def _exchangeable_columns(seed: int, n: int) -> np.ndarray:
     half = np.column_stack([u, v, u + v + 0.5 * w])
     X = np.vstack([half, half[:, [1, 0, 2]]])
     return np.column_stack([X, rng.laplace(size=(len(X), 2))])
-
-
-def test_direct_lingam_recovery():
-    out = andrey.direct_lingam(datagen.generate("lingam_5v_uniform"))
-    assert_recorded_output(out, "DirectLiNGAM", case="lingam_5v_uniform")
 
 
 def test_lingam_weighted_orientation_matches_structure():

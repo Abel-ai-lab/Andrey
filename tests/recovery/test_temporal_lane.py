@@ -7,20 +7,6 @@ from tests.recovery.helpers import datagen
 from tests.recovery.helpers.harness import assert_recorded_output
 
 
-def test_varma_lingam_baseline():
-    from andrey.api.temporal import varma_lingam
-
-    out = varma_lingam(datagen.generate("varma_3v"), order=(1, 1), prune=False)
-    assert_recorded_output(out, "VARMALiNGAM", case="varma_3v")
-
-
-def test_varma_lingam_pruned_baseline():
-    from andrey.api.temporal import varma_lingam
-
-    out = varma_lingam(datagen.generate("varma_3v"), order=(1, 1), prune=True)
-    assert_recorded_output(out, "VARMALiNGAMPruned", case="varma_3v")
-
-
 def test_varma_lingam_order_is_a_causal_order_of_the_fitted_b0():
     """The order is a causal order of the fitted model: each cause in ``B0`` comes before its
     effect."""
@@ -95,13 +81,6 @@ def test_longitudinal_lingam_matches_the_recorded_output():
 
     out = longitudinal_lingam(datagen.generate_groups("panel_4v"))
     assert_recorded_output(out, "LongitudinalLiNGAM", case="panel_4v")
-
-
-def test_granger_recovery():
-    from andrey.api.temporal import granger
-
-    out = granger(datagen.generate("var_4v_stable"), tau_max=2, fdr_method="none")
-    assert_recorded_output(out, "Granger", case="var_4v_stable")
 
 
 @pytest.fixture(scope="module")

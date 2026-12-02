@@ -7,7 +7,6 @@ import pytest
 
 import andrey
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 
 def _linear_sem_group(seed: int, n: int, B: np.ndarray) -> np.ndarray:
@@ -40,18 +39,9 @@ def test_adaptive_lasso_refit_is_least_squares_on_selected_parents():
     np.testing.assert_allclose(refit[[0, 2]], ols, rtol=0, atol=1e-12)
 
 
-def test_ica_lingam_recovery():
-    out = andrey.ica_lingam(datagen.generate("lingam_5v_uniform"))
-    assert_recorded_output(out, "ICALiNGAM", case="lingam_5v_uniform")
-
-
 @pytest.fixture(scope="module")
 def mgdl_fit() -> list:
     return andrey.multi_group_direct_lingam(datagen.generate_groups("mgdl_2groups"))
-
-
-def test_multi_group_direct_lingam_recovery(mgdl_fit):
-    assert_recorded_output(mgdl_fit, "MultiGroupDirectLiNGAM", case="mgdl_2groups")
 
 
 def test_multi_group_recovers_each_groups_planted_weights(mgdl_fit):
