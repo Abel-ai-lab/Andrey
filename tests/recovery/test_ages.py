@@ -1,5 +1,5 @@
-"""AGES: fixed cases, the solution path against separate GES fits, recovery on the paper's
-simulation, and the recorded output."""
+"""AGES: fixed cases, the solution path against separate GES fits, and recovery on the paper's
+simulation."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import pytest
 import andrey
 from andrey.search.ages import solution_path
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 pytestmark = pytest.mark.filterwarnings("ignore::andrey.ExperimentalWarning")
 
@@ -65,11 +64,6 @@ def test_equals_the_ges_cpdag_without_a_weak_edge():
     out, ges = andrey.ages(x), andrey.ges(x, ebic_gamma=0.0)
     assert np.array_equal(out.structure.to_numpy(), ges.structure.to_numpy())
     assert directed(out.structure) == {(0, 2), (1, 2)}
-
-
-def test_matches_the_recorded_output_on_weak_triangle_3v():
-    out = andrey.ages(datagen.generate("weak_triangle_3v"))
-    assert_recorded_output(out, "AGES", case="weak_triangle_3v")
 
 
 # ---- the solution path ---------------------------------------------------------------------------

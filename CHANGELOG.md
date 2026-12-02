@@ -16,6 +16,9 @@ names its pull request.
   from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
   it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
   For contributors, `MethodSpec` has no `references` field. ([#1458])
+- For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
+  of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
+  on its case. Every recorded output is still checked on every run. ([#1457])
 - For contributors, `andrey.core.score_delta` no longer holds the one-move delta that no search
   called: `local_score_bic_delta`, `DeltaBICScore.delta`, `FullScoreDelta.delta`, and the residual
   cache of `DeltaBICScore`. Every search reads its score differences through the batched functions,
@@ -3694,3 +3697,4 @@ First alpha release.
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
+[#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457

@@ -15,17 +15,9 @@ from andrey.search import exact as exact_module
 from andrey.search import gies as gies_search
 from andrey.search.gies import cut_pairs, replace_unprotected
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_class, assert_recorded_output
+from tests.recovery.helpers.harness import assert_recorded_class
 
 _BASELINE_LAMBDA = 2.0
-
-
-def test_gies_recovery():
-    assert_recorded_output(
-        andrey.gies(datagen.generate("gauss_5v"), penalty_discount=_BASELINE_LAMBDA),
-        "GIES",
-        case="gauss_5v",
-    )
 
 
 # Edge weights: the v-structure 1 -> 3 <- 2 below 0 -> 1 and 0 -> 2, then 3 -> 4, and the chain
@@ -481,11 +473,6 @@ def test_exact_search_fits_full_rank_columns_of_mixed_scale():
     found = andrey.exact_search(mixed).structure
     assert found.oriented_edges() != []
     assert markov_equivalent(found, andrey.exact_search(unit).structure)
-
-
-def test_gfci_recovery():
-    out = andrey.gfci(datagen.generate("gauss_5v"), penalty_discount=_BASELINE_LAMBDA)
-    assert_recorded_output(out, "GFCI", case="gauss_5v")
 
 
 def test_gfci_finds_no_edges_between_independent_columns():

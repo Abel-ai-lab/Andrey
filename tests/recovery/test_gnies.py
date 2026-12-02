@@ -5,8 +5,7 @@ environments gives the directed edge, with the effect as the one target. The gro
 linear-Gaussian data from ``andrey.data`` with an observational environment and three that each
 scale one variable's noise variance, at 10 variables and 10,000 rows per environment: the true
 class and targets on seeds 0-3 and 5, five of the 19 seeds in 0-19 that the shipped defaults
-recover. The recorded output is the graph, score, and targets of the ``gauss_5v_noise_shift``
-baseline.
+recover.
 """
 
 from __future__ import annotations
@@ -24,8 +23,6 @@ from andrey.data.noise import gaussian
 from andrey.metrics import shd
 from andrey.search.gies import replace_unprotected
 from andrey.search.gnies import singleton_cut
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 
 def _draw(
@@ -71,9 +68,3 @@ def test_recovers_the_class_and_targets(seed):
     out = andrey.gnies(X, env)
     assert shd(out.structure, truth) == 0
     assert _targets(out) == targets
-
-
-def test_recorded_baseline():
-    case = "gauss_5v_noise_shift"
-    out = andrey.gnies(datagen.generate(case), datagen.environment_index(case))
-    assert_recorded_output(out, "GnIES", case=case)
