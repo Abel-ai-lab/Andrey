@@ -7,11 +7,10 @@ independent. The p-value is the gamma law's upper tail, computed through its log
 and stays finite and keeps the order of two tails below the ``1e-308`` where the p-value itself
 underflows to ``0``.
 
-- :func:`hsic_test` z-scores each variable (``ddof=1``; a constant column becomes zero) and sets
-  the bandwidth by the empirical rule. :func:`hsic_statistic_log_p`, used by ANM, runs the same
-  test and returns the statistic, divided by its mean under independence, with the p-value's
-  logarithm. KCI without conditions and PNL compute the same numbers from kernels they share across
-  pairs (:func:`hsic_kernel`).
+- :func:`hsic_statistic_log_p`, used by ANM, z-scores each variable (``ddof=1``; a constant column
+  becomes zero), sets the bandwidth by the empirical rule, and returns the statistic, divided by
+  its mean under independence, with the p-value's logarithm. KCI without conditions and PNL
+  compute the same numbers from kernels they share across pairs (:func:`hsic_kernel`).
 - :func:`hsic_gamma_from_grams` and :func:`hsic_gamma_log_p`, used by RCD, ParceLiNGAM, and GIN
   with the grams of :func:`gamma_gram`, set the bandwidth by the median distance over the first
   rows without z-scoring and correct the variance for bias; the first returns the statistic with
@@ -160,15 +159,6 @@ def _centered_kernel(raw: np.ndarray) -> np.ndarray:
         return _center_kernel(_gaussian_kernel(z, width))
     n = z.shape[0]
     return _kernel_into(z[:, 0], width, np.empty((n, n)), np.empty((_block_rows(n), n)))
-
-
-def hsic_test(x: np.ndarray, y: np.ndarray) -> float:
-    """Return the gamma-approximation p-value of the HSIC independence test between ``x`` and ``y``.
-
-    The exponential of the logarithm :func:`hsic_statistic_log_p` returns, which describes the
-    test; it underflows to ``0`` below about ``1e-308``.
-    """
-    return math.exp(hsic_statistic_log_p(x, y)[1])
 
 
 def hsic_statistic_log_p(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:

@@ -5,7 +5,7 @@ name: quality-gate
 # (`release-flow.yml` lets only `release/<x.y.z>` merge there), and `main`'s ruleset requires it;
 # it also runs by hand (`gh workflow run quality-gate.yml --ref <branch>`). `publish.yml` reuses a
 # passing run on the published tree (`scripts/gate_reuse.py`) or calls this workflow itself; every
-# job that publishes to PyPI needs a job that calls it, as `tests/unit/test_release_gates.py`
+# job that publishes to PyPI needs a job that calls it, as `tests/tools/test_release_gates.py`
 # checks. A push that changes only files the gate does not read (`docs/`, `site/`, and top-level
 # Markdown files) reuses a passing run on an earlier commit: the job still succeeds under this name,
 # and its steps after the lookup are skipped (`scripts/gate_reuse.py --ancestor`).

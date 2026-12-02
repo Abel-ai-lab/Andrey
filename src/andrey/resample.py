@@ -55,7 +55,7 @@ from andrey.core.warning_policy import (
     mark_logged,
     warn_once,
 )
-from andrey.search._parallel import pick_context
+from andrey.search._parallel import pick_context, pin_blas
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -942,7 +942,6 @@ def _run_one(job: Job, b: int) -> Fitted:
 
 
 _JOB: Job | None = None
-_BLAS: object = None  # a held threadpoolctl controller capping this worker's BLAS to one thread
 
 
 def _init_worker(job: Job, workers: int) -> None:
@@ -952,10 +951,8 @@ def _init_worker(job: Job, workers: int) -> None:
     (:func:`~andrey.core.backend.join_pool`). Workers suppress default missing-value handling
     notices; :func:`bootstrap` logs once for all workers in the calling process.
     """
-    global _JOB, _BLAS
-    from threadpoolctl import threadpool_limits
-
-    _BLAS = threadpool_limits(limits=1)  # held for the worker's lifetime
+    global _JOB
+    pin_blas()
     _backend.join_pool(workers)
     mark_logged(MISSING_DEFAULT_NOTICE)
     _backend.config.n_jobs = 1
@@ -1080,13 +1077,14 @@ def bootstrap(
         ``seed`` fits resample ``b`` with a seed derived from this one and ``b``, so the method's
         own ``seed`` cannot be set here.
     threshold : float, default=0.5
-        A pair of the averaged graph must be adjacent in more than this share of the fits, or in
-        all of them, in ``[0.5, 1]``. Its most frequent edge must also be in more fits than no edge
-        is, which needs more than half of them, so a value below 0.5 would change nothing.
+        The share of the fits, in ``[0.5, 1]``, in which a pair of the averaged graph must be
+        adjacent. The pair must be adjacent in more than this share, or in all of them. Its most
+        frequent edge must also be in more fits than no edge is, which needs more than half of them,
+        so a value below 0.5 would change nothing.
     strict : bool, default=False
-        What happens when the vote of the fits has no valid graph of the method's kind: ``False``
-        returns the valid resample graph nearest the others with a warning, and ``True`` raises
-        ``ValueError``.
+        Whether to raise ``ValueError`` when the vote of the fits has no valid graph of the method's
+        kind. ``False``, the default, returns the valid resample graph nearest the others with a
+        warning.
     resampling : {"subsample", "bootstrap"}, default="subsample"
         How a resample is drawn. ``"subsample"`` draws ``round(sample_fraction * n_samples)``
         distinct rows, kept in their original order; for a time-series method it is one stretch of
@@ -1094,17 +1092,19 @@ def bootstrap(
         replacement; for a time-series method it draws blocks of ``block_length`` consecutive rows
         (a moving block bootstrap). ``longitudinal_lingam``, whose rows are units, is none of these.
     sample_fraction : float, default=0.5
-        The share of the rows in a subsample, in ``(0, 1]``, so that ``round(sample_fraction *
-        n_samples)`` is at least 2; for ``longitudinal_lingam``, the share of the units, and for
-        ``multi_group_direct_lingam``, the share of each dataset's rows, and for a resample drawn
-        within environments, the share of each environment's rows. Not used by ``"bootstrap"``.
+        The share of the rows in a subsample, in ``(0, 1]``. It must make
+        ``round(sample_fraction * n_samples)`` at least 2; for ``longitudinal_lingam`` it is the
+        share of the units, for ``multi_group_direct_lingam`` the share of each dataset's rows, and
+        for a resample drawn within environments the share of each environment's rows. Not used by
+        ``"bootstrap"``.
     block_length : int or None, default=None
-        For ``resampling="bootstrap"`` of a time-series method on one series or of ``jpcmciplus``,
-        the number of consecutive rows in a block, from 1 to ``n_samples``. ``None`` uses
-        ``max(ceil(n_samples ** (1/3)), 10 * tau_max)`` for a method with a ``tau_max``, and
-        ``ceil(n_samples ** (1/3))`` for the others, at most ``n_samples``. A block break puts rows
-        that were not neighbors side by side, which weakens a link that many steps long or longer,
-        so a block should be at least ten times the longest lag. Not for any other resampling.
+        The number of consecutive rows in a block, from 1 to ``n_samples``. It applies to
+        ``resampling="bootstrap"`` of a time-series method on one series or of ``jpcmciplus``.
+        ``None`` uses ``max(ceil(n_samples ** (1/3)), 10 * tau_max)`` for a method with a
+        ``tau_max``, and ``ceil(n_samples ** (1/3))`` for the others, at most ``n_samples``. A block
+        break puts rows that were not neighbors side by side, which weakens a link that many steps
+        long or longer, so a block should be at least ten times the longest lag. Not for any other
+        resampling.
     keep_fits : bool, default=False
         Keep every fit in the ``fits`` property.
     **method_kwargs
@@ -1467,14 +1467,13 @@ def build_job(
     entry = next((i for i in spec.data.inputs[1:] if i.name == "env"), None)
     apart = False
     if entry is not None:
-        key = next((k for k in (entry.name, *entry.aliases) if k in kwargs), entry.name)
+        key = entry.name
         targets = next((p for p in spec.params if p.type == "targets"), None)
-        names = () if targets is None else (targets.name, *targets.aliases)
         given = kwargs.get(key)
         data, env = environments.pool_environments(
             data,
             given,
-            next((kwargs[k] for k in names if k in kwargs), None),
+            None if targets is None else kwargs.get(targets.name),
             spec.name,
             missing=spec.data.missing,
         )
@@ -1510,7 +1509,7 @@ def build_job(
         raise ValueError("block_length is for resampling='bootstrap', not resampling='subsample'")
     aligned, named = {}, {}
     for entry in (*spec.data.inputs[1:], *(p for p in spec.params if p.type == "targets")):
-        key = next((k for k in (entry.name, *entry.aliases) if k in kwargs), entry.name)
+        key = entry.name
         value = kwargs.get(key)
         if value is None:
             if getattr(entry, "required", False):
@@ -1553,8 +1552,8 @@ def _strata(
 ) -> tuple[np.ndarray, ...] | None:
     """Return the rows of each environment when a resample is drawn within environments.
 
-    ``None`` when it is not. A resample is drawn within environments when the call gives ``env`` (or
-    its former name) as one label per row or as a column of ``data``, and ``env`` holds text labels,
+    ``None`` when it is not. A resample is drawn within environments when the call gives ``env``
+    as one label per row or as a column of ``data``, and ``env`` holds text labels,
     the method takes ``targets``, or ``apart``: the data came as each environment's rows apart. A
     numeric ``env`` of a method without ``targets`` in one table, such as ``cdnod``'s domain or time
     index, which the method reads as numbers, leaves the rows drawn as a whole. The environments
@@ -1564,8 +1563,7 @@ def _strata(
     entry = next((i for i in spec.data.inputs[1:] if i.name == "env"), None)
     if entry is None:
         return None
-    key = next((k for k in (entry.name, *entry.aliases) if k in aligned or k in kwargs), None)
-    value = aligned.get(key, kwargs.get(key)) if key is not None else None
+    value = aligned.get(entry.name, kwargs.get(entry.name))
     if isinstance(value, str):
         value = data[value].to_numpy() if value in list(getattr(data, "columns", ())) else None
     if value is None:

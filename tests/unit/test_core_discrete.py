@@ -23,6 +23,20 @@ from andrey.core.ci import ChiSquare
 from andrey.core.score import BDeuScore, CategoricalBICScore, make_score
 
 
+def _null_means(n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray, g_square: bool) -> np.ndarray:
+    """The null mean of each configuration's statistic, the degrees of freedom of its reference.
+
+    ``n_sx`` and ``n_sy`` hold the margins of ``m`` tables, one row each, and ``n_s`` their totals.
+    Given the margins, independence leaves every arrangement of ``y`` within the configuration
+    equally likely, and the statistic's mean over them is the degrees of freedom the p-value uses.
+    For Pearson's statistic it is ``n_s * (r_x - 1) * (r_y - 1) / (n_s - 1)``, with ``r_x`` and
+    ``r_y`` the values present [Haldane 1940]; for G-square, the sum over the cells of the mean of
+    ``2 * T * log(T * n_s / (n_sx * n_sy))`` with ``T`` hypergeometric (:func:`_cell_g_means`).
+    A configuration with one value of ``x`` or of ``y`` has mean ``0``.
+    """
+    return ci._null_means_batch([(n_sx, n_sy, n_s)], g_square)[0]
+
+
 def _codes(seed: int = 0, n: int = 400, cards=(2, 3, 4, 3)) -> np.ndarray:
     """Categorical columns where column 1 copies column 0 in most rows, so some pairs depend."""
     rng = np.random.default_rng(seed)
@@ -109,7 +123,7 @@ def test_the_null_mean_is_the_mean_over_every_arrangement(g_square, shape):
             if g_square
             else np.sum((table - expected) ** 2 / expected)
         )
-    got = ci._null_means(n_sx, n_sy, np.array([7]), g_square)
+    got = _null_means(n_sx, n_sy, np.array([7]), g_square)
     assert got[0] == pytest.approx(np.mean(stats), rel=1e-9)
 
 
@@ -323,7 +337,7 @@ def _dense_tables(data: np.ndarray, x: int, y: int, conds: list[tuple[int, ...]]
     cuts = np.searchsorted(occupied, bounds * cells).tolist()
     sums = np.array([np.sum(values[a:b]) for a, b in zip(cuts[:-1], cuts[1:])])
     statistic = 2.0 * sums if g_square else sums - float(n)
-    per_table = ci._null_means(n_sx, n_sy, n_s, g_square)
+    per_table = _null_means(n_sx, n_sy, n_s, g_square)
     cuts = bounds.tolist()
     dof = np.array([np.sum(per_table[a:b]) for a, b in zip(cuts[:-1], cuts[1:])])
     pvalue = np.ones(len(dof))

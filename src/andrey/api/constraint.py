@@ -131,7 +131,7 @@ def pc(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     collider_order : {"p_value", "column"} or None, default=None
-        The order in which colliders are oriented, which decides between two colliders that would
+        The order in which colliders are oriented. It decides between two colliders that would
         orient one edge in opposite directions. ``"p_value"`` orients first the collider whose
         endpoints were separated with the largest p-value; it favors fewer orientation errors than
         orienting in column order, and colliders that do not depend on the column order.
@@ -140,11 +140,11 @@ def pc(
         orientation accuracy. ``None`` follows ``andrey.config.tie_break``: ``"p_value"`` under
         ``"rank"``, ``"column"`` under ``"position"``. See Notes.
     collider_rule : {"sepsets", "conservative", "majority"}, default="majority"
-        How PC decides whether ``z`` is a collider ``x -> z <- y`` on a triple ``x - z - y`` whose
-        ends are not adjacent. ``"sepsets"`` makes it a collider when ``z`` is not in the separating
-        set that removed the edge ``x - y``. ``"conservative"`` [11]_ and ``"majority"`` [3]_ test
-        ``x`` and ``y`` again given every subset of ``x``'s neighbors and every subset of ``y``'s
-        neighbors, and count the subsets that separate them (``p >= alpha``). If at least one does,
+        How PC decides whether ``z`` is a collider, ``x -> z <- y``, on a triple whose ends are not
+        adjacent. ``"sepsets"`` makes it a collider when ``z`` is not in the separating set that
+        removed the edge ``x - y``. ``"conservative"`` [11]_ and ``"majority"`` [3]_ test ``x`` and
+        ``y`` again given every subset of ``x``'s neighbors and every subset of ``y``'s neighbors,
+        and count the subsets that separate them (``p >= alpha``). If at least one does,
         ``"conservative"`` makes ``z`` a collider when none of them contains it and a non-collider
         when all do; ``"majority"`` when fewer than half contain it and when more than half do. Any
         other triple is ambiguous, and no rule orients through it. Both run up to
@@ -159,21 +159,21 @@ def pc(
         variables and few rows. Against ``"conservative"`` its errors overall are lower in some
         settings and higher in others. See Notes.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes it neither a collider nor a non-collider, and no
-        rule orients through it, when a conditioning set not tested of that side lies within the
-        other nodes adjacent to one of its ends or undecided with it: a set that separates a pair
-        lies within the parents of one end, so the search might have missed that separating set.
-        ``"orient"`` favors arrowheads and accuracy; it gives up protection from false colliders.
-        ``"ambiguous"`` favors no false collider; it gives up the true arrowheads beside them, and
-        accuracy.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes it neither a collider nor a non-collider, and no rule orients through it, when a
+        conditioning set not tested of that side lies within the other nodes adjacent to one of its
+        ends or undecided with it: a set that separates a pair lies within the parents of one end,
+        so the search might have missed that separating set. ``"orient"`` favors arrowheads and
+        accuracy; it gives up protection from false colliders. ``"ambiguous"`` favors no false
+        collider; it gives up the true arrowheads beside them, and accuracy.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
-        by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"testwise", "mvpc"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
@@ -192,33 +192,34 @@ def pc(
         parents or parents with missing values, accuracy on large graphs. See **Missing values.** in
         Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make, and of
-        the permutations of ``missing="mvpc"``; the other tests ignore it. With those tests, or with
-        ``"mvpc"`` on data with missing values, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make, and of the permutations of
+        ``missing="mvpc"``; the other tests ignore it. With those tests, or with ``"mvpc"`` on data
+        with missing values, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It also caps the
         subsets the conservative and majority rules test.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The adjacency search starts from
-        the allowed pairs and never removes a required pair; the tests can remove any other allowed
-        pair. A pair the knowledge makes non-adjacent is tested for a separating set, so colliders
-        over it are oriented as usual; when the search finds none within ``max_depth``, no rule
-        reads its unshielded triples as colliders or non-colliders. The result directs every edge
-        the knowledge decides, then Meek's rules direct the edges that follow, giving the maximally
-        oriented PDAG (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges
-        the search kept into a directed cycle raises ``ValueError``. In a CPDAG, ``required_paths``
-        and ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds
-        or does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped
-        with a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when
-        the graph found has no consistent extension, and so stands for no DAG, a claim on a pair
-        joined by an undirected edge directs that edge, Meek's rules follow,
-        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
-        guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        adjacency search starts from the allowed pairs and never removes a required pair; the tests
+        can remove any other allowed pair. A pair the knowledge makes non-adjacent is tested for a
+        separating set, so colliders over it are oriented as usual; when the search finds none
+        within ``max_depth``, no rule reads its unshielded triples as colliders or non-colliders.
+        The result directs every edge the knowledge decides, then Meek's rules direct the edges that
+        follow, giving the maximally oriented PDAG (MPDAG) :class:`~andrey.Knowledge` describes;
+        knowledge that orients the edges the search kept into a directed cycle raises
+        ``ValueError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the
+        graph stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
+        describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
+        listed in ``metadata["unmet_knowledge"]``; when the graph found has no consistent extension,
+        and so stands for no DAG, a claim on a pair joined by an undirected edge directs that edge,
+        Meek's rules follow, ``metadata["edge_claims"]`` lists the claims applied this way, and the
+        result is not guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -716,22 +717,22 @@ def fci(
         variables and few rows. Against ``"conservative"`` its errors overall are lower in some
         settings and higher in others. See Notes.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes every such triple neither a collider nor a
-        non-collider, and no rule orients through it: with latent variables, a set that separates a
-        pair lies within the possible-d-separating set of one end, beyond its adjacencies, so any
-        untested conditioning set might be a missed separating set. The collider pass before the
-        possible-d-separation step reads it too, so that step's sets, the skeleton, and
-        ``metadata["not_tested"]`` can change. ``"orient"`` favors arrowheads and accuracy; it gives
-        up protection from false colliders. ``"ambiguous"`` favors no false collider; it gives up
-        the true arrowheads beside them, and accuracy.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes every such triple neither a collider nor a non-collider, and no rule orients through
+        it: with latent variables, a set that separates a pair lies within the possible-d-separating
+        set of one end, beyond its adjacencies, so any untested conditioning set might be a missed
+        separating set. The collider pass before the possible-d-separation step reads it too, so
+        that step's sets, the skeleton, and ``metadata["not_tested"]`` can change. ``"orient"``
+        favors arrowheads and accuracy; it gives up protection from false colliders. ``"ambiguous"``
+        favors no false collider; it gives up the true arrowheads beside them, and accuracy.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
-        by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
@@ -740,39 +741,40 @@ def fci(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     possible_dsep : {"order_free", "fast"} or None, default=None
-        The order of FCI's possible-d-separation step [2]_ [3]_, which removes edges the first step
-        kept, one at a time, so each removal changes what the step tests after it. ``"order_free"``
-        visits the pairs and nodes by a rank computed from the data, so the result does not depend
-        on the column order unless two columns are identical. ``"fast"`` visits them in column
-        order. ``None`` follows ``andrey.config.tie_break``: ``"order_free"`` under ``"rank"``,
-        ``"fast"`` under ``"position"``. ``"order_free"`` favors a result that does not depend on
-        the column order; it gives up time on some large graphs, where its order needs more tests.
-        ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
+        The order of FCI's possible-d-separation step. The step [2]_ [3]_ removes edges the first
+        step kept, one at a time, so each removal changes what the step tests after it.
+        ``"order_free"`` visits the pairs and nodes by a rank computed from the data, so the result
+        does not depend on the column order unless two columns are identical. ``"fast"`` visits them
+        in column order. ``None`` follows ``andrey.config.tie_break``: ``"order_free"`` under
+        ``"rank"``, ``"fast"`` under ``"position"``. ``"order_free"`` favors a result that does not
+        depend on the column order; it gives up time on some large graphs, where its order needs
+        more tests. ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It caps the tests of
-        the adjacency search, the possible-d-separation step, the conservative and majority
-        rules, and the discriminating-path rule.
+        the adjacency search, the possible-d-separation step, the conservative and majority rules,
+        and the discriminating-path rule.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The adjacency search starts from
-        the allowed pairs and never removes a required pair; the tests can remove any other allowed
-        pair. A pair the knowledge makes non-adjacent is tested for a separating set, so colliders
-        over it are oriented as usual; when the search finds none within ``max_depth``, no rule
-        reads its unshielded triples as colliders or non-colliders. In the PAG, a forbidden
-        ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave a circle at ``b``,
-        and a required one is ``a -> b``; knowledge that puts an arrowhead at ``a`` on an edge
-        ``a - b`` while its required edges lead from ``a`` to ``b`` raises ``ValueError``. In the
-        PAG, ``required_paths`` makes an adjacent pair ``a -> b``, ``forbidden_paths`` puts an
-        arrowhead at the cause, and no test removes a ``confounded`` pair, as
-        :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim the PAG
-        does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        adjacency search starts from the allowed pairs and never removes a required pair; the tests
+        can remove any other allowed pair. A pair the knowledge makes non-adjacent is tested for a
+        separating set, so colliders over it are oriented as usual; when the search finds none
+        within ``max_depth``, no rule reads its unshielded triples as colliders or non-colliders. In
+        the PAG, a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave
+        a circle at ``b``, and a required one is ``a -> b``; knowledge that puts an arrowhead at
+        ``a`` on an edge ``a - b`` while its required edges lead from ``a`` to ``b`` raises
+        ``ValueError``. In the PAG, ``required_paths`` makes an adjacent pair ``a -> b``,
+        ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
+        pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
+        the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
         ``metadata["unmet_knowledge"]``, assume no selection bias.
 
     Returns
@@ -1098,19 +1100,20 @@ def gfci(
         so with ``"bic"`` and ``"fisherz"`` and three or more environments, the order of the list
         can change the result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. The environment index then joins
-        the search as a variable that no data variable causes; see Notes. Numbers are coerced to
-        ``float64`` and read as numbers, whole numbers under a categorical or mixed-data setting;
-        string labels are coded ``0, 1, ...`` in sorted order, whatever the row order. When every
-        row has the same value, the data come from one environment, and the graph equals the one
-        without ``env``. ``None``, the default, fits ``data`` as one environment. ``env`` favors
-        fewer errors over the data variables and more true arrowheads than pooling the rows, also
-        when a hidden variable drives the environment; it gives up a few false arrowheads on small
-        graphs, and accuracy when one index holds many environments that together shift every
-        variable: read as numbers it adds false arrowheads, and read as categories it misses edges.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. The environment index then joins the search as a variable that no data
+        variable causes; see Notes. Numbers are coerced to ``float64`` and read as numbers, whole
+        numbers under a categorical or mixed-data setting; string labels are coded ``0, 1, ...`` in
+        sorted order, whatever the row order. When every row has the same value, the data come from
+        one environment, and the graph equals the one without ``env``. ``None``, the default, fits
+        ``data`` as one environment. ``env`` favors fewer errors over the data variables and more
+        true arrowheads than pooling the rows, also when a hidden variable drives the environment;
+        it gives up a few false arrowheads on small graphs, and accuracy when one index holds many
+        environments that together shift every variable: read as numbers it adds false arrowheads,
+        and read as categories it misses edges.
     score_func : str or None, default=None
-        Local score driving the GES skeleton phase, as for :func:`~andrey.ges`: ``"bic"``, the
+        Local score driving the GES skeleton phase, as for :func:`~andrey.ges`. It is ``"bic"``, the
         linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"`` for categorical data, coded by whole
         numbers; or ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian
         BIC for mixed data. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
@@ -1127,14 +1130,14 @@ def gfci(
         values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the standard BIC. Must be
         finite and non-negative. BDeu ignores it.
     ebic_gamma : float, default=0.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     indep_test : str or None, default=None
@@ -1166,30 +1169,29 @@ def gfci(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         sparser graphs.
     collider_rule : {"sepsets", "conservative", "majority"}, default="sepsets"
-        How GFCI decides whether ``z`` is a collider on a triple ``x - z - y`` where the tests
-        removed the GES edge between ``x`` and ``y``; on the other triples whose ends are not
-        adjacent, the GES CPDAG decides (see Notes). ``"sepsets"`` makes it a collider when ``z``
-        is not in the recorded separating set of ``x`` and ``y``. ``"conservative"`` [3]_ [5]_ and
+        How GFCI decides a triple ``x - z - y`` where the tests removed the GES edge ``x - y``. It
+        decides whether ``z`` is a collider there; on the other triples whose ends are not adjacent,
+        the GES CPDAG decides (see Notes). ``"sepsets"`` makes it a collider when ``z`` is not in
+        the recorded separating set of ``x`` and ``y``. ``"conservative"`` [3]_ [5]_ and
         ``"majority"`` [3]_ test ``x`` and ``y`` given every subset of ``x``'s neighbors and every
         subset of ``y``'s neighbors and count the subsets that separate them (``p >= alpha``), as
         for :func:`~andrey.fci`. If at least one does, ``"conservative"`` makes ``z`` a collider
-        when none of them contains it and a non-collider when all do; ``"majority"`` when fewer
-        than half contain it and when more than half do. Any other triple is ambiguous, and no
-        rule orients through it. Both run ``2**degree(x) + 2**degree(y)`` tests per pair. With
-        hidden variables the rules differ less than in :func:`~andrey.pc` and :func:`~andrey.fci`:
-        ``"conservative"`` favors fewer false arrowheads and gives up true ones, with about the
-        same overall error as ``"sepsets"``, and ``"majority"`` gives about the graph of
-        ``"sepsets"``.
+        when none of them contains it and a non-collider when all do; ``"majority"`` when fewer than
+        half contain it and when more than half do. Any other triple is ambiguous, and no rule
+        orients through it. Both run ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden
+        variables the rules differ less than in :func:`~andrey.pc` and :func:`~andrey.fci`:
+        ``"conservative"`` favors fewer false arrowheads and gives up true ones, with about the same
+        overall error as ``"sepsets"``, and ``"majority"`` gives about the graph of ``"sepsets"``.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for the mixed-data score and test: column labels
-        (strings) or 0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and
-        text columns, never a column by its values. ``[]`` marks none. A categorical setting reads
-        every column as categorical, and a continuous setting raises ``ValueError`` on a declared
-        column, named here or by its type. See *Data types* in the
+        The categorical columns of ``data``, for the mixed-data score and test. Each is a column
+        label (a string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``,
+        and text columns, never a column by its values. ``[]`` marks none. A categorical setting
+        reads every column as categorical, and a continuous setting raises ``ValueError`` on a
+        declared column, named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     possible_dsep : {"order_free", "fast"} or None, default=None
-        The order of GFCI's possible-d-separation step [2]_ [4]_, which removes edges the adjacency
-        search kept, one at a time, so each removal changes what the step tests after it.
+        The order of GFCI's possible-d-separation step. The step [2]_ [4]_ removes edges the
+        adjacency search kept, one at a time, so each removal changes what the step tests after it.
         ``"order_free"`` visits the pairs and nodes by a rank computed from the data, so the result
         does not depend on the column order unless two columns are identical. ``"fast"`` visits them
         in column order. ``None`` follows ``andrey.config.tie_break``: ``"order_free"`` under
@@ -1197,7 +1199,7 @@ def gfci(
         depend on the column order; it gives up time on some large graphs, where its order needs
         more tests. ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
     edge_removal : {"all", "triangles"}, default="all"
-        Which edges of the GES CPDAG the tests may remove: ``"all"`` tests every edge, and
+        Which edges of the GES CPDAG the tests may remove. ``"all"`` tests every edge, and
         ``"triangles"`` only the edges in a triangle of the CPDAG, whose ends share a neighbor in
         it, as Section 5 of [1]_ does, in the adjacency search and the possible-d-separation step.
         An edge in no triangle then stays in the PAG and still conditions the tests of the other
@@ -1208,30 +1210,31 @@ def gfci(
         triangle that the GES phase adds, which costs accuracy at the defaults on sparse graphs. See
         Notes.
     confounded_index : bool, default=True
-        With ``env``, whether a hidden variable may cause both the index and a data variable, as for
-        :func:`~andrey.fci_jci`: FCI-JCI1. ``False`` assumes the index is set from outside, as in a
-        randomized experiment, so every edge the index keeps points out of it. ``False`` favors
-        finding which variables the environments act on directly, when they are assigned from
-        outside; it gives up correct marks at the index when a hidden variable drives both the
-        environment and a variable, where it reports the environment as a cause of that variable.
-        ``True`` favors correct marks at the index when a hidden variable may drive both; it gives
-        up the direct targets of randomized environments, whose edges it leaves partly undetermined.
-        The graph over the data variables is the same or nearly so. Without ``env``, it has no
-        effect.
+        With ``env``, whether a hidden variable may cause both the index and a data variable. As for
+        :func:`~andrey.fci_jci`, allowing it is FCI-JCI1. ``False`` assumes the index is set from
+        outside, as in a randomized experiment, so every edge the index keeps points out of it.
+        ``False`` favors finding which variables the environments act on directly, when they are
+        assigned from outside; it gives up correct marks at the index when a hidden variable drives
+        both the environment and a variable, where it reports the environment as a cause of that
+        variable. ``True`` favors correct marks at the index when a hidden variable may drive both;
+        it gives up the direct targets of randomized environments, whose edges it leaves partly
+        undetermined. The graph over the data variables is the same or nearly so. Without ``env``,
+        it has no effect.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It caps the tests of
         the adjacency search, the separating sets for the pairs GES leaves non-adjacent, the
         possible-d-separation step, the conservative and majority rules, and the discriminating-path
         rule, but not the GES phase.
     max_parents : int or None, default=None
-        A cap on every node's parents in the GES phase, at least ``0``: no DAG the GES CPDAG
+        A cap on every node's parents in the GES phase, at least ``0``. No DAG the GES CPDAG
         represents gives a node more than ``max_parents`` parents, as :func:`~andrey.ges` applies
         it. The test phase starts from that CPDAG's adjacencies and removes edges, so a node of the
         PAG keeps at most its CPDAG neighbors; the cap does not bound the arrowheads the orientation
@@ -1239,16 +1242,17 @@ def gfci(
         ``n_variables / 2``. With ``env``, the index counts as a parent in the GES phase of each
         variable it points into.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The GES phase honors it as
-        :func:`~andrey.ges` does, and the test phase starts from the adjacencies GES found and never
-        removes a required pair. In the PAG, a forbidden ``a -> b`` on an adjacent pair puts an
-        arrowhead at ``a`` and can leave a circle at ``b``, and a required one is ``a -> b``. With
-        ``env``, the environment index is unconstrained. In the PAG, ``required_paths`` makes an
-        adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead at the cause, and no test
-        removes a ``confounded`` pair, as :class:`~andrey.Knowledge` describes; these marks, and the
-        check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
-        lists it in ``metadata["unmet_knowledge"]``, assume no selection bias.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        GES phase honors it as :func:`~andrey.ges` does, and the test phase starts from the
+        adjacencies GES found and never removes a required pair. In the PAG, a forbidden ``a -> b``
+        on an adjacent pair puts an arrowhead at ``a`` and can leave a circle at ``b``, and a
+        required one is ``a -> b``. With ``env``, the environment index is unconstrained. In the
+        PAG, ``required_paths`` makes an adjacent pair ``a -> b``, ``forbidden_paths`` puts an
+        arrowhead at the cause, and no test removes a ``confounded`` pair, as
+        :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim the PAG
+        does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
+        ``metadata["unmet_knowledge"]``, assume no selection bias.
 
     Returns
     -------
@@ -1497,14 +1501,15 @@ def cdnod(
         so with ``"fisherz"`` or ``"student_t"`` and three or more domains, the order of the list
         can change the result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment (domain) of each row of ``data``: one label per row, such as ``0`` and
-        ``1`` for two domains or the time step for data that drift over time, or the name of a
-        column of the DataFrame ``data`` that holds them. Numbers are coerced to ``float64`` and
-        read as numbers; whole numbers with ``"chisq"``, ``"gsq"``, ``"degen_gauss"``, or
-        ``"cond_gauss"``. String labels are coded ``0, 1, ...`` in sorted order, whatever the row
-        order; a label is a string or a finite number, not both. See Notes for more than two
-        domains. When every row has the same value, the data come from one domain, and the result
-        equals :func:`~andrey.pc`'s. ``None`` needs ``data`` as each domain's rows apart.
+        The environment (domain) of each row of ``data``: one label per row, or the name of a
+        column. Labels such as ``0`` and ``1`` mark two domains, and the time step marks data that
+        drift over time; a name picks the column of the DataFrame ``data`` that holds them. Numbers
+        are coerced to ``float64`` and read as numbers; whole numbers with ``"chisq"``, ``"gsq"``,
+        ``"degen_gauss"``, or ``"cond_gauss"``. String labels are coded ``0, 1, ...`` in sorted
+        order, whatever the row order; a label is a string or a finite number, not both. See Notes
+        for more than two domains. When every row has the same value, the data come from one domain,
+        and the result equals :func:`~andrey.pc`'s. ``None`` needs ``data`` as each domain's rows
+        apart.
     alpha : float, default=0.05
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         sparser graphs.
@@ -1533,35 +1538,36 @@ def cdnod(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     collider_order : {"p_value", "column"} or None, default=None
-        The order in which colliders are oriented, as for :func:`~andrey.pc`: ``"p_value"`` by the
-        largest p-value that separated each collider's endpoints, so the colliders do not depend on
-        the column order, and ``"column"`` in column order. ``None`` follows
+        The order in which colliders are oriented, as for :func:`~andrey.pc`. ``"p_value"`` orients
+        them by the largest p-value that separated each collider's endpoints, so the colliders do
+        not depend on the column order, and ``"column"`` in column order. ``None`` follows
         ``andrey.config.tie_break``, which also sets whether Meek's rules run in order-free rounds
         or fire one at a time in column order, as for :func:`~andrey.pc`. Under either order, the
         edges out of the index are directed first, and no collider puts an arrowhead at the index.
     collider_rule : {"sepsets", "conservative", "majority"}, default="sepsets"
-        How an unshielded triple ``x - z - y`` is decided, as for :func:`~andrey.pc`: by the
-        separating set that removed the edge ``x - y`` (``"sepsets"``), or by a vote over the
+        How an unshielded triple ``x - z - y`` is decided, as for :func:`~andrey.pc`. It is decided
+        by the separating set that removed the edge ``x - y`` (``"sepsets"``), or by a vote over the
         subsets of ``x``'s and ``y``'s neighbors that separate them, with the index among the
-        variables, which, if at least one subset separates them, makes ``z`` a collider when none
-        of them contains it and a non-collider when all do (``"conservative"`` [3]_), or when
-        fewer than half and when more than half do (``"majority"`` [4]_). Any other triple is
-        ambiguous, and no rule orients through it. A triple whose middle node is the index is not
-        voted: the index is never a collider.
+        variables, which, if at least one subset separates them, makes ``z`` a collider when none of
+        them contains it and a non-collider when all do (``"conservative"`` [3]_), or when fewer
+        than half and when more than half do (``"majority"`` [4]_). Any other triple is ambiguous,
+        and no rule orients through it. A triple whose middle node is the index is not voted: the
+        index is never a collider.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes it neither a collider nor a non-collider, and no
-        rule orients through it, when a conditioning set not tested of that side lies within the
-        other nodes adjacent to one of its ends or undecided with it: a set that separates a pair
-        lies within the parents of one end, so the search might have missed that separating set.
-        ``"orient"`` favors arrowheads; it gives up protection from false colliders. ``"ambiguous"``
-        favors no false collider; it gives up the true arrowheads beside them.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes it neither a collider nor a non-collider, and no rule orients through it, when a
+        conditioning set not tested of that side lies within the other nodes adjacent to one of its
+        ends or undecided with it: a set that separates a pair lies within the parents of one end,
+        so the search might have missed that separating set. ``"orient"`` favors arrowheads; it
+        gives up protection from false colliders. ``"ambiguous"`` favors no false collider; it gives
+        up the true arrowheads beside them.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. The domain index is categorical too, so
-        ``data`` may have no categorical column. A categorical test reads every column as
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. The domain index is categorical
+        too, so ``data`` may have no categorical column. A categorical test reads every column as
         categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
         by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
@@ -1572,33 +1578,34 @@ def cdnod(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     dependence_threshold : float or None, default=None
-        Runs the independent-change step at this threshold, in ``(0, 1)``, on its module
-        dependence measure: two modules, the distributions of a candidate cause and of its effect
+        Runs the independent-change step at this threshold, in ``(0, 1)``. On the step's module
+        dependence measure, two modules, the distributions of a candidate cause and of its effect
         given it, whose measure is at most the threshold count as changing independently. ``None``
         skips the step. See Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It also caps the
         subsets the conservative and majority rules test.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The adjacency search starts from
-        the allowed pairs and never removes a required pair; the tests can remove any other allowed
-        pair. A pair the knowledge makes non-adjacent is tested for a separating set, so colliders
-        over it are oriented as usual; when the search finds none within ``max_depth``, no rule
-        reads its unshielded triples as colliders or non-colliders. The result directs every edge
-        the knowledge decides, then Meek's rules direct the edges that follow, as
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The environment index is unconstrained. In a CPDAG,
-        ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in which each
-        listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG
-        meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        adjacency search starts from the allowed pairs and never removes a required pair; the tests
+        can remove any other allowed pair. A pair the knowledge makes non-adjacent is tested for a
+        separating set, so colliders over it are oriented as usual; when the search finds none
+        within ``max_depth``, no rule reads its unshielded triples as colliders or non-colliders.
+        The result directs every edge the knowledge decides, then Meek's rules direct the edges that
+        follow, as :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search
+        kept into a directed cycle raises ``ValueError``. The environment index is unconstrained. In
+        a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
+        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
+        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
         ``metadata["unmet_knowledge"]``; when the graph found has no consistent extension, and so
         stands for no DAG, a claim on a pair joined by an undirected edge directs that edge, Meek's
         rules follow, ``metadata["edge_claims"]`` lists the claims applied this way, and the result
@@ -1895,13 +1902,14 @@ def fci_jci(
         domain's number, so with ``"fisherz"`` or ``"student_t"`` and three or more domains, the
         order of the list can change the result (see Notes).
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment (domain) of each row of ``data``: one label per row, such as ``0`` and
-        ``1`` for two domains, or the name of a column of the DataFrame ``data`` that holds them.
-        Numbers are coerced to ``float64`` and read as numbers; whole numbers with ``"chisq"``,
-        ``"gsq"``, ``"degen_gauss"``, or ``"cond_gauss"``. String labels are coded ``0, 1, ...``
-        in sorted order, whatever the row order; a label is a string or a finite number, not both.
-        When every row has the same value, the data come from one domain, and the result equals
-        :func:`~andrey.fci`'s. ``None`` needs ``data`` as each domain's rows apart.
+        The environment (domain) of each row of ``data``: one label per row, or the name of a
+        column. Labels such as ``0`` and ``1`` mark two domains; a name picks the column of the
+        DataFrame ``data`` that holds them. Numbers are coerced to ``float64`` and read as numbers;
+        whole numbers with ``"chisq"``, ``"gsq"``, ``"degen_gauss"``, or ``"cond_gauss"``. String
+        labels are coded ``0, 1, ...`` in sorted order, whatever the row order; a label is a string
+        or a finite number, not both. When every row has the same value, the data come from one
+        domain, and the result equals :func:`~andrey.fci`'s. ``None`` needs ``data`` as each
+        domain's rows apart.
     alpha : float, default=0.05
         Significance level of the conditional-independence test. Smaller values give sparser graphs.
     indep_test : str or None, default=None
@@ -1931,31 +1939,31 @@ def fci_jci(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     collider_rule : {"sepsets", "conservative", "majority"}, default="sepsets"
-        How a collider is decided on a triple ``x - z - y`` where ``x`` and ``y`` are not adjacent,
-        as for :func:`~andrey.fci`: by the separating set that removed the edge ``x - y``
-        (``"sepsets"``), or by a vote over the subsets of ``x``'s and ``y``'s neighbors that
-        separate them, with the index among the variables, which, if at least one subset separates
-        them, makes ``z`` a collider when none of them contains it and a non-collider when all do
-        (``"conservative"`` [4]_ [5]_), or when fewer than half and when more than half do
+        How a collider is decided on a triple ``x - z - y`` where ``x`` and ``y`` are not adjacent.
+        As for :func:`~andrey.fci`, it is decided by the separating set that removed the edge
+        ``x - y`` (``"sepsets"``), or by a vote over the subsets of ``x``'s and ``y``'s neighbors
+        that separate them, with the index among the variables, which, if at least one subset
+        separates them, makes ``z`` a collider when none of them contains it and a non-collider when
+        all do (``"conservative"`` [4]_ [5]_), or when fewer than half and when more than half do
         (``"majority"`` [4]_). Any other triple is ambiguous, and no rule orients through it.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes every such triple neither a collider nor a
-        non-collider, and no rule orients through it: with latent variables, a set that separates a
-        pair lies within the possible-d-separating set of one end, beyond its adjacencies, so any
-        untested conditioning set might be a missed separating set. The collider pass before the
-        possible-d-separation step reads it too, so that step's sets, the skeleton, and
-        ``metadata["not_tested"]`` can change. ``"orient"`` favors arrowheads; it gives up
-        protection from false colliders. ``"ambiguous"`` favors no false collider; it gives up the
-        true arrowheads beside them.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes every such triple neither a collider nor a non-collider, and no rule orients through
+        it: with latent variables, a set that separates a pair lies within the possible-d-separating
+        set of one end, beyond its adjacencies, so any untested conditioning set might be a missed
+        separating set. The collider pass before the possible-d-separation step reads it too, so
+        that step's sets, the skeleton, and ``metadata["not_tested"]`` can change. ``"orient"``
+        favors arrowheads; it gives up protection from false colliders. ``"ambiguous"`` favors no
+        false collider; it gives up the true arrowheads beside them.
     categorical : sequence of str or int, optional
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. The environment index is categorical too,
-        so ``data`` may have no categorical column. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
-        by its type. See *Data types* in the
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. The environment index is
+        categorical too, so ``data`` may have no categorical column. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type. See *Data types* in the
         :doc:`getting-started guide </docs/guides/getting-started>`.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
@@ -1964,48 +1972,51 @@ def fci_jci(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     possible_dsep : {"order_free", "fast"} or None, default=None
-        The order of the possible-d-separation step, as for :func:`~andrey.fci`: ``"order_free"``
+        The order of the possible-d-separation step, as for :func:`~andrey.fci`. ``"order_free"``
         visits the pairs and nodes by a rank computed from the data, and ``"fast"`` in column order.
         ``None`` follows ``andrey.config.tie_break``: ``"order_free"`` under ``"rank"``, ``"fast"``
         under ``"position"``. ``"order_free"`` favors a result that does not depend on the column
         order; it gives up time on some graphs, where its order needs more tests. ``"fast"`` favors
         time on some graphs; it gives up that independence.
     confounded_index : bool, default=True
-        Whether a hidden variable may cause both the index and a data variable, such as a patient's
-        health deciding both the hospital and an outcome: FCI-JCI1 [1]_. ``False`` assumes the index
-        is set from outside, as in a randomized experiment, so every edge the index keeps points out
-        of it, which can orient more edges: FCI-JCI123, which with one context variable is
-        FCI-JCI12. ``False`` favors finding which variables the environments act on directly, when
-        they are assigned from outside; it gives up correct marks at the index when a hidden
-        variable drives both the environment and a variable, where it reports the environment as a
-        cause of that variable. ``True`` favors correct marks at the index when a hidden variable
-        may drive both; it gives up the direct targets of randomized environments, whose edges it
-        leaves partly undetermined. The graph over the data variables is the same or nearly so. See
-        Notes.
+        Whether a hidden variable may cause both the index and a data variable. A patient's health,
+        which decides both the hospital and an outcome, is one; allowing it is FCI-JCI1 [1]_.
+        ``False`` assumes the index is set from outside, as in a randomized experiment, so every
+        edge the index keeps points out of it, which can orient more edges: FCI-JCI123, which with
+        one context variable is FCI-JCI12. ``False`` favors finding which variables the environments
+        act on directly, when they are assigned from outside; it gives up correct marks at the index
+        when a hidden variable drives both the environment and a variable, where it reports the
+        environment as a cause of that variable. ``True`` favors correct marks at the index when a
+        hidden variable may drive both; it gives up the direct targets of randomized environments,
+        whose edges it leaves partly undetermined. The graph over the data variables is the same or
+        nearly so. See Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep edges that a larger conditioning set would remove. It caps the tests of
-        the adjacency search, the possible-d-separation step, the conservative and majority
-        rules, and the discriminating-path rule.
+        the adjacency search, the possible-d-separation step, the conservative and majority rules,
+        and the discriminating-path rule.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The adjacency search starts from
-        the allowed pairs and never removes a required pair; the tests can remove any other allowed
-        pair. In the PAG, a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and
-        can leave a circle at ``b``, and a required one is ``a -> b``; knowledge that puts an
-        arrowhead at ``a`` on an edge ``a - b`` while its required edges lead from ``a`` to ``b``
-        raises ``ValueError``. The environment index is unconstrained. In the PAG,
-        ``required_paths`` makes an adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead
-        at the cause, and no test removes a ``confounded`` pair, as :class:`~andrey.Knowledge`
-        describes; these marks, and the check that drops a claim the PAG does not meet with a
-        :class:`~andrey.KnowledgeWarning` and lists it in ``metadata["unmet_knowledge"]``, assume no
-        selection bias.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        adjacency search starts from the allowed pairs and never removes a required pair; the tests
+        can remove any other allowed pair. A pair the knowledge makes non-adjacent is tested for a
+        separating set, so colliders over it are oriented as usual; when the search finds none
+        within ``max_depth``, no rule reads its unshielded triples as colliders or non-colliders. In
+        the PAG, a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave
+        a circle at ``b``, and a required one is ``a -> b``; knowledge that puts an arrowhead at
+        ``a`` on an edge ``a - b`` while its required edges lead from ``a`` to ``b`` raises
+        ``ValueError``. The environment index is unconstrained. In the PAG, ``required_paths`` makes
+        an adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead at the cause, and no test
+        removes a ``confounded`` pair, as :class:`~andrey.Knowledge` describes; these marks, and the
+        check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
+        lists it in ``metadata["unmet_knowledge"]``, assume no selection bias.
 
     Returns
     -------
@@ -2250,26 +2261,27 @@ def icp(
         order, ``env`` stays ``None``, and ``targets``, when given, maps those labels to their
         variables.
     env : array-like of shape (n_samples,) or (n_samples, 1), str, or None, default=None
-        The environment of each row: one label per row, strings or finite numbers, not both, or the
-        name of a column of the DataFrame ``data`` that holds them. Every distinct label is one
-        environment, and at least two are needed. Which variables an environment changed, and how,
-        does not matter, as long as it left the target's mechanism alone. ``None`` takes the
-        environments from ``data`` given as each environment's rows apart, or else from ``targets``
-        given as a column or a 0/1 matrix: rows with the same targets are one environment.
+        The environment of each row: one label per row, or the name of a column. The labels are
+        strings or finite numbers, not both, and a name picks the column of the DataFrame ``data``
+        that holds them. Every distinct label is one environment, and at least two are needed. Which
+        variables an environment changed, and how, does not matter, as long as it left the target's
+        mechanism alone. ``None`` takes the environments from ``data`` given as each environment's
+        rows apart, or else from ``targets`` given as a column or a 0/1 matrix: rows with the same
+        targets are one environment.
     target : str, int, list of them, or None
-        Required. The variable whose parents to find: a column label (a string) or a 0-based
-        position (an integer), or a list of them, each answered in turn. ``None`` raises
+        The variable whose parents to find, which must be given. It is a column label (a string) or
+        a 0-based position (an integer), or a list of them, each answered in turn. ``None`` raises
         ``ValueError``.
     targets : mapping, str, array-like of shape (n_samples, n_variables), or None, default=None
-        The variables intervened on in each environment, as for :func:`~andrey.gies`, by column
-        label or 0-based position: a mapping ``{label: [variables]}`` from labels of ``env``, with
-        ``[]`` for an observational environment and ``None`` or a missing label for unknown
-        targets; the name of a column whose cells give each row's targets; or a 0/1 matrix. ICP
-        reads only whether an environment intervened on ``target``: the rows of such an
-        environment are left out of the fit, and an environment whose targets are unknown is kept.
-        ``None`` keeps every environment.
+        The variables intervened on in each environment, by column label or 0-based position. As for
+        :func:`~andrey.gies`, it is a mapping ``{label: [variables]}`` from labels of ``env``, with
+        ``[]`` for an observational environment and ``None`` or a missing label for unknown targets;
+        the name of a column whose cells give each row's targets; or a 0/1 matrix. ICP reads only
+        whether an environment intervened on ``target``: the rows of such an environment are left
+        out of the fit, and an environment whose targets are unknown is kept. ``None`` keeps every
+        environment.
     alpha : float, default=0.05
-        Significance level of every set's invariance test, in ``(0, 1)``: the estimated parents are
+        Significance level of every set's invariance test, in ``(0, 1)``. The estimated parents are
         a subset of the true parents with probability at least ``1 - alpha``. Smaller values accept
         more sets and give fewer parents.
     invariance_test : {"approximate", "exact"}, default="approximate"
@@ -2282,10 +2294,10 @@ def icp(
         the noise is not Gaussian. ``"approximate"`` favors fewer false parents with a hidden common
         cause; it gives up the exact level. See Notes.
     max_parents : int or None, default=None
-        A cap on the target's parents, at least ``0``: only sets of at most ``max_parents``
-        variables are tested, so no estimate gives the target more than ``max_parents`` parents.
-        The guarantee then holds when the target has at most ``max_parents`` parents. ``None``
-        tests every set, ``2^(n_variables - 1)`` of them.
+        A cap on the target's parents, at least ``0``. Only sets of at most ``max_parents``
+        variables are tested, so no estimate gives the target more than ``max_parents`` parents. The
+        guarantee then holds when the target has at most ``max_parents`` parents. ``None`` tests
+        every set, ``2^(n_variables - 1)`` of them.
 
     Returns
     -------

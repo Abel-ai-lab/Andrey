@@ -17,6 +17,7 @@ import pytest
 import andrey
 from andrey.metrics import shd
 from tests.recovery.helpers import datagen, gp
+from tests.recovery.helpers.cases import sine_slope_pair as _pair
 from tests.recovery.helpers.harness import assert_recorded_output
 
 N = 400
@@ -24,13 +25,6 @@ N = 400
 
 def _edges(out: andrey.StructureOutput) -> set[tuple[int, int]]:
     return {(int(i), int(j)) for i, j, kind in out.structure.oriented_edges() if kind == "directed"}
-
-
-def _pair(seed: int) -> np.ndarray:
-    """``x -> y`` with ``y = sin(2 x) + x`` plus uniform noise."""
-    rng = np.random.default_rng(seed)
-    x = rng.uniform(-2, 2, N)
-    return np.column_stack([x, np.sin(2 * x) + x + rng.uniform(-0.5, 0.5, N)])
 
 
 def _chain(seed: int) -> np.ndarray:

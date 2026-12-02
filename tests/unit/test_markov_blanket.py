@@ -9,6 +9,8 @@ methods return, whatever the column order.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Sequence
 from itertools import combinations, islice
 
 import numpy as np
@@ -26,18 +28,60 @@ from andrey.constraint.blanket import (
     blanket_graph,
     local_search,
     markov_blanket,
-    mmpc_sets,
     parents_children,
     reach,
-    table_size,
 )
-from andrey.core.ci import ChiSquare, FisherZ, PartialCorrelationTest, make_indep_test
+from andrey.core.ci import ChiSquare, CITest, FisherZ, PartialCorrelationTest, make_indep_test
 from andrey.core.ci_missing import not_tested, rows_tested
 from andrey.core.knowledge import Constraints
 from andrey.core.orient import dag2cpdag
 from andrey.core.ties import KEY_DP, tie_ranks
 from andrey.search.calm import moral_graph
 from tests.recovery.helpers.oracle import DSeparation
+
+
+def mmpc_sets(
+    test: CITest,
+    d: int,
+    alpha: float,
+    ranks: Sequence[int],
+    max_depth: int | None = None,
+    constraints: Constraints | None = None,
+) -> np.ndarray:
+    """Every variable's parents and children before the symmetry check: ``[i, j]`` when ``j`` is
+    in ``i``'s set (:func:`parents_children`, with ``constraints``), a boolean ``(d, d)``
+    matrix."""
+    raw = np.zeros((d, d), dtype=bool)
+    for i in range(d):
+        raw[i, parents_children(test, i, d, alpha, ranks, max_depth, constraints)] = True
+    return raw
+
+
+def table_size(
+    levels: np.ndarray | Sequence[int], x: int, y: int, cond: Sequence[int], *, df: bool = False
+) -> int | None:
+    """The cells of the contingency table that a categorical test of ``x`` and ``y`` given
+    ``cond`` counts, or with ``df`` its degrees of freedom; ``None`` when a column is continuous.
+
+    ``levels`` holds each column's number of categories, ``0`` for a continuous column
+    (:attr:`LocalSearch.levels`). The cells are the product of the levels of ``x``, ``y``, and
+    ``cond``; the degrees of freedom are ``(levels[x] - 1) * (levels[y] - 1)`` times the product of
+    the levels of ``cond``, as for a table without structural zeros [1]_. A sparse-table rule
+    compares the rows of the data with this size; the authors of MMPC ran a test only when the
+    data held at least five rows on average per cell [1]_. ``iamb``, ``inter_iamb``, and ``mmpc``
+    run every test whatever its size.
+
+    References
+    ----------
+    .. [1] Tsamardinos, I., Brown, L. E., and Aliferis, C. F. (2006). The max-min hill-climbing
+       Bayesian network structure learning algorithm. Machine Learning 65(1), 31-78.
+    """
+    if any(levels[c] == 0 for c in (x, y, *cond)):
+        return None
+    rest = math.prod(int(levels[c]) for c in cond)
+    if df:
+        return (int(levels[x]) - 1) * (int(levels[y]) - 1) * rest
+    return int(levels[x]) * int(levels[y]) * rest
 
 
 def _fisherz_iamb(test: FisherZ, target: int, d: int, alpha: float, ranks: list[int]) -> list[int]:

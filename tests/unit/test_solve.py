@@ -14,14 +14,9 @@ import pytest
 from scipy.linalg import cho_factor, cho_solve
 
 from andrey.core._solve import PLACEMENT, cho_solve_placed
+from tests.recovery.helpers.cases import same_bits
 
 SHAPES = {"vector": lambda n: (n,), "column": lambda n: (n, 1), "matrix": lambda n: (n, 3)}
-
-
-def same_bits(a, b) -> bool:
-    """Equal shape, dtype, and bytes."""
-    a, b = np.asarray(a), np.asarray(b)
-    return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
 def at_offset(values: np.ndarray, offset: int, order: Literal["C", "F"] = "C") -> np.ndarray:

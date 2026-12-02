@@ -7,8 +7,7 @@ method its theory makes suitable. Each concept lists:
   none for a behavior such as a warning or a metadata key;
 - the suitable methods, and the exempt ones with the reason;
 - the recorded deviations: each cell that differs (another name, default, meaning, or choices, or
-  the parameter missing), its value, and why, with the former names or values that a change keeps
-  working for one release.
+  the parameter missing), its value, and why.
 
 A cell with two differences has one record. The registry takes each conforming cell's parameter
 from here, and ``tests/unit/test_concepts.py`` checks every concept against every method: a new
@@ -65,7 +64,6 @@ class Deviation(Spec):
     name: str | None = None  # the parameter or input name; None: absent
     default: Any = None  # its default
     choices: tuple[str, ...] | None = None  # its choices
-    aliases: tuple[str, ...] = ()  # former names or values kept for one release by the change
     fragment: str | None = None  # the docstring phrase when the meaning differs; "" checks none
 
 
@@ -104,8 +102,8 @@ class Concept(Spec):
         return tuple(m for m in self.suitable if self.deviation(m) is None)
 
 
-def _template(key: str, type: ParamType, default: Any, doc: str, **fields: Any) -> ParamSpec:
-    return ParamSpec(name=key, type=type, default=default, doc=doc, concept=key, **fields)
+def _template(key: str, type: ParamType, default: Any, **fields: Any) -> ParamSpec:
+    return ParamSpec(name=key, type=type, default=default, concept=key, **fields)
 
 
 def _exempt(reason: str, *methods: str) -> tuple[Exemption, ...]:
@@ -200,7 +198,6 @@ _CONCEPTS = (
             "alpha",
             "float",
             0.05,
-            "Significance level of the conditional-independence test.",
             minimum=0,
             maximum=1,
             exclusive_minimum=True,
@@ -348,14 +345,7 @@ _CONCEPTS = (
     Concept(
         key="indep_test",
         summary="The conditional-independence test. None picks it from the declared column types.",
-        param=_template(
-            "indep_test",
-            "str",
-            None,
-            "Conditional-independence test; null picks one from the declared column types.",
-            choices=SHIPPED_INDEP_TESTS,
-            nullable=True,
-        ),
+        param=_template("indep_test", "str", None, choices=SHIPPED_INDEP_TESTS, nullable=True),
         fragment="conditional-independence test",
         suitable=TESTED,
         exempt=(
@@ -449,24 +439,7 @@ _CONCEPTS = (
         "nonempty = (r_x - 1)(r_y - 1) per configuration over the values present, its table's "
         "empty rows and columns struck (Spirtes, Glymour and Scheines 1993, Section 5.5). The two "
         "differ only on sparse tables. A call that passes it with another test raises ValueError.",
-        param=_template(
-            "degrees_of_freedom",
-            "str",
-            "mean",
-            "Degrees of freedom of the categorical tests, chisq and gsq: mean = the mean of the "
-            "statistic when y is shuffled within each configuration of the conditioning set; "
-            "nonempty = (r_x - 1) * (r_y - 1) per configuration over the values of x and y present "
-            "in it, the table's empty rows and columns struck. They differ only on sparse tables. "
-            "There mean favors a level near the nominal one: over 35,808 true independences of "
-            "random discrete networks, a test at 0.05 rejected 4.9% (chisq) and 3.8% (gsq). "
-            "With gsq it gives up time, a hypergeometric sum per cell, and rejects below the "
-            "nominal rate in the sparsest tables (0.8% at 3,125 cells). nonempty favors the "
-            "degrees of freedom of Spirtes, Glymour and Scheines (1993), read from the table "
-            "alone; it gives up the level: 11.1% and 21.7% of the same true independences were "
-            "rejected. Their time and their power were not measured against each other. "
-            "Only chisq and gsq read it: passing it with another test raises ValueError.",
-            choices=DEGREES_OF_FREEDOM,
-        ),
+        param=_template("degrees_of_freedom", "str", "mean", choices=DEGREES_OF_FREEDOM),
         fragment="degrees of freedom",
         suitable=tuple(m for m in TESTED if m not in CONTINUOUS_TESTED),
         others_exempt="Takes no categorical conditional-independence test.",
@@ -476,15 +449,7 @@ _CONCEPTS = (
         summary="The invariance test: whether a variable's distribution given a set of others is "
         "the same across environments. None picks it to match indep_test.",
         param=_template(
-            "invariance_test",
-            "str",
-            None,
-            "Invariance test: gaussian = Chow and variance F-tests of the linear regressions, "
-            "not with a categorical or mixed-data indep_test; indicator = indep_test against an "
-            "environment indicator, not with fisherz or student_t, which see only a shift of the "
-            "mean; null picks gaussian under the partial-correlation tests, else indicator.",
-            choices=TWO_GROUP_INVARIANCE_TESTS,
-            nullable=True,
+            "invariance_test", "str", None, choices=TWO_GROUP_INVARIANCE_TESTS, nullable=True
         ),
         fragment="invariance test",
         suitable=("igsp", "ut_igsp"),
@@ -504,14 +469,7 @@ _CONCEPTS = (
     Concept(
         key="score_func",
         summary="The local score of a score search. None picks it from the declared column types.",
-        param=_template(
-            "score_func",
-            "str",
-            None,
-            "Local score; null picks one from the declared column types.",
-            choices=SCORES,
-            nullable=True,
-        ),
+        param=_template("score_func", "str", None, choices=SCORES, nullable=True),
         fragment="score",
         suitable=(*SCORE_SEARCHES, "lges"),
         exempt=_exempt(
@@ -533,14 +491,7 @@ _CONCEPTS = (
     Concept(
         key="penalty_discount",
         summary="The multiplier on the BIC penalty per parameter.",
-        param=_template(
-            "penalty_discount",
-            "float",
-            1.0,
-            "Multiplier on the BIC penalty of log(n_samples) per parent. Larger values give "
-            "sparser graphs; 1.0 with ebic_gamma=0.0 is the standard BIC.",
-            minimum=0,
-        ),
+        param=_template("penalty_discount", "float", 1.0, minimum=0),
         fragment="BIC penalty",
         suitable=(*SCORE_SEARCHES, "lges", "gnies", "ages"),
         others_exempt="Does not score with BIC.",
@@ -549,18 +500,7 @@ _CONCEPTS = (
         key="ebic_gamma",
         summary="The weight of the extended-BIC term of the linear-Gaussian BIC, from 0 to 1 "
         "(Chen and Chen 2008). A call that passes it with another score raises ValueError.",
-        param=_template(
-            "ebic_gamma",
-            "float",
-            1.0,
-            "Weight on the extended-BIC term 2 * ebic_gamma * log C(n_variables - 1, n_parents) "
-            "that the linear-Gaussian BIC adds per variable; it grows with the number of "
-            "variables, from 0 to 1. Larger values give sparser graphs; 0.0 is the standard BIC. "
-            "Only bic and normal_scores use it: passing it with another score raises "
-            "ValueError.",
-            minimum=0,
-            maximum=1,
-        ),
+        param=_template("ebic_gamma", "float", 1.0, minimum=0, maximum=1),
         fragment="extended-BIC term",
         suitable=(*SCORE_SEARCHES, "lges", "gnies"),
         others_exempt="Does not score with BIC.",
@@ -595,17 +535,7 @@ _CONCEPTS = (
         summary="The equivalent sample size of the BDeu score: the weight, in rows, of its uniform "
         "Dirichlet prior (Heckerman, Geiger and Chickering 1995; Buntine 1991), in (0, inf). A "
         "call that passes it with another score raises ValueError.",
-        param=_template(
-            "equivalent_sample_size",
-            "float",
-            1.0,
-            "The equivalent sample size of the BDeu score: how many rows the uniform prior over "
-            "each variable's conditional distributions is worth. A larger value weighs the prior "
-            "more against the data, and the graph can change with it. Only bdeu uses it: passing "
-            "it with another score raises ValueError.",
-            minimum=0,
-            exclusive_minimum=True,
-        ),
+        param=_template("equivalent_sample_size", "float", 1.0, minimum=0, exclusive_minimum=True),
         fragment="equivalent sample size",
         suitable=(*SCORE_SEARCHES, "lges"),
         others_exempt="Does not score with BDeu.",
@@ -613,13 +543,7 @@ _CONCEPTS = (
     Concept(
         key="lambda1",
         summary="The L1 weight of a continuous objective.",
-        param=_template(
-            "lambda1",
-            "float",
-            None,
-            "Weight of the l1 penalty of the first fit, at least 0.",
-            minimum=0,
-        ),
+        param=_template("lambda1", "float", None, minimum=0),
         fragment="l1 penalty",
         default_rule="Each paper's default.",
         suitable=(*CONTINUOUS, "calm", "dynotears"),
@@ -628,13 +552,7 @@ _CONCEPTS = (
     Concept(
         key="w_threshold",
         summary="The weight magnitude below which a continuous fit drops an edge.",
-        param=_template(
-            "w_threshold",
-            "float",
-            0.3,
-            "An edge is kept when its weight magnitude reaches this value, at least 0.",
-            minimum=0,
-        ),
+        param=_template("w_threshold", "float", 0.3, minimum=0),
         fragment="weight magnitude",
         suitable=(*CONTINUOUS, "calm", "dynotears"),
         others_exempt="No weighted continuous fit to threshold.",
@@ -653,13 +571,7 @@ _CONCEPTS = (
         summary="Scale each column to unit variance before a continuous fit whose penalty and "
         "weight thresholds read the data's units; its weights are then those of the scaled "
         "columns.",
-        param=_template(
-            "standardize",
-            "bool",
-            False,
-            "Scale each column to unit variance first, so the fit does not read the columns' "
-            "units; the weights are then those of the scaled columns.",
-        ),
+        param=_template("standardize", "bool", False),
         fragment="unit variance",
         suitable=(*CONTINUOUS, "calm", "dynotears"),
         others_exempt="Not a continuous-optimization fit.",
@@ -672,15 +584,7 @@ _CONCEPTS = (
         "method whose graph is thresholded on those p-values (pcmci, granger) thresholds the "
         "adjusted ones; a method that decides its links before it reports them (pcmciplus) "
         "reports the adjusted values and keeps its links.",
-        param=_template(
-            "fdr_method",
-            "str",
-            "fdr_bh",
-            "How the p-values of the lagged links are corrected for the number of links tested: "
-            "fdr_bh replaces them with their Benjamini-Hochberg adjusted values over all the "
-            "lagged links together; none keeps them as tested.",
-            choices=FDR_METHODS,
-        ),
+        param=_template("fdr_method", "str", "fdr_bh", choices=FDR_METHODS),
         fragment="benjamini-hochberg",
         suitable=("pcmci", "pcmciplus", "jpcmciplus", "rpcmci", "granger"),
         exempt=_exempt(
@@ -703,16 +607,7 @@ _CONCEPTS = (
     Concept(
         key="max_depth",
         summary="The largest conditioning set of every conditional-independence test.",
-        param=_template(
-            "max_depth",
-            "int",
-            None,
-            "The maximum conditioning-set size of every conditional-independence test, at least "
-            "0: 0 runs only unconditional tests, and null sets no limit. A smaller cap runs fewer "
-            "tests and can keep edges that a larger conditioning set would remove.",
-            nullable=True,
-            minimum=0,
-        ),
+        param=_template("max_depth", "int", None, nullable=True, minimum=0),
         fragment="conditioning-set size",
         suitable=(*CI_SEARCHES, "pcmci", "pcmciplus", "jpcmciplus", "rcd", "camuv"),
         exempt=(
@@ -795,15 +690,7 @@ _CONCEPTS = (
         key="max_p_global",
         summary="The largest number of conditions beyond the default conditions every test "
         "includes.",
-        param=_template(
-            "max_p_global",
-            "int",
-            None,
-            "The most conditions a test takes beyond the default conditions, at least 0; null sets "
-            "no limit.",
-            nullable=True,
-            minimum=0,
-        ),
+        param=_template("max_p_global", "int", None, nullable=True, minimum=0),
         fragment="beyond the default condition",
         suitable=("lpcmci", "pcmciplus", "jpcmciplus"),
         exempt=_exempt(
@@ -816,14 +703,7 @@ _CONCEPTS = (
     Concept(
         key="max_parents",
         summary="The most parents a node may have in any graph the result represents.",
-        param=_template(
-            "max_parents",
-            "int",
-            None,
-            "A cap on every node's parents, at least 0; null sets no limit.",
-            nullable=True,
-            minimum=0,
-        ),
+        param=_template("max_parents", "int", None, nullable=True, minimum=0),
         fragment="parents",
         suitable=(*SCORE_SEARCHES, "cam", "das", "gnies", "icp"),
         exempt=(
@@ -902,13 +782,7 @@ _CONCEPTS = (
     Concept(
         key="max_iter",
         summary="The cap on the method's main loop, in the method's own unit.",
-        param=_template(
-            "max_iter",
-            "int",
-            None,
-            "The most iterations of the main loop, at least 1.",
-            minimum=1,
-        ),
+        param=_template("max_iter", "int", None, minimum=1),
         fragment="at least 1",
         default_rule="None where the loop ends on its own (a score search's moves); the method's "
         "own count where it may not (an optimizer's steps). The docstring names the unit.",
@@ -925,7 +799,7 @@ _CONCEPTS = (
     Concept(
         key="tau_max",
         summary="The largest lag; the smallest follows the method's theory.",
-        param=_template("tau_max", "int", 1, "The largest lag, at least 1.", minimum=1),
+        param=_template("tau_max", "int", 1, minimum=1),
         fragment="largest lag",
         suitable=(
             *PCMCI_FAMILY,
@@ -940,16 +814,7 @@ _CONCEPTS = (
         "when it is unset, not a fresh random one, so a fit repeats. A method that tests "
         "independence takes it for the randomized tests: "
         f"{', '.join(STOCHASTIC_INDEP_TESTS)}.",
-        param=_template(
-            "seed",
-            "int",
-            None,
-            "null is the configured seed, ANDREY_SEED or 0 when it is unset, not a fresh random "
-            "one, so a fit repeats. Seed for the method's random draws.",
-            nullable=True,
-            minimum=0,
-            maximum=SEED_MAX,
-        ),
+        param=_template("seed", "int", None, nullable=True, minimum=0, maximum=SEED_MAX),
         fragment="not a fresh random one",
         suitable=(
             *CI_SEARCHES,
@@ -994,16 +859,7 @@ _CONCEPTS = (
         "drawn from seed (igsp, ut_igsp), or the best DAG so far after n_perturbations random edge "
         "changes (hc, tabu); the best-scoring one is returned, and 1, the default, runs one "
         "search.",
-        param=_template(
-            "n_starts",
-            "int",
-            1,
-            "Number of searches, the first from the method's usual start and each later one from a "
-            "start drawn from seed and its index: a random order, a minimum-degree order with ties "
-            "drawn from seed, or the best DAG so far after random edge changes; returns the "
-            "best-scoring one.",
-            minimum=1,
-        ),
+        param=_template("n_starts", "int", 1, minimum=1),
         fragment="best-scoring search",
         suitable=STARTS,
         others_exempt="Runs one search per fit.",
@@ -1044,16 +900,7 @@ _CONCEPTS = (
         summary="The number of random edge additions, removals, or reversals made to the best DAG "
         "so far before each later start of n_starts; None, the default, is the number of "
         "variables.",
-        param=_template(
-            "n_perturbations",
-            "int",
-            None,
-            "Number of random edge additions, removals, or reversals made to the best DAG so far "
-            "before each search after the first, at least 1; null uses the number of variables. "
-            "Changes nothing when n_starts is 1.",
-            nullable=True,
-            minimum=1,
-        ),
+        param=_template("n_perturbations", "int", None, nullable=True, minimum=1),
         fragment="random edge",
         suitable=("hc", "tabu"),
         others_exempt="No later start from a changed DAG.",
@@ -1062,13 +909,7 @@ _CONCEPTS = (
         key="n_jobs",
         summary="Parallelism and the device come from andrey.config or ANDREY_*, never from a "
         "method argument.",
-        param=_template(
-            "n_jobs",
-            "int",
-            None,
-            "Not a method argument: set it with andrey.config(n_jobs=...).",
-            nullable=True,
-        ),
+        param=_template("n_jobs", "int", None, nullable=True),
         suitable=(),
         others_exempt="Execution settings come from andrey.config or ANDREY_* only.",
     ),
@@ -1077,14 +918,7 @@ _CONCEPTS = (
         summary="How andrey.bootstrap draws a resample of the rows: a subsample, sample_fraction "
         "of the rows without replacement, or a bootstrap resample, as many rows with "
         "replacement. An argument of the bootstrap function, not of a method.",
-        param=_template(
-            "resampling",
-            "str",
-            "subsample",
-            "How a resample is drawn: subsample (sample_fraction of the rows, without "
-            "replacement) or bootstrap (as many rows, with replacement).",
-            choices=("subsample", "bootstrap"),
-        ),
+        param=_template("resampling", "str", "subsample", choices=("subsample", "bootstrap")),
         suitable=(),
         others_exempt="Resampling belongs to andrey.bootstrap, which refits any method.",
     ),
@@ -1094,13 +928,7 @@ _CONCEPTS = (
         "of andrey.bootstrap (not used by the bootstrap resampling) and each test of "
         "andrey.markov_check. An argument of those functions, not of a method.",
         param=_template(
-            "sample_fraction",
-            "float",
-            0.5,
-            "The share of the rows in a subsample, in (0, 1].",
-            minimum=0,
-            maximum=1,
-            exclusive_minimum=True,
+            "sample_fraction", "float", 0.5, minimum=0, maximum=1, exclusive_minimum=True
         ),
         suitable=(),
         others_exempt="Row subsampling belongs to andrey.bootstrap, which refits any method, and "
@@ -1111,15 +939,7 @@ _CONCEPTS = (
         summary="The share of fits in which a pair of andrey.bootstrap's averaged graph must be "
         "adjacent, on top of its most frequent edge outnumbering no edge. An argument of the "
         "bootstrap function, not of a method.",
-        param=_template(
-            "threshold",
-            "float",
-            0.5,
-            "A pair of the averaged graph must be adjacent in more than this share of the fits, "
-            "or in all of them, in [0.5, 1].",
-            minimum=0.5,
-            maximum=1,
-        ),
+        param=_template("threshold", "float", 0.5, minimum=0.5, maximum=1),
         suitable=(),
         others_exempt="Averaging belongs to andrey.bootstrap, which refits any method.",
     ),
@@ -1128,13 +948,7 @@ _CONCEPTS = (
         summary="What andrey.bootstrap does when the vote of the fits has no valid graph of the "
         "method's kind: return the resample graph nearest the others with a warning (False), or "
         "raise (True). An argument of the bootstrap function, not of a method.",
-        param=_template(
-            "strict",
-            "bool",
-            False,
-            "Raise when the vote of the fits has no valid graph of the method's kind, instead of "
-            "returning the resample graph nearest the others with a warning.",
-        ),
+        param=_template("strict", "bool", False),
         suitable=(),
         others_exempt="Averaging belongs to andrey.bootstrap, which refits any method.",
     ),
@@ -1151,14 +965,7 @@ _CONCEPTS = (
     Concept(
         key="knowledge",
         summary="Background knowledge, an andrey.Knowledge, every part honored.",
-        param=_template(
-            "knowledge",
-            "knowledge",
-            None,
-            "Background knowledge: required and forbidden edges, the pairs allowed to be "
-            "adjacent, and temporal tiers.",
-            nullable=True,
-        ),
+        param=_template("knowledge", "knowledge", None, nullable=True),
         fragment="background knowledge",
         suitable=tuple(m for m in ALL_METHODS if m not in NO_KNOWLEDGE),
         exempt=(
@@ -1219,19 +1026,7 @@ _CONCEPTS = (
     Concept(
         key="categorical",
         summary="The categorical columns, for a categorical or mixed-data test or score.",
-        param=_template(
-            "categorical",
-            "str_list",
-            None,
-            "The categorical columns, for a mixed-data test or score: column names from the data "
-            "file's header or 0-based positions, for example, categorical=[smoker,region]; [] "
-            "marks none. null takes a DataFrame's category, bool, and text columns. Values never "
-            "declare a column. With a null test or score they declare the column types the "
-            "default picks from; a mixed-data setting reads the declared columns as categorical, "
-            "and with none it runs as its linear-Gaussian form and warns. A setting for continuous "
-            "data raises ValueError on a declared column, by either route.",
-            nullable=True,
-        ),
+        param=_template("categorical", "str_list", None, nullable=True),
         fragment="categorical columns",
         suitable=(
             *CI_SEARCHES,
@@ -1265,16 +1060,7 @@ _CONCEPTS = (
         "testwise for the methods that delete rows per test, with one logged notice per process "
         "that names it, and a refusal for those that take only em; each method lists the values "
         "it accepts.",
-        param=_template(
-            "missing",
-            "str",
-            None,
-            "How missing values (NaN) are handled: testwise = each test reads only the rows where "
-            "all of its variables are observed (test-wise deletion); null picks the method's "
-            "default, testwise.",
-            choices=MISSING_HANDLING,
-            nullable=True,
-        ),
+        param=_template("missing", "str", None, choices=MISSING_HANDLING, nullable=True),
         fragment="missing values",
         suitable=(
             "pc",
@@ -1432,16 +1218,7 @@ _CONCEPTS = (
         "a count (n_, as n_starts and n_preliminary_iterations) and not a cap (max_iter, "
         "warm_iter, subproblem_iter), and it differs from the max_iter that hc, tabu, notears, "
         "dagma, and calm take for the loop of one search.",
-        param=_template(
-            "n_em_iterations",
-            "int",
-            ITERATIONS,
-            "The rounds of structural EM that missing=em runs on data with missing values, at "
-            "least 1, each with one search; more rounds let some fits whose last round still "
-            "changed the graph settle on one. Changes nothing on complete data or without "
-            "missing=em.",
-            minimum=1,
-        ),
+        param=_template("n_em_iterations", "int", ITERATIONS, minimum=1),
         fragment="rounds of structural EM",
         suitable=EM_METHODS,
         others_exempt="Does not fit by structural EM.",
@@ -1478,13 +1255,7 @@ _CONCEPTS = (
     Concept(
         key="labels",
         summary="Node labels come from a DataFrame's columns, never from an argument.",
-        param=_template(
-            "labels",
-            "str_list",
-            None,
-            "Not a method argument: name the columns of a DataFrame.",
-            nullable=True,
-        ),
+        param=_template("labels", "str_list", None, nullable=True),
         suitable=(),
         others_exempt="Labels come from a DataFrame's columns.",
     ),
@@ -1590,14 +1361,7 @@ _CONCEPTS = (
         summary="With an environment index, whether a hidden variable may cause both the index and "
         "a data variable (FCI-JCI1, the default), or the index is set from outside, as in a "
         "randomized experiment, so every edge it keeps points out of it (FCI-JCI123).",
-        param=_template(
-            "confounded_index",
-            "bool",
-            True,
-            "Whether a hidden variable may cause both the index and a data variable (FCI-JCI1). "
-            "false assumes the index is set from outside, as in a randomized experiment, so every "
-            "edge it keeps points out of it (FCI-JCI123).",
-        ),
+        param=_template("confounded_index", "bool", True),
         fragment="hidden variable may cause both the index and a data variable",
         suitable=("fci_jci", "gfci", "boss_fci", "grasp_fci"),
         others_exempt="Not an FCI-JCI search: only those choose between JCI's assumptions on the "
@@ -1606,15 +1370,7 @@ _CONCEPTS = (
     Concept(
         key="measure",
         summary="The pairwise likelihood-ratio measure of a DirectLiNGAM order search.",
-        param=_template(
-            "measure",
-            "str",
-            "pwling",
-            "How the order search picks the most exogenous variable: pwling = the maximum-entropy "
-            "approximation of the pairwise likelihood ratios; tanh and skew = their first-order "
-            "approximations by a nonlinear correlation (Hyvarinen and Smith 2013).",
-            choices=("pwling", "skew", "tanh"),
-        ),
+        param=_template("measure", "str", "pwling", choices=("pwling", "skew", "tanh")),
         fragment="most exogenous",
         suitable=(
             "direct_lingam",
@@ -1631,16 +1387,7 @@ _CONCEPTS = (
         "parents and children give. cpdag is the CPDAG of the Grow-Shrink structure learner "
         "(Margaritis 2003); skeleton, its adjacencies; moral, the moral graph of the Markov "
         "blankets.",
-        param=_template(
-            "structure",
-            "str",
-            "cpdag",
-            "The graph returned without a target: cpdag = the skeleton with its colliders "
-            "oriented and Meek's rules applied (Margaritis 2003); skeleton = the adjacencies, each "
-            "variable joined to its parents and children; moral = the moral graph, each variable "
-            "joined to its Markov blanket. With a target, the target's set, whatever the value.",
-            choices=tuple(BLANKET_STRUCTURES),
-        ),
+        param=_template("structure", "str", "cpdag", choices=tuple(BLANKET_STRUCTURES)),
         fragment="cpdag",
         suitable=("iamb", "inter_iamb", "mmpc"),
         others_exempt="Learns the whole graph of one kind.",
@@ -1659,18 +1406,7 @@ _CONCEPTS = (
     Concept(
         key="collider_rule",
         summary="How a separating-set search decides the colliders.",
-        param=_template(
-            "collider_rule",
-            "str",
-            "majority",
-            "How colliders are decided on x - z - y: sepsets = z is a collider when it is not in "
-            "the separating set of x and y; conservative and majority = test x and y given every "
-            "subset of each one's neighbors and, if at least one subset separates them, z is a "
-            "collider when none (conservative) or fewer than half (majority) of the separating "
-            "subsets contain it, a non-collider when all or more than half do, and ambiguous "
-            "otherwise, never oriented through. Both cost up to 2**degree tests per pair.",
-            choices=COLLIDER_RULES,
-        ),
+        param=_template("collider_rule", "str", "majority", choices=COLLIDER_RULES),
         fragment="collider",
         suitable=(
             *("pc", "fci", "gfci", "boss_fci", "grasp_fci", "cdnod", "fci_jci"),
@@ -1709,26 +1445,7 @@ _CONCEPTS = (
         key="possibly_separable",
         summary="How the orientation rules read a triple with a side in "
         "metadata['possibly_separable'], on data with missing values.",
-        param=_template(
-            "possibly_separable",
-            "str",
-            "orient",
-            "How a triple x - z - y with a side listed in metadata['possibly_separable'] is read, "
-            "on data with missing values: orient = as any other triple; ambiguous = neither a "
-            "collider nor a non-collider, never oriented through, when a conditioning set not "
-            "tested of that side lies within the other nodes adjacent to one of its ends or "
-            "undecided with it, so it might be the separating set the search missed; in FCI and "
-            "FCI-JCI, which allow latent variables, for every listed side, since a separating "
-            "set can lie beyond the adjacencies. orient favors arrowheads and gives up protection "
-            "from false colliders; ambiguous favors no false collider and gives up the true "
-            "arrowheads beside them. Measured with PC and FCI only: on merged cohorts that no row "
-            "bridges (three graph sizes, about 29 to 76 true edges), ambiguous took PC's false "
-            "colliders per fit from 12.8-90.0 to at most 0.2 and its true arrowheads found from "
-            "0.54-0.72 to 0, leaving PC farther from the truth than the empty graph in 6 of 6 "
-            "settings and FCI 0.5 to 4.4 errors worse; with the other methods its effect on "
-            "accuracy was not measured.",
-            choices=("orient", "ambiguous"),
-        ),
+        param=_template("possibly_separable", "str", "orient", choices=("orient", "ambiguous")),
         fragment="possibly_separable",
         suitable=(*("pc", "fci", "cdnod", "fci_jci", "iamb", "inter_iamb", "mmpc", "pcmciplus"),),
         exempt=(
@@ -1749,16 +1466,7 @@ _CONCEPTS = (
         summary="Which edges of a score search's CPDAG the tests of an FCI hybrid may remove: "
         "every edge (all), or only those in a triangle of the CPDAG (triangles), as Section 5 of "
         "Ogarrio, Spirtes and Ramsey (2016) does to save time.",
-        param=_template(
-            "edge_removal",
-            "str",
-            "all",
-            "Which edges of the score search's CPDAG the adjacency search may remove: all = every "
-            "edge; triangles = only the edges in a triangle of the CPDAG, whose ends share a "
-            "neighbor in it (Ogarrio, Spirtes and Ramsey 2016, Section 5). An edge in no triangle "
-            "then stays and still conditions the tests of the other pairs.",
-            choices=EDGE_REMOVALS,
-        ),
+        param=_template("edge_removal", "str", "all", choices=EDGE_REMOVALS),
         fragment="triangle",
         suitable=("gfci", "boss_fci", "grasp_fci"),
         others_exempt="No tests that prune a score search's CPDAG.",
@@ -1821,7 +1529,7 @@ CONCEPTS: dict[str, Concept] = {c.key: c for c in _CONCEPTS}
 
 
 def concept_param(key: str, **update: Any) -> ParamSpec:
-    """The concept's template parameter, with ``update`` applied (a method's own ``doc``)."""
+    """The concept's template parameter, with ``update`` applied (a method's own default)."""
     param = CONCEPTS[key].param
     if param is None:
         raise KeyError(f"{key} is a behavior, not a parameter")
@@ -1839,9 +1547,7 @@ BOOTSTRAP_PARAMS: dict[str, ParamSpec] = {
 
 #: The arguments of ``andrey.markov_check`` that are package-wide concepts, which it checks.
 MARKOV_CHECK_PARAMS: dict[str, ParamSpec] = {
-    "alpha": concept_param(
-        "alpha", doc="The level of the Anderson-Darling test of the p-values' uniformity."
-    ),
+    "alpha": concept_param("alpha"),
     "indep_test": concept_param("indep_test"),
     "seed": concept_param("seed"),
     "sample_fraction": concept_param("sample_fraction"),

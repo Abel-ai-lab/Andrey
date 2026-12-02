@@ -8,35 +8,13 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.core import ARROW, NULL, TAIL
 from andrey.data import sample_context_series
 from tests.recovery.helpers import datagen
+from tests.recovery.helpers.cases import lagged as _lagged
+from tests.recovery.helpers.cases import same_step as _same_step
 from tests.recovery.helpers.harness import assert_recorded_output
 
 N_DATASETS = 10
-
-
-def _lagged(out: andrey.StructureOutput) -> set[tuple[int, int, int]]:
-    """Every ``(cause, effect, lag)`` link at a positive lag: an arrowhead at the effect."""
-    return {
-        (int(i), int(j), lag)
-        for lag in out.structure.lags
-        if lag > 0
-        for j, i in np.argwhere(out.structure.lag(lag).to_numpy() == ARROW)
-    }
-
-
-def _same_step(out: andrey.StructureOutput) -> set[tuple[int, int, str]]:
-    """Every lag-0 link as ``(i, j, "->")`` for ``i -> j``, or ``(i < j, "--")``."""
-    m = out.structure.lag(0).to_numpy()
-    links = set()
-    for i, j in zip(*np.nonzero(np.triu(m != NULL))):
-        i, j = int(i), int(j)
-        if m[i, j] == TAIL and m[j, i] == TAIL:
-            links.add((i, j, "--"))
-        else:
-            links.add((i, j, "->") if m[j, i] == ARROW else (j, i, "->"))
-    return links
 
 
 def _noise(rng: np.random.Generator, n_steps: int, n_columns: int = 1) -> np.ndarray:
