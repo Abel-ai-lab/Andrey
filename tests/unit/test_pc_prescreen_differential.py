@@ -38,6 +38,7 @@ from andrey.constraint.pc import adjacency_search
 from andrey.core import NULL, TAIL
 from andrey.core.ci import make_indep_test
 from andrey.data import sample_discrete, sample_mixed
+from tests.recovery.helpers.cases import gaussian_sem
 
 # Adjacency, separating sets, and, when recorded, the largest separating p-value per pair.
 Skeleton = (
@@ -80,21 +81,6 @@ def _search(
 def _scan(prescreen: bool):
     """The context a search runs in: the vectorized passes when ``prescreen``, else the scan."""
     return nullcontext() if prescreen else _generic_scan()
-
-
-def _gaussian_dag(seed: int, n: int, d: int, density: float) -> np.ndarray:
-    """A random strictly-lower-triangular linear-Gaussian SEM with edge probability ``density``."""
-    rng = np.random.default_rng(seed)
-    b = np.zeros((d, d))
-    for i in range(d):
-        for j in range(i + 1, d):
-            if rng.random() < density:
-                b[j, i] = rng.uniform(0.4, 1.2) * rng.choice([-1.0, 1.0])
-    e = rng.standard_normal((n, d))
-    x = np.zeros((n, d))
-    for j in range(d):
-        x[:, j] = e[:, j] + x @ b[j]
-    return x
 
 
 # Random linear-Gaussian DAGs across a range of dimensions. Densities stay modest at high
@@ -179,7 +165,7 @@ def _assert_same(lhs: Skeleton, rhs: Skeleton, label: str) -> None:
 
 @pytest.mark.parametrize(("seed", "d", "n", "p"), _CASES, ids=_CASE_IDS)
 def test_skeleton_matches_scalar_reference(seed: int, d: int, n: int, p: float) -> None:
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     _assert_same(_search(x), _reference_skeleton(x, 0.05), f"seed={seed} d={d} n={n} p={p}")
 
 
@@ -188,7 +174,7 @@ def test_skeleton_matches_scalar_reference(seed: int, d: int, n: int, p: float) 
 
 @pytest.mark.parametrize(("seed", "d", "n", "p"), _CASES, ids=_CASE_IDS)
 def test_prescreen_matches_unprescreened(seed: int, d: int, n: int, p: float) -> None:
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     on = _search(x)
     with _generic_scan():
         off = _search(x)
@@ -210,7 +196,7 @@ _PIPELINE_IDS = [f"seed{s}-d{d}-n{n}-p{p}" for (s, d, n, p) in _PIPELINE_CASES]
 def test_pc_pipeline_prescreen_invariant(seed: int, d: int, n: int, p: float) -> None:
     import andrey
 
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     prescreened = andrey.pc(x).structure.to_numpy()
     with _generic_scan():
         baseline = andrey.pc(x).structure.to_numpy()
@@ -221,7 +207,7 @@ def test_pc_pipeline_prescreen_invariant(seed: int, d: int, n: int, p: float) ->
 def test_fci_pipeline_prescreen_invariant(seed: int, d: int, n: int, p: float) -> None:
     import andrey
 
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     prescreened = andrey.fci(x).structure.to_numpy()
     with _generic_scan():
         baseline = andrey.fci(x).structure.to_numpy()
@@ -232,7 +218,7 @@ def test_fci_pipeline_prescreen_invariant(seed: int, d: int, n: int, p: float) -
 def test_cdnod_pipeline_prescreen_invariant(seed: int, d: int, n: int, p: float) -> None:
     import andrey
 
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     context = np.zeros((n, 1))
     context[n // 2 :, 0] = 1.0
     prescreened = andrey.cdnod(x, context).structure.to_numpy()
@@ -262,7 +248,7 @@ def _open_gate(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.usefixtures("_open_gate")
 @pytest.mark.parametrize(("seed", "d", "n", "p"), _PARALLEL_CASES, ids=_PARALLEL_IDS)
 def test_serial_matches_parallel(seed: int, d: int, n: int, p: float) -> None:
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     serial = _search(x, workers=1)
     parallel = _search(x, workers=3)
     _assert_same(serial, parallel, f"serial/parallel seed={seed} d={d} n={n} p={p}")
@@ -272,7 +258,7 @@ def test_serial_matches_parallel(seed: int, d: int, n: int, p: float) -> None:
 @pytest.mark.parametrize(("prescreen", "workers"), [(True, 1), (False, 1), (True, 3)])
 def test_skeleton_without_pvalues_is_the_same(prescreen: bool, workers: int) -> None:
     # PC's column collider order and FCI skip the p-values on the prescreen, scan, and worker paths.
-    x = _gaussian_dag(0, 600, 20, 0.25)
+    x = gaussian_sem(0, 600, 20, 0.25)
     with _scan(prescreen):
         full = _search(x, workers=workers)
         bare = _search(x, workers=workers, record_pvalues=False)
@@ -296,14 +282,14 @@ _T_PARALLEL_IDS = [f"seed{s}-d{d}-n{n}-p{p}" for (s, d, n, p) in _T_PARALLEL_CAS
 
 @pytest.mark.parametrize(("seed", "d", "n", "p"), _T_CASES, ids=_T_IDS)
 def test_student_t_skeletons_match_scalar_reference(seed: int, d: int, n: int, p: float) -> None:
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     reference = _reference_skeleton(x, 0.05, indep_test="student_t")
     _assert_same(_search(x, "student_t"), reference, f"seed={seed} d={d} n={n} p={p}")
 
 
 @pytest.mark.parametrize(("seed", "d", "n", "p"), _T_CASES, ids=_T_IDS)
 def test_student_t_prescreen_matches_unprescreened(seed: int, d: int, n: int, p: float) -> None:
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     on = _search(x, "student_t")
     with _generic_scan():
         off = _search(x, "student_t")
@@ -313,7 +299,7 @@ def test_student_t_prescreen_matches_unprescreened(seed: int, d: int, n: int, p:
 @pytest.mark.usefixtures("_open_gate")
 @pytest.mark.parametrize(("seed", "d", "n", "p"), _T_PARALLEL_CASES, ids=_T_PARALLEL_IDS)
 def test_student_t_serial_matches_parallel(seed: int, d: int, n: int, p: float) -> None:
-    x = _gaussian_dag(seed, n, d, p)
+    x = gaussian_sem(seed, n, d, p)
     serial = _search(x, "student_t", workers=1)
     fisherz = _search(x, workers=1)
     assert serial[1] != fisherz[1] or not np.array_equal(serial[0], fisherz[0]), "case too easy"

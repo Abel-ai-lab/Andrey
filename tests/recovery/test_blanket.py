@@ -16,11 +16,11 @@ import pandas as pd
 import pytest
 
 import andrey
-from andrey import data
 from andrey.core import ci
 from andrey.core.ci import register_indep_test
 from andrey.core.orient import dag2cpdag
 from andrey.spec import REGISTRY
+from tests.recovery.helpers.cases import er_sample
 from tests.recovery.helpers.oracle import DSeparation
 
 METHODS = ["iamb", "inter_iamb", "mmpc"]
@@ -30,12 +30,6 @@ STRUCTURES = {
     m: next(p.choices for p in REGISTRY[m].params if p.name == "structure") for m in METHODS
 }
 CELLS = [(m, o) for m in METHODS for o in STRUCTURES[m]]
-
-
-def _er_sample(d: int, seed: int, n: int = 2000):
-    return data.sample_scm(
-        graph="erdos_renyi", d=d, n=n, seed=seed, density=2.0, scale="standardize"
-    )
 
 
 def _truth(oracle: DSeparation, method: str, v: int) -> set[int]:
@@ -130,7 +124,7 @@ def test_a_missing_target_raises(method):
 @pytest.mark.parametrize("seed", range(3))
 @pytest.mark.parametrize("method", METHODS)
 def test_each_set_is_the_true_set_under_an_oracle(method, seed, oracle_test):
-    sample = _er_sample(15, seed)
+    sample = er_sample(15, seed)
     oracle = oracle_test["oracle"] = DSeparation(sample.graph)
     for v in range(15):
         out = getattr(andrey, method)(sample.data, target=v, indep_test="dsep", alpha=0.5)
@@ -142,7 +136,7 @@ def test_each_set_is_the_true_set_under_an_oracle(method, seed, oracle_test):
 def test_each_structure_is_its_own_truth_under_an_oracle(method, structure, seed, oracle_test):
     """The CPDAG is the true CPDAG, the skeleton the true skeleton, the moral graph the true moral
     graph, and the kind says which: ``cpdag``, else ``undirected``."""
-    sample = _er_sample(15, seed)
+    sample = er_sample(15, seed)
     oracle = oracle_test["oracle"] = DSeparation(sample.graph)
     out = getattr(andrey, method)(sample.data, structure=structure, indep_test="dsep", alpha=0.5)
     np.testing.assert_array_equal(
@@ -158,7 +152,7 @@ def test_each_structure_is_close_to_its_truth_on_sparse_graphs(method, structure
     pairs as its truth has pairs. A CPDAG pair is wrong when its edge or its marks differ, and one
     wrong collider misdirects the edges Meek's rules orient from it, so the CPDAG has at most half
     as many."""
-    sample = _er_sample(20, seed)
+    sample = er_sample(20, seed)
     want = _true_structure(DSeparation(sample.graph), sample, structure)
     got = _got_structure(getattr(andrey, method)(sample.data, structure=structure), structure)
     wrong = (got != want) | (got.T != want.T)
@@ -169,7 +163,7 @@ def test_each_structure_is_close_to_its_truth_on_sparse_graphs(method, structure
 @pytest.mark.parametrize("seed", range(3))
 @pytest.mark.parametrize("method", ["iamb", "inter_iamb"])
 def test_the_skeleton_is_a_subgraph_of_the_moral_graph(method, seed):
-    sample = _er_sample(20, seed)
+    sample = er_sample(20, seed)
     fit = functools.partial(getattr(andrey, method), sample.data)
     skeleton, moral = _adjacency(fit(structure="skeleton")), _adjacency(fit(structure="moral"))
     assert not (skeleton & ~moral).any()
@@ -179,7 +173,7 @@ def test_the_skeleton_is_a_subgraph_of_the_moral_graph(method, seed):
 @pytest.mark.parametrize("seed", range(5))
 @pytest.mark.parametrize(("method", "structure"), CELLS)
 def test_a_column_shuffle_leaves_every_set(method, structure, seed):
-    frame = pd.DataFrame(_er_sample(20, 1).data, columns=[f"x{j}" for j in range(20)])
+    frame = pd.DataFrame(er_sample(20, 1).data, columns=[f"x{j}" for j in range(20)])
     order = list(np.random.default_rng(seed).permutation(20))
     shuffled = frame.iloc[:, order]
     for target in ("x3", "x10"):
@@ -314,7 +308,7 @@ def test_true_knowledge_leaves_the_true_sets_under_an_oracle(method, seed, oracl
     """Knowledge that fits the truth: required true edges, the tiers of a causal order, and every
     pair of a child's parents that are not adjacent forbidden both ways. MMPC returns the true
     sets; IAMB and Inter-IAMB the true blankets less those pairs, which they still condition on."""
-    sample = _er_sample(15, seed)
+    sample = er_sample(15, seed)
     oracle = oracle_test["oracle"] = DSeparation(sample.graph)
     edges = [(i, j) for i, j, _ in sample.graph.oriented_edges()]
     order = list(nx.topological_sort(oracle.graph))

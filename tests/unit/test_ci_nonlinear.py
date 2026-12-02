@@ -24,7 +24,7 @@ from scipy.spatial.distance import pdist, squareform
 from scipy.special import digamma
 from scipy.stats import binom, chi2, gamma
 from sklearn.gaussian_process import GaussianProcessRegressor
-from threadpoolctl import threadpool_info, threadpool_limits
+from threadpoolctl import threadpool_limits
 
 import andrey
 from andrey.constraint.pc import pc as pc_engine
@@ -45,6 +45,7 @@ from andrey.core.ci_kernel import (
     _hall_buckley_eagleson_pvalue,
     _kci_moments,
 )
+from tests.recovery.helpers.cases import blas_threads
 
 ALPHA = 0.05
 
@@ -952,14 +953,6 @@ def test_every_constraint_method_takes_the_nonlinear_tests(method, kind):
         assert getattr(andrey, method)(*args, indep_test=name).structure.kind == kind
 
 
-def _blas_threads() -> int:
-    """The most threads a BLAS library runs, as threadpoolctl reports; 0 where it lists none, as on
-    macOS, whose Accelerate library it does not control."""
-    return max(
-        (info["num_threads"] for info in threadpool_info() if info["user_api"] == "blas"), default=0
-    )
-
-
 @pytest.mark.parametrize("method", ["pc", "fci"])
 @pytest.mark.parametrize("pin_blas", [None, True, False])
 def test_skeleton_pins_blas_as_the_test_sets(method, pin_blas, monkeypatch):
@@ -973,14 +966,14 @@ def test_skeleton_pins_blas_as_the_test_sets(method, pin_blas, monkeypatch):
             self._test = ci.FisherZ(data)
 
         def __call__(self, x, y, condition_set=()):
-            seen.append(_blas_threads())
+            seen.append(blas_threads())
             return self._test(x, y, condition_set)
 
     if pin_blas is not None:
         Recording.pin_blas = pin_blas
     monkeypatch.setitem(ci._CI_REGISTRY, "recording", Recording)
     with threadpool_limits(limits=2, user_api="blas"):
-        if _blas_threads() < 2:
+        if blas_threads() < 2:
             pytest.skip("threadpoolctl finds no BLAS library that runs more than one thread")
         # The skeleton scan alone: the tests of the majority rule's vote run on every thread.
         getattr(andrey, method)(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -23,9 +24,13 @@ from andrey.core.knowledge import Knowledge, resolve
 from andrey.core.score import check_columns, copies_error, copy_groups
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any
+
     import numpy.typing as npt
 
     from andrey.core import StructureOutput
+    from andrey.core.knowledge import Constraints
 
 _log = logging.getLogger(__name__)
 
@@ -58,6 +63,31 @@ def _smooth_columns(X: np.ndarray, labels: tuple[str, ...] | None, method: str) 
         groups = copy_groups(np.corrcoef(X, rowvar=False), X.shape[0])
         if groups:
             raise copies_error(groups, name)
+
+
+def _rank_order_fit(
+    X: np.ndarray,
+    labels: tuple[str, ...] | None,
+    constraints: Constraints | None,
+    fit: Callable[..., Any],
+) -> StructureOutput:
+    """Run ``fit`` on the columns of ``X`` in rank order and map its DAG and causal order back.
+
+    In rank order no step reads the columns' positions. ``fit`` gets the knowledge of
+    ``constraints`` in the same order and runs with BLAS on one thread.
+    """
+    from andrey.core.ties import tie_ranks
+
+    order = np.argsort(tie_ranks(X), kind="stable")
+    forbidden = required = precedence = None
+    if constraints is not None:
+        ranked = constraints.permuted(order)
+        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
+    with one_blas_thread():
+        result = fit(X[:, order], forbidden=forbidden, required=required, precedence=precedence)
+    back = np.argsort(order)
+    dag = result.dag[np.ix_(back, back)]
+    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
 
 
 def _required_rows(X: np.ndarray, required: np.ndarray, labels: tuple[str, ...] | None) -> None:
@@ -234,32 +264,17 @@ def cam(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.cam import cam as _cam
 
     X = data_matrix(data, method="cam")
     labels = column_labels(data)
     _smooth_columns(X, labels, "cam")
     constraints = resolve(knowledge, X.shape[1], labels, method="cam")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
     if constraints is not None:
         _required_rows(X, constraints.required, labels)
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _cam(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-            max_parents=max_parents,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(
+        X, labels, constraints, partial(_cam, alpha=alpha, max_parents=max_parents)
+    )
 
 
 #: Fewest rows of the HSIC test, whose null variance has the factor ``(n - 4)(n - 5)``.
@@ -436,7 +451,6 @@ def resit(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.resit import resit as _resit
 
     X = data_matrix(data, method="resit", min_rows=MIN_ROWS)
@@ -444,23 +458,7 @@ def resit(
     _smooth_columns(X, labels, "resit")
     _regression_rows(X, "resit")
     constraints = resolve(knowledge, X.shape[1], labels, method="resit")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
-    if constraints is not None:
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _resit(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(X, labels, constraints, partial(_resit, alpha=alpha))
 
 
 @method_spec("cpcm_graph")
@@ -800,7 +798,6 @@ def score_matching(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.score_matching import score_matching as _score_matching
 
     X = data_matrix(data, method="score_matching")
@@ -808,23 +805,7 @@ def score_matching(
     _smooth_columns(X, labels, "score_matching")
     _regression_rows(X, "score_matching")
     constraints = resolve(knowledge, X.shape[1], labels, method="score_matching")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
-    if constraints is not None:
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _score_matching(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(X, labels, constraints, partial(_score_matching, alpha=alpha))
 
 
 @method_spec("nogam")
@@ -986,7 +967,6 @@ def nogam(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.nogam import FOLDS
     from andrey.fcm.nogam import nogam as _nogam
 
@@ -995,23 +975,7 @@ def nogam(
     _smooth_columns(X, labels, "nogam")
     _regression_rows(X, "nogam")
     constraints = resolve(knowledge, X.shape[1], labels, method="nogam")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
-    if constraints is not None:
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _nogam(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(X, labels, constraints, partial(_nogam, alpha=alpha))
 
 
 @method_spec("das")
@@ -1184,7 +1148,6 @@ def das(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.das import das as _das
 
     X = data_matrix(data, method="das")
@@ -1192,9 +1155,6 @@ def das(
     _smooth_columns(X, labels, "das")
     _regression_rows(X, "das", max_parents)
     constraints = resolve(knowledge, X.shape[1], labels, method="das")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
     if constraints is not None:
         most = int(constraints.required.sum(axis=0).max(initial=0))
         if max_parents is not None and most > max_parents:
@@ -1202,20 +1162,9 @@ def das(
                 f"das: knowledge requires {most} parents of a variable, more than "
                 f"max_parents={max_parents}"
             )
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _das(
-            X[:, order],
-            alpha=alpha,
-            max_parents=max_parents,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(
+        X, labels, constraints, partial(_das, alpha=alpha, max_parents=max_parents)
+    )
 
 
 @method_spec("camuv")

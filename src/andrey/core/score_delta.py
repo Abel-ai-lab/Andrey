@@ -725,10 +725,6 @@ def _score_many_with_base_general(
     k = len(deltas)
     results: list[float | None] = [None] * k
     out_bounds = [0.0] * k
-    if not deltas:
-        if bounds is not None:
-            bounds[:] = out_bounds
-        return []
 
     cov = score_obj.cov
     n = score_obj.n

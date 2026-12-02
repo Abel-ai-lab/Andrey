@@ -74,6 +74,7 @@ from andrey.core.orient import _is_directed, _reaches_directed, meek, to_structu
 from andrey.core.ties import tie_ranks
 
 if TYPE_CHECKING:
+    from andrey.core.ci import CITest
     from andrey.core.knowledge import Constraints
 
 _RIDGE = 0.1
@@ -153,123 +154,73 @@ def cdnod(
     rule4 = constraints is not None
     workers = backend.worker_count(workers)
     undecided: set[tuple[int, int]] = set()
-    if np.ptp(context) == 0:
-        # One domain: no change to detect, and a constant has no correlation to test, so the
-        # search runs on ``data`` alone and gives PC's graph.
-        allowed, keep, apart = knowledge_masks(constraints)
-        skeleton, sepsets, pvalues = adjacency_search(
-            make_indep_test(
-                indep_test,
-                X,
-                categorical=categorical,
-                seed=seed,
-                degrees_of_freedom=degrees_of_freedom,
-            ),
-            d,
-            alpha,
-            support=allowed,
-            keep=keep,
-            apart=apart,
-            max_depth=max_depth,
-            workers=workers,
-            record_pvalues=ranked,
-            undecided=undecided,
-        )
-        adjacency = skeleton != NULL
-        ambiguous = unseparated_triples(adjacency, sepsets, constraints, undecided)
-        if collider_rule != "sepsets":
-            test = make_indep_test(
-                indep_test,
-                X,
-                categorical=categorical,
-                seed=seed,
-                degrees_of_freedom=degrees_of_freedom,
-            )
-            ambiguous |= vote_triples(
-                skeleton, test, alpha, sepsets, collider_rule, max_depth=max_depth, skip=ambiguous
-            )
-        ambiguous |= flagged_triples(adjacency, running_flags(adjacency))
-        pdag = _orient_with_context(
-            skeleton,
-            sepsets,
-            pvalues,
-            context=None,
-            order=collider_order,
-            constraints=constraints,
-            ambiguous=ambiguous,
-        )
-    else:
+    # With one domain there is no change to detect, and a constant has no correlation to test, so
+    # the search runs on ``data`` alone and gives PC's graph.
+    node = None if np.ptp(context) == 0 else d
+    augmented, mask, padded = X, categorical, constraints
+    if node is not None:
         augmented = np.concatenate([X, context], axis=1)
         mask = None if categorical is None else np.append(np.asarray(categorical, bool), True)
         padded = None if constraints is None else constraints.padded(d + 1)
-        allowed, keep, apart = knowledge_masks(padded)
-        skeleton, sepsets, pvalues = adjacency_search(
-            mark_environment(
-                make_indep_test(
-                    indep_test,
-                    augmented,
-                    categorical=mask,
-                    seed=seed,
-                    degrees_of_freedom=degrees_of_freedom,
-                ),
-                d,
-            ),
-            d + 1,
-            alpha,
-            support=allowed,
-            keep=keep,
-            apart=apart,
-            max_depth=max_depth,
-            workers=workers,
-            record_pvalues=ranked,
-            undecided=undecided,
+
+    def new_test() -> CITest:
+        test = make_indep_test(
+            indep_test,
+            augmented,
+            categorical=mask,
+            seed=seed,
+            degrees_of_freedom=degrees_of_freedom,
         )
-        adjacency = skeleton != NULL
-        ambiguous = unseparated_triples(adjacency, sepsets, padded, undecided)
-        if _index_edges is not None:
-            _index_edges.extend(np.flatnonzero(skeleton[d] != NULL).tolist())
-        if collider_rule != "sepsets":
-            test = mark_environment(
-                make_indep_test(
-                    indep_test,
-                    augmented,
-                    categorical=mask,
-                    seed=seed,
-                    degrees_of_freedom=degrees_of_freedom,
-                ),
-                d,
-            )
-            sources = np.flatnonzero(skeleton[d] != NULL).tolist()
-            through_context = {(a, d, c) for a, c in combinations(sources, 2)}
-            ambiguous |= vote_triples(
-                skeleton,
-                test,
-                alpha,
-                sepsets,
-                collider_rule,
-                max_depth=max_depth,
-                skip=ambiguous | through_context,
-            )
-        ambiguous |= flagged_triples(adjacency, running_flags(adjacency))
-        pdag = _orient_with_context(
+        return test if node is None else mark_environment(test, node)
+
+    allowed, keep, apart = knowledge_masks(padded)
+    skeleton, sepsets, pvalues = adjacency_search(
+        new_test(),
+        augmented.shape[1],
+        alpha,
+        support=allowed,
+        keep=keep,
+        apart=apart,
+        max_depth=max_depth,
+        workers=workers,
+        record_pvalues=ranked,
+        undecided=undecided,
+    )
+    adjacency = skeleton != NULL
+    ambiguous = unseparated_triples(adjacency, sepsets, padded, undecided)
+    changing = [] if node is None else np.flatnonzero(skeleton[node] != NULL).tolist()
+    if _index_edges is not None:
+        _index_edges.extend(changing)
+    if collider_rule != "sepsets":
+        through_context = {(a, d, c) for a, c in combinations(changing, 2)}
+        ambiguous |= vote_triples(
             skeleton,
+            new_test(),
+            alpha,
             sepsets,
-            pvalues,
-            context=d,
-            order=collider_order,
-            constraints=padded,
-            ambiguous=ambiguous,
+            collider_rule,
+            max_depth=max_depth,
+            skip=ambiguous | through_context,
         )
-        if dependence_threshold is not None:
-            changing = np.nonzero(skeleton[d] != NULL)[0].tolist()
-            pdag = _orient_by_independent_changes(
-                meek(pdag, rule4=rule4, ambiguous=ambiguous, in_column_order=in_column_order),
-                X,
-                context[:, 0],
-                changing,
-                dependence_threshold,
-                in_column_order=in_column_order,
-            )
+    ambiguous |= flagged_triples(adjacency, running_flags(adjacency))
+    pdag = _orient_with_context(
+        skeleton,
+        sepsets,
+        pvalues,
+        context=node,
+        order=collider_order,
+        constraints=padded,
+        ambiguous=ambiguous,
+    )
+    if node is not None and dependence_threshold is not None:
+        pdag = _orient_by_independent_changes(
+            meek(pdag, rule4=rule4, ambiguous=ambiguous, in_column_order=in_column_order),
+            X,
+            context[:, 0],
+            changing,
+            dependence_threshold,
+            in_column_order=in_column_order,
+        )
     if _ambiguous is not None:
         _ambiguous.update(ambiguous)
     if _conflicts is not None:

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from andrey.constraint.pc import COLLIDER_ORDERS
 from andrey.core.ci import CONTINUOUS_INDEP_TESTS
-from andrey.core.ci_missing import EM, EM_METHODS, EM_SUPPORTED
-from andrey.core.knowledge import EDGE_PARTS, PATH_PARTS, KnowledgePart
+from andrey.core.ci_missing import EM, EM_METHODS
+from andrey.core.knowledge import PATH_PARTS, KnowledgePart
 from andrey.core.score import RANK_SCORES, SCORES
 from andrey.search.hybrid import MAXIMIZES, RESTRICTS
 
@@ -340,14 +340,13 @@ _add(
 _TARGET = ParamSpec(name="target", type="str_or_list", default=None, nullable=True)
 _BLANKET_STRUCTURE = concept_param("structure")
 _BLANKET_POSSIBLY_SEPARABLE = concept_param("possibly_separable")
-for _name, _summary, _key, _structure, _kind, _refs in (
+for _name, _summary, _structure, _kind, _refs in (
     (
         "iamb",
         "One variable's Markov blanket (its parents, children, and children's other parents) by "
         "incremental association: grow by conditional-independence tests, then shrink. With "
         "target=null, every variable's blanket joined into a CPDAG by the Grow-Shrink structure "
         "learner, or into the skeleton or the moral graph (structure).",
-        "markov_blanket",
         _BLANKET_STRUCTURE,
         "cpdag",
         ("Tsamardinos, Aliferis & Statnikov 2003", "Margaritis 2003"),
@@ -357,7 +356,6 @@ for _name, _summary, _key, _structure, _kind, _refs in (
         "One variable's Markov blanket by interleaved IAMB, which shrinks after every addition. "
         "With target=null, every variable's blanket joined into a CPDAG by the Grow-Shrink "
         "structure learner, or into the skeleton or the moral graph (structure).",
-        "markov_blanket",
         _BLANKET_STRUCTURE,
         "cpdag",
         ("Tsamardinos, Aliferis & Statnikov 2003", "Margaritis 2003"),
@@ -368,7 +366,6 @@ for _name, _summary, _key, _structure, _kind, _refs in (
         "conditional-independence tests over subsets of the members so far, with a symmetry "
         "check. With target=null, the skeleton that mmhc searches, or, with structure=cpdag, that "
         "skeleton oriented into a CPDAG by the Grow-Shrink structure learner.",
-        "parents_and_children",
         concept_param("structure", default="skeleton", choices=("skeleton", "cpdag")),
         "undirected",
         ("Tsamardinos, Brown & Aliferis 2006", "Margaritis 2003"),
@@ -1981,178 +1978,6 @@ _add(
 
 # --- background knowledge and the conditioning-set cap ------------------------------------------
 
-_SKELETON_RULE = (
-    "The adjacency search starts from the allowed pairs and never removes a required pair; the "
-    "tests can remove any other allowed pair. A pair the knowledge makes non-adjacent is tested "
-    "for a separating set, so colliders over it are oriented as usual; when the search finds none "
-    "within max_depth, no rule orients through its unshielded triples. "
-)
-_PAG_MARKS = (
-    "In the PAG, a forbidden a -> b on an adjacent pair puts an arrowhead at a and can leave a "
-    "circle at b, and a required one is a -> b. "
-)
-_CLASS_RULE = (
-    "The result directs every edge the knowledge decides, then Meek's rules direct the edges that "
-    "follow."
-)
-_MOVE_RULE = (
-    "No move adds a forbidden edge or removes a required one; the search starts from the required "
-    "edges. "
-)
-_CANDIDATE_RULE = (
-    "The restrict phase keeps the pair of each required edge without a test and conditions the "
-    "tests of the other pairs on it, and never keeps a pair the knowledge makes non-adjacent; the "
-    "score search considers the pairs it keeps. "
-)
-_RESTRICT_RULE = (
-    "With restrict=mmpc or pc, the restrict phase keeps the pair of each required edge without a "
-    "test and conditions the tests of the other pairs on it, and never keeps a pair the knowledge "
-    "makes non-adjacent; with restrict=iamb or inter_iamb it reads the data alone. The score "
-    "search considers the pairs the restrict phase keeps and the pairs of the required edges, "
-    "less the pairs the knowledge makes non-adjacent. "
-)
-_PARENT_RULE = "Each variable's parents exclude the forbidden ones and include the required ones. "
-_ORDER_RULE = "Causal orders put the cause of each required edge, and every earlier tier, first. "
-_MASK_RULE = (
-    "Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are held at "
-    "zero in the fit; a required edge leaves the penalty and the threshold, and the cycle repair "
-    "never removes it. "
-)
-_GATE_RULE = (
-    "The candidate edges are the pairs the moral-graph screen keeps and the pairs of the required "
-    "edges; the screen reads the data alone. Forbidden edges, edges into an earlier tier, and "
-    "pairs outside the allowed set have their gates held at zero; a required edge's gate is held "
-    "at one, so the penalty and the thresholds leave it, and the cycle repair never removes it."
-)
-_MEMBER_RULE = (
-    "Each end of a required edge is in the other's set from the start, and no test removes it. "
-)
-_BLANKET_ORIENT_RULE = (
-    "Under structure=cpdag, every edge the knowledge decides is directed before the colliders, "
-    "which never reverse it, and Meek's rules R1-R4 follow; the undirected structures do not read "
-    "tiers or edges forbidden one way. With target or an undirected structure, required_paths and "
-    "forbidden_paths raise NotImplementedError."
-)
-_BLANKET_RULE = (
-    _MEMBER_RULE
-    + "A pair the knowledge makes non-adjacent stays a candidate, since a child's other parent "
-    "belongs to the blanket, and is left out of the result. " + _BLANKET_ORIENT_RULE
-)
-_REGRESSION_RULE = (
-    "The regression drops forbidden parents and does not penalize required ones; every required "
-    "edge is in the DAG."
-)
-_LINK_RULE = (
-    "An edge [cause, effect, lag] is the link from cause at time t - lag to effect at time t; a "
-    "forbidden [cause, effect] pair forbids it at every lag, and a required link names its lag. "
-    "Tiers and allowed hold at every lag; a variable's links to its own past stay allowed. "
-)
-_ENV_FREE = "With env, the environment index is unconstrained."
-_KNOWLEDGE_HOW: dict[str, str] = {
-    "pc": _SKELETON_RULE + _CLASS_RULE,
-    "cdnod": _SKELETON_RULE + _CLASS_RULE + " The domain index is unconstrained.",
-    "fci": _SKELETON_RULE + _PAG_MARKS,
-    "fci_jci": _SKELETON_RULE + _PAG_MARKS + "The environment index is unconstrained.",
-    "gfci": "The GES phase moves as ges does; the test phase starts from the adjacencies GES found "
-    "and never removes a required pair. " + _PAG_MARKS + _ENV_FREE,
-    "boss_fci": "The BOSS phase searches as boss does; the test phase starts from the adjacencies "
-    "BOSS found and never removes a required pair. " + _PAG_MARKS + _ENV_FREE,
-    "grasp_fci": "The GRaSP phase searches as grasp does; the test phase starts from the "
-    "adjacencies GRaSP found and never removes a required pair. " + _PAG_MARKS + _ENV_FREE,
-    "ges": _MOVE_RULE + _CLASS_RULE + " " + _ENV_FREE,
-    "fges": _MOVE_RULE + _CLASS_RULE,
-    "gies": _MOVE_RULE + _CLASS_RULE,
-    "gnies": _MOVE_RULE + _CLASS_RULE,
-    "xges": _MOVE_RULE + _CLASS_RULE,
-    "hc": _MOVE_RULE + _CLASS_RULE + " " + _ENV_FREE,
-    "tabu": _MOVE_RULE + _CLASS_RULE + " " + _ENV_FREE,
-    "mmhc": _CANDIDATE_RULE + _MOVE_RULE + _CLASS_RULE,
-    "rsmax2": _RESTRICT_RULE + _MOVE_RULE + _CLASS_RULE,
-    "boss": _PARENT_RULE + _ORDER_RULE + _CLASS_RULE + " " + _ENV_FREE,
-    "grasp": _PARENT_RULE + _ORDER_RULE + _CLASS_RULE + " " + _ENV_FREE,
-    **dict.fromkeys(
-        ("igsp", "ut_igsp"),
-        "Every DAG the search visits keeps the required edges and holds no forbidden one. "
-        + _ORDER_RULE
-        + _CLASS_RULE,
-    ),
-    "exact_search": _PARENT_RULE,
-    "iamb": _BLANKET_RULE,
-    "inter_iamb": _BLANKET_RULE,
-    "mmpc": _MEMBER_RULE
-    + "A pair the knowledge makes non-adjacent is never a candidate. "
-    + _BLANKET_ORIENT_RULE,
-    "calm": _GATE_RULE,
-    "notears": _MASK_RULE,
-    "dagma": _MASK_RULE,
-    "cam": "Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are "
-    "never possible parents; the boosting that preselects the possible parents reads the data "
-    "alone. The search starts from the required edges, and the pruning never removes one. "
-    + _ORDER_RULE.rstrip(),
-    "resit": "A variable is the next sink only when no remaining variable is in a later tier or is "
-    "the effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and "
-    "pairs outside the allowed set are in no regression and never in the result; each test still "
-    "reads every remaining variable or predecessor. The edge removal never removes a required "
-    "edge.",
-    "score_matching": "A variable is the next leaf only when no remaining variable is in a later "
-    "tier or is the effect of a required edge out of it. Forbidden edges, edges into an earlier "
-    "tier, and pairs outside the allowed set are in no pruning fit and never in the result; the "
-    "score estimate still reads every remaining variable. The pruning never removes a required "
-    "edge.",
-    "nogam": "A variable is the next leaf only when no remaining variable is in a later tier or is "
-    "the effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and "
-    "pairs outside the allowed set are in no pruning fit and never in the result; the score "
-    "estimate and the residual regressions still read every remaining variable. The pruning never "
-    "removes a required edge.",
-    "das": "A variable is the next leaf only when no remaining variable is in a later tier or is "
-    "the effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and "
-    "pairs outside the allowed set are never candidates; the score estimate still reads every "
-    "remaining variable. A required edge is a candidate that the pruning never removes.",
-    "direct_lingam": _ORDER_RULE + _REGRESSION_RULE,
-    "ica_lingam": "The order search reads every forbidden edge's unmixing weight as 0. "
-    + _ORDER_RULE
-    + _REGRESSION_RULE,
-    "multi_group_direct_lingam": "It holds for every group. " + _ORDER_RULE + _REGRESSION_RULE,
-    "pcmci": _LINK_RULE + "No test runs on a forbidden or a required link: a forbidden link is not "
-    "in the graph, and a required one is.",
-    "pcmciplus": _LINK_RULE + "The lagged and skeleton phases test no forbidden or required link: "
-    "a forbidden link is never linked, and a required one stays. Same-step links the knowledge "
-    "decides are directed before the colliders, which never reverse them; rules R1-R3 follow.",
-    "jpcmciplus": _LINK_RULE + "It reads the knowledge over the system variables, by name or by "
-    "position among them, as pcmciplus does; the contexts bring their own rule, that no system "
-    "variable causes a context and no two contexts are linked.",
-    "varma_lingam": _LINK_RULE + "Lags run over the autoregressive part, 0 to order[0]. At lag 0 "
-    "the innovations' DirectLiNGAM honors the knowledge as direct_lingam does. With prune=true "
-    "each regression drops forbidden lagged regressors and keeps required ones unpenalized; with "
-    "prune=false every lagged weight stays, so a forbidden lagged link raises.",
-    "granger": _LINK_RULE + "Lags run from 1 to tau_max; a required link needs its lag, and "
-    "same-step links are not learned. Each regression drops forbidden lagged regressors and keeps "
-    "required ones unpenalized.",
-    "dynotears": _LINK_RULE + "Lags run from 0 to tau_max. Forbidden links, links into an "
-    "earlier tier, and pairs outside the allowed set are held at zero in the fit; a required "
-    "link leaves the penalty and the threshold, and the cycle repair of the same-step graph "
-    "never removes it.",
-    "longitudinal_lingam": _LINK_RULE + "At lag 0 each time point's DirectLiNGAM honors the "
-    "knowledge as direct_lingam does. A forbidden lagged link is left out of the least-squares "
-    "fit of its effect's lagged weights; every other lagged weight stays.",
-    "rcd": "The ancestor search runs as without knowledge; the parent sets then drop forbidden "
-    "parents and gain required ones, and a pair forbidden both ways is never marked <->.",
-    "bottom_up_parce_lingam": "A sink is taken only when no remaining variable is in a later "
-    "tier or is the effect of a required edge out of it, and each regression drops forbidden "
-    "parents and keeps "
-    "required ones unpenalized. In the unordered block, a pair forbidden both ways is not "
-    "adjacent, a pair forbidden one way has an arrowhead at the cause, and a required edge is "
-    "directed.",
-    "camuv": "Forbidden edges, edges into an earlier tier, and pairs outside the allowed set never "
-    "make a variable a candidate parent, so a variable is not tried as the sink of a set that "
-    "holds a forbidden parent of it. A required edge's cause is a candidate parent from the start "
-    "and no step removes it; its pair is never marked. A pair forbidden both ways is never marked; "
-    "on a marked pair, a forbidden i -> j whose reverse is not forbidden, such as an edge into an "
-    "earlier tier, puts an arrowhead at i.",
-    "lpcmci": _LINK_RULE + "A forbidden lagged link, and a same-step pair forbidden both ways, is "
-    "never linked; a same-step link forbidden one way has an arrowhead at its cause. A required "
-    "link is -->, and no test or rule removes it. No rule changes a mark the knowledge sets.",
-}
 #: The methods whose result is a CPDAG (for iamb, inter_iamb, and mmpc, with structure="cpdag" and
 #: no target, else the path parts raise): they honor the path parts by restricting the class they
 #: found (Fang et al. 2025).
@@ -2172,66 +1997,17 @@ _PATH_METHODS = (
     "inter_iamb",
     "mmpc",
 )
-_PATH_RULE = (
-    " With required_paths and forbidden_paths, the result is the MPDAG of the DAGs in the class "
-    "found that meet them, and metadata ancestor_clauses lists the clauses no MPDAG can show (Fang "
-    "et al. 2025). A claim no such DAG meets is dropped: taken in order, required_paths then "
-    "forbidden_paths, each claim is kept when some DAG meets it with those kept before it. "
-    "metadata unmet_knowledge lists the dropped claims, and the fit warns with KnowledgeWarning."
-)
-#: The searches that direct edges by tests can return a graph with no consistent extension.
-_NO_EXTENSION_RULE = (
-    " A graph found with no consistent extension stands for no DAG: there a claim on a pair joined "
-    "by an undirected edge directs that edge (Fang and He 2020), Meek's rules follow (Meek 1995), "
-    "a claim on a pair that is not adjacent, against a directed edge, or in conflict with other "
-    "claims is dropped, and metadata edge_claims lists the claims applied to an edge."
-)
-_PAG_PATHS = (
-    " On an adjacent pair, required_paths (a, b) makes the edge a -> b and forbidden_paths (a, b) "
-    "puts an arrowhead at a, before the rules; the tests can still remove the pair. No test "
-    "removes a confounded pair. A required path the forbidden edges or the tiers deny on an "
-    "adjacent pair sets no mark. A claim on a pair the PAG leaves non-adjacent sets no mark, and "
-    "one the PAG does not meet is dropped: a required path without the edge a -> b or, on a "
-    "non-adjacent pair, a possibly directed path, or a forbidden path with a directed path. "
-    "metadata unmet_knowledge lists the dropped claims, and the fit warns with KnowledgeWarning. "
-    "The marks and the checks assume no selection bias, as an "
-    "arrowhead at a says that a is an ancestor of neither b nor the selection variables "
-    "(Richardson and Spirtes 2002)."
-)
-_SCORE_PAG_PATHS = " The test phase also starts from every confounded pair." + _PAG_PATHS
-#: boss_fci and grasp_fci: their order search reads required_paths as it reads the tiers.
-_ORDER_PAG_PATHS = (
-    " The order search puts the cause of each required_paths pair before its effect in every order "
-    "it visits." + _SCORE_PAG_PATHS
-)
-_ORDER_PATHS = (
-    " With required_paths and forbidden_paths, the order search follows Shimizu et al. (2011, "
-    "Section 3.4): when the claims show that no remaining variable is an ancestor of some of "
-    "them, the next variable is one of those; otherwise it is none with a claimed ancestor among "
-    "the remaining. The regression drops each forbidden path as a parent. A claim the DAG does not "
-    "meet is dropped: metadata unmet_knowledge lists it, and the fit warns with KnowledgeWarning."
-)
-_LAGGED_PATHS = (
-    " required_paths [a, b, lag] puts a tail at a and an arrowhead at b on that link, and "
-    "forbidden_paths [a, b, lag] an arrowhead at a; the tests can still remove the link. "
-    "confounded [a, b, lag] keeps the link from every removal. Each claim names its lag. A claim "
-    "on a link the PAG lacks sets no mark, and one the PAG does not meet is dropped: a required "
-    "path with no possibly directed path, or a forbidden path with a directed path. metadata "
-    "unmet_knowledge lists the dropped claims as [part, a, b, lag], and the fit warns with "
-    "KnowledgeWarning."
-)
 _PAG_PARTS: tuple[KnowledgePart, ...] = (*PATH_PARTS, "confounded")
-#: The methods that read the path parts and confounded in the search, with the sentence that says
-#: how.
-_ENGINE_PATHS: dict[str, tuple[tuple[KnowledgePart, ...], str]] = {
-    "fci": (_PAG_PARTS, _PAG_PATHS),
-    "fci_jci": (_PAG_PARTS, _PAG_PATHS),
-    "gfci": (_PAG_PARTS, _SCORE_PAG_PATHS),
-    "boss_fci": (_PAG_PARTS, _ORDER_PAG_PATHS),
-    "grasp_fci": (_PAG_PARTS, _ORDER_PAG_PATHS),
-    "lpcmci": (_PAG_PARTS, _LAGGED_PATHS),
-    "direct_lingam": (PATH_PARTS, _ORDER_PATHS),
-    "multi_group_direct_lingam": (PATH_PARTS, _ORDER_PATHS),
+#: The methods that read the path parts and confounded in the search.
+_ENGINE_PATHS: dict[str, tuple[KnowledgePart, ...]] = {
+    "fci": _PAG_PARTS,
+    "fci_jci": _PAG_PARTS,
+    "gfci": _PAG_PARTS,
+    "boss_fci": _PAG_PARTS,
+    "grasp_fci": _PAG_PARTS,
+    "lpcmci": _PAG_PARTS,
+    "direct_lingam": PATH_PARTS,
+    "multi_group_direct_lingam": PATH_PARTS,
 }
 _MAX_DEPTH = concept_param("max_depth")
 
@@ -2246,19 +2022,14 @@ for _name in CONCEPTS["missing"].conforming:
     )
 
 #: Structural EM on the searches whose fit reads only a covariance and the row count, after their
-#: categorical columns where they have them: supported in EM_SUPPORTED, experimental in the others.
-#: The number of its rounds follows it.
-_MISSING_EM = {
-    supported: concept_param("missing", choices=(EM,))
-    for supported, status in ((True, ""), (False, "experimental "))
-}
+#: categorical columns where they have them. The number of its rounds follows it.
+_MISSING_EM = concept_param("missing", choices=(EM,))
 _N_EM_ITERATIONS = concept_param("n_em_iterations")
 for _name in EM_METHODS:
     _params = REGISTRY[_name].params
     _cut = next((i + 1 for i, p in enumerate(_params) if p.name == "categorical"), len(_params))
-    _missing_em = _MISSING_EM[_name in EM_SUPPORTED]
     REGISTRY[_name] = REGISTRY[_name].model_copy(
-        update={"params": (*_params[:_cut], _missing_em, _N_EM_ITERATIONS, *_params[_cut:])}
+        update={"params": (*_params[:_cut], _MISSING_EM, _N_EM_ITERATIONS, *_params[_cut:])}
     )
 
 #: The path and confounder parts a method honors as supported: the method ran in the lanes of
@@ -2298,13 +2069,8 @@ _SUPPORTED_PARTS: dict[str, tuple[KnowledgePart, ...]] = {
     "multi_group_direct_lingam": PATH_PARTS,
 }
 
-for _name, _how in _KNOWLEDGE_HOW.items():
-    _extra, _rule = (
-        (PATH_PARTS, _PATH_RULE) if _name in _PATH_METHODS else _ENGINE_PATHS.get(_name, ((), ""))
-    )
-    if _name in _PATH_METHODS and REGISTRY[_name].family == "constraint":
-        _rule += _NO_EXTENSION_RULE
-    _parts = (*EDGE_PARTS, *_extra)
+for _name in CONCEPTS["knowledge"].conforming:
+    _extra = PATH_PARTS if _name in _PATH_METHODS else _ENGINE_PATHS.get(_name, ())
     _knowledge = concept_param("knowledge")
     _depth = (_MAX_DEPTH,) if _name in CONCEPTS["max_depth"].conforming else ()
     REGISTRY[_name] = REGISTRY[_name].model_copy(
