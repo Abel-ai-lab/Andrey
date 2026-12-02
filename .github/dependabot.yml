@@ -1,7 +1,8 @@
 # Monthly, grouped updates: one pull request for the workflow actions (their pins move with it) and
-# one for the Python dependencies in uv.lock. Version updates target the active release branch,
-# where work merges; each release moves `target-branch` to the next one. Security updates always
-# target the default branch and are ported by hand.
+# one for the Python dependencies in uv.lock. The pinned environments of the reference packages in
+# benchmarks/ are left out: their code needs the versions they pin. Version updates target the
+# active release branch, where work merges; each release moves `target-branch` to the next one.
+# Security updates always target the default branch and are ported by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -14,6 +15,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: uv
     directory: /
+    exclude-paths: ["benchmarks/**"]
     target-branch: release/0.21.0
     schedule:
       interval: monthly
