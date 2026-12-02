@@ -20,21 +20,21 @@ names its pull request.
   the output's `description` is the docstring's `Returns` section; no key was removed. The flag help
   of `bootstrap` and `markov-check` comes from their docstrings. Help and `--doc` need the
   docstrings, so under `python -OO` they exit with `missing_docstrings`. ([#1442])
-
 - For contributors, every parameter entry of a method's docstring opens with a sentence of at
   most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
   and renders them as plain text, and a test checks the rule. ([#1435])
-
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
 
 ### Fixed
 
 - `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
   it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
   ([#1428])
-
 - On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
   the objective of the hyperparameter search of `anm` no longer change in the last bit with where
   the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
@@ -3630,3 +3630,4 @@ First alpha release.
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
+[#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433

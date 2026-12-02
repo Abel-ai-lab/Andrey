@@ -99,6 +99,11 @@ def test_a_reference_reads_as_its_surnames_and_year():
         ("A :meth:`~andrey.GraphStructure.to_dot` call.", "A to_dot call."),
         ("**Missing values.** in *Notes*, `x`.", "Missing values. in Notes, x."),
         ("Spread   over\n   lines.", "Spread over lines."),
+        (
+            "The `0.20.0 release card\n<https://andrey.abel.ai/x.html#k>`__ measures both.",
+            "The 0.20.0 release card measures both.",
+        ),
+        ("A `named link <https://example.org>`_ here.", "A named link here."),
     ],
 )
 def test_plain_rendering(text, expected):
