@@ -18,6 +18,9 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
 
 ### Fixed
 
@@ -3616,5 +3619,6 @@ First alpha release.
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
