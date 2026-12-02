@@ -38,11 +38,11 @@ from andrey.constraint.fci import (
     circle_pag,
     fci_orient,
     knowledge_marks,
+    mark_index,
     orient_colliders,
     possible_dsep_step,
     validate_possible_dsep,
 )
-from andrey.constraint.fci_jci import mark_index
 from andrey.constraint.pc import adjacency_search, check_knowledge_cycle, knowledge_masks
 from andrey.core import ARROW, NULL, TAIL, GraphStructure, _checkpoint, backend
 from andrey.core.ci import CITest, make_indep_test, pins_blas
@@ -298,7 +298,7 @@ def fci_from_pattern(
     ``context``, the column of an environment index, runs the test phase as
     :func:`~andrey.constraint.fci_jci.fci_jci` runs FCI's: before each collider pass, every edge
     of the index gets the marks of Joint Causal Inference
-    (:func:`~andrey.constraint.fci_jci.mark_index`, with ``confounded_index``), and the rules leave
+    (:func:`~andrey.constraint.fci.mark_index`, with ``confounded_index``), and the rules leave
     out R5-R7, since JCI assumes no selection bias. The PAG still holds the index.
 
     A ``confounded`` pair of ``constraints`` joins the adjacencies the test phase starts from,
