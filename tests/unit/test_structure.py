@@ -248,9 +248,6 @@ def test_degenerate_store_stays_symmetric():
 
 
 def test_compact_store_serializes_symmetric_at_v0(tmp_path):
-    import json
-
-    from andrey.core import StructureOutput
 
     g = directed([(0, 1), (1, 2)], 3)  # dag -> compact (nnz 2), symmetric on disk (4 marks)
     out = StructureOutput.new(g)

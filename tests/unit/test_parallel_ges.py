@@ -119,7 +119,6 @@ def test_chunk_count_invariance_on_move_sequence(seed, d, n, p):
 def test_objective_is_self_consistent(seed, d, n, p, ebic_gamma):
     """GES returns the score recomputed from its emitted CPDAG."""
     from andrey.core.orient import pdag2dag
-    from andrey.search import operators as ops
 
     x = _gaussian_sem(seed, n, d, p)
     struct, total = ges(x, ebic_gamma=ebic_gamma)
@@ -277,7 +276,6 @@ def test_spawn_context_parity(monkeypatch):
 
 def test_local_score_bic_thread_pinned_is_stable():
     """Under a 1-thread BLAS pin the score is identical whatever the ambient thread cap was."""
-    from threadpoolctl import threadpool_limits
 
     from andrey.core.score import local_score_bic
 
@@ -293,7 +291,6 @@ def test_local_score_bic_thread_pinned_is_stable():
 
 def test_ges_result_independent_of_ambient_blas_threads():
     """``ges`` pins BLAS internally, so its result does not depend on the caller's thread cap."""
-    from threadpoolctl import threadpool_limits
 
     x = _gaussian_sem(0, 600, 10, 0.4)
     with threadpool_limits(limits=1):
@@ -834,7 +831,6 @@ def test_kept_reach_sets_match_a_fresh_traversal(seed):
 
     The graphs reach past 64 nodes. An entry none of whose nodes changed successors is always kept.
     """
-    from andrey.core import _bitset
 
     rng = np.random.default_rng(seed)
     d = int(rng.integers(2, 150))
