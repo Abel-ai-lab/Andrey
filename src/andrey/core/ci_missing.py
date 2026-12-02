@@ -869,14 +869,7 @@ class PartialCorrelationDeletion(TestwiseDeletion):
         ``x`` and ``y`` are ``(N,)`` int arrays and ``conditions`` the ``(N, m)`` int array of
         conditioning sets; entry ``i`` equals ``statistic_pvalue(x[i], y[i], conditions[i])``.
         """
-        x = np.asarray(x, dtype=np.intp)
-        y = np.asarray(y, dtype=np.intp)
-        conds = np.asarray(conditions, dtype=np.intp).reshape(len(x), -1)
-        r = np.empty(len(x), dtype=np.float64)
-        p = np.empty(len(x), dtype=np.float64)
-        for k in range(len(x)):
-            r[k], p[k] = self.statistic_pvalue(int(x[k]), int(y[k]), conds[k].tolist())
-        return r, p
+        return per_query(self.statistic_pvalue, x, y, conditions)
 
     def residual_statistic_pvalues(
         self, data: np.ndarray, x: np.ndarray, y: np.ndarray, conditions: np.ndarray

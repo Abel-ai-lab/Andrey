@@ -12,11 +12,19 @@ names its pull request.
 
 ### Changed
 
+- For contributors, the method registry no longer holds the sentences on background knowledge
+  that nothing read: help and the JSON schema take that text from the docstrings. Every method's
+  spec and the output of `andrey --help --json` are unchanged. ([#1447])
 - For contributors, the test files share the helpers they copied, in
   `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
   table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
   the worker pools pin BLAS through one function. No test loses a check and no fit changes.
   ([#1421])
+- For contributors, code that was copied inside the package runs from one place: `fci_jci` runs
+  `fci` for one domain and for many, `cdnod` runs one sequence for both, `cam`, `resit`,
+  `score_matching`, `nogam`, and `das` share the fit on the columns in rank order, BOSS scores its
+  insertion points in one loop, and `andrey.fges` calls the GES engine, so `andrey.search.fges`
+  is gone. No fit changes. ([#1448])
 - For contributors, the test helpers that several files still copied have one copy each
   (`tests/recovery/helpers/cases.py`, `tests/unit/conftest.py`), the fresh-interpreter tests share
   one runner, and the RCoT and KCI failing-stack tests are one parametrized test. No test loses a
@@ -3666,7 +3674,9 @@ First alpha release.
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
+[#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
 [#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
+[#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
