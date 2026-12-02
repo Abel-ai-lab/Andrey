@@ -15,21 +15,7 @@ from andrey.search.gfci import gfci
 from andrey.search.gies import gies
 from andrey.search.grasp import grasp
 from andrey.search.hc import hc
-
-
-def _gaussian_sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
-    """A random strictly-lower-triangular linear-Gaussian SEM (edge density ``p``)."""
-    rng = np.random.default_rng(seed)
-    b = np.zeros((d, d))
-    for i in range(d):
-        for j in range(i + 1, d):
-            if rng.random() < p:
-                b[j, i] = rng.uniform(0.4, 1.2) * rng.choice([-1.0, 1.0])
-    e = rng.standard_normal((n, d))
-    x = np.zeros((n, d))
-    for j in range(d):
-        x[:, j] = e[:, j] + x @ b[j]
-    return x
+from tests.recovery.helpers.cases import gaussian_sem as _gaussian_sem
 
 
 def _marks(structure) -> int:

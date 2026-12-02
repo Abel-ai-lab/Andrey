@@ -17,6 +17,8 @@ import pytest
 import andrey
 from andrey.metrics import shd
 from tests.recovery.helpers import datagen, gp
+from tests.recovery.helpers.cases import sine_chain as _chain
+from tests.recovery.helpers.cases import sine_pair as _pair
 from tests.recovery.helpers.harness import assert_recorded_output
 
 N = 400
@@ -24,21 +26,6 @@ N = 400
 
 def _edges(out: andrey.StructureOutput) -> set[tuple[int, int]]:
     return {(int(i), int(j)) for i, j, kind in out.structure.oriented_edges() if kind == "directed"}
-
-
-def _pair(seed: int) -> np.ndarray:
-    """``x -> y`` with ``y = sin(2 x)`` plus Gaussian noise."""
-    rng = np.random.default_rng(seed)
-    x = rng.standard_normal(N)
-    return np.column_stack([x, np.sin(2 * x) + 0.3 * rng.standard_normal(N)])
-
-
-def _chain(seed: int) -> np.ndarray:
-    """``x0 -> x1 -> x2`` with ``x1 = sin(2 x0)`` and ``x2 = x1**2``, each plus Gaussian noise."""
-    rng = np.random.default_rng(seed)
-    x0 = rng.standard_normal(N)
-    x1 = np.sin(2 * x0) + 0.5 * rng.standard_normal(N)
-    return np.column_stack([x0, x1, x1**2 + 0.5 * rng.standard_normal(N)])
 
 
 def test_independent_columns_give_no_edges():

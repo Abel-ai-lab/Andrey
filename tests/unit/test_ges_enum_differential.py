@@ -22,6 +22,7 @@ from andrey.core.score import BICScore
 from andrey.search import _parallel_ges as pg
 from andrey.search import operators as ops
 from andrey.search.ges import ges, reachability
+from tests.recovery.helpers.cases import gaussian_sem as _gaussian_sem
 from tests.unit.ges_chunks import forward_inprocess, ges_inprocess
 from tests.unit.ges_reference import insert_candidates, reference_paths
 
@@ -34,21 +35,6 @@ def unchecked_columns(monkeypatch: pytest.MonkeyPatch) -> None:
     unavailable or rank-one updates cancel.
     """
     monkeypatch.setattr(score_module, "check_columns", lambda cov, n: None)
-
-
-def _gaussian_sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
-    """A random strictly-lower-triangular linear-Gaussian SEM (edge density ``p``)."""
-    rng = np.random.default_rng(seed)
-    b = np.zeros((d, d))
-    for i in range(d):
-        for j in range(i + 1, d):
-            if rng.random() < p:
-                b[j, i] = rng.uniform(0.4, 1.2) * rng.choice([-1.0, 1.0])
-    e = rng.standard_normal((n, d))
-    x = np.zeros((n, d))
-    for j in range(d):
-        x[:, j] = e[:, j] + x @ b[j]
-    return x
 
 
 def _collinear_sem(seed: int, n: int, d: int, p: float, k: int, noise: float) -> np.ndarray:

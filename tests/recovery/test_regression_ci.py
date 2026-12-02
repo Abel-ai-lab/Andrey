@@ -14,10 +14,10 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey import data
 from andrey.core import ci
 from andrey.core.ci_regression import GCM, PCM, WGCM
-from andrey.metrics import shd, to_cpdag
+from andrey.metrics import shd
+from tests.recovery.helpers.cases import additive_noise_case as _additive_noise_case
 
 #: The tests with least-squares regressions, under the names the fixture registers.
 LINEAR = {
@@ -38,20 +38,6 @@ def linear_test(request):
     finally:
         ci._CI_REGISTRY.clear()
         ci._CI_REGISTRY.update(snapshot)
-
-
-def _additive_noise_case(n: int, seed: int) -> tuple[np.ndarray, andrey.GraphStructure]:
-    """Additive nonlinear noise on a 4-node Erdos-Renyi DAG, and its true CPDAG."""
-    ds = data.sample_scm(
-        graph="erdos_renyi",
-        functional="additive_noise",
-        d=4,
-        n=n,
-        seed=seed,
-        density=2.0,
-        scale="standardize",
-    )
-    return ds.data, to_cpdag(ds.graph)
 
 
 # ---- ground truth ------------------------------------------------------------------------------

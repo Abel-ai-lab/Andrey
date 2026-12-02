@@ -22,7 +22,6 @@ import pytest
 import threadpoolctl
 
 import andrey
-from andrey.cli import main
 from andrey.core import backend, env
 from andrey.core.ties import tie_ranks
 from andrey.search import _parallel as par
@@ -144,9 +143,9 @@ def worker_state(monkeypatch):
     torch = sys.modules.get("torch")
     if torch is not None and torch_threads is not None:
         torch.set_num_threads(torch_threads)
-    if pr._WORKER_BLAS is not None:
-        pr._WORKER_BLAS.restore_original_limits()
-        monkeypatch.setattr(pr, "_WORKER_BLAS", None)
+    if par._BLAS is not None:
+        par._BLAS.restore_original_limits()
+        monkeypatch.setattr(par, "_BLAS", None)
     for lib, n_threads in blas:  # a fit that starts the pool inside its one-BLAS-thread block
         lib.set_num_threads(n_threads)  # leaves the worker's own limit at one thread
     config._backend, config._n_jobs, config._tie_break = saved
@@ -710,46 +709,9 @@ def test_the_pool_shuts_down_when_a_task_cannot_be_submitted(finished):
     assert pool.shut_down == [{"wait": True, "cancel_futures": True}]
 
 
-# --- the first-use warning ------------------------------------------------------------------------
-
-
-def _fit_warnings(workers: int = 2) -> list[warnings.WarningMessage]:
-    """The performance warnings of two fits of :data:`WORK` below the cutoff."""
-    x, _ = series("sign", N_STEPS)
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        with andrey.config(n_jobs=workers):
-            for _ in range(2):
-                rp.rpcmci(x, n_starts=N_STARTS, max_transitions=3, seed=0)
-    return [w for w in caught if w.category is andrey.PerformanceWarning]
-
-
-def test_the_default_cutoff_warns_once_naming_the_setting_and_command(monkeypatch):
-    monkeypatch.setattr(pr, "MIN_POOL_RPCMCI_WORK", 10 * WORK)  # the fit reaches a tenth of it
-    [warning] = _fit_warnings()  # two fits, one warning
-    assert f"{VARIABLE}={10 * WORK}" in str(warning.message)
-    assert "`andrey calibrate`" in str(warning.message)
-    assert "Regime-PCMCI" in str(warning.message)
-    assert warning.filename == __file__
-
-
-@pytest.mark.parametrize("factor, warns", [(10, True), (20, False)])
-def test_the_default_cutoff_warns_once_a_fit_reaches_a_tenth_of_it(factor, warns, monkeypatch):
-    monkeypatch.setattr(pr, "MIN_POOL_RPCMCI_WORK", factor * WORK)
-    assert bool(_fit_warnings()) is warns
-
-
-@pytest.mark.parametrize("value", [WORK + 1, 10 * WORK])
-def test_an_explicit_cutoff_never_warns(value, monkeypatch):
-    """Any set value counts, including one equal to the built-in default (the last)."""
-    monkeypatch.setattr(pr, "MIN_POOL_RPCMCI_WORK", 10 * WORK)
-    monkeypatch.setenv(VARIABLE, str(value))
-    assert not _fit_warnings()
-
-
-def test_a_serial_fit_never_warns(monkeypatch):
-    monkeypatch.setattr(pr, "MIN_POOL_RPCMCI_WORK", 10 * WORK)
-    assert not _fit_warnings(workers=1)
+# --- a bad cutoff ---------------------------------------------------------------------------------
+#
+# The first-use warning of this gate is checked with every gate's in test_parallel_cutoffs.py.
 
 
 def test_a_bad_cutoff_is_rejected_when_a_fit_reads_it(monkeypatch):
@@ -766,14 +728,6 @@ def test_the_forkserver_preloads_the_modules_a_worker_runs():
     assert {"andrey.temporal._parallel_rpcmci", "andrey.temporal.rpcmci"} <= set(
         par._FORKSERVER_PRELOAD
     )
-
-
-def test_the_rpcmci_calibrator_reads_the_built_in_cutoff(monkeypatch):
-    method = cal.METHODS["rpcmci"]
-    assert method.variable == "ANDREY_RPCMCI_PARALLEL_MIN_WORK" and method.at_cutoff
-    assert method.default() == pr.MIN_POOL_RPCMCI_WORK
-    monkeypatch.setattr(pr, "MIN_POOL_RPCMCI_WORK", 123)
-    assert method.default() == 123
 
 
 def _once(fn, repeats):
@@ -823,17 +777,3 @@ def test_the_rpcmci_probe_series_gives_a_fit_that_succeeds_at_every_probe_size()
             x, n_starts=d, max_transitions=cal.RPCMCI_ROWS // cal.RPCMCI_REGIME_STEPS + 1, seed=0
         )
         assert out.n_regimes == 2
-
-
-def test_calibrate_command_measures_the_rpcmci_cutoff_in_starts(capsys, monkeypatch):
-    import json
-
-    def fake(workers, methods):
-        timings, works = ((8, 0.1, 0.2), (16, 0.5, 0.2)), ((8, 8_000), (16, 16_000))
-        return {m: cal.Crossover(8, 16, timings, works, m) for m in methods}
-
-    monkeypatch.setattr(cal, "calibrate", fake)
-    assert main(["calibrate", "--workers", "4", "--method", "rpcmci", "--json"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["settings"] == {"ANDREY_N_JOBS": "4", VARIABLE: "11000"}
-    assert report["methods"]["rpcmci"]["pool_faster_at"] == {"d": 16, "work": 16_000}

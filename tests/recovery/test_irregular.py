@@ -1,14 +1,26 @@
 from __future__ import annotations
 
 import functools
+import math
 
 import numpy as np
 import pytest
 
 import andrey
+from andrey.core.independence import hsic_statistic_log_p
 from andrey.irregular.anm import anm
 from tests.recovery.helpers import datagen
 from tests.recovery.helpers.harness import assert_recorded_output
+
+
+def hsic_test(x: np.ndarray, y: np.ndarray) -> float:
+    """Return the gamma-approximation p-value of the HSIC independence test between ``x`` and ``y``.
+
+    The exponential of the logarithm :func:`hsic_statistic_log_p` returns, which describes the
+    test; it underflows to ``0`` below about ``1e-308``.
+    """
+    return math.exp(hsic_statistic_log_p(x, y)[1])
+
 
 # The columns of ``anm_pair_cubic``'s cause and effect.
 _CAUSE, _EFFECT = (int(column) for column in datagen.column_of("anm_pair_cubic"))
@@ -140,7 +152,6 @@ def test_anm_matches_scikit_learns_own_search():
     from sklearn.exceptions import ConvergenceWarning
     from sklearn.gaussian_process import GaussianProcessRegressor
 
-    from andrey.core.independence import hsic_test
     from andrey.irregular.anm import _kernel
 
     x = datagen.generate("anm_pair_cubic")

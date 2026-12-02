@@ -12,6 +12,11 @@ names its pull request.
 
 ### Changed
 
+- For contributors, the test files share the helpers they copied, in
+  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
+  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
+  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
+  ([#1421])
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
   text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
@@ -26,6 +31,12 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, seven helpers that no package code called live with the tests that compare the
+  package with them, not in `src/andrey`: `hsic_test` of `andrey.core.independence`,
+  `compute_residual` of `andrey.lingam.pwling`, `max_parents_in_class` of
+  `andrey.search.operators`, `mmpc_sets` and `table_size` of `andrey.constraint.blanket`, and the
+  private `_null_means` and `_early_stopped`. None was part of the documented API, and no result
+  changes. ([#1437])
 - For contributors, a parameter, a choice, or a data input renamed or removed after a release gets a
   row in `REMOVED` (`src/andrey/core/removed.py`), and the call that passes the former name fails
   with an error that gives the current one. The fields that kept a former name working for one
@@ -3644,7 +3655,9 @@ First alpha release.
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
+[#1421]: https://github.com/Abel-ai-lab/Andrey/pull/1421
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1437]: https://github.com/Abel-ai-lab/Andrey/pull/1437
 [#1434]: https://github.com/Abel-ai-lab/Andrey/pull/1434
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435

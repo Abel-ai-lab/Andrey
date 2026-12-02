@@ -21,6 +21,8 @@ from andrey.search import _parallel as par
 from andrey.search import _parallel_ges as pg
 from andrey.search import operators as ops
 from andrey.search.ges import ges
+from tests.recovery.helpers.cases import gaussian_sem as _gaussian_sem
+from tests.recovery.helpers.references import max_parents_in_class
 from tests.unit.ges_chunks import backward_inprocess, forward_inprocess, ges_inprocess
 
 # Random linear-Gaussian datasets spanning sparse/dense and small/large graphs (the test_pc_ges
@@ -30,21 +32,6 @@ _SWEEP = [
     for seed in range(6)
     for (d, n, p) in [(5, 400, 0.4), (8, 600, 0.4), (10, 600, 0.4)]
 ]
-
-
-def _gaussian_sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
-    """A random strictly-lower-triangular linear-Gaussian SEM (edge density ``p``)."""
-    rng = np.random.default_rng(seed)
-    b = np.zeros((d, d))
-    for i in range(d):
-        for j in range(i + 1, d):
-            if rng.random() < p:
-                b[j, i] = rng.uniform(0.4, 1.2) * rng.choice([-1.0, 1.0])
-    e = rng.standard_normal((n, d))
-    x = np.zeros((n, d))
-    for j in range(d):
-        x[:, j] = e[:, j] + x @ b[j]
-    return x
 
 
 @pytest.mark.parametrize("seed,d,n,p", _SWEEP)
@@ -218,7 +205,7 @@ def test_pool_parallel_matches_serial_under_a_cap():
     x = _gaussian_sem(0, 400, 30, 0.2)
     serial_struct, serial_score = ges(x, max_parents=2)
     par_struct, par_score = _parallel(x, 4, 2)
-    assert ops.max_parents_in_class(ges(x)[0].to_numpy()).max() > 2, "the cap does not bind"
+    assert max_parents_in_class(ges(x)[0].to_numpy()).max() > 2, "the cap does not bind"
     assert not ops.exceeds_parent_cap(par_struct.to_numpy(), 2)
     assert np.array_equal(serial_struct.to_numpy(), par_struct.to_numpy())
     assert serial_score == par_score
