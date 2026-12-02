@@ -27,7 +27,8 @@ typed [`MethodSpec`](src/andrey/spec/registry.py) per name in `andrey.api.__all_
 (`--help --json`), the agent skill (`andrey --skill`), and the flags of `andrey run`, `list`,
 `config`, and `calibrate`. The text of each argument is its entry in the facade's docstring, which
 `andrey run <method> --help`, `--help --json`, `--doc`, and the API reference all read; the registry
-holds none. Every `ANDREY_*` variable is described once, in
+holds none. The `references` of `--help --json` are the docstring's References section, each entry
+as `Surname Year`. Every `ANDREY_*` variable is described once, in
 [`src/andrey/spec/environment.py`](src/andrey/spec/environment.py), and reaches the same surfaces.
 Edit the spec and the docstring, not the surfaces.
 

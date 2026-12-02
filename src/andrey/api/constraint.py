@@ -216,10 +216,12 @@ def pc(
         ``ValueError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the
         graph stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
         describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
-        listed in ``metadata["unmet_knowledge"]``; when the graph found has no consistent extension,
-        and so stands for no DAG, a claim on a pair joined by an undirected edge directs that edge,
-        Meek's rules follow, ``metadata["edge_claims"]`` lists the claims applied this way, and the
-        result is not guaranteed to stand for a DAG.
+        listed in ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot
+        show is listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each
+        saying that ``x`` is a direct cause of at least one of ``c1, c2, ...``; when the graph found
+        has no consistent extension, and so stands for no DAG, a claim on a pair joined by an
+        undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]`` lists
+        the claims applied this way, and the result is not guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -243,8 +245,10 @@ def pc(
         of corrected tests that returned ``p = 1`` (``"p_one_tests"``); both name a DataFrame's
         columns and number an array's from 0, and ``metadata["seed"]`` is the seed of the
         permutations. With a randomized ``indep_test``, ``metadata["seed"]`` is the seed used.
-        ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``.
+        With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -775,7 +779,13 @@ def fci(
         ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
         pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
         the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
-        ``metadata["unmet_knowledge"]``, assume no selection bias.
+        ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a non-adjacent pair
+        sets no mark, and neither does a required path on an adjacent pair that the marks already
+        set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and forbidden edges or
+        the tiers, or a cycle the edge ``a -> b`` would close with them. The claims dropped are a
+        required path whose adjacent pair is not ``a -> b`` in the final PAG or whose non-adjacent
+        pair has no possibly directed path from ``a`` to ``b``, and a forbidden path with a directed
+        path from ``a`` to ``b``.
 
     Returns
     -------
@@ -1245,14 +1255,20 @@ def gfci(
         Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
         are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
         GES phase honors it as :func:`~andrey.ges` does, and the test phase starts from the
-        adjacencies GES found and never removes a required pair. In the PAG, a forbidden ``a -> b``
-        on an adjacent pair puts an arrowhead at ``a`` and can leave a circle at ``b``, and a
-        required one is ``a -> b``. With ``env``, the environment index is unconstrained. In the
-        PAG, ``required_paths`` makes an adjacent pair ``a -> b``, ``forbidden_paths`` puts an
-        arrowhead at the cause, and no test removes a ``confounded`` pair, as
-        :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim the PAG
-        does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
-        ``metadata["unmet_knowledge"]``, assume no selection bias.
+        adjacencies GES found and every ``confounded`` pair, and never removes a required pair. In
+        the PAG, a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave
+        a circle at ``b``, and a required one is ``a -> b``. With ``env``, the environment index is
+        unconstrained. In the PAG, ``required_paths`` makes an adjacent pair ``a -> b``,
+        ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
+        pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
+        the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
+        ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a non-adjacent pair
+        sets no mark, and neither does a required path on an adjacent pair that the marks already
+        set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and forbidden edges or
+        the tiers, or a cycle the edge ``a -> b`` would close with them. The claims dropped are a
+        required path whose adjacent pair is not ``a -> b`` in the final PAG or whose non-adjacent
+        pair has no possibly directed path from ``a`` to ``b``, and a forbidden path with a directed
+        path from ``a`` to ``b``.
 
     Returns
     -------
@@ -1606,10 +1622,12 @@ def cdnod(
         a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
         which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
         no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``; when the graph found has no consistent extension, and so
-        stands for no DAG, a claim on a pair joined by an undirected edge directs that edge, Meek's
-        rules follow, ``metadata["edge_claims"]`` lists the claims applied this way, and the result
-        is not guaranteed to stand for a DAG.
+        ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot show is
+        listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each saying
+        that ``x`` is a direct cause of at least one of ``c1, c2, ...``; when the graph found has no
+        consistent extension, and so stands for no DAG, a claim on a pair joined by an undirected
+        edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]`` lists the claims
+        applied this way, and the result is not guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -1638,8 +1656,10 @@ def cdnod(
         between variables that two colliders ask to orient both ways, as ``[x, y]`` pairs of 0-based
         column positions with ``x < y``, in ascending order, decided as in :func:`~andrey.pc`. With
         a randomized ``indep_test``, ``metadata["seed"]`` is the seed used.
-        ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``.
+        With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -2016,7 +2036,13 @@ def fci_jci(
         an adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead at the cause, and no test
         removes a ``confounded`` pair, as :class:`~andrey.Knowledge` describes; these marks, and the
         check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
-        lists it in ``metadata["unmet_knowledge"]``, assume no selection bias.
+        lists it in ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a
+        non-adjacent pair sets no mark, and neither does a required path on an adjacent pair that
+        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and
+        forbidden edges or the tiers, or a cycle the edge ``a -> b`` would close with them. The
+        claims dropped are a required path whose adjacent pair is not ``a -> b`` in the final PAG or
+        whose non-adjacent pair has no possibly directed path from ``a`` to ``b``, and a forbidden
+        path with a directed path from ``a`` to ``b``.
 
     Returns
     -------

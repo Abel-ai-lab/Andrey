@@ -112,14 +112,6 @@ _add(
             concept_param("missing", choices=("testwise", "mvpc")),
             _TEST_SEED,
         ),
-        references=(
-            "Spirtes & Glymour 1991",
-            "Spirtes, Glymour & Scheines 2000",
-            "Colombo & Maathuis 2014",
-            "Meek 1995",
-            "Ramsey, Zhang & Spirtes 2006",
-            "Tu et al. 2019",
-        ),
     )
 )
 _add(
@@ -148,13 +140,6 @@ _add(
             _CATEGORICAL,
             _POSSIBLE_DSEP,
             _TEST_SEED,
-        ),
-        references=(
-            "Spirtes, Meek & Richardson 1995",
-            "Spirtes, Glymour & Scheines 2000",
-            "Zhang 2008",
-            "Colombo & Maathuis 2014",
-            "Ramsey, Zhang & Spirtes 2006",
         ),
     )
 )
@@ -191,13 +176,6 @@ _add(
             concept_param("confounded_index"),
             _TEST_SEED,
             concept_param("max_parents"),
-        ),
-        references=(
-            "Ogarrio, Spirtes & Ramsey 2016",
-            "Zhang 2008",
-            "Colombo & Maathuis 2014",
-            "Spirtes, Glymour & Scheines 2000",
-            "Ramsey, Zhang & Spirtes 2006",
         ),
     )
 )
@@ -246,7 +224,6 @@ _add(
             ),
             _TEST_SEED,
         ),
-        references=("Huang et al. 2020", "Ramsey, Zhang & Spirtes 2006", "Colombo & Maathuis 2014"),
     )
 )
 _add(
@@ -287,13 +264,6 @@ _add(
             concept_param("confounded_index"),
             _TEST_SEED,
         ),
-        references=(
-            "Mooij, Magliacane & Claassen 2020",
-            "Spirtes, Glymour & Scheines 2000",
-            "Zhang 2008",
-            "Colombo & Maathuis 2014",
-            "Ramsey, Zhang & Spirtes 2006",
-        ),
     )
 )
 _add(
@@ -331,7 +301,6 @@ _add(
             ),
             concept_param("max_parents"),
         ),
-        references=("Peters, Buhlmann & Meinshausen 2016", "Chow 1960"),
     )
 )
 
@@ -340,7 +309,7 @@ _add(
 _TARGET = ParamSpec(name="target", type="str_or_list", default=None, nullable=True)
 _BLANKET_STRUCTURE = concept_param("structure")
 _BLANKET_POSSIBLY_SEPARABLE = concept_param("possibly_separable")
-for _name, _summary, _structure, _kind, _refs in (
+for _name, _summary, _structure, _kind in (
     (
         "iamb",
         "One variable's Markov blanket (its parents, children, and children's other parents) by "
@@ -349,7 +318,6 @@ for _name, _summary, _structure, _kind, _refs in (
         "learner, or into the skeleton or the moral graph (structure).",
         _BLANKET_STRUCTURE,
         "cpdag",
-        ("Tsamardinos, Aliferis & Statnikov 2003", "Margaritis 2003"),
     ),
     (
         "inter_iamb",
@@ -358,7 +326,6 @@ for _name, _summary, _structure, _kind, _refs in (
         "structure learner, or into the skeleton or the moral graph (structure).",
         _BLANKET_STRUCTURE,
         "cpdag",
-        ("Tsamardinos, Aliferis & Statnikov 2003", "Margaritis 2003"),
     ),
     (
         "mmpc",
@@ -368,7 +335,6 @@ for _name, _summary, _structure, _kind, _refs in (
         "skeleton oriented into a CPDAG by the Grow-Shrink structure learner.",
         concept_param("structure", default="skeleton", choices=("skeleton", "cpdag")),
         "undirected",
-        ("Tsamardinos, Brown & Aliferis 2006", "Margaritis 2003"),
     ),
 ):
     _add(
@@ -392,7 +358,6 @@ for _name, _summary, _structure, _kind, _refs in (
                 _BLANKET_POSSIBLY_SEPARABLE,
                 _TEST_SEED,
             ),
-            references=_refs,
         )
     )
 
@@ -421,7 +386,6 @@ _add(
             concept_param("max_parents"),
             _CATEGORICAL,
         ),
-        references=("Chickering 2002",),
     )
 )
 _add(
@@ -442,7 +406,6 @@ _add(
                 *REGISTRY["ges"].params,
                 ParamSpec(name="one_edge_faithfulness", type="bool", default=False),
             ),
-            "references": ("Ramsey et al. 2017", "Chickering 2002"),
         }
     )
 )
@@ -475,7 +438,6 @@ _add(
             _EQUIVALENT_SAMPLE_SIZE,
             _CATEGORICAL,
         ),
-        references=("Hauser & Buhlmann 2012", "Cooper & Yoo 1999"),
     )
 )
 _add(
@@ -504,7 +466,6 @@ _add(
             concept_param("penalty_discount"),
             concept_param("ebic_gamma"),
         ),
-        references=("Gamella et al. 2022", "Hauser & Buhlmann 2012"),
     )
 )
 _add(
@@ -530,7 +491,6 @@ _add(
             ParamSpec(name="extended_search", type="bool", default=True),
             _CATEGORICAL,
         ),
-        references=("Nazaret & Blei 2024",),
     )
 )
 _add(
@@ -569,7 +529,6 @@ _add(
             ),
             _CATEGORICAL,
         ),
-        references=("Ejaz & Bareinboim 2025",),
     )
 )
 _add(
@@ -588,7 +547,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("penalty_discount"),),
-        references=("Eigenmann, Nandy & Maathuis 2017", "Chickering 2002", "Meek 1995"),
     )
 )
 _add(
@@ -618,11 +576,6 @@ _add(
             _N_STARTS,
             _N_PERTURBATIONS,
             _CATEGORICAL,
-        ),
-        references=(
-            "Chickering, Geiger & Heckerman 1995",
-            "Scutari 2010",
-            "Scutari, Graafland & Gutierrez 2019",
         ),
     )
 )
@@ -656,13 +609,6 @@ _add(
             _N_PERTURBATIONS,
             _CATEGORICAL,
         ),
-        references=(
-            "Glover 1986",
-            "Russell & Norvig 2009",
-            "Scutari 2010",
-            "Chickering, Geiger & Heckerman 1995",
-            "Scutari, Graafland & Gutierrez 2019",
-        ),
     )
 )
 _add(
@@ -689,7 +635,6 @@ _add(
             _EQUIVALENT_SAMPLE_SIZE,
             _CATEGORICAL,
         ),
-        references=("Yuan & Malone 2013", "Silander & Myllymaki 2006"),
     )
 )
 _add(
@@ -740,7 +685,6 @@ _add(
             ParamSpec(name="h_tol", type="float", default=1e-8, minimum=0),
             concept_param("seed"),
         ),
-        references=("Jin, Ng, Zhang & Huang 2026",),
     )
 )
 
@@ -787,13 +731,6 @@ _add(
             *_CONTINUOUS_PATH_PARAMS,
             concept_param("standardize"),
         ),
-        references=(
-            "Zheng, Aragam, Ravikumar & Xing 2018",
-            "Deng, Bello, Ravikumar & Aragam 2024",
-            "Kaiser & Sipos 2022",
-            "Reisach, Seiler & Weichwald 2021",
-            "Ng, Huang & Zhang 2024",
-        ),
     )
 )
 _add(
@@ -819,13 +756,6 @@ _add(
             ParamSpec(name="lr", type="float", default=3e-4, minimum=0, exclusive_minimum=True),
             *_CONTINUOUS_PATH_PARAMS,
             concept_param("standardize"),
-        ),
-        references=(
-            "Bello, Aragam & Ravikumar 2022",
-            "Deng, Bello, Ravikumar & Aragam 2024",
-            "Kaiser & Sipos 2022",
-            "Reisach, Seiler & Weichwald 2021",
-            "Ng, Huang & Zhang 2024",
         ),
     )
 )
@@ -860,7 +790,6 @@ _add(
             _CATEGORICAL,
             _TEST_SEED,
         ),
-        references=("Tsamardinos, Brown & Aliferis 2006",),
     )
 )
 _add(
@@ -893,12 +822,6 @@ _add(
             _CATEGORICAL,
             _TEST_SEED,
         ),
-        references=(
-            "Friedman, Nachman & Pe'er 1999",
-            "Tsamardinos, Brown & Aliferis 2006",
-            "Tsamardinos, Aliferis & Statnikov 2003",
-            "Scutari 2010",
-        ),
     )
 )
 
@@ -928,7 +851,6 @@ _add(
             _N_STARTS,
             _CATEGORICAL,
         ),
-        references=("Andrews, Ramsey, Sanchez Romero, Camchong & Kummerfeld 2023",),
     )
 )
 _add(
@@ -956,7 +878,6 @@ _add(
             _N_STARTS,
             _CATEGORICAL,
         ),
-        references=("Lam, Andrews & Ramsey 2022",),
     )
 )
 #: The parent cap of the BOSS or GRaSP phase of boss_fci and grasp_fci.
@@ -965,30 +886,19 @@ _PERMUTATION_FCI_MAX_PARENTS = concept_param("max_parents")
 _PERMUTATION_FCI_EDGE_REMOVAL = concept_param("edge_removal")
 #: The seed of boss_fci and grasp_fci: the order search's and a randomized test's.
 _PERMUTATION_FCI_SEED = concept_param("seed")
-for _name, _summary, _own, _refs in (
+for _name, _summary, _own in (
     (
         "boss_fci",
         "GFCI with BOSS in place of GES: BOSS adjacencies, pruned by independence tests and "
         "oriented with FCI's rules. Allows hidden common causes like FCI, with BOSS's search for "
         "highly connected variables. Returns a PAG.",
         (),
-        (
-            "Ramsey, Andrews & Spirtes 2025",
-            "Ogarrio, Spirtes & Ramsey 2016",
-            "Andrews, Ramsey, Sanchez Romero, Camchong & Kummerfeld 2023",
-            "Zhang 2008",
-        ),
     ),
     (
         "grasp_fci",
         "GFCI with GRaSP in place of GES: GRaSP adjacencies, pruned by independence tests and "
         "oriented with FCI's rules. Allows hidden common causes like FCI. Returns a PAG.",
         (ParamSpec(name="grasp_depth", minimum=1, type="int", default=3),),
-        (
-            "Ramsey, Andrews & Spirtes 2025",
-            "Ogarrio, Spirtes & Ramsey 2016",
-            "Lam, Andrews & Ramsey 2022",
-        ),
     ),
 ):
     _add(
@@ -1023,7 +933,6 @@ for _name, _summary, _own, _refs in (
                 _N_STARTS,
                 _PERMUTATION_FCI_MAX_PARENTS,
             ),
-            references=_refs,
         )
     )
 _add(
@@ -1065,11 +974,6 @@ _add(
             concept_param("n_starts", default=10),
             concept_param("seed"),
             _CATEGORICAL,
-        ),
-        references=(
-            "Wang, Solus, Yang & Uhler 2017",
-            "Yang, Katcoff & Uhler 2018",
-            "Hauser & Buhlmann 2012",
         ),
     )
 )
@@ -1114,7 +1018,6 @@ _add(
             concept_param("seed"),
             _CATEGORICAL,
         ),
-        references=("Squires, Wang & Uhler 2020", "Yang, Katcoff & Uhler 2018"),
     )
 )
 
@@ -1136,7 +1039,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("measure"),),
-        references=("Shimizu et al. 2011", "Hyvarinen & Smith 2013"),
     )
 )
 _add(
@@ -1164,7 +1066,6 @@ _add(
             concept_param("seed"),
             concept_param("max_iter", default=1000, nullable=False),
         ),
-        references=("Shimizu et al. 2006",),
     )
 )
 _add(
@@ -1185,7 +1086,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("measure"),),
-        references=("Shimizu 2012",),
     )
 )
 
@@ -1206,11 +1106,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("alpha", default=0.001),),
-        references=(
-            "Buhlmann, Peters & Ernest 2014",
-            "Hoyer et al. 2009",
-            "Peters, Mooij, Janzing & Scholkopf 2014",
-        ),
     )
 )
 _add(
@@ -1229,7 +1124,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("alpha"),),
-        references=("Peters, Mooij, Janzing & Scholkopf 2014", "Gretton et al. 2007"),
     )
 )
 _add(
@@ -1254,11 +1148,6 @@ _add(
             ),
             ParamSpec(name="edge_penalty", type="float", default=2.0, minimum=0),
             concept_param("seed"),
-        ),
-        references=(
-            "Bodik & Chavez-Demoulin 2025",
-            "Pfister et al. 2018",
-            "Peters, Mooij, Janzing & Scholkopf 2014",
         ),
     )
 )
@@ -1293,7 +1182,6 @@ _add(
             _SKEWD_OPTIMIZER,
             concept_param("seed"),
         ),
-        references=("Klippert & Marx 2026", "Colombo & Maathuis 2014", "Zhang et al. 2011"),
     )
 )
 _add(
@@ -1312,11 +1200,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("alpha", default=0.001),),
-        references=(
-            "Rolland et al. 2022",
-            "Li & Turner 2018",
-            "Buhlmann, Peters & Ernest 2014",
-        ),
     )
 )
 _add(
@@ -1335,11 +1218,6 @@ _add(
         column_order="relabels",
         tie_break=True,
         params=(concept_param("alpha", default=0.001),),
-        references=(
-            "Montagna et al. 2023",
-            "Li & Turner 2018",
-            "Buhlmann, Peters & Ernest 2014",
-        ),
     )
 )
 
@@ -1361,11 +1239,6 @@ _add(
         params=(
             concept_param("alpha", default=0.001),
             concept_param("max_parents", default=20),
-        ),
-        references=(
-            "Montagna et al. 2023",
-            "Rolland et al. 2022",
-            "Buhlmann, Peters & Ernest 2014",
         ),
     )
 )
@@ -1406,7 +1279,6 @@ _add(
             concept_param("max_iter", default=100, nullable=False),
             concept_param("measure"),
         ),
-        references=("Hyvarinen et al. 2010", "Kawahara, Shimizu & Washio 2011"),
     )
 )
 _add(
@@ -1428,7 +1300,6 @@ _add(
             concept_param("tau_max"),
             concept_param("measure"),
         ),
-        references=("Kadowaki, Shimizu & Washio 2013",),
     )
 )
 _add(
@@ -1467,7 +1338,6 @@ _add(
             _TEST_SEED,
             concept_param("max_depth"),
         ),
-        references=("Runge et al. 2019",),
     )
 )
 _add(
@@ -1500,7 +1370,6 @@ _add(
             concept_param("max_p_global"),
             concept_param("max_depth"),
         ),
-        references=("Runge 2020",),
     )
 )
 _add(
@@ -1537,7 +1406,6 @@ _add(
             concept_param("max_p_global"),
             concept_param("max_depth"),
         ),
-        references=("Gunther et al. 2023", "Runge 2020"),
     )
 )
 _add(
@@ -1587,7 +1455,6 @@ _add(
             concept_param("max_iter", default=20, nullable=False),
             concept_param("seed"),
         ),
-        references=("Saggioro et al. 2020", "Runge et al. 2019"),
     )
 )
 _add(
@@ -1617,7 +1484,6 @@ _add(
             _TEST_SEED,
             concept_param("max_p_global"),
         ),
-        references=("Gerhardus & Runge 2020",),
     )
 )
 
@@ -1641,7 +1507,6 @@ _add(
             _ALPHA,
             concept_param("fdr_method"),
         ),
-        references=("Granger 1969", "Lutkepohl 2005"),
     )
 )
 _add(
@@ -1673,11 +1538,6 @@ _add(
                 name="rho_max", minimum=1, exclusive_minimum=True, type="float", default=1e16
             ),
             concept_param("standardize"),
-        ),
-        references=(
-            "Pamfil et al. 2020",
-            "Zheng, Aragam, Ravikumar & Xing 2018",
-            "Deng, Bello, Ravikumar & Aragam 2024",
         ),
     )
 )
@@ -1712,7 +1572,6 @@ _add(
         accel="numpy",
         status="supported",
         column_order="relabels",
-        references=("Hoyer et al. 2008", "Gretton et al. 2008", "Mooij et al. 2016"),
     )
 )
 _add(
@@ -1743,12 +1602,6 @@ _add(
         accel="numpy",
         status="supported",
         column_order="relabels",
-        references=(
-            "Zhang & Hyvarinen 2009",
-            "Zhang & Hyvarinen 2010",
-            "Hoyer et al. 2008",
-            "Mooij et al. 2016",
-        ),
     )
 )
 _add(
@@ -1785,7 +1638,6 @@ _add(
         accel="numpy",
         status="supported",
         column_order="relabels",
-        references=("Immer et al. 2023", "Gretton et al. 2008", "Mooij et al. 2016"),
     )
 )
 
@@ -1823,7 +1675,6 @@ _add(
         accel="numpy",
         status="supported",
         column_order="relabels",
-        references=("Bodik & Chavez-Demoulin 2025", "Gretton et al. 2008", "Pfister et al. 2018"),
     )
 )
 
@@ -1868,7 +1719,6 @@ _add(
         accel="numpy",
         status="supported",
         column_order="relabels",
-        references=("Klippert & Marx 2026", "Gretton et al. 2008"),
     )
 )
 
@@ -1892,7 +1742,6 @@ _add(
             "latents, in column order."
         ),
         params=(concept_param("alpha"),),
-        references=("Xie et al. 2020",),
     )
 )
 
@@ -1933,7 +1782,6 @@ _add(
         accel="numpy",
         status="supported",
         column_order="relabels",
-        references=("Maeda & Shimizu 2020",),
     )
 )
 
@@ -1950,7 +1798,6 @@ _add(
         status="supported",
         column_order="relabels",
         tie_break=True,
-        references=("Tashiro et al. 2014",),
     )
 )
 
@@ -1972,7 +1819,6 @@ _add(
         status="supported",
         column_order="relabels",
         tie_break=True,
-        references=("Maeda & Shimizu 2021", "Gretton et al. 2007"),
     )
 )
 

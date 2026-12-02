@@ -178,7 +178,10 @@ def ges(
         environment index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths``
         keep the DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``.
 
     Returns
     -------
@@ -201,9 +204,11 @@ def ges(
         changes across the environments, when the index is only a cause and no hidden common cause
         acts. Their descendants change in distribution too, through them, and are not listed. Both
         are empty for a single environment, and ``metadata["score"]`` is the score of the graph over
-        the data and the index. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names.
+        the data and the index. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------
@@ -1593,7 +1598,9 @@ def xges(
         ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in which each
         listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG
         meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot show is
+        listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each saying
+        that ``x`` is a direct cause of at least one of ``c1, c2, ...``.
 
     Returns
     -------
@@ -1603,9 +1610,11 @@ def xges(
         :func:`andrey.ges`; lower is better. Directed marks (``->``) are oriented edges, undirected
         (``--``) the ones the equivalence class leaves open. Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read, by name or 0-based
-        position. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names.
+        position. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------
@@ -2179,7 +2188,10 @@ def hc(
         environment index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths``
         keep the DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``.
 
     Returns
     -------
@@ -2201,9 +2213,11 @@ def hc(
         cause and no hidden common cause acts. Their descendants change in distribution too, through
         them, and are not listed, unless the climb stops with a chain directed against the index;
         see Notes. Both are empty for a single environment, and ``metadata["score"]`` is the score
-        of the DAG found over the data and the index. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names.
+        of the DAG found over the data and the index. With ``required_paths`` or ``forbidden_paths``
+        in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show
+        as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break
+        rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records the
+        penalties its score used, under their parameter names.
 
     Raises
     ------
@@ -2555,7 +2569,10 @@ def tabu(
         environment index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths``
         keep the DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``.
 
     Returns
     -------
@@ -2577,9 +2594,11 @@ def tabu(
         changes across the environments, when the index is only a cause and no hidden common cause
         acts. Their descendants change in distribution too, through them, and are not listed. Both
         are empty for a single environment, and ``metadata["score"]`` is the score of the DAG found
-        over the data and the index. ``metadata["tie_break"]`` is the tie-break rule the fit ran
-        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
-        used, under their parameter names.
+        over the data and the index. With ``required_paths`` or ``forbidden_paths`` in
+        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
+        directed edges, as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule
+        the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties
+        its score used, under their parameter names.
 
     Raises
     ------
@@ -2885,7 +2904,10 @@ def exact_search(
         edges the knowledge decides. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the
         DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``.
 
     Returns
     -------
@@ -2896,9 +2918,11 @@ def exact_search(
         the edges of the DAG the search found as ``[i, j]`` pairs for ``i -> j``, 0-based column
         positions in ascending order; ``metadata["algorithm"]`` is ``"exact_search"``. Under a
         mixed-data setting, ``metadata["categorical"]`` lists the categorical columns it read, by
-        name or 0-based position. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names.
+        name or 0-based position. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------

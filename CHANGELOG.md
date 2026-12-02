@@ -12,6 +12,10 @@ names its pull request.
 
 ### Changed
 
+- `andrey --help --json` lists each method's full References section under `references`, read
+  from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
+  it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
+  For contributors, `MethodSpec` has no `references` field. ([#1458])
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 - For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
@@ -3695,4 +3699,5 @@ First alpha release.
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
+[#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
