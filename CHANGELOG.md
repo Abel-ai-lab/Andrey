@@ -12,6 +12,11 @@ names its pull request.
 
 ### Changed
 
+- For contributors, the test files share the helpers they copied, in
+  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
+  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
+  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
+  ([#1421])
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
   text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
@@ -3643,6 +3648,7 @@ First alpha release.
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
+[#1421]: https://github.com/Abel-ai-lab/Andrey/pull/1421
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
 [#1437]: https://github.com/Abel-ai-lab/Andrey/pull/1437
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428

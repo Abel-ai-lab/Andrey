@@ -95,9 +95,6 @@ DSEP_TASK_SUBSETS: int = 8192
 # Per-worker state installed once by _init_worker and reused across every task and size pass.
 _WORKER_TEST: PartialCorrelationTest | None = None
 _WORKER_TOKEN: object = None
-_WORKER_BLAS: object = (
-    None  # a held threadpoolctl controller capping this worker's BLAS to 1 thread
-)
 
 
 def _init_worker(
@@ -110,12 +107,10 @@ def _init_worker(
     conditioning submatrices), pins the numpy backend, and rebuilds the parent's test class over
     the parent's exact correlation bytes, a read-only map of the shared copy where there is one.
     """
-    global _WORKER_TEST, _WORKER_TOKEN, _WORKER_BLAS
-    from threadpoolctl import threadpool_limits
-
+    global _WORKER_TEST, _WORKER_TOKEN
     from andrey.core import backend as _backend
 
-    _WORKER_BLAS = threadpool_limits(limits=1)  # held for the worker's lifetime (never restored)
+    par.pin_blas()
     _backend.config.backend = "numpy"
     _WORKER_TEST = test_class.from_corr(corr, n_samples)
     _WORKER_TOKEN = run_token
@@ -339,13 +334,11 @@ _WORKER_RCOT: RCoT | None = None
 
 def _init_rcot_worker(state: tuple, run_token: object) -> None:
     """Rebuild the parent's RCoT test from its state and pin the worker to one BLAS thread."""
-    global _WORKER_RCOT, _WORKER_TOKEN, _WORKER_BLAS
-    from threadpoolctl import threadpool_limits
-
+    global _WORKER_RCOT, _WORKER_TOKEN
     from andrey.core import backend as _backend
     from andrey.core.ci_kernel import RCoT
 
-    _WORKER_BLAS = threadpool_limits(limits=1)  # held for the worker's lifetime (never restored)
+    par.pin_blas()
     _backend.config.backend = "numpy"
     _WORKER_RCOT = RCoT._from_state(*state)
     _WORKER_TOKEN = run_token

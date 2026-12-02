@@ -8,11 +8,13 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.core import ARROW, NULL, TAIL, GraphStructure, TemporalStructure
+from andrey.core import NULL, GraphStructure, TemporalStructure
 from andrey.data import functional, graphs, noise, temporal
 from andrey.data.scm import SCM
 from andrey.metrics import temporal_scores
 from tests.recovery.helpers import datagen
+from tests.recovery.helpers.cases import lagged as _lagged
+from tests.recovery.helpers.cases import same_step as _same_step
 from tests.recovery.helpers.harness import assert_recorded_output
 
 # B0[effect, cause]: X0 -> X1 -> X2 <- X3 within each step.
@@ -23,29 +25,6 @@ LAG_1 = np.diag([0.5, 0.4, 0.3, 0.4, 0.5])
 LAG_1[4, 1] = 0.5
 LAG_2 = np.zeros((5, 5))
 LAG_2[3, 4] = -0.4
-
-
-def _lagged(out: andrey.StructureOutput) -> set[tuple[int, int, int]]:
-    """Every ``(cause, effect, lag)`` link at a positive lag: an arrowhead at the effect."""
-    return {
-        (int(i), int(j), lag)
-        for lag in out.structure.lags
-        if lag > 0
-        for j, i in np.argwhere(out.structure.lag(lag).to_numpy() == ARROW)
-    }
-
-
-def _same_step(out: andrey.StructureOutput) -> set[tuple[int, int, str]]:
-    """Every lag-0 link as ``(i, j, "->")`` for ``i -> j``, or ``(i < j, "--")``."""
-    m = out.structure.lag(0).to_numpy()
-    links = set()
-    for i, j in zip(*np.nonzero(np.triu(m != NULL))):
-        i, j = int(i), int(j)
-        if m[i, j] == TAIL and m[j, i] == TAIL:
-            links.add((i, j, "--"))
-        else:
-            links.add((i, j, "->") if m[j, i] == ARROW else (j, i, "->"))
-    return links
 
 
 @pytest.fixture(scope="module")

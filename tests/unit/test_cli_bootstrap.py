@@ -9,15 +9,10 @@ import pandas as pd
 import pytest
 
 import andrey
-from andrey.cli import main, render_method_help
+from andrey.cli import render_method_help
 from andrey.spec import REGISTRY, SCHEMA_VERSION, help_schema, render_skill
 from andrey.spec.concepts import BOOTSTRAP_PARAMS
-
-
-def _run(argv, capsys):
-    code = main(argv)
-    out, err = capsys.readouterr()
-    return code, out, err
+from tests.recovery.helpers.cases import run_cli as _run
 
 
 def chain(n=200, seed=0, columns=("a", "b", "c", "d")):

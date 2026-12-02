@@ -12,12 +12,7 @@ import andrey
 from andrey.cli import apply_output_cap, main, render_markov_check_human
 from andrey.spec import SCHEMA_VERSION, help_schema, render_skill
 from andrey.spec.concepts import MARKOV_CHECK_PARAMS
-
-
-def _run(argv, capsys):
-    code = main(argv)
-    out, err = capsys.readouterr()
-    return code, out, err
+from tests.recovery.helpers.cases import run_cli as _run
 
 
 @pytest.fixture
