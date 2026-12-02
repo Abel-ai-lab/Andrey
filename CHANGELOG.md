@@ -29,6 +29,11 @@ names its pull request.
 - For contributors, the tests of the repository's own tools (the check of changes to tests, the
   identity check, the release gates' workflows, and the notebook check) are in
   `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
+- For contributors, branches that no caller in Andrey reaches are gone from the FCI orientation
+  rules, the cluster search of `gin`, the eigensolver operator of the additive-model fits, the fast
+  Pearson p-value of `rcd`, and the path-claim check of `lpcmci`, along with the unused
+  `longitudinal_lingam` function of `andrey.temporal.longitudinal`. `andrey.longitudinal_lingam` and
+  every output are unchanged. ([#1440])
 - For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
   pool, the residual statistics and the search for copied columns of a partial-correlation test on
   data with missing values, the early-stopping p-value of `cmiknn` on such data, explicit lag values
@@ -3637,4 +3642,5 @@ First alpha release.
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
+[#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
