@@ -25,6 +25,10 @@ names its pull request.
   `score_matching`, `nogam`, and `das` share the fit on the columns in rank order, BOSS scores its
   insertion points in one loop, and `andrey.fges` calls the GES engine, so `andrey.search.fges`
   is gone. No fit changes. ([#1448])
+- For contributors, the test helpers that several files still copied have one copy each
+  (`tests/recovery/helpers/cases.py`, `tests/unit/conftest.py`), the fresh-interpreter tests share
+  one runner, and the RCoT and KCI failing-stack tests are one parametrized test. No test loses a
+  property it checks. ([#1449])
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
   text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
@@ -3675,3 +3679,4 @@ First alpha release.
 [#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
+[#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449

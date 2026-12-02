@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import os
+import pathlib
+import subprocess
+import sys
 import time
 from collections.abc import Callable, Iterable
 
 import numpy as np
 import pytest
+from threadpoolctl import threadpool_info
 
 import andrey
 from andrey import data
@@ -28,6 +33,38 @@ def gaussian_sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
     for j in range(d):
         x[:, j] = e[:, j] + x @ b[j]
     return x
+
+
+def er_sample(d: int, seed: int, n: int = 2000) -> data.CausalDataset:
+    """A standardized linear-Gaussian sample on an Erdos-Renyi DAG of average degree 2."""
+    return data.sample_scm(
+        graph="erdos_renyi", d=d, n=n, seed=seed, density=2.0, scale="standardize"
+    )
+
+
+def groups_data(sizes: tuple[int, ...], seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """``x0 -> x1 -> y -> x3`` and ``x0 -> y``, with group ``k`` scaling the noise of ``x0`` and
+    shifting ``x1`` by ``k``."""
+    rng = np.random.default_rng(seed)
+    groups = np.repeat(np.arange(len(sizes)), sizes)
+    n = groups.size
+    x0 = rng.standard_normal(n) * (1.0 + groups)
+    x1 = 0.6 * x0 + rng.standard_normal(n) + 0.8 * groups
+    y = 0.5 * x0 - 0.7 * x1 + rng.standard_normal(n)
+    x3 = 0.9 * y + rng.standard_normal(n)
+    return np.column_stack([x0, x1, y, x3]), groups
+
+
+def mirrored_pair(n: int, seed: int = 0) -> np.ndarray:
+    """Linear Gaussian ``x`` and ``y`` with each row's swap also a row.
+
+    Swapping ``x`` and ``y`` only reorders the rows, so either one as the sink has the same
+    p-value up to rounding.
+    """
+    rng = np.random.default_rng(seed)
+    a = rng.standard_normal(n // 2)
+    b = 0.8 * a + 0.6 * rng.standard_normal(n // 2)
+    return np.column_stack([np.concatenate([a, b]), np.concatenate([b, a])])
 
 
 def dense_case(
@@ -162,3 +199,29 @@ def run_cli(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, s
     code = main(argv)
     out, err = capsys.readouterr()
     return code, out, err
+
+
+def blas_threads() -> int:
+    """The most threads a BLAS library runs, as threadpoolctl reports; 0 where it lists none, as on
+    macOS, whose Accelerate library it does not control."""
+    return max(
+        (info["num_threads"] for info in threadpool_info() if info["user_api"] == "blas"), default=0
+    )
+
+
+#: The variables that pin a backend, a device, a calibration, or a worker count.
+PINS = ("ANDREY_BACKEND", "ANDREY_DEVICE", "ANDREY_GPU_CALIBRATE", "ANDREY_N_JOBS")
+
+
+def fresh_process(code: str, unset: tuple[str, ...] = PINS) -> str:
+    """The output of ``code`` run in a new interpreter that imports this tree's ``andrey``, without
+    the environment variables ``unset``."""
+    src_dir = str(pathlib.Path(andrey.__file__).resolve().parent.parent)
+    env = {**os.environ, "PYTHONPATH": src_dir + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    for name in unset:
+        env.pop(name, None)
+    proc = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout.strip()

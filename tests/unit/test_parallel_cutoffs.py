@@ -55,15 +55,6 @@ def _cutoff_warnings(caught):
     return [w for w in caught if w.category is andrey.PerformanceWarning]
 
 
-@pytest.mark.parametrize("method", METHODS)
-def test_a_fit_far_below_the_default_cutoff_does_not_warn(method):
-    """Six variables: every pass is far below a tenth of the real default."""
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        _fit(method, workers=2)
-    assert not _cutoff_warnings(caught)
-
-
 @pytest.mark.parametrize("d, warns", [(20, False), (40, True)])
 def test_the_default_cutoff_warns_once_the_largest_pass_reaches_a_tenth_of_it(d, warns):
     """On the built-in default, the warning follows the work the gate counts, not the size."""

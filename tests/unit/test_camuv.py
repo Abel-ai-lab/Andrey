@@ -16,6 +16,7 @@ from andrey.core.ties import tie_ranks
 from andrey.data import sample_scm
 from andrey.fcm import camuv as camuv_engine
 from andrey.fcm.camuv import drop_cycles
+from tests.recovery.helpers.cases import mirrored_pair
 
 N = 600
 
@@ -94,21 +95,9 @@ def test_a_new_column_order_relabels_the_result():
         assert {frozenset(pair) for pair in circles} == {frozenset(("a", "b"))}
 
 
-def _mirrored(seed: int = 0) -> np.ndarray:
-    """Linear Gaussian ``x`` and ``y`` with each row's swap also a row.
-
-    Swapping ``x`` and ``y`` only reorders the rows, so either one as the sink of the pair has the
-    same p-value up to rounding.
-    """
-    rng = np.random.default_rng(seed)
-    a = rng.standard_normal(N // 2)
-    b = 0.8 * a + 0.6 * rng.standard_normal(N // 2)
-    return np.column_stack([np.concatenate([a, b]), np.concatenate([b, a])])
-
-
 def test_a_tied_sink_is_the_lower_ranked_column_in_any_column_order():
     pd = pytest.importorskip("pandas")
-    frame = pd.DataFrame(_mirrored(), columns=list("xy"))
+    frame = pd.DataFrame(mirrored_pair(N), columns=list("xy"))
     ranks = dict(zip("xy", tie_ranks(frame.to_numpy()).tolist(), strict=True))
     sink, cause = sorted("xy", key=ranks.get)
     for columns in (["x", "y"], ["y", "x"]):
