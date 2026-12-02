@@ -1243,7 +1243,7 @@ FastICA and LARS, raised again as a `SearchLimitWarning`.
 | {py:class}`~andrey.SearchLimitWarning` | A fit stopped at its iteration cap, such as `max_iter`, rather than on its own stopping rule, or FastICA or LARS did not converge. |
 | {py:class}`~andrey.SampleSizeWarning` | A test runs below its minimum rows, so it may reject a true independence more often than `alpha`: RCoT conditions on fewer than 500 rows. |
 | {py:class}`~andrey.BoundaryWarning` | A fit larger than the largest size its method finished within the caps of the newest boundary lane, at the nearest measured setting. |
-| {py:class}`~andrey.DeprecatedArgumentWarning` | A former argument name or value, which works for one more release as the current one, or a deprecated function or class, which also works for one more release. |
+| {py:class}`~andrey.DeprecatedArgumentWarning` | A call uses a deprecated argument name, argument value, function, or class, which is still accepted and is removed in a later release. |
 | {py:class}`~andrey.KnowledgeWarning` | A fit dropped `required_paths`, `forbidden_paths`, or `confounded` claims the graph it found does not meet, and lists them in `metadata["unmet_knowledge"]`. |
 | {py:class}`~andrey.DataTypeWarning` | A method that reads columns as numbers met columns that look like category codes, or a mixed-data setting inferred categorical columns from their values or found none. |
 
@@ -1705,7 +1705,8 @@ and `rc_params` return plain data and need no import.
 | Command | Output |
 |---|---|
 | `andrey list` | Available methods and their status |
-| `andrey run hc --help` | Readable inputs, parameters, defaults, and examples |
+| `andrey run hc --help` | Each input and parameter with its default, type, and one-line summary, and an example |
+| `andrey run hc --doc` | The method's full reference: its signature and docstring, as this page shows it |
 | `andrey run hc --help --json` | One versioned method contract, without execution |
 | `andrey bootstrap hc --data data.csv` | Edge frequencies over refits on resamples, and the averaged graph |
 | `andrey markov-check pc.json data.csv` | The p-values of the independences a DAG or CPDAG implies, and whether they pass |
@@ -1715,9 +1716,12 @@ and `rc_params` return plain data and need no import.
 | `andrey calibrate` | Measured worker-pool cutoffs (GES, skeleton, RCoT, possible-d-separation, full-graph IAMB, Inter-IAMB, and MMPC, Regime-PCMCI, RESIT, and the CPCM exact search) for this machine, as settings to export |
 | `andrey --skill` | The agent guide (`SKILL.md`): methods, settings, how to run and read results |
 
-In `--help --json`, each parameter carries its bounds as JSON Schema's `minimum` and `maximum`, or
-`exclusiveMinimum` and `exclusiveMaximum`, the package-wide `concept` it implements, and the former
-names (`aliases`) and values (`choice_aliases`) it still accepts. `andrey --help --json` and
+Each argument's text comes from its entry in the method's docstring, the text this page shows:
+`--help` prints the entry's first sentence, and in `--help --json` each parameter carries it as
+`title`, the whole entry as `description`, and a `key=value` `example`. Each parameter also carries
+its bounds as JSON Schema's `minimum` and `maximum`, or `exclusiveMinimum` and `exclusiveMaximum`,
+and the package-wide `concept` it implements. The keys `aliases`, `choice_aliases`, and
+`dropped_args` are always empty. `andrey --help --json` and
 `andrey config --help --json` list each concept, such as `alpha` or `max_depth`, with the name each
 method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string or
 a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one per
@@ -1726,7 +1730,11 @@ target, in place of `structure` and `metadata`. Each method's contract and `andr
 
 `--help` selects introspection and `--json` selects the representation: help reads no data or
 configuration file and never executes the method, while `andrey run hc --data data.csv --json` runs
-hill climbing. Configuration reports list detected backends, not the backend an operation will use.
+hill climbing. `--doc` prints the docstring of the command's function: `andrey run <method> --doc`
+the method's, and `andrey bootstrap --doc` and `andrey markov-check --doc` their own. A method's
+help, the help of `bootstrap` and `markov-check`, and `--doc` read the docstrings, so under
+`python -OO`, which strips them, they exit with a usage error. Configuration reports list
+detected backends, not the backend an operation will use.
 
 `andrey bootstrap <method>` takes the inputs, parameters, and options of `andrey run`, and
 `--n-resamples`, `--seed`, `--threshold`, `--strict`, `--resampling`, `--sample-fraction`, and

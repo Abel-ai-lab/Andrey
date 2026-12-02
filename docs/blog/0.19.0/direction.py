@@ -14,11 +14,12 @@ The figure is inline SVG written next to this script as ``direction.html``, whos
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
 
-from andrey.core.independence import hsic_test
+from andrey.core.independence import hsic_statistic_log_p
 
 HERE = Path(__file__).parent
 N = 400
@@ -90,8 +91,8 @@ def figure() -> str:
         forward, backward = residual(x, y), residual(y, x)
         rows = [
             (x, y, None),
-            (x, forward, verdict(hsic_test(x, forward))),
-            (y, backward, verdict(hsic_test(y, backward))),
+            (x, forward, verdict(math.exp(hsic_statistic_log_p(x, forward)[1]))),
+            (y, backward, verdict(math.exp(hsic_statistic_log_p(y, backward)[1]))),
         ]
         for r, (u, v, note) in enumerate(rows):
             parts.append(panel(x0, TOP + r * (PANEL + GAP), u, v, note))

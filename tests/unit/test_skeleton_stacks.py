@@ -41,6 +41,7 @@ from andrey.core.ci import (
     make_indep_test,
 )
 from andrey.core.ci_kernel import KCI, RCoT
+from tests.recovery.helpers.cases import dense_case as _case
 
 ALPHA = 0.2
 
@@ -84,20 +85,6 @@ class _PerPairKCI(KCI):
 
 
 TESTS = [(FisherZ, _PerPairFisherZ), (StudentT, _PerPairStudentT)]
-
-
-def _case(seed: int, d: int = 12, n: int = 300, p: float = 0.6):
-    """A dense random adjacency over a sample with a few linear dependencies."""
-    rng = np.random.default_rng(seed)
-    X = rng.standard_normal((n, d))
-    X[:, 1] += 0.8 * X[:, 0]
-    X[:, 2] += 0.7 * X[:, 1]
-    X[:, 3] += 0.6 * X[:, 0] + 0.5 * X[:, 2]
-    upper = np.triu(rng.random((d, d)) < p, 1)
-    adj = upper | upper.T
-    neighbors = [np.flatnonzero(adj[i]) for i in range(d)]
-    pairs = [(x, y) for x in range(d) for y in range(x + 1, d) if adj[x, y]]
-    return X, pairs, neighbors
 
 
 def _scan(test, pairs, neighbors, size, record_pvalues=True):

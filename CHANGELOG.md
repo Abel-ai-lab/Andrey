@@ -12,12 +12,58 @@ names its pull request.
 
 ### Changed
 
+- For contributors, the test files share the helpers they copied, in
+  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
+  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
+  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
+  ([#1421])
+- `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
+  type line (choices, bounds, null), then the first sentence of its docstring entry. The full
+  text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
+  the command's function. In `--help --json`, a parameter's `description` is its whole docstring
+  entry, with two new keys, `title` (the first sentence) and `example` (a `key=value` token), and
+  the output's `description` is the docstring's `Returns` section; no key was removed. The flag help
+  of `bootstrap` and `markov-check` comes from their docstrings. Help and `--doc` need the
+  docstrings, so under `python -OO` they exit with `missing_docstrings`. ([#1442])
+- For contributors, every parameter entry of a method's docstring opens with a sentence of at
+  most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
+  and renders them as plain text, and a test checks the rule. ([#1435])
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, seven helpers that no package code called live with the tests that compare the
+  package with them, not in `src/andrey`: `hsic_test` of `andrey.core.independence`,
+  `compute_residual` of `andrey.lingam.pwling`, `max_parents_in_class` of
+  `andrey.search.operators`, `mmpc_sets` and `table_size` of `andrey.constraint.blanket`, and the
+  private `_null_means` and `_early_stopped`. None was part of the documented API, and no result
+  changes. ([#1437])
+- For contributors, a parameter, a choice, or a data input renamed or removed after a release gets a
+  row in `REMOVED` (`src/andrey/core/removed.py`), and the call that passes the former name fails
+  with an error that gives the current one. The fields that kept a former name working for one
+  release (`ParamSpec.aliases`, `ParamSpec.choice_aliases`, `InputSpec.aliases`, and
+  `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` still lists the
+  keys `aliases`, `choice_aliases`, and `dropped_args`, which stay empty, and
+  `andrey.DeprecatedArgumentWarning` stays, though nothing warns with it now. ([#1434])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
+- For contributors, branches that no caller in Andrey reaches are gone from the FCI orientation
+  rules, the cluster search of `gin`, the eigensolver operator of the additive-model fits, the fast
+  Pearson p-value of `rcd`, and the path-claim check of `lpcmci`, along with the unused
+  `longitudinal_lingam` function of `andrey.temporal.longitudinal`. `andrey.longitudinal_lingam` and
+  every output are unchanged. ([#1440])
+- For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
+  pool, the residual statistics and the search for copied columns of a partial-correlation test on
+  data with missing values, the early-stopping p-value of `cmiknn` on such data, explicit lag values
+  of a time-lag grid, a given covariance with `standardize`, a BIC score whose only parent is
+  constant, the bounds on the cached inverses of the batched scores, and the separating sets of an
+  oracle PAG read as a mapping. ([#1441])
 
 ### Fixed
 
+- `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
+  it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
+  ([#1428])
 - On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
   the objective of the hyperparameter search of `anm` no longer change in the last bit with where
   the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
@@ -3609,4 +3655,13 @@ First alpha release.
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
+[#1421]: https://github.com/Abel-ai-lab/Andrey/pull/1421
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1437]: https://github.com/Abel-ai-lab/Andrey/pull/1437
+[#1434]: https://github.com/Abel-ai-lab/Andrey/pull/1434
+[#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
+[#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
+[#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
+[#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
+[#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
+[#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441

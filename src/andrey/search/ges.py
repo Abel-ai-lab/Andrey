@@ -120,7 +120,7 @@ def ges(
         (:class:`~andrey.core.score.BDeuScore`); positive. The other scores ignore it.
     max_parents : float or None
         A cap on the most parents any DAG of the class gives a node, in the returned CPDAG and in
-        the CPDAG after each move (:func:`~andrey.search.operators.max_parents_in_class`): an Insert
+        the CPDAG after each move (:func:`~andrey.search.operators.exceeds_parent_cap`): an Insert
         or Delete whose CPDAG breaks it is skipped for the next best move. ``None`` sets no cap and
         keeps the forward phase's gate on a node that already holds more than ``n_features / 2``
         directed parents, which the backward phase lacks. With a cap, ``constraints`` may not

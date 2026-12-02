@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
+import andrey
+from andrey.cli import type_text
 from andrey.spec import (
     ENV_VARS,
     REGISTRY,
     SCHEMA_VERSION,
+    docstrings,
     get_spec,
     help_schema,
     render_skill,
@@ -63,12 +67,14 @@ def test_method_schema_matches_spec(name):
 
     # Param properties are exactly the spec params, and no other param is accepted.
     props = schema["params"]["properties"]
+    texts = docstrings.entries(getattr(andrey, name))
     assert set(props) == {p.name for p in spec.params}
     assert schema["params"]["additionalProperties"] is False
 
     for p in spec.params:
         entry = props[p.name]
         assert entry["default"] == json.loads(json.dumps(p.default)) and "description" in entry
+        assert entry["title"] == texts[p.name].summary and entry["example"].startswith(p.name + "=")
         expected_types = {*JSON_TYPE[p.type].split("|"), *(["null"] if p.nullable else [])}
         assert types_of(entry) == expected_types
         if p.choices:
@@ -133,8 +139,8 @@ def test_str_or_list_is_one_string_or_a_list_of_at_least_one(nullable):
     """The schema takes a string or a list of strings, and null where the parameter is nullable;
     the value passes its check unchanged, for the method to read."""
     default = None if nullable else "a"
-    param = ParamSpec(name="names", type="str_or_list", default=default, doc="", nullable=nullable)
-    entry = _param_schema(param)
+    param = ParamSpec(name="names", type="str_or_list", default=default, nullable=nullable)
+    entry = _param_schema(param, "")
     assert types_of(entry) == {"string", "array", *(["null"] if nullable else [])}
     assert entry["items"] == {"type": "string"} and entry["minItems"] == 1
     assert entry["default"] == default
@@ -150,7 +156,6 @@ def test_str_or_list_choices_hold_for_one_value_and_for_each_item(nullable):
         name="names",
         type="str_or_list",
         default="a",
-        doc="",
         choices=("a", "b"),
         nullable=nullable,
     )
@@ -162,21 +167,20 @@ def test_str_or_list_choices_hold_for_one_value_and_for_each_item(nullable):
     for bad in (3, ["a", 3]):
         with pytest.raises(TypeError, match="names must be one of"):
             param.check(bad, "method")
-    with pytest.raises(ValueError, match="a str_or_list parameter takes no choice aliases"):
-        ParamSpec(**{**param.model_dump(), "choice_aliases": (("c", "a"),)})
-    entry = _param_schema(param)
+    entry = _param_schema(param, "")
     assert "enum" not in entry  # a list is none of the choices
     assert entry["anyOf"] == [
         {"enum": ["a", "b", *([None] if nullable else [])]},
         {"type": "array"},
     ]
     assert entry["items"] == {"type": "string", "enum": ["a", "b"]} and entry["minItems"] == 1
+    assert type_text(param) == "{a, b} or a list of them" + (" or null" if nullable else "")
 
 
 def test_a_str_or_list_default_reads_back_in_the_parameter_grammar():
     """A string default is written bare and a list default as a quoted bracket list."""
-    one = ParamSpec(name="names", type="str_or_list", default="a", doc="")
-    several = ParamSpec(name="names", type="str_or_list", default=("a", "b"), doc="")
+    one = ParamSpec(name="names", type="str_or_list", default="a")
+    several = ParamSpec(name="names", type="str_or_list", default=("a", "b"))
     assert (grammar_default(one), _example_token(one)) == ("a", "names=a")
     assert (grammar_default(several), _example_token(several)) == ("[a,b]", "'names=[a,b]'")
 
@@ -192,10 +196,50 @@ def test_target_is_a_column_or_a_list_of_columns_in_the_schema(name):
     optional = next(p for p in spec.params if p.name == "target").nullable
     assert types_of(entry) == {"string", "array", *(["null"] if optional else [])}
     assert entry["items"] == {"type": "string"} and entry["minItems"] == 1
-    assert "target=[a,b]" in entry["description"]
+    assert entry["example"] == "target=[a,b]"
+    target = next(p for p in spec.params if p.name == "target")
+    assert type_text(target).startswith("name or [a,b,...]")
 
 
 def test_the_contract_says_where_a_list_of_targets_answers_go():
     envelope = help_schema()["cli"]["result_envelope"]
     assert "target=[a,b]" in envelope["results"] and "multi: true" in envelope["results"]
     assert "target=[a,b]" in render_skill()
+
+
+#: The names under these keys are data (a method, a parameter, a concept), not schema keys.
+NAMED = (
+    "methods",
+    "properties",
+    "parameters",
+    "concepts",
+    "deviations",
+    "exit_codes",
+    "choice_aliases",
+)
+
+
+def key_paths(value: object, path: str = "", parent: str | None = None) -> set[str]:
+    """A JSON document's key paths: a name under a ``NAMED`` key reads ``*``, a list item ``[]``."""
+    if isinstance(value, dict):
+        paths = set()
+        for key, item in value.items():
+            here = f"{path}.{'*' if parent in NAMED else key}"
+            paths |= {here, *key_paths(item, here, key)}
+        return paths
+    if isinstance(value, list):
+        return set().union(*(key_paths(item, path + "[]") for item in value))
+    return set()
+
+
+def test_the_help_schema_keeps_every_key_of_its_version():
+    """A change within a schema version adds keys and removes none, at any level."""
+    assert SCHEMA_VERSION == "2"
+    recorded = (Path(__file__).parent / "fixtures" / "help_schema_v2_keys.txt").read_text()
+    kept = {line for line in recorded.splitlines() if line and not line.startswith("#")}
+    schema = help_schema()
+    assert not kept - key_paths(schema)
+    every = {"aliases", "choice_aliases", "concept", "default", "description", "type"}
+    for method in schema["methods"].values():
+        for param in method["params"]["properties"].values():
+            assert every | {"title", "example"} <= set(param)
