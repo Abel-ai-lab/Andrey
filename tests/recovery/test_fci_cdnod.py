@@ -604,7 +604,6 @@ def test_cdnod_rejects_an_index_with_the_right_size_and_the_wrong_shape():
 
 def _latent_confounded_sample(seed: int, d: int) -> np.ndarray:
     """An observed sample from a random DAG with one hidden confounder."""
-    from andrey import data
 
     return data.sample_scm(
         graph="erdos_renyi", d=d, n=1200, seed=seed, density=2.0, latents=1, scale="raw"

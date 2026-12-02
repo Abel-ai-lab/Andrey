@@ -51,20 +51,6 @@ def _force_numpy(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def pools(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """The worker count of each skeleton pool created during the test."""
-    created: list[int] = []
-    real = _parallel_skeleton.ProcessPoolExecutor
-
-    def spy(*args, **kwargs):
-        created.append(kwargs["max_workers"])
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(_parallel_skeleton, "ProcessPoolExecutor", spy)
-    return created
-
-
-@pytest.fixture
 def open_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Send every ``|S| >= 2`` pass of a pool-capable test to the pool."""
     monkeypatch.setenv("ANDREY_SKELETON_PARALLEL_MIN_WORK", "0")

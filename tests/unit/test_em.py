@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import functools
 import logging
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -41,14 +40,7 @@ nan = np.nan
 CORE = [m for m in EM_METHODS if m != "calm"]
 
 
-@pytest.fixture(autouse=True)
-def _quiet():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
-        warnings.simplefilter("ignore", andrey.DataTypeWarning)
-        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
-        warnings.simplefilter("ignore", andrey.SearchLimitWarning)  # the short schedule
-        yield
+pytestmark = pytest.mark.usefixtures("quiet_fits")
 
 
 def _method(name: str):
