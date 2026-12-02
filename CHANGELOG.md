@@ -31,7 +31,8 @@ names its pull request.
   with an error that gives the current one. The fields that kept a former name working for one
   release (`ParamSpec.aliases`, `ParamSpec.choice_aliases`, `InputSpec.aliases`, and
   `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` still lists the
-  keys `aliases`, `choice_aliases`, and `dropped_args`, which stay empty. ([#1434])
+  keys `aliases`, `choice_aliases`, and `dropped_args`, which stay empty, and
+  `andrey.DeprecatedArgumentWarning` stays, though nothing warns with it now. ([#1434])
 - For contributors, the tests of the repository's own tools (the check of changes to tests, the
   identity check, the release gates' workflows, and the notebook check) are in
   `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
