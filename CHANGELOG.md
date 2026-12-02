@@ -12,6 +12,10 @@ names its pull request.
 
 ### Changed
 
+- For contributors, a method's recorded output is compared in one place,
+  `tests/recovery/test_regression_baselines.py`, which fits every recorded method on its case:
+  the per-method tests in `tests/recovery` that made the same fit and comparison are gone. Every
+  recorded output is still checked on every run. ([#1457])
 - For contributors, the method registry no longer holds the sentences on background knowledge
   that nothing read: help and the JSON schema take that text from the docstrings. Every method's
   spec and the output of `andrey --help --json` are unchanged. ([#1447])
@@ -3675,3 +3679,4 @@ First alpha release.
 [#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
+[#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
