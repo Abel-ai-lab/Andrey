@@ -23,6 +23,7 @@ from andrey import metrics
 from andrey.api import __all__ as API_ALL
 from andrey.core.ci_missing import EM_METHODS, EM_SUPPORTED
 from andrey.spec import DATA_KINDS, ENV_VARS, PRECEDENCE, REGISTRY, get_spec
+from andrey.spec.generate import to_json_schema
 from andrey.spec.models import Status
 
 # Input names are a closed set (the InputSpec names in the registry), each a `cmd_run` option.
@@ -55,17 +56,16 @@ def test_every_method_is_exported_at_the_top_level():
 
 
 @pytest.mark.parametrize("name", _SPEC_NAMES)
-def test_spec_references_are_in_the_docstring(name):
-    """Each of the spec's ``references``, which ``--help --json`` lists, names an entry of the
-    facade's References section by its first author and year."""
+def test_schema_references_are_the_docstring_references(name):
+    """``--help --json`` lists every entry of the facade's References section, in its order, as
+    ``"Surname Year"``: no entry is left out for want of a year in parentheses."""
     doc = inspect.getdoc(getattr(andrey, name)) or ""
     section = doc.partition("References\n----------\n")[2]
-    entries = [" ".join(e.split()) for e in re.split(r"^\.\. \[\d+\] ", section, flags=re.M)[1:]]
-    cited = {(e.split(",")[0], year) for e in entries for year in re.findall(r"\((\d{4})\)", e)}
-    for reference in get_spec(name).references:
-        authors, year = reference.rsplit(" ", 1)
-        first = re.split(r",| & | et al\.", authors)[0]
-        assert (first, year) in cited, f"{name}: {reference!r} is not in its References"
+    first_authors = re.findall(r"^\.\. \[\d+\] ([^,]+),", section, re.M)
+    listed = to_json_schema(get_spec(name))["references"]
+    assert first_authors and len(listed) == len(first_authors)
+    for reference, author in zip(listed, first_authors, strict=True):
+        assert re.fullmatch(re.escape(author) + r"( .+)? \d{4}[a-z]?", reference), reference
 
 
 @pytest.mark.parametrize("name", _SPEC_NAMES)

@@ -258,7 +258,8 @@ def cli_example(spec: MethodSpec, command: str = "run", *, files: bool = False) 
 def to_json_schema(spec: MethodSpec) -> dict:
     """One method's machine tool-contract: identity, data inputs, param JSON-schema, output.
 
-    The text of each input, parameter, and the output comes from the method's docstring.
+    The text of each input, parameter, and the output comes from the method's docstring, and
+    ``references`` lists its References section as ``"Surname Year"``.
 
     Raises
     ------
@@ -310,7 +311,7 @@ def to_json_schema(spec: MethodSpec) -> dict:
             "description": docstrings.returns(facade),
         },
         "knowledge": list(spec.knowledge),
-        "references": list(spec.references),
+        "references": list(docstrings.references(docstrings.getdoc(facade)).values()),
         "cli": cli_example(spec),
     }
 

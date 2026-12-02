@@ -12,6 +12,10 @@ names its pull request.
 
 ### Changed
 
+- `andrey --help --json` lists each method's full References section under `references`, read
+  from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
+  it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
+  For contributors, `MethodSpec` has no `references` field. ([#PRNUM])
 - For contributors, the method registry no longer holds the sentences on background knowledge
   that nothing read: help and the JSON schema take that text from the docstrings. Every method's
   spec and the output of `andrey --help --json` are unchanged. ([#1447])
