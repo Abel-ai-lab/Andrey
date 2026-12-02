@@ -16,6 +16,8 @@ names its pull request.
   from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
   it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
   For contributors, `MethodSpec` has no `references` field. ([#1458])
+- Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
+  it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 - For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
   of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
   on its case. Every recorded output is still checked on every run. ([#1457])
@@ -3689,6 +3691,7 @@ First alpha release.
 [#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
+[#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
