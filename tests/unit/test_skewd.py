@@ -1023,9 +1023,7 @@ def test_the_searches_on_the_torch_cpu_run_on_one_torch_thread(monkeypatch, meth
 
 
 def test_calls_load_torchs_linalg_one_thread_at_a_time(monkeypatch):
-    import time
     import types
-    from concurrent.futures import ThreadPoolExecutor
 
     from andrey.core import backend
 

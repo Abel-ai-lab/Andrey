@@ -232,7 +232,6 @@ def test_p_values_do_not_depend_on_codes_or_argument_order():
 
 def test_a_sparse_table_counts_only_the_occupied_cells(monkeypatch):
     """Above the dense-table limit the cells that occur are counted directly; same p-value."""
-    from andrey.core import ci
 
     x = _codes(n=300, cards=(4, 5, 6, 6))
     dense = ChiSquare(x)(0, 1, (2, 3))
@@ -273,7 +272,6 @@ def test_every_fast_path_returns_the_scalar_p_values(
     and so do the statistics of one pair's queries over many sets: whatever the argument order,
     with every table in one count or one count per set and the marginal tables in one Gram block
     or several, and with tables over the size limit on the scalar path."""
-    from andrey.core import ci
 
     monkeypatch.setattr(ci, "BATCH_CELLS", batch)
     monkeypatch.setattr(ci, "DENSE_ROWS", rows)
@@ -386,7 +384,6 @@ def test_batched_counts_equal_the_tables_of_every_configuration(monkeypatch, g_s
     """Counting only the configurations that occur gives every set the statistic, degrees of
     freedom, and p-value, bit for bit, of counting a table for every possible configuration and
     dropping the empty ones, whatever the set's size."""
-    from andrey.core import ci
 
     monkeypatch.setattr(ci, "BATCH_CELLS", batch)
     monkeypatch.setattr(ci, "DENSE_MIN", 1 << 24)  # every set on the batched path
@@ -974,7 +971,6 @@ def test_a_scan_of_candidates_equals_a_test_per_candidate(monkeypatch, g_square,
     so do the same queries asked again of the same test. A candidate's own call evaluates every
     cell mean; the scan reads the small ones from the table and evaluates the blocks of a scan
     together or, with a small batch, one at a time."""
-    from andrey.core import ci
 
     monkeypatch.setattr(ci, "BATCH_CELLS", batch)
     monkeypatch.setattr(ci, "_DENSE_CELLS", table)

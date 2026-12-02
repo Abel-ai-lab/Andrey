@@ -19,6 +19,7 @@ from andrey.core.ties import tie_ranks
 from andrey.core.units import unit_factors
 from andrey.fcm.gam import BasisCache
 from andrey.fcm.resit import _residual, causal_order
+from tests.recovery.helpers.cases import mirrored_pair
 
 N = 400
 
@@ -67,24 +68,12 @@ def test_alpha_sets_which_parents_go_and_not_the_order(chain_fit):
     assert strict.ordering == loose.ordering == chain_fit.ordering
 
 
-def _mirrored(seed: int = 0) -> np.ndarray:
-    """Linear Gaussian ``x`` and ``y`` with each row's swap also a row.
-
-    Swapping ``x`` and ``y`` only reorders the rows, so either one as the sink has the same
-    p-value up to rounding.
-    """
-    rng = np.random.default_rng(seed)
-    a = rng.standard_normal(N // 2)
-    b = 0.8 * a + 0.6 * rng.standard_normal(N // 2)
-    return np.column_stack([np.concatenate([a, b]), np.concatenate([b, a])])
-
-
 def _named(out: andrey.StructureOutput) -> set[tuple[str, str]]:
     return {(str(i), str(j)) for i, j, _ in out.structure.oriented_edges()}
 
 
 def test_tied_p_values_make_the_earlier_column_the_sink():
-    X = _mirrored()
+    X = mirrored_pair(N)
     allowed = ~np.eye(2, dtype=bool)
     for columns in (X, X[:, ::-1]):
         unit = columns * unit_factors(columns, standardize=True)
@@ -93,7 +82,7 @@ def test_tied_p_values_make_the_earlier_column_the_sink():
 
 def test_a_tied_sink_is_the_lower_ranked_column_in_any_column_order():
     pd = pytest.importorskip("pandas")
-    frame = pd.DataFrame(_mirrored(), columns=list("xy"))
+    frame = pd.DataFrame(mirrored_pair(N), columns=list("xy"))
     ranks = dict(zip("xy", tie_ranks(frame.to_numpy()).tolist(), strict=True))
     sink, cause = sorted("xy", key=ranks.get)
     for columns in (["x", "y"], ["y", "x"]):
