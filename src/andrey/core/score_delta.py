@@ -13,9 +13,9 @@ change in the extended-BIC term (:func:`~andrey.core.score.ebic_step`) when the 
 ``ebic_gamma`` is not 0. A near-singular
 ``cov[S,S]`` falls back to two full scores (:func:`_get_inv_with_cond`), and
 :func:`score_many_with_base` reports, per move, a bound on how far its score can be from the full
-score (:func:`_add_error_bounds`). :func:`local_score_bic_delta` scores one move,
-:func:`score_many_with_base` many, :func:`add_deltas` and :func:`remove_deltas` every add or every
-removal against one base at once, and :class:`DeltaBICScore` keeps the caches a search reuses.
+score (:func:`_add_error_bounds`). :func:`score_many_with_base` scores many moves,
+:func:`add_deltas` and :func:`remove_deltas` every add or every removal against one base at once,
+and :class:`DeltaBICScore` keeps the cache a search reuses.
 :class:`FullScoreDelta` differences two full local scores of any :class:`~andrey.core.score.Score`,
 for a score with no rank-one update, such as BDeu, and :func:`full_add_deltas` scores every add
 against one base that way. :func:`make_delta` picks the one of the two that fits a score.
@@ -40,7 +40,6 @@ from .score import (
     Score,
     ebic_penalty,
     ebic_step,
-    local_score_bic,
 )
 
 # Conditioning threshold for the Schur fast path. The Schur identity loses ~log10(cond) digits;
@@ -132,287 +131,11 @@ def _get_inv_with_cond(
     return M, False
 
 
-def _insert_sorted(S_sorted: tuple[int, ...], u: int) -> tuple[int, ...]:
-    """Insert ``u`` into a sorted tuple, preserving order. Caller guarantees ``u`` not in ``S``."""
-    out = list(S_sorted)
-    lo, hi = 0, len(out)
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if out[mid] < u:
-            lo = mid + 1
-        else:
-            hi = mid
-    out.insert(lo, u)
-    return tuple(out)
-
-
-def _remove_sorted(S_sorted: tuple[int, ...], u: int) -> tuple[int, ...]:
-    """Remove ``u`` from a sorted tuple. Caller guarantees ``u`` in ``S``."""
-    return tuple(x for x in S_sorted if x != u)
-
-
-def _delta_via_full_score(
-    cov: np.ndarray,
-    n: int,
-    v: int,
-    S_old: Sequence[int],
-    u: int,
-    op: str,
-    *,
-    penalty_discount: float,
-    log_n: float,
-    ebic_gamma: float = 0.0,
-) -> float:
-    """Fallback delta from two full :func:`local_score_bic` evaluations (exact, O(|S|^3)).
-
-    It is ``inf`` when either family is unavailable.
-    """
-    if op == "add":
-        S_new: list[int] = sorted([*S_old, u])
-    elif op == "remove":
-        S_new = [x for x in S_old if x != u]
-    else:
-        raise ValueError(f"unknown op: {op!r} (expected 'add' or 'remove')")
-    s_old = local_score_bic(
-        cov,
-        n,
-        v,
-        list(S_old),
-        penalty_discount=penalty_discount,
-        ebic_gamma=ebic_gamma,
-        log_n=log_n,
-    )
-    s_new = local_score_bic(
-        cov, n, v, S_new, penalty_discount=penalty_discount, ebic_gamma=ebic_gamma, log_n=log_n
-    )
-    return _difference(s_new, s_old)
-
-
 def _difference(s_new: float, s_old: float) -> float:
     """``s_new - s_old``, or ``inf`` when either family is unavailable (an ``inf`` score)."""
     if s_new == np.inf or s_old == np.inf:
         return np.inf
     return float(s_new - s_old)
-
-
-def local_score_bic_delta(
-    cov: np.ndarray,
-    n: int,
-    v: int,
-    S_old_sorted: tuple[int, ...],
-    u: int,
-    op: str,
-    *,
-    penalty_discount: float,
-    log_n: float,
-    ebic_gamma: float = 0.0,
-    inv_cov_cache: dict[Any, Any],
-    residual_cache: dict[Any, float],
-    cond_threshold: float = _COND_THRESHOLD,
-) -> float:
-    """Return ``score(v, S_new) - score(v, S_old)`` for a single ``add``/``remove`` of ``u``.
-
-    Computes the delta in O(|S|^2) via the rank-one residual update, given a cached
-    ``inv(cov[S_old, S_old])``. Both caches are mutated; new residuals are written back keyed to
-    ``S_new``. Near-singular ``cov[S, S]`` (conditioning proxy above ``cond_threshold``, or a
-    ``LinAlgError``), an add past ``n - 2`` parents, and a residual ``R(u) <= 0`` or ``R(v)`` at
-    most :data:`~andrey.core.score.ZERO_RESIDUAL` times ``cov[v, v]`` route to the two-full-score
-    fallback, which is ``inf`` when either family is unavailable.
-
-    Parameters
-    ----------
-    cov : ndarray, shape (d, d)
-        Sample covariance matrix.
-    n : int
-        Sample count.
-    v : int
-        Target node whose local score is differenced.
-    S_old_sorted : tuple of int
-        Current parent set BEFORE the move (sorted, hashable).
-    u : int
-        Variable being added or removed.
-    op : {"add", "remove"}
-        Move direction.
-    penalty_discount : float
-        Penalty discount on the BIC complexity term.
-    log_n : float
-        Precomputed ``log(n)``.
-    ebic_gamma : float, default=0.0
-        Weight on the extended-BIC term over the ``d`` columns of ``cov``
-        (:func:`~andrey.core.score.ebic_step`); ``0.0`` is the standard BIC.
-    inv_cov_cache : dict
-        Mutable cache of ``inv(cov[S, S])`` keyed by sorted-tuple parent set.
-    residual_cache : dict
-        Mutable cache of residual variances keyed by ``(target, sorted_S_tuple)``.
-    cond_threshold : float
-        Conditioning-gate threshold on ``||cov[S,S]||_inf * ||inv||_inf``.
-    """
-    v = int(v)
-    u = int(u)
-
-    key_v_old = (v, S_old_sorted)
-    R_v_old = residual_cache.get(key_v_old)
-    if R_v_old is None:
-        if not S_old_sorted:
-            R_v_old = float(cov[v, v])
-        else:
-            S_list = list(S_old_sorted)
-            M_old, ill = _get_inv_with_cond(
-                inv_cov_cache, S_old_sorted, cov, S_list, cond_threshold
-            )
-            if ill:
-                return _delta_via_full_score(
-                    cov,
-                    n,
-                    v,
-                    list(S_old_sorted),
-                    u,
-                    op,
-                    penalty_discount=penalty_discount,
-                    log_n=log_n,
-                    ebic_gamma=ebic_gamma,
-                )
-            cs_v = cov[S_list, v]
-            R_v_old = float(cov[v, v] - cs_v @ (M_old @ cs_v))
-        residual_cache[key_v_old] = R_v_old
-
-    floor = ZERO_RESIDUAL * float(cov[v, v])
-    if not R_v_old > floor or (op == "add" and len(S_old_sorted) + 1 > n - 2):
-        return _delta_via_full_score(
-            cov,
-            n,
-            v,
-            list(S_old_sorted),
-            u,
-            op,
-            penalty_discount=penalty_discount,
-            log_n=log_n,
-            ebic_gamma=ebic_gamma,
-        )
-
-    if op == "add":
-        if not S_old_sorted:
-            R_u_old = float(cov[u, u])
-            e_vu = float(cov[v, u])
-        else:
-            S_list = list(S_old_sorted)
-            M_old, ill = _get_inv_with_cond(
-                inv_cov_cache, S_old_sorted, cov, S_list, cond_threshold
-            )
-            if ill:
-                return _delta_via_full_score(
-                    cov,
-                    n,
-                    v,
-                    list(S_old_sorted),
-                    u,
-                    op,
-                    penalty_discount=penalty_discount,
-                    log_n=log_n,
-                    ebic_gamma=ebic_gamma,
-                )
-            cs_u = cov[S_list, u]
-            beta_u = M_old @ cs_u
-            R_u_old = residual_cache.get((u, S_old_sorted))
-            if R_u_old is None:
-                R_u_old = float(cov[u, u] - cs_u @ beta_u)
-                residual_cache[(u, S_old_sorted)] = R_u_old
-            e_vu = float(cov[v, u] - cov[v, S_list] @ beta_u)
-
-        if R_u_old <= 0.0:
-            return _delta_via_full_score(
-                cov,
-                n,
-                v,
-                list(S_old_sorted),
-                u,
-                op,
-                penalty_discount=penalty_discount,
-                log_n=log_n,
-                ebic_gamma=ebic_gamma,
-            )
-        R_v_new = R_v_old - e_vu * (e_vu / R_u_old)
-        if R_v_new <= floor:
-            return _delta_via_full_score(
-                cov,
-                n,
-                v,
-                list(S_old_sorted),
-                u,
-                op,
-                penalty_discount=penalty_discount,
-                log_n=log_n,
-                ebic_gamma=ebic_gamma,
-            )
-        delta = n * (_log(R_v_new) - _log(R_v_old)) + log_n * penalty_discount
-        if ebic_gamma:
-            delta += ebic_step(len(S_old_sorted), cov.shape[0], ebic_gamma)
-        S_new_sorted = _insert_sorted(S_old_sorted, u)
-        residual_cache[(v, S_new_sorted)] = float(R_v_new)
-        return float(delta)
-
-    if op == "remove":
-        S_new_sorted = _remove_sorted(S_old_sorted, u)
-        if not S_new_sorted:
-            R_u_new = float(cov[u, u])
-            e_vu = float(cov[v, u])
-        else:
-            S_new_list = list(S_new_sorted)
-            M_new, ill = _get_inv_with_cond(
-                inv_cov_cache, S_new_sorted, cov, S_new_list, cond_threshold
-            )
-            if ill:
-                return _delta_via_full_score(
-                    cov,
-                    n,
-                    v,
-                    list(S_old_sorted),
-                    u,
-                    op,
-                    penalty_discount=penalty_discount,
-                    log_n=log_n,
-                    ebic_gamma=ebic_gamma,
-                )
-            cs_u = cov[S_new_list, u]
-            beta_u = M_new @ cs_u
-            R_u_new = residual_cache.get((u, S_new_sorted))
-            if R_u_new is None:
-                R_u_new = float(cov[u, u] - cs_u @ beta_u)
-                residual_cache[(u, S_new_sorted)] = R_u_new
-            e_vu = float(cov[v, u] - cov[v, S_new_list] @ beta_u)
-
-        if R_u_new <= 0.0:
-            return _delta_via_full_score(
-                cov,
-                n,
-                v,
-                list(S_old_sorted),
-                u,
-                op,
-                penalty_discount=penalty_discount,
-                log_n=log_n,
-                ebic_gamma=ebic_gamma,
-            )
-        R_v_new = R_v_old + e_vu * (e_vu / R_u_new)
-        if R_v_new <= floor:
-            return _delta_via_full_score(
-                cov,
-                n,
-                v,
-                list(S_old_sorted),
-                u,
-                op,
-                penalty_discount=penalty_discount,
-                log_n=log_n,
-                ebic_gamma=ebic_gamma,
-            )
-        delta = n * (_log(R_v_new) - _log(R_v_old)) - log_n * penalty_discount
-        if ebic_gamma:
-            delta -= ebic_step(len(S_new_sorted), cov.shape[0], ebic_gamma)
-        residual_cache[(v, S_new_sorted)] = float(R_v_new)
-        return float(delta)
-
-    raise ValueError(f"unknown op: {op!r} (expected 'add' or 'remove')")
 
 
 # Instance-level inv-cov caches keyed by the score object, so the batched surfaces amortize
@@ -1103,8 +826,7 @@ def delta_many_with_base(
       pure function of ``S``, so the cache is safe to share with any other Schur consumer;
     * it recomputes ``R(i | S)`` fresh from that inverse every call (einsum-vectorized adds exactly
       as :func:`score_many_with_base`; the diagonal-of-``M`` identity for removes);
-    * it writes back **no** chained residual -- the impurity that makes
-      :func:`local_score_bic_delta` cache-history-dependent at the ULP.
+    * it writes back **no** chained residual, so its result does not depend on the cache's history.
 
     A candidate whose base is ill-conditioned (``cond >= cond_threshold`` or a singular inverse),
     whose add passes ``n - 2`` parents, or whose rank-one update leaves a residual that is zero up
@@ -1500,13 +1222,11 @@ def remove_deltas(
 class DeltaBICScore:
     """Stateful companion to :class:`~andrey.core.score.BICScore` for the Schur delta path.
 
-    Wraps a :class:`BICScore` and owns the caches that amortize repeated moves: the inv-cov cache
-    that every surface shares, and the residual cache of the scalar :meth:`delta`. It exposes
-    :meth:`delta` (scalar) and :meth:`score_many_with_base` (batched) for HC/GST. All BIC
-    constants (covariance, sample count, ``log_n``, ``penalty_discount``, ``ebic_gamma``) are read
-    from the wrapped score. The batched scores come with a bound on their distance from
-    :meth:`BICScore.score` (:func:`score_many_with_base`); the scalar :meth:`delta` routes only
-    near-singular parent sets to full scores.
+    Wraps a :class:`BICScore` and owns the inv-cov cache that amortizes repeated moves and that
+    every surface shares. It exposes :meth:`score_many_with_base` and :meth:`delta_many_with_base`
+    for HC/GST. All BIC constants (covariance, sample count, ``log_n``, ``penalty_discount``,
+    ``ebic_gamma``) are read from the wrapped score. The scores come with a bound on their distance
+    from :meth:`BICScore.score` (:func:`score_many_with_base`).
 
     Parameters
     ----------
@@ -1529,26 +1249,8 @@ class DeltaBICScore:
         self.score_obj = score
         self.cond_threshold = float(cond_threshold)
         self.inv_cov_cache: _InvCache = _InvCache() if inv_cov_cache is None else inv_cov_cache
-        self.residual_cache: OrderedDict = OrderedDict()
         # Route the batched surfaces' inv-cov cache to this companion's cache.
         _INV_CACHES[score] = self.inv_cov_cache
-
-    def delta(self, v: int, S_old_sorted: tuple[int, ...], u: int, op: str) -> float:
-        """Return ``score(v, S_new) - score(v, S_old)`` for a single ``add``/``remove`` of ``u``."""
-        return local_score_bic_delta(
-            self.score_obj.cov,
-            self.score_obj.n,
-            v,
-            S_old_sorted,
-            u,
-            op,
-            penalty_discount=self.score_obj.penalty_discount,
-            log_n=self.score_obj.log_n,
-            ebic_gamma=self.score_obj.ebic_gamma,
-            inv_cov_cache=self.inv_cov_cache,
-            residual_cache=self.residual_cache,
-            cond_threshold=self.cond_threshold,
-        )
 
     def score_many_with_base(
         self,
@@ -1616,10 +1318,6 @@ class FullScoreDelta:
 
     def __init__(self, score: LocalScore) -> None:
         self.score_obj = score
-
-    def delta(self, v: int, S_old_sorted: tuple[int, ...], u: int, op: str) -> float:
-        """Return ``score(v, S_new) - score(v, S_old)`` for a single ``add``/``remove`` of ``u``."""
-        return _delta_two_scores(self.score_obj, int(v), tuple(S_old_sorted), u, op)
 
     def delta_many_with_base(
         self,

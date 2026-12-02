@@ -21,7 +21,6 @@ import andrey
 from andrey.core import TAIL
 from andrey.core.score import BICScore, ebic_penalty, ebic_step, make_score
 from andrey.core.score_delta import (
-    DeltaBICScore,
     add_deltas,
     delta_many_with_base,
     remove_deltas,
@@ -98,11 +97,10 @@ def test_the_term_is_the_log_count_of_parent_sets(gamma):
 @pytest.mark.parametrize("gamma", GAMMAS)
 @pytest.mark.parametrize("cond", [1e10, 0.0], ids=["schur", "full-score fallback"])
 def test_every_fast_path_matches_the_formula(gamma, cond):
-    """Full scores, the scalar delta, the delta vectors, and both batched surfaces; ``cond=0``
+    """Full scores, the delta vectors, and both batched surfaces; ``cond=0``
     sends every non-empty base to the two-full-score fallback."""
     ref = _Reference(_X, penalty_discount=1.5, ebic_gamma=gamma)
     score = BICScore(_X, penalty_discount=1.5, ebic_gamma=gamma)
-    engine = DeltaBICScore(score, cond_threshold=cond)
     d = _X.shape[1]
     for v, base in _CASES:
         assert score.score(v, base) == pytest.approx(ref.score(v, base), rel=1e-12)
@@ -114,8 +112,6 @@ def test_every_fast_path_matches_the_formula(gamma, cond):
             for op, u in moves
         ]
         diffs = [w - ref.score(v, base) for w in want]
-        scalar = [engine.delta(v, tuple(sorted(base)), u, op) for op, u in moves]
-        assert scalar == pytest.approx(diffs, rel=1e-9, abs=1e-9)
         batched = score_many_with_base(score, v, base, moves, cond_threshold=cond)
         assert batched == pytest.approx(want, rel=1e-12)
         raw = delta_many_with_base(score, v, base, moves, cond_threshold=cond)
