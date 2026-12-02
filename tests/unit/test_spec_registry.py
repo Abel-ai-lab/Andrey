@@ -58,14 +58,14 @@ def test_every_method_is_exported_at_the_top_level():
 @pytest.mark.parametrize("name", _SPEC_NAMES)
 def test_schema_references_are_the_docstring_references(name):
     """``--help --json`` lists every entry of the facade's References section, in its order, as
-    ``"Surname Year"``: no entry is left out for want of a year in parentheses."""
+    ``"Surname Year"`` with the entry's first author and year: no entry is left out."""
     doc = inspect.getdoc(getattr(andrey, name)) or ""
     section = doc.partition("References\n----------\n")[2]
-    first_authors = re.findall(r"^\.\. \[\d+\] ([^,]+),", section, re.M)
+    entries = re.findall(r"^\.\. \[\d+\] ([^,]+),.*?\((\d{4}[a-z]?)\)", section, re.M | re.S)
     listed = to_json_schema(get_spec(name))["references"]
-    assert first_authors and len(listed) == len(first_authors)
-    for reference, author in zip(listed, first_authors, strict=True):
-        assert re.fullmatch(re.escape(author) + r"( .+)? \d{4}[a-z]?", reference), reference
+    assert entries and len(listed) == len(re.findall(r"^\.\. \[\d+\] ", section, re.M))
+    for reference, (author, year) in zip(listed, entries, strict=True):
+        assert re.fullmatch(re.escape(author) + r"( .+)? " + year, reference), reference
 
 
 @pytest.mark.parametrize("name", _SPEC_NAMES)
