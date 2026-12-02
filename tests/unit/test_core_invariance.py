@@ -20,6 +20,7 @@ from andrey.core.invariance import (
     default_invariance_test,
     make_invariance_test,
 )
+from tests.recovery.helpers.cases import groups_data
 from tests.recovery.helpers.cases import residuals as _residuals
 
 
@@ -182,19 +183,6 @@ def test_rows_outside_the_two_groups_are_not_read():
 
 
 ICP_TESTS = ("icp_approximate", "icp_exact")
-
-
-def groups_data(sizes: tuple[int, ...], seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """``x0 -> x1 -> y -> x3`` and ``x0 -> y``, with group ``k`` scaling the noise of ``x0`` and
-    shifting ``x1`` by ``k``."""
-    rng = np.random.default_rng(seed)
-    groups = np.repeat(np.arange(len(sizes)), sizes)
-    n = groups.size
-    x0 = rng.standard_normal(n) * (1.0 + groups)
-    x1 = 0.6 * x0 + rng.standard_normal(n) + 0.8 * groups
-    y = 0.5 * x0 - 0.7 * x1 + rng.standard_normal(n)
-    x3 = 0.9 * y + rng.standard_normal(n)
-    return np.column_stack([x0, x1, y, x3]), groups
 
 
 def direct_icp(X, groups, y, S, name):

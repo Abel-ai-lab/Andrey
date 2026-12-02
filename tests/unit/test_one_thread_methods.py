@@ -14,10 +14,11 @@ import sys
 
 import numpy as np
 import pytest
-from threadpoolctl import threadpool_info, threadpool_limits
+from threadpoolctl import threadpool_limits
 
 import andrey
 from andrey.core import ci
+from tests.recovery.helpers.cases import blas_threads
 
 #: BLAS, OpenMP, and torch threads of the child that must give the one-thread result.
 MANY_THREADS = 4
@@ -229,13 +230,6 @@ def _latent_data(seed: int) -> np.ndarray:
     return np.delete(data, rng.choice(d, 3, replace=False), axis=1)
 
 
-def _blas_threads() -> int:
-    """The most threads a BLAS library runs; 0 where threadpoolctl lists none, as on macOS."""
-    return max(
-        (info["num_threads"] for info in threadpool_info() if info["user_api"] == "blas"), default=0
-    )
-
-
 @pytest.mark.parametrize("name", ["gfci", "boss_fci", "grasp_fci"])
 @pytest.mark.parametrize("pin_blas", [None, True, False])
 def test_the_gfci_family_pins_every_phase_as_the_test_sets(name, pin_blas, monkeypatch):
@@ -254,14 +248,14 @@ def test_the_gfci_family_pins_every_phase_as_the_test_sets(name, pin_blas, monke
             while frame is not None:
                 phases.add(frame.f_code.co_name)
                 frame = frame.f_back
-            seen.append(_blas_threads())
+            seen.append(blas_threads())
             return self._test(x, y, condition_set)
 
     if pin_blas is not None:
         Recording.pin_blas = pin_blas
     monkeypatch.setitem(ci._CI_REGISTRY, "recording", Recording)
     with threadpool_limits(limits=2, user_api="blas"):
-        if _blas_threads() < 2:
+        if blas_threads() < 2:
             pytest.skip("threadpoolctl finds no BLAS library that runs more than one thread")
         getattr(andrey, name)(
             _latent_data(2), indep_test="recording", collider_rule="majority", seed=0

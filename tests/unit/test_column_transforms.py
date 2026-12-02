@@ -20,7 +20,6 @@ under ``"chisq"`` and ``"gsq"``.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable
 
 import numpy as np
@@ -66,14 +65,7 @@ TABLE_SPECS = [
 ]
 
 
-@pytest.fixture(autouse=True)
-def _quiet():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
-        warnings.simplefilter("ignore", andrey.DataTypeWarning)
-        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
-        warnings.simplefilter("ignore", andrey.SearchLimitWarning)
-        yield
+pytestmark = pytest.mark.usefixtures("quiet_fits")
 
 
 def dag(seed: int = 0) -> np.ndarray:
