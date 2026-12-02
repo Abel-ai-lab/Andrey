@@ -264,7 +264,6 @@ class MethodSpec(Spec):
     tie_break: bool = False  # follows andrey.config.tie_break (tie_ranks; collider_order)
     order_note: str = ""  # the column-order guide's note: what still follows the column order
     params: tuple[ParamSpec, ...] = ()
-    references: tuple[str, ...] = ()
     # The parts of andrey.Knowledge the method honors beyond the edge parts every method with
     # knowledge honors, and the parts it honors experimentally (ExperimentalWarning on use).
     knowledge_extra: tuple[KnowledgePart, ...] = ()

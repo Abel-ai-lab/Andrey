@@ -12,6 +12,10 @@ names its pull request.
 
 ### Changed
 
+- `andrey --help --json` lists each method's full References section under `references`, read
+  from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
+  it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
+  For contributors, `MethodSpec` has no `references` field. ([#1458])
 - For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
   of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
   on its case. Every recorded output is still checked on every run. ([#1457])
@@ -3692,4 +3696,5 @@ First alpha release.
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
+[#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
