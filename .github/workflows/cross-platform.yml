@@ -1,8 +1,8 @@
 name: cross-platform
 
 # On macOS and Windows: installs the core wheel and runs the CLI and small fits. On macOS, also runs
-# the unit and tool tests with torch on the CPU. Runs on demand and on pull requests that change
-# this file; see docs/docs/ci.md.
+# the unit tests with torch on the CPU. Runs on demand and on pull requests that change this file;
+# see docs/docs/ci.md.
 on:
   pull_request:
     paths: [.github/workflows/cross-platform.yml]
@@ -120,9 +120,8 @@ jobs:
           uv run --no-project python -c "import json; a, b = (json.load(open(p))['structure'] for p in ('ges.json', 'ges-workers.json')); assert a == b, (a, b)"
 
   unit-tests:
-    # The unit suite and the tool tests (tests/tools) with the torch extra on the CPU: torch's
-    # results must equal numpy's and repeat exactly. Windows joins once its Linux-only tests are
-    # fixed.
+    # The unit suite with the torch extra on the CPU: torch's results must equal numpy's and repeat
+    # exactly. Windows joins once its Linux-only tests are fixed.
     runs-on: ${{ matrix.os }}
     # A run without the `release` checks takes about 22 minutes; one that asks for them has more.
     timeout-minutes: ${{ inputs.release && 90 || 40 }}
@@ -149,8 +148,8 @@ jobs:
       - name: torch imports
         # Without torch the torch-path tests skip, and the job would pass with torch broken.
         run: uv run --no-sync python -c "import torch, andrey; print('torch', torch.__version__); print(andrey.describe().as_dict())"
-      - name: Unit and tool tests
+      - name: Unit tests
         run: |
           marks="not release"
           if [ "$RUN_RELEASE" = true ]; then marks=""; fi
-          uv run --no-sync python -m pytest tests/unit tests/tools -m "$marks" -q -rs --durations=15
+          uv run --no-sync python -m pytest tests/unit -m "$marks" -q -rs --durations=15

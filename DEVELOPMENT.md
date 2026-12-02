@@ -10,7 +10,8 @@ a fork to a pull request, [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) the websi
 - `src/andrey/`: the library and its public API.
 - `tests/`: correctness checks; the release pull request runs all of them, and other pull
   requests all but the `release`-marked ones. `tests/tools/` holds the tests of the repository's
-  own tools: the check of changes to tests and the identity check.
+  own tools: the check of changes to tests, the identity check, the release gates' workflows, and the
+  notebook check; they run on Linux.
 - `qa/`: the pre-release quality gate, the identity check, baseline capture, and calibration.
 - `benchmarks/`: comparisons with other packages and older Andrey builds.
 - `examples/`: the notebooks.

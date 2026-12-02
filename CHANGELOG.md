@@ -15,8 +15,9 @@ names its pull request.
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
-- For contributors, the tests of the repository's own tools, the check of changes to tests and the
-  identity check, are in `tests/tools/`, out of `tests/unit/`. The same jobs run them. ([#1433])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
 
 ### Fixed
 
