@@ -17,8 +17,10 @@ names its pull request.
   tests run. ([#1418])
 - For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
   pool, the residual statistics and the search for copied columns of a partial-correlation test on
-  data with missing values, explicit lag values of a time-lag grid, and a given covariance with
-  `standardize`. ([#1441])
+  data with missing values, the early-stopping p-value of `cmiknn` on such data, explicit lag values
+  of a time-lag grid, a given covariance with `standardize`, a BIC score whose only parent is
+  constant, the bounds on the cached inverses of the batched scores, and the separating sets of an
+  oracle PAG read as a mapping. ([#1441])
 
 ### Fixed
 
