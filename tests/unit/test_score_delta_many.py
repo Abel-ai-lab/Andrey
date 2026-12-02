@@ -260,7 +260,6 @@ def test_adds_past_n_minus_2_parents_are_inf_on_every_path() -> None:
     assert np.all(score_delta.add_deltas(score, 0, full) == np.inf)
     assert delta.delta_many_with_base(0, full, moves) == [np.inf] * 3
     assert delta.score_many_with_base(0, full, moves) == [np.inf] * 3
-    assert delta.delta(0, full, 5, "add") == np.inf
     got = score_delta.add_deltas(score, 0, below)
     for u in range(4, 10):
         assert got[u] == pytest.approx(_full_delta(score, 0, below, u, "add"), rel=1e-9)

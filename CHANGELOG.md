@@ -16,6 +16,10 @@ names its pull request.
   from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
   it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
   For contributors, `MethodSpec` has no `references` field. ([#1458])
+- For contributors, `andrey.core.score_delta` no longer holds the one-move delta that no search
+  called: `local_score_bic_delta`, `DeltaBICScore.delta`, `FullScoreDelta.delta`, and the residual
+  cache of `DeltaBICScore`. Every search reads its score differences through the batched functions,
+  which stay, and no fit changes. ([#1456])
 - For contributors, the method registry no longer holds the sentences on background knowledge
   that nothing read: help and the JSON schema take that text from the docstrings. Every method's
   spec and the output of `andrey --help --json` are unchanged. ([#1447])
@@ -3683,6 +3687,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
+[#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
 [#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
