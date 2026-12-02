@@ -1467,14 +1467,13 @@ def build_job(
     entry = next((i for i in spec.data.inputs[1:] if i.name == "env"), None)
     apart = False
     if entry is not None:
-        key = next((k for k in (entry.name, *entry.aliases) if k in kwargs), entry.name)
+        key = entry.name
         targets = next((p for p in spec.params if p.type == "targets"), None)
-        names = () if targets is None else (targets.name, *targets.aliases)
         given = kwargs.get(key)
         data, env = environments.pool_environments(
             data,
             given,
-            next((kwargs[k] for k in names if k in kwargs), None),
+            None if targets is None else kwargs.get(targets.name),
             spec.name,
             missing=spec.data.missing,
         )
@@ -1510,7 +1509,7 @@ def build_job(
         raise ValueError("block_length is for resampling='bootstrap', not resampling='subsample'")
     aligned, named = {}, {}
     for entry in (*spec.data.inputs[1:], *(p for p in spec.params if p.type == "targets")):
-        key = next((k for k in (entry.name, *entry.aliases) if k in kwargs), entry.name)
+        key = entry.name
         value = kwargs.get(key)
         if value is None:
             if getattr(entry, "required", False):
@@ -1553,8 +1552,8 @@ def _strata(
 ) -> tuple[np.ndarray, ...] | None:
     """Return the rows of each environment when a resample is drawn within environments.
 
-    ``None`` when it is not. A resample is drawn within environments when the call gives ``env`` (or
-    its former name) as one label per row or as a column of ``data``, and ``env`` holds text labels,
+    ``None`` when it is not. A resample is drawn within environments when the call gives ``env``
+    as one label per row or as a column of ``data``, and ``env`` holds text labels,
     the method takes ``targets``, or ``apart``: the data came as each environment's rows apart. A
     numeric ``env`` of a method without ``targets`` in one table, such as ``cdnod``'s domain or time
     index, which the method reads as numbers, leaves the rows drawn as a whole. The environments
@@ -1564,8 +1563,7 @@ def _strata(
     entry = next((i for i in spec.data.inputs[1:] if i.name == "env"), None)
     if entry is None:
         return None
-    key = next((k for k in (entry.name, *entry.aliases) if k in aligned or k in kwargs), None)
-    value = aligned.get(key, kwargs.get(key)) if key is not None else None
+    value = aligned.get(entry.name, kwargs.get(entry.name))
     if isinstance(value, str):
         value = data[value].to_numpy() if value in list(getattr(data, "columns", ())) else None
     if value is None:

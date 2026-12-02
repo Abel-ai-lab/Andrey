@@ -600,11 +600,6 @@ def _bracket_items(value: str, key: str) -> list[str]:
     return [_unquote(item.strip())[0] for item in inner.split(",")] if inner else []
 
 
-def _current_choice(value: str, param: ParamSpec) -> str:
-    """A former value of a choice maps to its current one."""
-    return dict(param.choice_aliases).get(value, value)
-
-
 def _checked(value: object, param: ParamSpec, method: str) -> object:
     """Return a parsed ``value`` that :meth:`~andrey.spec.models.ParamSpec.check` accepts, as the
     method checks it; a value it rejects is a usage error, which lists the choices when the param
@@ -629,7 +624,7 @@ def _coerce(raw: str, param: ParamSpec) -> object:
             raise CliError(
                 "bad_value", f"{param.name} is a {param.type}, not a quoted string", EXIT_USAGE
             )
-        return _current_choice(value, param)
+        return value
     if param.nullable and value.lower() == "null":
         return None
     if value == "":
@@ -683,7 +678,7 @@ def _coerce(raw: str, param: ParamSpec) -> object:
                 "bad_value", f"{param.name} expects one value or a list like [a,b]", EXIT_USAGE
             )
         return items
-    return _current_choice(value, param)
+    return value
 
 
 def _knowledge_value(raw: str, name: str) -> dict | None:
@@ -769,7 +764,7 @@ def _validate_config_value(value: object, param: ParamSpec) -> object:
             return _targets_value(value, param.name)
         return _targets_object(value, param.name)
     if param.type in ("str", "str_or_list") and isinstance(value, str):
-        return _current_choice(value, param)
+        return value
     strings = isinstance(value, (list, tuple)) and all(isinstance(i, str) for i in value)
     if strings and (param.type == "str_list" or (param.type == "str_or_list" and value)):
         return tuple(value)
@@ -870,21 +865,6 @@ def load_config(path: str) -> dict:
     return data
 
 
-def _current_names(layer: dict, former: dict[str, str], errors: list[dict]) -> dict:
-    """One layer's keys with each former name replaced by its current one; a layer that sets both
-    names of one param is an error."""
-    renamed: dict = {}
-    for key, value in layer.items():
-        name = former.get(key, key)
-        if name in renamed:
-            errors.append(
-                {"param": key, "message": f"{key} and {name} name one param; set it once"}
-            )
-        else:
-            renamed[name] = value
-    return renamed
-
-
 def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tuple[dict, dict]:
     """Layer spec defaults < --config < key=value overrides; coerce / validate against the spec. All
     problems collect into one `invalid_params` envelope (a `details` list).
@@ -892,12 +872,9 @@ def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tup
     Returns the arguments the call passes, those --config and the overrides set, as a call from
     Python passes only the ones it names, and the manifest of every parameter's value."""
     specs = {p.name: p for p in spec.params}
-    former = {alias: p.name for p in spec.params for alias in p.aliases}
     input_names = {i.name for i in spec.data.inputs}
     raw_overrides, errors = _parse_overrides(tokens)
     fkwargs: dict = {}  # the arguments set by --config and the overrides
-    config = _current_names(config, former, errors)
-    raw_overrides = _current_names(raw_overrides, former, errors)
 
     def _assign(key: str, value: object, *, from_config: bool) -> None:
         # A data array or `method` reaches the facade positionally; letting it also arrive as a
@@ -906,9 +883,6 @@ def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tup
             errors.append(
                 {"param": key, "message": f"{key} is a data input / reserved, not a param"}
             )
-            return
-        if key in spec.dropped_args:  # the facade ignores it with a DeprecatedArgumentWarning
-            fkwargs[key] = value
             return
         param = specs.get(key)
         if param is None:
@@ -941,7 +915,6 @@ def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tup
     resolved = {
         k: (list(v) if isinstance(v, tuple) else v)
         for k, v in {**{p.name: p.default for p in spec.params}, **fkwargs}.items()
-        if k not in spec.dropped_args
     }
     return fkwargs, resolved
 

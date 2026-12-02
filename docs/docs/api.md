@@ -1243,7 +1243,7 @@ FastICA and LARS, raised again as a `SearchLimitWarning`.
 | {py:class}`~andrey.SearchLimitWarning` | A fit stopped at its iteration cap, such as `max_iter`, rather than on its own stopping rule, or FastICA or LARS did not converge. |
 | {py:class}`~andrey.SampleSizeWarning` | A test runs below its minimum rows, so it may reject a true independence more often than `alpha`: RCoT conditions on fewer than 500 rows. |
 | {py:class}`~andrey.BoundaryWarning` | A fit larger than the largest size its method finished within the caps of the newest boundary lane, at the nearest measured setting. |
-| {py:class}`~andrey.DeprecatedArgumentWarning` | A former argument name or value, which works for one more release as the current one, or a deprecated function or class, which also works for one more release. |
+| {py:class}`~andrey.DeprecatedArgumentWarning` | A call uses a deprecated argument name, argument value, function, or class, which is still accepted and is removed in a later release. |
 | {py:class}`~andrey.KnowledgeWarning` | A fit dropped `required_paths`, `forbidden_paths`, or `confounded` claims the graph it found does not meet, and lists them in `metadata["unmet_knowledge"]`. |
 | {py:class}`~andrey.DataTypeWarning` | A method that reads columns as numbers met columns that look like category codes, or a mixed-data setting inferred categorical columns from their values or found none. |
 
@@ -1720,8 +1720,8 @@ Each argument's text comes from its entry in the method's docstring, the text th
 `--help` prints the entry's first sentence, and in `--help --json` each parameter carries it as
 `title`, the whole entry as `description`, and a `key=value` `example`. Each parameter also carries
 its bounds as JSON Schema's `minimum` and `maximum`, or `exclusiveMinimum` and `exclusiveMaximum`,
-the package-wide `concept` it implements, and the former names (`aliases`) and values
-(`choice_aliases`) it still accepts. `andrey --help --json` and
+and the package-wide `concept` it implements. The keys `aliases`, `choice_aliases`, and
+`dropped_args` are always empty. `andrey --help --json` and
 `andrey config --help --json` list each concept, such as `alpha` or `max_depth`, with the name each
 method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string or
 a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one per
