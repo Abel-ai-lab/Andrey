@@ -4,10 +4,12 @@ Some sentences of the method docstrings in ``src/andrey/api`` state one rule for
 openers of the Raises entries, the seed, knowledge, and env entries, the closing sentence of
 **Missing values.**, the ``tie_break`` record, and the Warns entries of the shared data checks.
 ``SHARED`` holds each once, with its place and the methods that hold it. A place is the first or
-last sentence of a docstring entry or of a labeled Notes paragraph, or a whole entry. Writing
-replaces each copy with the table's text and rewraps its paragraph at 100 columns. A copy is found
-by its place and its first three words, so a method that should hold a sentence and has no copy is
-named, for the first copy to be written in by hand.
+last sentences of a docstring entry or of a labeled Notes paragraph, as many as the text has, or a
+whole entry. Writing replaces each copy with the table's text and rewraps its paragraph at 100
+columns. A copy is found by its place and its first three words, so a method that should hold a
+sentence and has no copy is named, for the first copy to be written in by hand. A write replaces as
+many sentences as the table's text has, so a text that gains or loses a sentence is first changed
+in every copy by hand, and ``--check`` then confirms the copies.
 
     uv run python scripts/docstring_text.py
     uv run python scripts/docstring_text.py --check
@@ -50,7 +52,8 @@ class Shared(NamedTuple):
 
     ``section`` and ``anchor`` locate the copy: an entry's name (``""`` for the Returns entry) or
     a Notes paragraph's bold label. ``place`` is ``"first"`` or ``"last"``, the first or last
-    sentence of that entry's description or paragraph, or ``"entry"``, the whole description.
+    sentences of that entry's description or paragraph, as many as ``text`` has, or ``"entry"``,
+    the whole description.
     ``holds`` tells the methods whose docstrings hold the copy.
     """
 
@@ -110,8 +113,9 @@ SHARED = {
         "Parameters",
         "seed",
         "first",
-        "``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset, "
-        "not a fresh random one, so a fit repeats.",
+        "Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh "
+        "random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is "
+        "unset.",
         lambda m: REGISTRY[m].seeded,
     ),
     # The time-series methods read knowledge over lags, and gnies honors it in each of its
@@ -120,8 +124,9 @@ SHARED = {
         "Parameters",
         "knowledge",
         "first",
-        "Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the "
-        "pairs allowed to be adjacent, and temporal tiers, all honored.",
+        "Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its "
+        "parts are required and forbidden edges, the pairs allowed to be adjacent, and temporal "
+        "tiers.",
         lambda m: takes(m, "knowledge") and REGISTRY[m].family != "temporal" and m != "gnies",
     ),
     # The methods whose result can be a CPDAG honor the path parts of knowledge. A search over
@@ -180,8 +185,9 @@ SHARED = {
         "Parameters",
         "env",
         "first",
-        "The environment of each row: one label per row, strings or finite numbers, not both, or "
-        "the name of a column of the DataFrame ``data`` that holds them.",
+        "The environment of each row: one label per row, or the name of a column. The labels are "
+        "strings or finite numbers, not both, and a name picks the column of the DataFrame "
+        "``data`` that holds them.",
         lambda m: (
             any(i.name == "env" for i in REGISTRY[m].data.inputs) and m not in ("cdnod", "fci_jci")
         ),
@@ -415,13 +421,13 @@ def rewrite(text: str, shared: Shared) -> str | None:
     """Return ``text`` with its copy of ``shared`` replaced, or ``None`` when it holds none."""
     if shared.place == "entry":
         return shared.text
+    count = len(SENTENCE_END.findall(shared.text)) + 1
+    ends = list(SENTENCE_END.finditer(text))
     if shared.place == "first":
-        end = SENTENCE_END.search(text)
-        old = text[: end.start() + 1] if end else text
+        old = text[: ends[count - 1].start() + 1] if len(ends) >= count else text
         head, tail = "", text[len(old) :]
     else:
-        ends = list(SENTENCE_END.finditer(text))
-        cut = ends[-1].end() if ends else 0
+        cut = ends[-count].end() if len(ends) >= count else 0
         head, old, tail = text[:cut], text[cut:], ""
     if old.split()[:3] != shared.text.split()[:3]:
         return None
