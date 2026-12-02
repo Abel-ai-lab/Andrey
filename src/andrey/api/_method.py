@@ -151,7 +151,7 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
                 return dataclasses.replace(out, _outputs=outputs, _metadata=metadata)
             return stamped(out, stamp | missing_used(spec, bound.arguments, out))
 
-        return run  # ty: ignore[invalid-return-type]  # functools.wraps keeps the signature
+        return run  # ty: ignore[invalid-explicit-return]  # functools.wraps keeps the signature
 
     return decorate
 

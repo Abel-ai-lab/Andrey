@@ -355,21 +355,21 @@ class StructureOutput:
         if s.type == "graph":
             doc.update(_graph_to_doc(s))  # ty: ignore[invalid-argument-type]  # s narrowed to GraphStructure by s.type
         elif s.type == "temporal":
-            doc["lags"] = [_graph_to_doc(g) for g in s._lags]  # ty: ignore[unresolved-attribute]  # s is TemporalStructure here
-            doc["lag_indices"] = list(s._lag_indices)  # ty: ignore[unresolved-attribute]
+            doc["lags"] = [_graph_to_doc(g) for g in s._lags]  # ty: ignore[missing-attribute]  # s is TemporalStructure here
+            doc["lag_indices"] = list(s._lag_indices)  # ty: ignore[missing-attribute]
             doc["lag_weights"] = (
-                s._lag_weights.tolist() if s._lag_weights is not None else None  # ty: ignore[unresolved-attribute]
+                s._lag_weights.tolist() if s._lag_weights is not None else None  # ty: ignore[missing-attribute]
             )
-            if s._lag_weights_ma is not None:  # ty: ignore[unresolved-attribute]
-                doc["lag_weights_ma"] = s._lag_weights_ma.tolist()  # ty: ignore[unresolved-attribute]
-            if s._time_indices:  # ty: ignore[unresolved-attribute]  # (time, lag) axis -> v1
+            if s._lag_weights_ma is not None:  # ty: ignore[missing-attribute]
+                doc["lag_weights_ma"] = s._lag_weights_ma.tolist()  # ty: ignore[missing-attribute]
+            if s._time_indices:  # ty: ignore[missing-attribute]  # (time, lag) axis -> v1
                 doc["format_version"] = _TIME_FORMAT_VERSION
-                doc["time_indices"] = list(s._time_indices)  # ty: ignore[unresolved-attribute]
+                doc["time_indices"] = list(s._time_indices)  # ty: ignore[missing-attribute]
                 doc["time_graphs"] = [
                     [_graph_to_doc(g) for g in row]
-                    for row in s._time_graphs  # ty: ignore[unresolved-attribute]
+                    for row in s._time_graphs  # ty: ignore[missing-attribute]
                 ]
-                tw = s._time_weights  # ty: ignore[unresolved-attribute]
+                tw = s._time_weights  # ty: ignore[missing-attribute]
                 # NaN (uncomputable blocks) encodes as JSON null, not the non-standard bare ``NaN``
                 # token; ``_structure_from_doc`` reads null back to NaN via ``np.asarray``.
                 if tw is None:

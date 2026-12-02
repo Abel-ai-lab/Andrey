@@ -516,7 +516,7 @@ class SCM:
         noise_rng = component_rng(root, NOISE)
         scale_weights = np.empty(0)
         if scale == "unitless":
-            weights, scales = self.functional.draw_unitless(  # ty: ignore[unresolved-attribute]  # checked in sample: Linear only
+            weights, scales = self.functional.draw_unitless(  # ty: ignore[missing-attribute]  # checked in sample: Linear only
                 draw, component_rng(model, WEIGHTS)
             )
         else:
@@ -712,7 +712,7 @@ class SCM:
                 "latent confounders are not supported for temporal functionals"
             )
         innovations = self.noise.draw(n + _TEMPORAL_BURN_IN, scales, noise_rng)
-        series, temporal_truth = self.functional.generate_temporal(  # ty: ignore[unresolved-attribute]  # gated by is_temporal (VAR/VARMA only)
+        series, temporal_truth = self.functional.generate_temporal(  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
             draw, weights, innovations, component_rng(model, _LAG), burn_in=_TEMPORAL_BURN_IN
         )
         if scale == "standardize":
@@ -749,7 +749,7 @@ class SCM:
                 "scale": scale,
                 "dtype": np.dtype(dtype).name,
                 "temporal": True,
-                "n_lags": self.functional.n_lags,  # ty: ignore[unresolved-attribute]  # gated by is_temporal (VAR/VARMA only)
+                "n_lags": self.functional.n_lags,  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
                 "ma_lags": getattr(
                     self.functional, "ma_lags", None
                 ),  # VARMA MA order (None for VAR)

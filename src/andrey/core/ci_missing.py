@@ -829,7 +829,7 @@ class TestwiseDeletion:
             if hasattr(test, "zero_dof_pvalue"):
                 test.zero_dof_pvalue = NOT_TESTED  # ty: ignore[invalid-assignment]
             if self._check_copies:
-                groups = test.copies()  # ty: ignore[unresolved-attribute]  # gated by _partial
+                groups = test.copies()  # ty: ignore[missing-attribute]  # gated by _partial
                 if groups:
                     raise copies_error(groups)
         except (CopiedColumnsError, SingularCorrelationError) as error:
