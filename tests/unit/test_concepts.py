@@ -34,6 +34,7 @@ from andrey.spec.concepts import (
     PCMCI_FAMILY,
     Concept,
 )
+from andrey.spec.docstrings import parameters
 from tests.recovery.helpers import datagen
 from tests.recovery.helpers.ci_tests import PValueOnly
 from tests.release import release_cases
@@ -144,19 +145,8 @@ def test_a_utility_takes_an_execution_setting_only_as_a_recorded_deviation(utili
 
 
 def docstring_entries(doc: str) -> dict[str, str]:
-    """Each ``Parameters`` entry's description, lowercase, with markup and line breaks removed."""
-    entries: dict[str, list[str]] = {}
-    section = doc.split("Parameters\n----------\n", 1)[1]
-    section = re.split(r"\n(Returns|Raises|Notes|Examples|See Also)\n-{3,}", section)[0]
-    name = None
-    for line in section.splitlines():
-        match = re.match(r"^([A-Za-z_]\w*) : ", line)
-        if match:
-            name = match.group(1)
-            entries[name] = []
-        elif name:
-            entries[name].append(line)
-    return {k: " ".join(" ".join(v).replace("`", "").lower().split()) for k, v in entries.items()}
+    """Each ``Parameters`` entry's description, lowercase, with backticks removed."""
+    return {name: text.replace("`", "").lower() for name, text in parameters(doc).items()}
 
 
 @pytest.mark.parametrize(

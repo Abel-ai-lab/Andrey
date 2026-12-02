@@ -136,9 +136,7 @@ def _find_clusters(
     while size < len(available):
         passing: list[tuple[int, ...]] = []
         for group in combinations(sorted(available), size):
-            remaining = sorted(available - set(group))
-            if not remaining:
-                continue
+            remaining = sorted(available - set(group))  # not empty: size < len(available)
             pval = _independence_pvalue(data, cov, grams, list(group), remaining)
             if pval >= alpha:
                 passing.append(group)

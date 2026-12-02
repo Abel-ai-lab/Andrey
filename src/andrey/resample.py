@@ -1080,13 +1080,14 @@ def bootstrap(
         ``seed`` fits resample ``b`` with a seed derived from this one and ``b``, so the method's
         own ``seed`` cannot be set here.
     threshold : float, default=0.5
-        A pair of the averaged graph must be adjacent in more than this share of the fits, or in
-        all of them, in ``[0.5, 1]``. Its most frequent edge must also be in more fits than no edge
-        is, which needs more than half of them, so a value below 0.5 would change nothing.
+        The share of the fits, in ``[0.5, 1]``, in which a pair of the averaged graph must be
+        adjacent. The pair must be adjacent in more than this share, or in all of them. Its most
+        frequent edge must also be in more fits than no edge is, which needs more than half of them,
+        so a value below 0.5 would change nothing.
     strict : bool, default=False
-        What happens when the vote of the fits has no valid graph of the method's kind: ``False``
-        returns the valid resample graph nearest the others with a warning, and ``True`` raises
-        ``ValueError``.
+        Whether to raise ``ValueError`` when the vote of the fits has no valid graph of the method's
+        kind. ``False``, the default, returns the valid resample graph nearest the others with a
+        warning.
     resampling : {"subsample", "bootstrap"}, default="subsample"
         How a resample is drawn. ``"subsample"`` draws ``round(sample_fraction * n_samples)``
         distinct rows, kept in their original order; for a time-series method it is one stretch of
@@ -1094,17 +1095,19 @@ def bootstrap(
         replacement; for a time-series method it draws blocks of ``block_length`` consecutive rows
         (a moving block bootstrap). ``longitudinal_lingam``, whose rows are units, is none of these.
     sample_fraction : float, default=0.5
-        The share of the rows in a subsample, in ``(0, 1]``, so that ``round(sample_fraction *
-        n_samples)`` is at least 2; for ``longitudinal_lingam``, the share of the units, and for
-        ``multi_group_direct_lingam``, the share of each dataset's rows, and for a resample drawn
-        within environments, the share of each environment's rows. Not used by ``"bootstrap"``.
+        The share of the rows in a subsample, in ``(0, 1]``. It must make
+        ``round(sample_fraction * n_samples)`` at least 2; for ``longitudinal_lingam`` it is the
+        share of the units, for ``multi_group_direct_lingam`` the share of each dataset's rows, and
+        for a resample drawn within environments the share of each environment's rows. Not used by
+        ``"bootstrap"``.
     block_length : int or None, default=None
-        For ``resampling="bootstrap"`` of a time-series method on one series or of ``jpcmciplus``,
-        the number of consecutive rows in a block, from 1 to ``n_samples``. ``None`` uses
-        ``max(ceil(n_samples ** (1/3)), 10 * tau_max)`` for a method with a ``tau_max``, and
-        ``ceil(n_samples ** (1/3))`` for the others, at most ``n_samples``. A block break puts rows
-        that were not neighbors side by side, which weakens a link that many steps long or longer,
-        so a block should be at least ten times the longest lag. Not for any other resampling.
+        The number of consecutive rows in a block, from 1 to ``n_samples``. It applies to
+        ``resampling="bootstrap"`` of a time-series method on one series or of ``jpcmciplus``.
+        ``None`` uses ``max(ceil(n_samples ** (1/3)), 10 * tau_max)`` for a method with a
+        ``tau_max``, and ``ceil(n_samples ** (1/3))`` for the others, at most ``n_samples``. A block
+        break puts rows that were not neighbors side by side, which weakens a link that many steps
+        long or longer, so a block should be at least ten times the longest lag. Not for any other
+        resampling.
     keep_fits : bool, default=False
         Keep every fit in the ``fits`` property.
     **method_kwargs

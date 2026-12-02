@@ -18,6 +18,7 @@ from andrey.core.ci_missing import EM_METHODS, EM_SUPPORTED, TESTWISE_CLAIM
 from andrey.core.knowledge import KNOWLEDGE_PARTS
 from andrey.core.structure import EDGE_GLYPHS
 
+from . import docstrings
 from .concepts import BOOTSTRAP_PARAMS, CONCEPTS, MARKOV_CHECK_PARAMS
 from .environment import ENV_VARS, PRECEDENCE
 from .registry import REGISTRY, get_spec, list_specs
@@ -111,7 +112,12 @@ KNOWLEDGE_NOTE = (
 )
 
 
-def _param_schema(p: ParamSpec) -> dict:
+def _param_schema(p: ParamSpec, text: docstrings.Entry | str) -> dict:
+    """One parameter's JSON schema; ``text`` is its docstring entry, or a description alone.
+
+    An entry gives ``title`` (its first sentence), ``description`` (the whole entry), and an
+    ``example`` token.
+    """
     schema = dict(_JSON_TYPES[p.type])
     if p.choices:  # a nullable choice param must admit null as a valid enum member (its default)
         enum = [*p.choices, None] if p.nullable else list(p.choices)
@@ -131,7 +137,12 @@ def _param_schema(p: ParamSpec) -> dict:
         number["exclusiveMinimum" if p.exclusive_minimum else "minimum"] = p.minimum
     if p.maximum is not None:
         number["exclusiveMaximum" if p.exclusive_maximum else "maximum"] = p.maximum
-    schema["description"] = p.doc
+    if isinstance(text, str):
+        schema["description"] = text
+    else:
+        schema["title"] = text.summary
+        schema["description"] = text.description
+        schema["example"] = schema_example(p)
     schema["concept"] = p.concept
     # Schema version 2 lists these keys; no parameter has a former name or value.
     schema["aliases"] = []
@@ -147,7 +158,7 @@ def concepts_dict() -> dict:
         key: {
             "parameter": concept.param.name,
             "description": concept.summary,
-            "template": _param_schema(concept.param),
+            "template": _param_schema(concept.param, concept.summary),
             "methods": {
                 spec.name: p.name for spec in list_specs() for p in spec.params if p.concept == key
             },
@@ -198,6 +209,21 @@ def grammar_example(p: ParamSpec) -> str:
     return grammar_default(p)
 
 
+def schema_example(p: ParamSpec) -> str:
+    """One ``key=value`` token for the JSON schema's ``example``.
+
+    A list parameter shows a list (two of its choices when it has them), a choice parameter whose
+    default is ``None`` its first choice, and any other parameter its ``grammar_example``.
+    """
+    if p.type == "str_or_list":
+        value = "[" + ",".join(p.choices[:2]) + "]" if p.choices else "[a,b]"
+    elif p.choices and p.default is None:
+        value = p.choices[0]
+    else:
+        value = grammar_example(p)
+    return f"{p.name}={value}"
+
+
 def _example_token(p: ParamSpec) -> str:
     """One `key=value` example token; list values are quoted so a shell keeps the brackets."""
     val = grammar_example(p)
@@ -230,7 +256,17 @@ def cli_example(spec: MethodSpec, command: str = "run", *, files: bool = False) 
 
 
 def to_json_schema(spec: MethodSpec) -> dict:
-    """One method's machine tool-contract: identity, data inputs, param JSON-schema, output."""
+    """One method's machine tool-contract: identity, data inputs, param JSON-schema, output.
+
+    The text of each input, parameter, and the output comes from the method's docstring.
+
+    Raises
+    ------
+    MissingDocstringError
+        If the facade has no docstring (``python -OO``).
+    """
+    facade = getattr(andrey, spec.name)
+    texts = docstrings.entries(facade)
     return {
         "name": spec.name,
         "family": spec.family,
@@ -252,14 +288,14 @@ def to_json_schema(spec: MethodSpec) -> dict:
                     "kind": inp.kind,
                     "required": inp.required,
                     "aliases": [],  # a key of schema version 2; no input has a former name
-                    "description": inp.doc,
+                    "description": texts[inp.name].description,
                 }
                 for inp in spec.data.inputs
             ],
         },
         "params": {
             "type": "object",
-            "properties": {p.name: _param_schema(p) for p in spec.params},
+            "properties": {p.name: _param_schema(p, texts[p.name]) for p in spec.params},
             "additionalProperties": False,
         },
         "output": {
@@ -271,7 +307,7 @@ def to_json_schema(spec: MethodSpec) -> dict:
             "multi": spec.output.multi,
             "regimes": spec.output.regimes,
             "metadata": list(spec.output.metadata),
-            "description": spec.output.doc,
+            "description": docstrings.returns(facade),
         },
         "knowledge": list(spec.knowledge),
         "references": list(spec.references),
@@ -284,6 +320,8 @@ def env_dict() -> dict:
 
 
 def cli_meta() -> dict:
+    bootstrap_texts = docstrings.entries(andrey.bootstrap)
+    markov_texts = docstrings.entries(andrey.markov_check)
     return {
         "invocation": RUN_INVOCATION,
         "params": (
@@ -296,6 +334,7 @@ def cli_meta() -> dict:
             "list": "andrey list -- enumerate every method with its status and a one-line summary",
             "help": "andrey --help --json -- the complete package contract",
             "method": "andrey run <method> --help --json -- one method contract",
+            "doc": "andrey run <method> --doc -- the method's docstring, its full reference",
             "config": "andrey config --json -- current configuration and available backends",
             "environment": "andrey config --help --json -- environment defaults and effects",
             "calibrate": (
@@ -347,7 +386,10 @@ def cli_meta() -> dict:
                 "the bootstrap's --seed. Workers follow ANDREY_N_JOBS and the result does "
                 "not depend on their number."
             ),
-            "parameters": {name: _param_schema(param) for name, param in BOOTSTRAP_PARAMS.items()},
+            "parameters": {
+                name: _param_schema(param, bootstrap_texts[name])
+                for name, param in BOOTSTRAP_PARAMS.items()
+            },
             "envelope": (
                 "the result envelope of `run`, with `structure` the averaged graph, plus "
                 "bootstrap (n_resamples, threshold, strict, averaged_graph, seed, resampling, "
@@ -365,7 +407,8 @@ def cli_meta() -> dict:
                 "the graph was not learned from. Takes -o, --json, and --full of `run`."
             ),
             "parameters": {
-                name: _param_schema(param) for name, param in MARKOV_CHECK_PARAMS.items()
+                name: _param_schema(param, markov_texts[name])
+                for name, param in MARKOV_CHECK_PARAMS.items()
             },
             "envelope": (
                 "markov_check (passed, verdict, alpha, n_tests, uniformity_statistic, "
@@ -506,10 +549,11 @@ def render_skill() -> str:
         "`'order=[1,1]'`, `criterion=null`); a `--config <file>` (YAML/JSON) is a base that "
         "`key=value` overrides. "
         "`andrey run <method> --help` lists its params; adding `--json` returns its versioned "
-        "contract without reading data or running the method. `andrey --help --json` returns "
-        "all contracts. On failure the exit code is non-zero and a JSON error envelope goes to "
-        "stderr: `valid_options` lists the accepted values, `did_you_mean` gives the `key=value` "
-        "form of a parameter given as a `--flag`, and `next` lists runnable follow-up commands."
+        "contract without reading data or running the method, and `--doc` prints its docstring, "
+        "the full reference. `andrey --help --json` returns all contracts. On failure the exit "
+        "code is non-zero and a JSON error envelope goes to stderr: `valid_options` lists the "
+        "accepted values, `did_you_mean` gives the `key=value` form of a parameter given as a "
+        "`--flag`, and `next` lists runnable follow-up commands."
     )
     a("")
     a("## Reading the result")

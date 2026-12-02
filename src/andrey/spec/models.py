@@ -74,7 +74,6 @@ class InputSpec(Spec):
 
     name: str
     kind: InputKind
-    doc: str
     required: bool = True
 
     @property
@@ -99,7 +98,6 @@ class ParamSpec(Spec):
     name: str
     type: ParamType
     default: Any  # JSON-safe default; ``None`` allowed when ``nullable``
-    doc: str
     choices: tuple[str, ...] | None = None  # the supported values, when enumerable
     nullable: bool = False  # accepts ``None`` (for example, seed, criterion, labels)
     # Bounds of an int or float value; an exclusive bound is itself out of range.
@@ -246,7 +244,6 @@ class OutputSpec(Spec):
     regimes: bool = False  # returns a RegimeOutput: a regime per time step, a StructureOutput each
     # Every key a fit's metadata can hold; a fit holds a subset (some keys depend on the settings).
     metadata: tuple[str, ...] = ()
-    doc: str = ""
 
 
 class MethodSpec(Spec):
