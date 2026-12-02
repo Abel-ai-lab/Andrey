@@ -162,7 +162,7 @@ def _outcome(call: Callable[[], Batch]) -> tuple[str, ...] | Batch:
         scores, bounds = call()
     except (ValueError, ArithmeticError) as err:
         return ("raised", type(err).__name__, str(err))
-    return _hex(scores), _hex(bounds)  # ty: ignore[invalid-return-type]
+    return _hex(scores), _hex(bounds)  # ty: ignore[invalid-explicit-return]
 
 
 @pytest.mark.parametrize("base", [(), (1, 2)])
