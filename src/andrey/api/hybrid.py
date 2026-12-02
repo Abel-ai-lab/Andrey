@@ -199,7 +199,9 @@ def mmhc(
         measures both. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the
         graph stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
         describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
-        listed in ``metadata["unmet_knowledge"]``.
+        listed in ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot
+        show is listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each
+        saying that ``x`` is a direct cause of at least one of ``c1, c2, ...``.
 
     Returns
     -------
@@ -208,9 +210,11 @@ def mmhc(
         ``"mmhc"``, ``metadata["score"]`` the score of the DAG found, computed as for
         :func:`andrey.ges` (lower is better). Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names.
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also
+        records the penalties its score used, under their parameter names.
 
     Raises
     ------
@@ -477,7 +481,9 @@ def rsmax2(
         measures both. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the
         graph stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
         describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
-        listed in ``metadata["unmet_knowledge"]``.
+        listed in ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot
+        show is listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each
+        saying that ``x`` is a direct cause of at least one of ``c1, c2, ...``.
 
     Returns
     -------
@@ -486,9 +492,11 @@ def rsmax2(
         ``"rsmax2"``, ``metadata["score"]`` the score of the DAG found, computed as for
         :func:`andrey.ges` (lower is better). Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names.
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also
+        records the penalties its score used, under their parameter names.
 
     Raises
     ------

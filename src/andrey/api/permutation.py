@@ -172,7 +172,10 @@ def boss(
         index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs
         the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``.
 
     Returns
     -------
@@ -196,9 +199,11 @@ def boss(
         index is only a cause and no hidden common cause acts. Their descendants change in
         distribution too, through them, and are not listed. Both are empty for a single
         environment, and ``metadata["score"]`` is the score of the DAG over the data and the
-        index. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names.
+        index. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------
@@ -558,7 +563,10 @@ def grasp(
         index is unconstrained. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs
         the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``.
 
     Returns
     -------
@@ -582,9 +590,11 @@ def grasp(
         index is only a cause and no hidden common cause acts. Their descendants change in
         distribution too, through them, and are not listed. Both are empty for a single
         environment, and ``metadata["score"]`` is the score of the DAG over the data and the
-        index. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score used,
-        under their parameter names.
+        index. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``, and ``metadata`` also records the penalties its score
+        used, under their parameter names.
 
     Raises
     ------
@@ -1668,14 +1678,20 @@ def boss_fci(
         are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
         BOSS phase honors it as :func:`~andrey.boss` does and also puts the cause of each
         ``required_paths`` pair before its effect in every causal order it visits, and the test
-        phase starts from the adjacencies BOSS found and never removes a required pair. In the PAG,
-        a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave a circle
-        at ``b``, and a required one is ``a -> b``. With ``env``, the environment index is
-        unconstrained. In the PAG, ``required_paths`` makes an adjacent pair ``a -> b``,
-        ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
-        pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
-        the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
-        ``metadata["unmet_knowledge"]``, assume no selection bias.
+        phase starts from the adjacencies BOSS found and every ``confounded`` pair, and never
+        removes a required pair. In the PAG, a forbidden ``a -> b`` on an adjacent pair puts an
+        arrowhead at ``a`` and can leave a circle at ``b``, and a required one is ``a -> b``. With
+        ``env``, the environment index is unconstrained. In the PAG, ``required_paths`` makes an
+        adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead at the cause, and no test
+        removes a ``confounded`` pair, as :class:`~andrey.Knowledge` describes; these marks, and the
+        check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
+        lists it in ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a
+        non-adjacent pair sets no mark, and neither does a required path on an adjacent pair that
+        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and
+        forbidden edges or the tiers, or a cycle the edge ``a -> b`` would close with them. The
+        claims dropped are a required path whose adjacent pair is not ``a -> b`` in the final PAG or
+        whose non-adjacent pair has no possibly directed path from ``a`` to ``b``, and a forbidden
+        path with a directed path from ``a`` to ``b``.
 
     Returns
     -------
@@ -2010,14 +2026,20 @@ def grasp_fci(
         are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
         GRaSP phase honors it as :func:`~andrey.grasp` does and also puts the cause of each
         ``required_paths`` pair before its effect in every causal order it visits, and the test
-        phase starts from the adjacencies GRaSP found and never removes a required pair. In the PAG,
-        a forbidden ``a -> b`` on an adjacent pair puts an arrowhead at ``a`` and can leave a circle
-        at ``b``, and a required one is ``a -> b``. With ``env``, the environment index is
-        unconstrained. In the PAG, ``required_paths`` makes an adjacent pair ``a -> b``,
-        ``forbidden_paths`` puts an arrowhead at the cause, and no test removes a ``confounded``
-        pair, as :class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim
-        the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in
-        ``metadata["unmet_knowledge"]``, assume no selection bias.
+        phase starts from the adjacencies GRaSP found and every ``confounded`` pair, and never
+        removes a required pair. In the PAG, a forbidden ``a -> b`` on an adjacent pair puts an
+        arrowhead at ``a`` and can leave a circle at ``b``, and a required one is ``a -> b``. With
+        ``env``, the environment index is unconstrained. In the PAG, ``required_paths`` makes an
+        adjacent pair ``a -> b``, ``forbidden_paths`` puts an arrowhead at the cause, and no test
+        removes a ``confounded`` pair, as :class:`~andrey.Knowledge` describes; these marks, and the
+        check that drops a claim the PAG does not meet with a :class:`~andrey.KnowledgeWarning` and
+        lists it in ``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a
+        non-adjacent pair sets no mark, and neither does a required path on an adjacent pair that
+        the marks already set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and
+        forbidden edges or the tiers, or a cycle the edge ``a -> b`` would close with them. The
+        claims dropped are a required path whose adjacent pair is not ``a -> b`` in the final PAG or
+        whose non-adjacent pair has no possibly directed path from ``a`` to ``b``, and a forbidden
+        path with a directed path from ``a`` to ``b``.
 
     Returns
     -------

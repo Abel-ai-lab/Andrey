@@ -138,7 +138,9 @@ SHARED = {
         "In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for "
         "in which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a "
         "claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in "
-        '``metadata["unmet_knowledge"]``.',
+        '``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot show is '
+        'listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each saying '
+        "that ``x`` is a direct cause of at least one of ``c1, c2, ...``.",
         lambda m: REGISTRY[m].restricts_paths and REGISTRY[m].family != "constraint",
     ),
     # A search that directs edges by tests can return a CPDAG with no consistent extension.
@@ -149,7 +151,10 @@ SHARED = {
         "In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for "
         "in which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a "
         "claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in "
-        '``metadata["unmet_knowledge"]``; when the graph found has no consistent extension, and so '
+        '``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot show is '
+        'listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each saying '
+        "that ``x`` is a direct cause of at least one of ``c1, c2, ...``; when the graph found has "
+        "no consistent extension, and so "
         "stands for no DAG, a claim on a pair joined by an undirected edge directs that edge, "
         'Meek\'s rules follow, ``metadata["edge_claims"]`` lists the claims applied this way, and '
         "the result is not guaranteed to stand for a DAG.",
@@ -164,7 +169,13 @@ SHARED = {
         "an arrowhead at the cause, and no test removes a ``confounded`` pair, as "
         ":class:`~andrey.Knowledge` describes; these marks, and the check that drops a claim the "
         "PAG does not meet with a :class:`~andrey.KnowledgeWarning` and lists it in "
-        '``metadata["unmet_knowledge"]``, assume no selection bias.',
+        '``metadata["unmet_knowledge"]``, assume no selection bias. A claim on a non-adjacent pair '
+        "sets no mark, and neither does a required path on an adjacent pair that the marks already "
+        "set deny: an arrowhead at ``a`` or a tail at ``b``, from the required and forbidden edges "
+        "or the tiers, or a cycle the edge ``a -> b`` would close with them. The claims dropped are "
+        "a required path whose adjacent pair is not ``a -> b`` in the final PAG or whose "
+        "non-adjacent pair has no possibly directed path from ``a`` to ``b``, and a forbidden path "
+        "with a directed path from ``a`` to ``b``.",
         lambda m: "confounded" in REGISTRY[m].knowledge and REGISTRY[m].family != "temporal",
     ),
     # The LiNGAM order searches read the path parts as Shimizu et al. (2011) define them.

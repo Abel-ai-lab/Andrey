@@ -258,10 +258,13 @@ def iamb(
         ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
         ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
         does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
-        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -276,8 +279,10 @@ def iamb(
         ``metadata["markov_blanket"]`` lists the members in the order they joined, by column label
         or 0-based position. ``metadata["algorithm"]`` is ``"iamb"``. Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``.
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -540,10 +545,13 @@ def inter_iamb(
         ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
         ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
         does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
-        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -558,7 +566,9 @@ def inter_iamb(
         ``metadata["markov_blanket"]`` lists the members in the order they joined, by column label
         or 0-based position. ``metadata["algorithm"]`` is ``"inter_iamb"``. Under a mixed-data
         setting, ``metadata["categorical"]`` lists the categorical columns it read. With a
-        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]``
+        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
         is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
@@ -820,10 +830,13 @@ def mmpc(
         raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
         the DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -837,7 +850,9 @@ def mmpc(
         ``metadata["parents_and_children"]`` lists the members in the order they joined, by column
         label or 0-based position. ``metadata["algorithm"]`` is ``"mmpc"``. Under a mixed-data
         setting, ``metadata["categorical"]`` lists the categorical columns it read. With a
-        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]``
+        randomized ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
         is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
