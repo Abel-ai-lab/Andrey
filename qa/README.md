@@ -221,7 +221,7 @@ request into `main`, and `main`'s ruleset requires it; it also runs by hand, as
 passing run has the tree of the commit it publishes (`scripts/gate_reuse.py`; a squash merge keeps
 the tree), so the published files are the ones the gate passed. A change after the gate, or a lookup
 that fails, runs the gate again. Every job that publishes to PyPI must need a job that calls the
-workflow; `tests/unit/test_release_gates.py` fails otherwise. Other pull requests do not run the
+workflow; `tests/tools/test_release_gates.py` fails otherwise. Other pull requests do not run the
 gate.
 
 A push to the release pull request that changes only `docs/`, `site/`, and top-level Markdown

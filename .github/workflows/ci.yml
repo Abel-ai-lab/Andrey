@@ -156,9 +156,9 @@ jobs:
         run: uv python install 3.12
       - name: Sync the dev group
         run: uv sync --group dev
-      - name: Unit tests collect without extras
+      - name: Unit and tool tests collect without extras
         # A module-level import of an optional dependency fails here, not in a contributor's checkout.
-        run: uv run --no-sync python -m pytest --collect-only -qq tests/unit
+        run: uv run --no-sync python -m pytest --collect-only -qq tests/unit tests/tools
       - name: Ground-truth recovery and recorded-output regression
         # On every core, one file per worker, as in the extras job.
         run: >-

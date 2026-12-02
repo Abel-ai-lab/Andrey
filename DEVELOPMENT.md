@@ -9,7 +9,9 @@ a fork to a pull request, [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) the websi
 
 - `src/andrey/`: the library and its public API.
 - `tests/`: correctness checks; the release pull request runs all of them, and other pull
-  requests all but the `release`-marked ones.
+  requests all but the `release`-marked ones. `tests/tools/` holds the tests of the repository's
+  own tools: the check of changes to tests, the identity check, the release gates' workflows, and the
+  notebook check; they run on Linux.
 - `qa/`: the pre-release quality gate, the identity check, baseline capture, and calibration.
 - `benchmarks/`: comparisons with other packages and older Andrey builds.
 - `examples/`: the notebooks.
@@ -118,7 +120,11 @@ registry. Every facade docstring has, in order:
 - **Summary**: one imperative line naming what it learns and the graph kind ("Learn a CPDAG ...").
 - **Extended summary**: a sentence or two on the method, where it helps.
 - **Parameters**: every argument with its type or shape and, for enums, the `{"a", "b"}` choices,
-  named as in the signature (the drift guard checks them).
+  named as in the signature (the drift guard checks them). An entry's first sentence says what the
+  argument is in at most 96 characters once rendered as plain text, with no citation and no
+  abbreviation that ends in a period. `src/andrey/spec/docstrings.py` reads the entries and
+  renders them, and `tests/unit/test_docstrings.py` checks the rule on every method, `bootstrap`,
+  and `markov_check`.
 - **Returns**: `StructureOutput` (`multi_group_direct_lingam`, one per group; `rpcmci`, a
   `RegimeOutput` with one per regime), naming the wrapped kind (`cpdag`, `dag`, `pag`, temporal)
   and the contents of `.metadata`, and of `.ordering` and `.weighted_adjacency` when the method
@@ -428,8 +434,8 @@ fails one that changes anything under `src/` or whose `main` is not at `<x.y.z>`
 request runs the quality gate (`qa/README.md`), also required, once for the whole release.
 
 Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the
-check of changes to tests ([AI tools](#ai-tools)), the unit tests, the cheap recovery checks, and
-the fast consistency tests; on a pull request into a
+check of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery
+checks, and the fast consistency tests; on a pull request into a
 release or topic branch it deselects the heavy accuracy checks with `-m "not release"`. The release
 pull request into `main` runs every test, the `release`-marked ones included, and so do CI's other
 triggers: a push to `main`, a manual run, and the tag's site deploy.
