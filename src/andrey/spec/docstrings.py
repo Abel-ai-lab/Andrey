@@ -166,6 +166,8 @@ def plain(text: str, refs: dict[str, str] | None = None) -> str:
         part = ROLE.sub(role, part)
         part = re.sub(r"(?<![\w*])\*\*(\S[^*]*?)\*\*", r"\1", part)
         part = re.sub(r"(?<![\w*])\*(\S[^*]*?)\*(?!\*)", r"\1", part)
+        # An explicit link, `label <target>`_ or `label <target>`__, keeps its label alone.
+        part = re.sub(r"`([^`<]*?)\s*<[^`>]*>`_{1,2}", r"\1", part)
         part = re.sub(r"`([^`]*)`", r"\1", part)
         out.append(part)
     return " ".join("".join(out).split())
