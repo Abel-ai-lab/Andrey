@@ -342,7 +342,7 @@ def test_a_change_the_gate_does_not_read_keeps_its_result(gate_reuse, paths):
         "qa/README.md",  # a Markdown file is unread only at the top level
         "benchmarks/published/0.9.0/summary.json",  # reference parity reads the summaries
         "benchmarks/README.md",
-        "tests/unit/test_release_gates.py",
+        "tests/tools/test_release_gates.py",
         "scripts/gate_reuse.py",
         "pyproject.toml",
         "uv.lock",

@@ -94,7 +94,7 @@ def varma_lingam(
         and accuracy of the weights; it gives up missed links and finding a high true order.
         ``"hqic"`` lies between them.
     prune : bool, default=False
-        Re-estimate the weights on the causal order: adaptive Lasso sets small weights to zero and
+        Re-estimate the weights on the causal order. Adaptive Lasso sets small weights to zero and
         least squares refits the rest. With ``False`` every lagged weight is nonzero, so every lag
         graph links every pair of variables, self-loops included. ``True`` favors fewer extra links
         and a lower error of the weights where the true lag graphs are sparse; it gives up missed
@@ -102,7 +102,7 @@ def varma_lingam(
         and accuracy where the lag graphs are dense; it gives up extra links and the accuracy of the
         weights where they are sparse.
     structural_ma : bool, default=False
-        How the moving-average weights are expressed: ``True`` maps them onto the independent noise
+        How the moving-average weights are expressed. ``True`` maps them onto the independent noise
         terms, ``(I - B0) Theta_j (I - B0)^-1`` [1]_; ``False`` uses ``(I - B0) Theta_j``. ``B0`` is
         the lag-0 weight matrix and ``Theta_j`` the fitted moving-average coefficients. Both values
         give the same order, autoregressive weights, and links. ``True`` favors a lower error in the
@@ -116,27 +116,26 @@ def varma_lingam(
         either without converging warns with :class:`~andrey.SearchLimitWarning`; raise
         ``max_iter`` to let it run on.
     measure : {"pwling", "skew", "tanh"}, default="pwling"
-        How the instantaneous order search, DirectLiNGAM on the innovations, picks the most
-        exogenous variable, as in :func:`~andrey.direct_lingam` [3]_: ``"pwling"`` approximates the
-        pairwise likelihood ratios by entropies, and ``"tanh"`` and ``"skew"`` by a correlation of
-        nonlinear functions of the standardized innovations.
+        How the instantaneous order search picks the most exogenous variable, as in
+        :func:`~andrey.direct_lingam`. That search is DirectLiNGAM on the innovations: ``"pwling"``
+        approximates the pairwise likelihood ratios [3]_ by entropies, and ``"tanh"`` and ``"skew"``
+        by a correlation of nonlinear functions of the standardized innovations.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables over the autoregressive lags ``0`` to ``order[0]``: required and forbidden
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts, over the autoregressive lags ``0`` to ``order[0]``, are required and forbidden
         links, the pairs allowed to be linked, and temporal tiers, all honored. A link
         ``(cause, effect, lag)`` is the link from ``cause`` at time ``t - lag`` to ``effect`` at
         time ``t``, lag ``0`` being the same step; a forbidden ``(cause, effect)`` pair forbids it
         at every lag, and a required link names its lag. At lag ``0``, DirectLiNGAM on the
         innovations honors the knowledge as :func:`~andrey.direct_lingam` does: the causal order
-        puts the cause of each required link, and each earlier tier, first, and the regression
-        drops forbidden parents and keeps required ones unpenalized. With ``prune=True``, each
-        variable's regression also drops its forbidden lagged regressors and keeps its required
-        ones unpenalized; a required lagged link is in the graph even where its estimated weight
-        is ``0``. With ``prune=False`` every lagged weight stays, so a required lagged link is in
-        the graph, and a forbidden lagged link raises. Tiers forbid every link from a
-        later tier into an earlier one, and a pair left out of ``allowed`` has no link at any
-        lag; a variable's links to its own past stay allowed. The moving-average weights are not
-        constrained.
+        puts the cause of each required link, and each earlier tier, first, and the regression drops
+        forbidden parents and keeps required ones unpenalized. With ``prune=True``, each variable's
+        regression also drops its forbidden lagged regressors and keeps its required ones
+        unpenalized; a required lagged link is in the graph even where its estimated weight is
+        ``0``. With ``prune=False`` every lagged weight stays, so a required lagged link is in the
+        graph, and a forbidden lagged link raises. Tiers forbid every link from a later tier into an
+        earlier one, and a pair left out of ``allowed`` has no link at any lag; a variable's links
+        to its own past stay allowed. The moving-average weights are not constrained.
 
     Returns
     -------
@@ -299,28 +298,28 @@ def longitudinal_lingam(
         ``float64``. DataFrames must name their columns alike; the names become the structure's
         ``labels``.
     tau_max : int, default=1
-        The largest lag: the number of past time points regressed out before the instantaneous
-        fit, from ``1`` to the number of time points minus one.
+        The largest lag, from ``1`` to the number of time points minus one. It is the number of past
+        time points regressed out before the instantaneous fit.
     measure : {"pwling", "skew", "tanh"}, default="pwling"
         How the instantaneous order search picks the most exogenous variable, as in
-        :func:`~andrey.direct_lingam` [2]_: ``"pwling"`` approximates the pairwise likelihood ratios
+        :func:`~andrey.direct_lingam`. ``"pwling"`` approximates the pairwise likelihood ratios [2]_
         by entropies, and ``"tanh"`` and ``"skew"`` by a correlation of nonlinear functions of the
         standardized columns.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables over lags ``0`` to ``tau_max``, the same at every time point: required and
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts, over lags ``0`` to ``tau_max`` and the same at every time point, are required and
         forbidden links, the pairs allowed to be linked, and temporal tiers, all honored. A link
-        ``(cause, effect, lag)`` is the link from ``cause`` at time point ``t - lag`` to
-        ``effect`` at time point ``t``, lag ``0`` being the same time point; a forbidden
-        ``(cause, effect)`` pair forbids it at every lag, and a required link names its lag. At
-        lag ``0``, each time point's DirectLiNGAM honors the knowledge as
-        :func:`~andrey.direct_lingam` does: the causal order puts the cause of each required
-        link, and each earlier tier, first, and the regression drops forbidden parents and keeps
-        required ones unpenalized. A forbidden lagged link is left out of the least-squares fit
-        of its effect's lagged weights, so its weight is ``0``; every other lagged weight stays,
-        and a required lagged link is in the graph even where its least-squares weight is ``0``.
-        Tiers forbid every link from a later tier into an earlier one, and a pair left out of
-        ``allowed`` has no link at any lag; a variable's links to its own past stay allowed.
+        ``(cause, effect, lag)`` is the link from ``cause`` at time point ``t - lag`` to ``effect``
+        at time point ``t``, lag ``0`` being the same time point; a forbidden ``(cause, effect)``
+        pair forbids it at every lag, and a required link names its lag. At lag ``0``, each time
+        point's DirectLiNGAM honors the knowledge as :func:`~andrey.direct_lingam` does: the causal
+        order puts the cause of each required link, and each earlier tier, first, and the regression
+        drops forbidden parents and keeps required ones unpenalized. A forbidden lagged link is left
+        out of the least-squares fit of its effect's lagged weights, so its weight is ``0``; every
+        other lagged weight stays, and a required lagged link is in the graph even where its
+        least-squares weight is ``0``. Tiers forbid every link from a later tier into an earlier
+        one, and a pair left out of ``allowed`` has no link at any lag; a variable's links to its
+        own past stay allowed.
 
     Returns
     -------
@@ -465,12 +464,12 @@ def pcmci(
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``1`` to ``tau_max`` are tested.
     pc1_alpha : float, default=0.2
-        Significance level of the PC1 step, in ``(0, 1)``: a candidate parent is dropped when a test
+        Significance level of the PC1 step, in ``(0, 1)``. A candidate parent is dropped when a test
         gives it a p-value above ``pc1_alpha``. A larger value keeps more parents as conditions for
         the MCI step.
     alpha : float, default=0.05
-        Significance level of the MCI step, in ``(0, 1)``, the level that decides the returned
-        links: a link is in the graph when its p-value is at most ``alpha``.
+        Significance level of the MCI step, in ``(0, 1)``, which decides the returned links. A link
+        is in the graph when its p-value is at most ``alpha``.
     fdr_method : {"none", "fdr_bh"}, default="fdr_bh"
         How the MCI p-values are corrected for the number of links tested. ``"fdr_bh"`` replaces
         them with their Benjamini-Hochberg adjusted values [4]_ over all the links together, every
@@ -518,11 +517,11 @@ def pcmci(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
-        by its type. Every lagged value of a column has its type.
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type. Every lagged value of a column has its type.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -530,26 +529,27 @@ def pcmci(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test of the PC1
-        step, at least ``0``: round ``p`` of PC1 conditions on the ``p`` strongest other
-        candidates, and the rounds stop after ``p = max_depth``; ``None`` sets no limit. A smaller
-        cap runs fewer tests and can keep candidate parents that a larger conditioning set would
-        remove. The MCI step conditions on the selected parents of both ends, however many.
+        The maximum conditioning-set size of every conditional-independence test of the PC1 step. It
+        is at least ``0``: round ``p`` of PC1 conditions on the ``p`` strongest other candidates,
+        and the rounds stop after ``p = max_depth``; ``None`` sets no limit. A smaller cap runs
+        fewer tests and can keep candidate parents that a larger conditioning set would remove. The
+        MCI step conditions on the selected parents of both ends, however many.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables: required and forbidden links, the pairs allowed to be linked, and temporal
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts are required and forbidden links, the pairs allowed to be linked, and temporal
         tiers, all honored. A link ``(cause, effect, lag)`` is the link from ``cause`` at time
         ``t - lag`` to ``effect`` at time ``t``; a forbidden ``(cause, effect)`` pair forbids it at
-        every lag, and a required link names its lag, from ``1`` to ``tau_max``. No test runs on
-        a forbidden or a required link: a forbidden link is in no conditioning set and not in the
+        every lag, and a required link names its lag, from ``1`` to ``tau_max``. No test runs on a
+        forbidden or a required link: a forbidden link is in no conditioning set and not in the
         graph, and a required one is a parent in every PC1 round and in the graph. Tiers forbid
-        every link from a later tier into an earlier one, and a pair left out of ``allowed`` has
-        no link at any lag; a variable's links to its own past stay allowed.
+        every link from a later tier into an earlier one, and a pair left out of ``allowed`` has no
+        link at any lag; a variable's links to its own past stay allowed.
 
     Returns
     -------
@@ -785,7 +785,7 @@ def pcmciplus(
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``0`` to ``tau_max`` are tested.
     alpha : float, default=0.01
-        Significance level of every test, in ``(0, 1)``: a link is removed when a test gives it a
+        Significance level of every test, in ``(0, 1)``. A link is removed when a test gives it a
         p-value above ``alpha``. The default is the level of the method's published experiments
         [1]_.
     fdr_method : {"none", "fdr_bh"}, default="fdr_bh"
@@ -814,12 +814,13 @@ def pcmciplus(
         favor correctly oriented same-step links over ``"sepsets"`` there, with few conflicts;
         between the two no difference held, false arrowheads included.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the collider phase reads a same-step triple with a link listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes it neither a collider nor a non-collider: no
-        collider vote reads it, and no rule orients through it. ``"orient"`` favors same-step
-        arrowheads; it gives up protection from false colliders. ``"ambiguous"`` favors no false
-        collider; it gives up the same-step arrowheads.
+        How the collider phase reads a same-step triple with a link in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a link listed
+        there. ``"orient"`` reads it as any other triple. ``"ambiguous"`` makes it neither a
+        collider nor a non-collider: no collider vote reads it, and no rule orients through it.
+        ``"orient"`` favors same-step arrowheads; it gives up protection from false colliders.
+        ``"ambiguous"`` favors no false collider; it gives up the same-step arrowheads. On series
+        that no row bridges, ``"ambiguous"`` can leave no same-step arrowhead.
     indep_test : str or None, default=None
         The conditional-independence test behind every p-value. ``"fisherz"`` and ``"student_t"``
         test partial correlation, for linear effects in continuous data: ``"fisherz"`` applies
@@ -853,11 +854,11 @@ def pcmciplus(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
-        by its type. Every lagged value of a column has its type.
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type. Every lagged value of a column has its type.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -865,41 +866,43 @@ def pcmciplus(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test of the lagged
-        skeleton (phase 1, PC1 as in :func:`~andrey.pcmci`), at least ``0``; ``None`` sets no
-        limit. A smaller cap runs fewer tests and can keep lagged parents that a larger
-        conditioning set would remove. It does not cap the skeleton and collider phases, which
-        add the lagged parents of both ends to every conditioning set; ``max_p_global`` caps those.
+        skeleton. It is at least ``0``, and ``None`` sets no limit; the lagged skeleton is phase 1,
+        PC1 as in :func:`~andrey.pcmci`. A smaller cap runs fewer tests and can keep lagged parents
+        that a larger conditioning set would remove. It does not cap the skeleton and collider
+        phases, which add the lagged parents of both ends to every conditioning set;
+        ``max_p_global`` caps those.
     max_p_global : int or None, default=None
-        The most conditions a test of the skeleton and collider phases takes beyond the default
-        conditions, at least ``0``: every such test conditions on the lagged parents of both ends,
-        the default conditions, and on a subset of at most ``max_p_global`` same-step neighbors; the
-        cap also bounds the subsets the collider vote reads. Unlike ``max_depth``, it does not count
-        the default conditions, so a test can condition on more than ``max_p_global`` values.
-        ``None`` sets no limit. The number of tests grows exponentially with the same-step links at
-        one variable; a cap bounds it and can keep links that a larger conditioning set would
-        remove.
+        The most conditions a test takes beyond the default conditions, at least ``0``. This holds
+        for the tests of the skeleton and collider phases: every such test conditions on the lagged
+        parents of both ends, the default conditions, and on a subset of at most ``max_p_global``
+        same-step neighbors; the cap also bounds the subsets the collider vote reads. Unlike
+        ``max_depth``, it does not count the default conditions, so a test can condition on more
+        than ``max_p_global`` values. ``None`` sets no limit. The number of tests grows
+        exponentially with the same-step links at one variable; a cap bounds it and can keep links
+        that a larger conditioning set would remove.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables: required and forbidden links, the pairs allowed to be linked, and temporal
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts are required and forbidden links, the pairs allowed to be linked, and temporal
         tiers, all honored. A link ``(cause, effect, lag)`` is the link from ``cause`` at time
         ``t - lag`` to ``effect`` at time ``t``, lag ``0`` being the same step; a forbidden
         ``(cause, effect)`` pair forbids it at every lag, and a required link names its lag, from
-        ``0`` to ``tau_max``. The lagged and skeleton phases test neither: a required link stays
-        and a forbidden one is never linked. The collider phase tests a pair kept apart for the
-        subsets that separate it, as it does any unlinked pair; with ``collider_rule="sepsets"``,
-        which reads the skeleton phase's separating set, a triple over such a pair is ambiguous.
-        At the same step, a pair forbidden in both directions is not linked, and a link the
-        knowledge allows in one direction only is directed that way before the colliders, which
-        never reverse it. Tiers forbid every link from a later tier into an earlier one, and a
-        pair left out of ``allowed`` has no link at any lag; a variable's links to its own past
-        stay allowed. The rule phase applies R1 to R3 only, so a same-step link that Meek's rule R4
-        would direct from the knowledge can stay undirected.
+        ``0`` to ``tau_max``. The lagged and skeleton phases test neither: a required link stays and
+        a forbidden one is never linked. The collider phase tests a pair kept apart for the subsets
+        that separate it, as it does any unlinked pair; with ``collider_rule="sepsets"``, which
+        reads the skeleton phase's separating set, a triple over such a pair is ambiguous. At the
+        same step, a pair forbidden in both directions is not linked, and a link the knowledge
+        allows in one direction only is directed that way before the colliders, which never reverse
+        it. Tiers forbid every link from a later tier into an earlier one, and a pair left out of
+        ``allowed`` has no link at any lag; a variable's links to its own past stay allowed. The
+        rule phase applies R1 to R3 only, so a same-step link that Meek's rule R4 would direct from
+        the knowledge can stay undirected.
 
     Returns
     -------
@@ -1166,23 +1169,23 @@ def jpcmciplus(
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``0`` to ``tau_max`` are tested.
     alpha : float, default=0.01
-        Significance level of every test, in ``(0, 1)``: a link is removed when a test gives it a
+        Significance level of every test, in ``(0, 1)``. A link is removed when a test gives it a
         p-value above ``alpha``. The default is :func:`~andrey.pcmciplus`'s; the published
         experiments of the method use ``0.05`` [1]_.
     fdr_method : {"none", "fdr_bh"}, default="fdr_bh"
-        How the p-values of the lagged links between system variables are corrected for the number
-        of links tested. ``"fdr_bh"`` replaces them with their Benjamini-Hochberg adjusted values
-        [3]_ over all those links together, as in :func:`~andrey.pcmciplus`, and ``"none"`` keeps
-        them as tested. The links do not change: the skeleton passes decide them at ``alpha``, so
+        How the p-values of lagged links between system variables are corrected for multiple
+        testing. ``"fdr_bh"`` replaces them with their Benjamini-Hochberg adjusted values [3]_ over
+        all those links together, as in :func:`~andrey.pcmciplus`, and ``"none"`` keeps them as
+        tested. The links do not change: the skeleton passes decide them at ``alpha``, so
         ``fdr_method`` only changes ``metadata["p_values"]``.
     collider_rule : {"sepsets", "conservative", "majority"}, default="majority"
-        How an unshielded triple ``a - b - c`` with a same-step collider candidate ``b - c`` between
-        system variables is judged, as in :func:`~andrey.pcmciplus`; ``a`` can be a context or a
-        dummy. The default, ``"majority"``, gives orientations that do not depend on the order of
-        the variables.
+        How an unshielded triple ``a - b - c`` is judged, as in :func:`~andrey.pcmciplus`. The
+        triple has a same-step collider candidate ``b - c`` between system variables, and ``a`` can
+        be a context or a dummy. The default, ``"majority"``, gives orientations that do not depend
+        on the order of the variables.
     indep_test : str or None, default=None
-        The conditional-independence test behind every p-value, a test of continuous data, as in
-        :func:`~andrey.pcmciplus`: ``"fisherz"`` and ``"student_t"`` test partial correlation, and
+        The conditional-independence test behind every p-value, a test of continuous data. As in
+        :func:`~andrey.pcmciplus`, ``"fisherz"`` and ``"student_t"`` test partial correlation, and
         ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` detect
         nonlinear dependence at a far higher cost per test. The dummies enter a test as numeric
         columns, so a categorical or mixed-data test raises ``ValueError``. ``"normal_scores"`` is
@@ -1190,26 +1193,29 @@ def jpcmciplus(
         distributions. ``None`` picks ``"fisherz"``. ``metadata["indep_test"]`` names the test the
         fit used.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test of the lagged
-        phase (PC1 as in :func:`~andrey.pcmci`), at least ``0``; ``None`` sets no limit. It does
-        not cap the later passes, which add the parents of both ends to every conditioning set;
-        ``max_p_global`` caps those.
+        phase. It is at least ``0``, and ``None`` sets no limit; the lagged phase is PC1, as in
+        :func:`~andrey.pcmci`. It does not cap the later passes, which add the parents of both ends
+        to every conditioning set; ``max_p_global`` caps those.
     max_p_global : int or None, default=None
-        The most conditions a test of the skeleton passes and the collider phase takes beyond the
-        default conditions, at least ``0``: every such test conditions on the parents of both
-        ends, the default conditions, and on a subset of at most ``max_p_global`` same-step
-        neighbors; the cap also bounds the subsets the collider vote reads. ``None`` sets no limit.
+        The most conditions a test takes beyond the default conditions, at least ``0``. This holds
+        for the tests of the skeleton passes and the collider phase: every such test conditions on
+        the parents of both ends, the default conditions, and on a subset of at most
+        ``max_p_global`` same-step neighbors; the cap also bounds the subsets the collider vote
+        reads. A smaller cap runs fewer tests and can keep links that a larger conditioning set
+        would remove. ``None`` sets no limit.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, over the system variables, read as
-        links between lagged variables as in :func:`~andrey.pcmciplus`: required and forbidden
-        links, the pairs allowed to be linked, and temporal tiers, all honored. A position counts
-        the system variables. The contexts bring their own knowledge: no system variable causes a
-        context, and no two contexts are linked.
+        Background knowledge, a :class:`~andrey.Knowledge`, over the system variables. As in
+        :func:`~andrey.pcmciplus`, it is read as links between lagged variables, and its parts,
+        required and forbidden links, the pairs allowed to be linked, and temporal tiers, are all
+        honored. A position counts the system variables. The contexts bring their own knowledge: no
+        system variable causes a context, and no two contexts are linked.
 
     Returns
     -------
@@ -1405,10 +1411,10 @@ def lpcmci(
         A multivariate time series, one row per time step. Coerced to ``float64``. A DataFrame's
         column names become the structure's ``labels``.
     tau_max : int, default=1
-        The largest lag, at least ``1``: the graph covers the time steps ``t - tau_max`` to ``t``,
+        The largest lag, at least ``1``. The graph covers the time steps ``t - tau_max`` to ``t``,
         and links at lags ``0`` to ``tau_max`` are tested.
     alpha : float, default=0.05
-        Significance level of every test, in ``(0, 1)``: a link is removed when a test gives it a
+        Significance level of every test, in ``(0, 1)``. A link is removed when a test gives it a
         p-value above ``alpha``.
     n_preliminary_iterations : int, default=1
         How many preliminary rounds run before the final one, at least ``0``. Each round learns
@@ -1447,11 +1453,11 @@ def lpcmci(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     categorical : sequence of str or int, or None, default=None
-        The categorical columns of ``data``, for a mixed-data test: column labels (strings) or
-        0-based positions. ``None`` takes a DataFrame's ``category``, ``bool``, and text columns,
-        never a column by its values. ``[]`` marks none. A categorical test reads every column as
-        categorical, and a continuous test raises ``ValueError`` on a declared column, named here or
-        by its type. Every lagged value of a column has its type.
+        The categorical columns of ``data``, for a mixed-data test. Each is a column label (a
+        string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and text
+        columns, never a column by its values. ``[]`` marks none. A categorical test reads every
+        column as categorical, and a continuous test raises ``ValueError`` on a declared column,
+        named here or by its type. Every lagged value of a column has its type.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -1459,12 +1465,13 @@ def lpcmci(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_p_global : int or None, default=None
-        The most conditions a test takes beyond the default conditions, at least ``0``: every test
+        The most conditions a test takes beyond the default conditions, at least ``0``. Every test
         of the removal phases conditions on the parents of both ends, the default conditions, and on
         a searched subset of at most ``max_p_global`` neighbors; the cap also bounds the subsets the
         majority vote reads. Unlike ``max_depth`` on :func:`~andrey.pc` or :func:`~andrey.pcmci`, it
@@ -1474,8 +1481,8 @@ def lpcmci(
         cap bounds the number of tests, though a capped run can still take long, and can keep links
         that a larger conditioning set would remove.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables: required and forbidden links, the pairs allowed to be linked, and temporal
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts are required and forbidden links, the pairs allowed to be linked, and temporal
         tiers, all honored. A link ``(cause, effect, lag)`` is the link from ``cause`` at time
         ``t - lag`` to ``effect`` at time ``t``, lag ``0`` being the same step; a forbidden
         ``(cause, effect)`` pair forbids it at every lag, and a required link names its lag, from
@@ -1483,13 +1490,13 @@ def lpcmci(
         directions, is never linked. A same-step link forbidden in one direction carries an
         arrowhead at the cause, as in :func:`~andrey.fci`: the cause is not an ancestor of the
         effect. A required link is ``-->`` from the start and no test or rule removes it. No rule
-        changes a mark the knowledge sets. Tiers forbid every link from a later tier into an
-        earlier one, and a pair left out of ``allowed`` has no link at any lag; a variable's links
-        to its own past stay allowed. ``required_paths``, ``forbidden_paths``, and ``confounded``
-        also name each link with its lag: on a link the search keeps, a required path makes it
-        ``-->`` from the cause and a forbidden path puts an arrowhead at the cause, while the tests
-        can still remove it; no test removes a ``confounded`` link. A claim the PAG over the time
-        window does not meet is dropped, as for :func:`~andrey.fci`: the fit warns with
+        changes a mark the knowledge sets. Tiers forbid every link from a later tier into an earlier
+        one, and a pair left out of ``allowed`` has no link at any lag; a variable's links to its
+        own past stay allowed. ``required_paths``, ``forbidden_paths``, and ``confounded`` also name
+        each link with its lag: on a link the search keeps, a required path makes it ``-->`` from
+        the cause and a forbidden path puts an arrowhead at the cause, while the tests can still
+        remove it; no test removes a ``confounded`` link. A claim the PAG over the time window does
+        not meet is dropped, as for :func:`~andrey.fci`: the fit warns with
         :class:`~andrey.KnowledgeWarning`, and ``metadata["unmet_knowledge"]`` lists each dropped
         claim as ``[part, a, b, lag]``.
 
@@ -1739,7 +1746,7 @@ def granger(
     tau_max : int, default=1
         The largest lag: each regression uses the past ``tau_max`` time steps, at least ``1``.
     alpha : float, default=0.05
-        Significance level of the test of each lagged coefficient, in ``(0, 1)``: a larger value
+        Significance level of the test of each lagged coefficient, in ``(0, 1)``. A larger value
         returns more edges.
     fdr_method : {"none", "fdr_bh"}, default="fdr_bh"
         How the p-values are corrected for the number of links tested. ``"fdr_bh"`` replaces them
@@ -1756,10 +1763,10 @@ def granger(
         enough for the number of tests. ``"none"`` favors true edges; it gives up control of the
         extra ones, which grow with the number of variables. See Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables over lags ``1`` to ``tau_max``: required and forbidden links, the pairs allowed
-        to be linked, and temporal tiers, all honored. A link ``(cause, effect, lag)`` is the link
-        from ``cause`` at time ``t - lag`` to ``effect`` at time ``t``; a forbidden
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts, over lags ``1`` to ``tau_max``, are required and forbidden links, the pairs
+        allowed to be linked, and temporal tiers, all honored. A link ``(cause, effect, lag)`` is
+        the link from ``cause`` at time ``t - lag`` to ``effect`` at time ``t``; a forbidden
         ``(cause, effect)`` pair forbids it at every lag, and a required link names its lag, from
         ``1`` to ``tau_max`` (the method learns no same-step links). Each variable's regression
         leaves out its forbidden lagged regressors, so the others are tested given the ones that
@@ -1929,8 +1936,8 @@ def dynotears(
         A multivariate time series, one row per time step. Coerced to ``float64``. A DataFrame's
         column names become the structure's ``labels``.
     tau_max : int, default=1
-        The largest lag, at least ``1`` (``p`` in [1]_): each step is fit on the same step and the
-        ``tau_max`` steps before it. ``1`` is the order of the paper's experiments.
+        The largest lag, at least ``1``. It is ``p`` in [1]_: each step is fit on the same step and
+        the ``tau_max`` steps before it. ``1`` is the order of the paper's experiments.
     lambda1 : float, default=0.05
         Weight of the ``l1`` penalty on every same-step and lagged weight, at least ``0``. Larger
         values give sparser graphs. ``0.05`` is the paper's value for 500 time steps; it used
@@ -1944,23 +1951,23 @@ def dynotears(
         Most dual steps of the augmented Lagrangian, at least ``1``. Stopping on it rather than on
         ``h_tol`` or ``rho_max`` warns with :class:`~andrey.SearchLimitWarning`.
     h_tol : float, default=1e-8
-        The fit stops when the acyclicity function of the same-step weights falls to this value,
-        above ``0``.
+        The fit stops when the same-step weights' acyclicity function falls to this value, above
+        ``0``.
     rho_max : float, default=1e16
-        The fit stops when the penalty weight on the acyclicity function reaches this value, above
-        ``1``, the weight the fit starts from.
+        The fit stops when the penalty weight on the acyclicity function reaches this value. It is
+        above ``1``, the weight the fit starts from.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        Scale each column to unit variance first, so the fit does not read the columns' units. The
         weights, ``lag_weights`` included, are then those of the scaled columns. ``True`` favors a
         fit that no change of units moves; it gives up the gain the fit takes from the data's units
         on series whose variance grows along the causal order. ``False`` favors the data's units,
         the setting the paper's simulations measure; it gives up independence from the units.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged
-        variables over lags ``0`` to ``tau_max``: required and forbidden links, the pairs allowed
-        to be linked, and temporal tiers, all honored. A link ``(cause, effect, lag)`` is the link
-        from ``cause`` at time ``t - lag`` to ``effect`` at time ``t``, lag ``0`` being the same
-        step; a forbidden ``(cause, effect)`` pair forbids it at every lag, and a required link
+        Background knowledge, a :class:`~andrey.Knowledge`, read as links between lagged variables.
+        Its parts, over lags ``0`` to ``tau_max``, are required and forbidden links, the pairs
+        allowed to be linked, and temporal tiers, all honored. A link ``(cause, effect, lag)`` is
+        the link from ``cause`` at time ``t - lag`` to ``effect`` at time ``t``, lag ``0`` being the
+        same step; a forbidden ``(cause, effect)`` pair forbids it at every lag, and a required link
         names its lag. A forbidden link is held at zero in the fit; a required link is left out of
         the penalty and the threshold, is in the graph even where its weight is ``0``, and at lag
         ``0`` is never removed by the cycle repair. Tiers forbid every link from a later tier into
@@ -2164,24 +2171,24 @@ def rpcmci(
     n_regimes : int, default=2
         The number of regimes, at least ``2``.
     max_transitions : int, default=1
-        The maximum switches on or off per regime over the series, at least ``1``: the cap on
+        The maximum switches on or off per regime over the series, at least ``1``. It is the cap on
         ``sum_t |gamma_k(t + 1) - gamma_k(t)|`` for each regime ``k``. For regimes that last ``m``
         steps on average, about ``n_samples / (m * n_regimes)`` [1]_. The default, ``1``, the
         smallest that lets a regime start or end, allows one change point per regime; set it from
         the time scale of the regimes.
     switch_threshold : float, default=0.5
-        The weight above which a time step joins a regime's PCMCI step and model fit, in
-        ``(0, 1)``: step ``t`` joins regime ``k`` when ``gamma_k(t) > switch_threshold``, with the
-        weight rounded to 9 decimals. The first weights are drawn in ``[0, 1)``, so ``1`` would
-        leave every regime empty.
+        The weight above which a time step joins a regime's PCMCI step and model fit, in ``(0, 1)``.
+        Step ``t`` joins regime ``k`` when ``gamma_k(t) > switch_threshold``, with the weight
+        rounded to 9 decimals. The first weights are drawn in ``[0, 1)``, so ``1`` would leave every
+        regime empty.
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``1`` to ``tau_max`` are tested.
     pc1_alpha : float, default=0.2
-        Significance level of each regime's PC1 step, in ``(0, 1)``: a candidate parent is dropped
+        Significance level of each regime's PC1 step, in ``(0, 1)``. A candidate parent is dropped
         when a test gives it a p-value above ``pc1_alpha``.
     alpha : float, default=0.01
-        Significance level of each regime's MCI step, in ``(0, 1)``, the level that decides the
-        returned links: a link is in a regime's graph when its p-value is at most ``alpha``.
+        Significance level of each regime's MCI step, in ``(0, 1)``, which decides the returned
+        links. A link is in a regime's graph when its p-value is at most ``alpha``.
     fdr_method : {"none", "fdr_bh"}, default="none"
         How each regime's MCI p-values are corrected for the number of links tested. ``"none"``
         keeps each p-value as tested, as the authors' code does; ``"fdr_bh"`` replaces them with
@@ -2190,7 +2197,7 @@ def rpcmci(
         favors fewer extra links, and, where many links are tested, fewer time steps in the wrong
         regime; ``"none"`` gives that up.
     indep_test : {"student_t", "fisherz"}, default="student_t"
-        The conditional-independence test behind every p-value, a partial-correlation test for
+        The conditional-independence test behind every p-value, a partial-correlation test. It tests
         linear effects: ``"student_t"`` takes the p-value from the Student-t distribution,
         ``"fisherz"`` from Fisher's z-transform and the normal distribution.
         ``metadata["indep_test"]`` names it. ``"student_t"`` favors an exact level on independent
@@ -2199,18 +2206,19 @@ def rpcmci(
         default, ``"fisherz"``. ``"fisherz"`` favors that agreement; it gives up the exact level on
         a test with few rows. The two are nearly the same test.
     n_starts : int, default=50
-        The number of starts, at least ``1``, each with a random regime assignment; the start with
+        The number of starts, at least ``1``, each with a random regime assignment. The start with
         the lowest objective is returned. With more than one worker (``andrey.config.n_jobs``), the
         starts run on worker processes once ``n_starts * n_regimes * n_samples`` reaches
         ``ANDREY_RPCMCI_PARALLEL_MIN_WORK``.
     max_iter : int, default=20
-        Maximum iterations per start, at least ``1``; one iteration learns every regime's graph and
+        Maximum iterations per start, at least ``1``. One iteration learns every regime's graph and
         then reassigns the steps.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Start ``0`` draws its first regime weights
-        from ``seed``, start ``a > 0`` from ``SeedSequence(seed, spawn_key=(a,))``, so each start
-        depends on ``seed`` and ``a`` only. ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Start ``0`` draws its first regime weights from ``seed``, start ``a > 0`` from
+        ``SeedSequence(seed, spawn_key=(a,))``, so each start depends on ``seed`` and ``a`` only.
+        ``metadata["seed"]`` records the seed used.
 
     Returns
     -------

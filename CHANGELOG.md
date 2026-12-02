@@ -12,9 +12,15 @@ names its pull request.
 
 ### Changed
 
+- For contributors, every parameter entry of a method's docstring opens with a sentence of at
+  most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
+  and renders them as plain text, and a test checks the rule. ([#1435])
 - For contributors, continuous integration runs the suite with every extra in three jobs per Python
   version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
   tests run. ([#1418])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
 - For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
   pool, the residual statistics and the search for copied columns of a partial-correlation test on
   data with missing values, the early-stopping p-value of `cmiknn` on such data, explicit lag values
@@ -3619,5 +3625,7 @@ First alpha release.
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
 [#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
 [#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
 [#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
+[#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
 [#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
