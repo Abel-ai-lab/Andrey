@@ -13,10 +13,10 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey import data
 from andrey.core import ci
-from andrey.metrics import shd, to_cpdag
+from andrey.metrics import shd
 from tests.recovery.helpers import datagen, harness
+from tests.recovery.helpers.cases import additive_noise_case as _additive_noise_case
 from tests.recovery.helpers.ci_tests import CI_TESTS, recorded_pvalues
 
 CASE = "nonmonotone_4v"
@@ -113,20 +113,6 @@ ADDITIVE_NOISE = {"KCI": (200, 0), "CMIknn": (200, 0), "GPDC": (200, 0)}
 #: as Fisher-Z on its graphs with probability 0.006.
 RCOT_GRAPHS = range(20)
 RCOT_ROWS = 500
-
-
-def _additive_noise_case(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """Additive nonlinear noise on a 4-node Erdos-Renyi DAG, and its true CPDAG."""
-    ds = data.sample_scm(
-        graph="erdos_renyi",
-        functional="additive_noise",
-        d=4,
-        n=n,
-        seed=seed,
-        density=2.0,
-        scale="standardize",
-    )
-    return ds.data, to_cpdag(ds.graph)
 
 
 @pytest.mark.parametrize("case", sorted(set(ADDITIVE_NOISE.values())))

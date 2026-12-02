@@ -1,5 +1,5 @@
-"""The worker-pool cutoffs of GES, the skeleton search, and the possible-d-separation search: the
-default warns once, explicit values do not, results hold.
+"""The worker-pool cutoffs of GES, the skeleton search, and the possible-d-separation search, and
+the first-use warning of every gate: the default warns once, explicit values do not, results hold.
 
 Controlled inputs only; the calibrator's search runs on fake timing functions, and its real timers
 run on the smallest passes.
@@ -11,8 +11,8 @@ import dataclasses
 import importlib
 import json
 import os
-import time
 import warnings
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -21,10 +21,20 @@ import andrey
 from andrey.cli import calibration_report, main, render_calibration
 from andrey.constraint._skeleton import scan_pairs
 from andrey.core import backend
+from andrey.fcm import _parallel as fp
 from andrey.search import calibrate as cal
+from andrey.temporal import _parallel_rpcmci as pr
+from andrey.temporal import rpcmci as rp
+from tests.recovery.helpers.cases import once as _once
+from tests.unit.test_blanket_pool import PAIRS, SHARED_SCAN
+from tests.unit.test_blanket_pool import _data as blanket_data
+from tests.unit.test_fcm_pool import _location_scale, _nonlinear
+from tests.unit.test_rpcmci_pool import GPU_VARIABLES, N_STARTS, N_STEPS, series
+from tests.unit.test_rpcmci_pool import WORK as RPCMCI_WORK
 
 pg = importlib.import_module("andrey.search._parallel_ges")
 sk = importlib.import_module("andrey.constraint._parallel_skeleton")
+tg = importlib.import_module("andrey.constraint._parallel_targets")
 SKELETON_VARIABLE = cal.METHODS["skeleton"].variable
 
 METHODS = {"ges": pg}
@@ -32,7 +42,7 @@ METHODS = {"ges": pg}
 
 @pytest.fixture(autouse=True)
 def unset_cutoffs(monkeypatch):
-    for var in (m.variable for m in cal.METHODS.values()):
+    for var in (*(m.variable for m in cal.METHODS.values()), SHARED_SCAN, *GPU_VARIABLES):
         monkeypatch.delenv(var, raising=False)
 
 
@@ -43,31 +53,6 @@ def _fit(method: str, workers: int, d: int = 6):
 
 def _cutoff_warnings(caught):
     return [w for w in caught if w.category is andrey.PerformanceWarning]
-
-
-def _once(fn, repeats):
-    """One timed run of ``fn``, standing in for the calibrator's median of several."""
-    t0 = time.perf_counter()
-    fn()
-    return time.perf_counter() - t0
-
-
-def _small_default(monkeypatch, method, cutoff):
-    """Set the built-in cutoff of ``method`` so a six-variable fit reaches the warning threshold."""
-    monkeypatch.setattr(METHODS[method], "MIN_POOL_GES_WORK", cutoff)
-
-
-@pytest.mark.parametrize("method", METHODS)
-def test_default_cutoff_warns_once_naming_the_setting_and_command(method, monkeypatch):
-    _small_default(monkeypatch, method, 300)  # the first pass over 6 variables has work 30
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        _fit(method, workers=2)
-        _fit(method, workers=2)
-    [warning] = _cutoff_warnings(caught)
-    assert f"{cal.METHODS[method].variable}=300" in str(warning.message)
-    assert "`andrey calibrate`" in str(warning.message)
-    assert warning.filename == __file__
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -88,31 +73,6 @@ def test_the_default_cutoff_warns_once_the_largest_pass_reaches_a_tenth_of_it(d,
     reached = pg.largest_pass_work >= cal.WARN_FRACTION * pg.MIN_POOL_GES_WORK
     assert reached is warns  # the case lands on the side it names
     assert len(_cutoff_warnings(caught)) == int(reached)
-
-
-@pytest.mark.parametrize("method", METHODS)
-@pytest.mark.parametrize("value", ["0", "30", "default"])
-def test_an_explicit_cutoff_never_warns(method, value, monkeypatch):
-    """Any set value counts, including one equal to the built-in default.
-
-    Every value here would warn if treated as a default: the fit's work (30) reaches a tenth of it.
-    """
-    _small_default(monkeypatch, method, 300)
-    if value == "default":
-        value = str(METHODS[method].MIN_POOL_GES_WORK)
-    monkeypatch.setenv(cal.METHODS[method].variable, value)
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        _fit(method, workers=2)
-    assert not _cutoff_warnings(caught)
-
-
-@pytest.mark.parametrize("method", METHODS)
-def test_a_serial_fit_never_warns(method):
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        _fit(method, workers=1)
-    assert not _cutoff_warnings(caught)
 
 
 @pytest.mark.parametrize("method, offset, pooled", [("ges", -1, True), ("ges", 0, None)])
@@ -276,19 +236,6 @@ def _scan(pool, p):
     return pool.scan(p.pairs, p.neighbors, p.adjacency, p.size, 0.05)
 
 
-def _skeleton_warnings(probe, workers=2, scans=2):
-    """The cutoff warnings of ``scans`` passes over ``probe``, each on a pool of ``workers``."""
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        for _ in range(scans):
-            pool = sk.SkeletonWorkerPool(probe.test, workers)
-            try:
-                assert _scan(pool, probe) is None  # every case here keeps the pass in this process
-            finally:
-                pool.close()
-    return _cutoff_warnings(caught)
-
-
 def test_the_skeleton_probe_counts_the_tests_the_gate_counts():
     assert cal.skeleton_pass(8, 2).tests == 420
     assert cal.skeleton_pass(4, 3).tests == 0  # a neighborhood of three offers no set of three
@@ -323,36 +270,6 @@ def test_the_command_line_rejects_a_bad_cutoff(variable, capsys, monkeypatch):
     assert main(["config"]) == 2
     error = json.loads(capsys.readouterr().err)["error"]
     assert error["code"] == "invalid_configuration" and f"{variable} must be" in error["message"]
-
-
-def test_the_default_skeleton_cutoff_warns_once_naming_the_setting_and_command(probe, monkeypatch):
-    monkeypatch.setattr(sk, "MIN_POOL_QUERIES", 8 * probe.tests)  # the pass reaches a tenth of it
-    [warning] = _skeleton_warnings(probe)  # two pools, one warning
-    assert f"{SKELETON_VARIABLE}={8 * probe.tests}" in str(warning.message)
-    assert "`andrey calibrate`" in str(warning.message)
-    assert warning.filename == __file__
-
-
-@pytest.mark.parametrize("factor, warns", [(8, True), (20, False)])
-def test_the_default_skeleton_cutoff_warns_once_a_pass_reaches_a_tenth_of_it(
-    factor, warns, probe, monkeypatch
-):
-    monkeypatch.setattr(sk, "MIN_POOL_QUERIES", factor * probe.tests)
-    assert bool(_skeleton_warnings(probe)) is warns
-
-
-@pytest.mark.parametrize("factor", [2, 8])
-def test_an_explicit_skeleton_cutoff_never_warns(factor, probe, monkeypatch):
-    """Any set value counts, including one equal to the built-in default (factor 8). The pass stays
-    in process under each, and each would warn if treated as a default."""
-    monkeypatch.setattr(sk, "MIN_POOL_QUERIES", 8 * probe.tests)
-    monkeypatch.setenv(SKELETON_VARIABLE, str(factor * probe.tests))
-    assert not _skeleton_warnings(probe)
-
-
-def test_a_serial_skeleton_pool_never_warns(probe, monkeypatch):
-    monkeypatch.setattr(sk, "MIN_POOL_QUERIES", 8 * probe.tests)
-    assert not _skeleton_warnings(probe, workers=1)
 
 
 def test_a_pc_fit_warns_on_the_default_skeleton_cutoff_and_not_on_an_override(monkeypatch):
@@ -464,28 +381,6 @@ def dsep_probe():
     return cal.dsep_test(8)
 
 
-def _dsep_warnings(test, workers=2, searches=2):
-    """The cutoff warnings of ``searches`` gates of the probe's search, each on a pool of
-    ``workers``."""
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        for _ in range(searches):
-            pool = sk.SkeletonWorkerPool(test, workers)
-            try:
-                assert not pool.takes_search(DSEP_SUBSETS)  # every case keeps it in this process
-            finally:
-                pool.close()
-    return _cutoff_warnings(caught)
-
-
-def test_the_possible_dsep_calibrator_reads_the_built_in_cutoff(monkeypatch):
-    method = cal.METHODS["possible_dsep"]
-    assert method.variable == "ANDREY_POSSIBLE_DSEP_PARALLEL_MIN_WORK" and method.at_cutoff
-    assert method.default() == sk.MIN_POOL_DSEP_SUBSETS
-    monkeypatch.setattr(sk, "MIN_POOL_DSEP_SUBSETS", 123)
-    assert method.default() == 123
-
-
 def test_the_possible_dsep_timers_test_every_subset_and_pool_only_the_pooled_arm(
     dsep_probe, monkeypatch
 ):
@@ -525,52 +420,6 @@ def test_bracket_stays_within_the_sizes_it_is_given():
     assert never.cutoff == max(work(22) + 1, sk.MIN_POOL_DSEP_SUBSETS)
     always = cal.bracket(lambda d: 2.0, lambda d: 1.0, (14, 16), work=work, smallest=6)
     assert (always.below, always.above) == (None, 6)
-
-
-def test_calibrate_command_measures_the_possible_dsep_cutoff_in_subsets(capsys, monkeypatch):
-    """The pool wins from 16 candidates (65,535 subsets) and not at 15 (32,767)."""
-
-    def fake(workers, methods):
-        timings, works = ((17, 0.1, 0.2), (18, 0.3, 0.2)), ((17, 2**15 - 1), (18, 2**16 - 1))
-        return {m: cal.Crossover(17, 18, timings, works, m) for m in methods}
-
-    monkeypatch.setattr(cal, "calibrate", fake)
-    assert main(["calibrate", "--workers", "4", "--method", "possible_dsep", "--json"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["settings"] == {"ANDREY_N_JOBS": "4", DSEP_VARIABLE: "46000"}
-    assert report["methods"]["possible_dsep"]["pool_faster_at"] == {"d": 18, "work": 65535}
-
-
-def test_the_default_possible_dsep_cutoff_warns_once_naming_the_setting_and_command(
-    dsep_probe, monkeypatch
-):
-    monkeypatch.setattr(sk, "MIN_POOL_DSEP_SUBSETS", 8 * DSEP_SUBSETS)
-    [warning] = _dsep_warnings(dsep_probe)  # two pools, one warning
-    assert f"{DSEP_VARIABLE}={8 * DSEP_SUBSETS}" in str(warning.message)
-    assert "`andrey calibrate`" in str(warning.message)
-    assert warning.filename == __file__
-
-
-@pytest.mark.parametrize("factor, warns", [(8, True), (20, False)])
-def test_the_default_possible_dsep_cutoff_warns_once_a_search_reaches_a_tenth_of_it(
-    factor, warns, dsep_probe, monkeypatch
-):
-    monkeypatch.setattr(sk, "MIN_POOL_DSEP_SUBSETS", factor * DSEP_SUBSETS)
-    assert bool(_dsep_warnings(dsep_probe)) is warns
-
-
-@pytest.mark.parametrize("factor", [2, 8])
-def test_an_explicit_possible_dsep_cutoff_never_warns(factor, dsep_probe, monkeypatch):
-    """Any set value counts, including one equal to the built-in default (factor 8). The search
-    stays in process under each, and each would warn if treated as a default."""
-    monkeypatch.setattr(sk, "MIN_POOL_DSEP_SUBSETS", 8 * DSEP_SUBSETS)
-    monkeypatch.setenv(DSEP_VARIABLE, str(factor * DSEP_SUBSETS))
-    assert not _dsep_warnings(dsep_probe)
-
-
-def test_a_serial_possible_dsep_pool_never_warns(dsep_probe, monkeypatch):
-    monkeypatch.setattr(sk, "MIN_POOL_DSEP_SUBSETS", 8 * DSEP_SUBSETS)
-    assert not _dsep_warnings(dsep_probe, workers=1)
 
 
 def test_an_fci_fit_warns_on_the_default_possible_dsep_cutoff_and_not_on_an_override(monkeypatch):
@@ -667,33 +516,6 @@ def test_a_failing_rcot_share_falls_back_to_this_process(rcot_probe, monkeypatch
     assert removals == scan_pairs(_rcot(rcot_probe), *_pass_args(rcot_probe))
 
 
-def _rcot_warnings(probe, scans=2):
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        for _ in range(scans):
-            assert _rcot_scan(_rcot(probe), probe) is None  # the pass stays in this process
-    return _cutoff_warnings(caught)
-
-
-@pytest.mark.parametrize("factor, warns", [(8, True), (20, False)])
-def test_the_default_rcot_cutoff_warns_once_a_pass_reaches_a_tenth_of_it(
-    factor, warns, rcot_probe, monkeypatch
-):
-    monkeypatch.setattr(sk, "MIN_POOL_RCOT_WORK", factor * rcot_probe.tests)
-    caught = _rcot_warnings(rcot_probe)  # two pools, at most one warning
-    assert len(caught) == warns
-    if warns:
-        message = str(caught[0].message)
-        assert f"{RCOT_VARIABLE}={factor * rcot_probe.tests}" in message
-        assert "`andrey calibrate`" in message
-
-
-def test_an_explicit_rcot_cutoff_never_warns(rcot_probe, monkeypatch):
-    monkeypatch.setattr(sk, "MIN_POOL_RCOT_WORK", 8 * rcot_probe.tests)
-    monkeypatch.setenv(RCOT_VARIABLE, str(8 * rcot_probe.tests))
-    assert not _rcot_warnings(rcot_probe)
-
-
 def test_each_test_gets_its_own_pool_or_none(rcot_probe):
     from andrey.core.ci import FisherZ, StudentT
     from andrey.core.ci_kernel import KCI, RCoT
@@ -731,3 +553,202 @@ def test_rcot_fits_return_the_same_bits_with_one_and_two_workers(method, monkeyp
         with andrey.config(n_jobs=workers):
             outs.append(identity.digest(getattr(andrey, method)(x, indep_test="rcot")))
     assert outs[0] == outs[1]
+
+
+# --- the first-use warning of every gate ----------------------------------------------------------
+#
+# Two runs on more than one worker warn once when the built-in cutoff is in force and the work of a
+# run reaches a tenth of it. A gate is one row: where its built-in cutoff is, a run that stays below
+# it, and the work the gate counts for that run. The run is called from this file, which the warning
+# names.
+
+
+@dataclasses.dataclass(frozen=True)
+class Gate:
+    module: object
+    default: str  # the attribute of ``module`` that holds the built-in cutoff
+    run: Callable[[object, int], object]  # one run of the probe on that many workers
+    work: int | None = None  # the work of the run; the probe's tests when not given
+    probe: str | None = None  # the fixture the run takes
+    tenth: int = 10  # a built-in cutoff of this many runs warns
+    explicit: tuple[tuple[int, int], ...] = ((0, 0), (1, 0), (10, 0))  # (runs, added work) to set
+    text: str = ""  # what the warning also names
+
+
+def _fit_on(workers, method, *args, **kwargs):
+    with andrey.config(n_jobs=workers):
+        method(*args, **kwargs)
+
+
+def _skeleton_pass(probe, workers):
+    pool = sk.SkeletonWorkerPool(probe.test, workers)
+    try:
+        assert _scan(pool, probe) is None  # every case here keeps the pass in this process
+    finally:
+        pool.close()
+
+
+def _dsep_search(test, workers):
+    pool = sk.SkeletonWorkerPool(test, workers)
+    try:
+        assert not pool.takes_search(DSEP_SUBSETS)  # every case keeps it in this process
+    finally:
+        pool.close()
+
+
+def _rcot_pass(probe, workers):
+    assert _rcot_scan(_rcot(probe), probe, workers) is None  # the pass stays in this process
+
+
+IN_PROCESS = ((2, 0), (8, 0))  # the pools above assert that the run stays in this process
+GATES = {
+    # The first pass of GES over 6 variables has work 30.
+    "ges": Gate(pg, "MIN_POOL_GES_WORK", lambda _, workers: _fit("ges", workers), 30),
+    "skeleton": Gate(
+        sk, "MIN_POOL_QUERIES", _skeleton_pass, probe="probe", tenth=8, explicit=IN_PROCESS
+    ),
+    "possible_dsep": Gate(
+        sk,
+        "MIN_POOL_DSEP_SUBSETS",
+        _dsep_search,
+        DSEP_SUBSETS,
+        probe="dsep_probe",
+        tenth=8,
+        explicit=IN_PROCESS,
+    ),
+    "rcot": Gate(
+        sk, "MIN_POOL_RCOT_WORK", _rcot_pass, probe="rcot_probe", tenth=8, explicit=IN_PROCESS
+    ),
+    "blanket": Gate(
+        tg,
+        "MIN_POOL_BLANKET_WORK",
+        lambda _, workers: _fit_on(workers, andrey.iamb, blanket_data(), alpha=0.1),
+        PAIRS,
+    ),
+    "rpcmci": Gate(
+        pr,
+        "MIN_POOL_RPCMCI_WORK",
+        lambda _, workers: _fit_on(
+            workers,
+            rp.rpcmci,
+            series("sign", N_STEPS)[0],
+            n_starts=N_STARTS,
+            max_transitions=3,
+            seed=0,
+        ),
+        RPCMCI_WORK,
+        explicit=((1, 1), (10, 0)),
+        text="Regime-PCMCI",
+    ),
+    # Four variables give RESIT 9 regressions and three give CPCM 9 fits; the work is those by rows.
+    "resit": Gate(
+        fp,
+        "MIN_POOL_RESIT_WORK",
+        lambda _, workers: _fit_on(workers, andrey.resit, _nonlinear(4, 100)),
+        9 * 100,
+    ),
+    "cpcm": Gate(
+        fp,
+        "MIN_POOL_CPCM_WORK",
+        lambda _, workers: _fit_on(
+            workers, andrey.cpcm_graph, _location_scale(3, 60), family="gaussian", seed=0
+        ),
+        9 * 60,
+    ),
+}
+
+
+@pytest.fixture
+def gate(request, monkeypatch):
+    """``gate(name, runs)`` sets the built-in cutoff of a gate to that many runs' work and returns
+    the work and ``warned(workers=2)``, the cutoff warnings of two runs."""
+
+    def set_(name: str, runs: int):
+        row = GATES[name]
+        probe = request.getfixturevalue(row.probe) if row.probe else None
+        work = probe.tests if row.work is None else row.work
+        monkeypatch.setattr(row.module, row.default, runs * work)
+
+        def warned(workers: int = 2):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                for _ in range(2):
+                    row.run(probe, workers)
+            return _cutoff_warnings(caught)
+
+        return work, warned
+
+    return set_
+
+
+@pytest.mark.parametrize("name", GATES)
+def test_the_default_cutoff_warns_once_naming_the_setting_and_command(name, gate):
+    work, warned = gate(name, GATES[name].tenth)  # a run reaches a tenth of it
+    [warning] = warned()  # two runs, one warning
+    message = str(warning.message)
+    assert f"{cal.METHODS[name].variable}={GATES[name].tenth * work}" in message
+    assert "`andrey calibrate`" in message and GATES[name].text in message
+    assert warning.filename == __file__
+
+
+@pytest.mark.parametrize("name", GATES)
+@pytest.mark.parametrize("warns", [True, False])
+def test_the_default_cutoff_warns_once_a_run_reaches_a_tenth_of_it(name, warns, gate):
+    _, warned = gate(name, GATES[name].tenth if warns else 20)
+    assert bool(warned()) is warns
+
+
+@pytest.mark.parametrize(
+    "name, runs, added", [(name, *value) for name, row in GATES.items() for value in row.explicit]
+)
+def test_an_explicit_cutoff_never_warns(name, runs, added, gate, monkeypatch):
+    """Any set value counts, including one equal to the built-in default."""
+    work, warned = gate(name, GATES[name].tenth)
+    monkeypatch.setenv(cal.METHODS[name].variable, str(runs * work + added))
+    assert not warned()
+
+
+@pytest.mark.parametrize("name", GATES)
+def test_a_serial_run_never_warns(name, gate):
+    _, warned = gate(name, GATES[name].tenth)
+    assert not warned(workers=1)
+
+
+# --- every calibrator ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", [name for name in GATES if name != "ges"])
+def test_the_calibrator_reads_the_built_in_cutoff(name, monkeypatch):
+    row, method = GATES[name], cal.METHODS[name]
+    assert method.variable == f"ANDREY_{name.upper()}_PARALLEL_MIN_WORK" and method.at_cutoff
+    assert method.default() == getattr(row.module, row.default)
+    monkeypatch.setattr(row.module, row.default, 123)
+    assert method.default() == 123
+
+
+# What a calibration measured, by gate: two sizes, the serial seconds and the work at each, and the
+# cutoff the command prints.
+MEASURED = {
+    "possible_dsep": ((17, 18), (0.1, 0.3), (2**15 - 1, 2**16 - 1), "46000"),
+    "blanket": ((100, 200), (0.1, 0.5), (9_900, 39_800), "20000"),
+    "rpcmci": ((8, 16), (0.1, 0.5), (8_000, 16_000), "11000"),
+    "resit": ((3, 4), (0.1, 0.5), (1_000, 4_000), "2000"),
+    "cpcm": ((3, 4), (0.1, 0.5), (1_000, 4_000), "2000"),
+}
+
+
+@pytest.mark.parametrize("name", MEASURED)
+def test_calibrate_command_measures_the_cutoff_in_the_work_of_the_gate(name, capsys, monkeypatch):
+    """The pool takes 0.2 s at both sizes: it loses at the first and wins at the second."""
+    sizes, serial_s, works, cutoff = MEASURED[name]
+
+    def fake(workers, methods):
+        timings = tuple((d, s, 0.2) for d, s in zip(sizes, serial_s, strict=True))
+        crossover = cal.Crossover(*sizes, timings, tuple(zip(sizes, works, strict=True)), name)
+        return dict.fromkeys(methods, crossover)
+
+    monkeypatch.setattr(cal, "calibrate", fake)
+    assert main(["calibrate", "--workers", "4", "--method", name, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["settings"] == {"ANDREY_N_JOBS": "4", cal.METHODS[name].variable: cutoff}
+    assert report["methods"][name]["pool_faster_at"] == {"d": sizes[1], "work": works[1]}
