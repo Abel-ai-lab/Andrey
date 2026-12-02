@@ -1,8 +1,9 @@
 """The timing arms `andrey calibrate` uses for the RCoT skeleton pool.
 
 The calibrator compares one RCoT skeleton pass scanned in this process with the same pass scanned
-by a started pool. These tests check that each arm runs where it claims, that both time the same
-pass, and that the caller's cutoff setting survives the measurement.
+by a started pool. These tests check that the serial arm starts no pool and the pooled arm starts
+one whatever cutoff is set, that the caller's cutoff setting survives the measurement, and that each
+serial scan starts from a test with no kept features.
 """
 
 from __future__ import annotations
