@@ -104,10 +104,12 @@ def sample_groups(
     n : int or sequence of int
         The number of rows of each group, at least 2: one number for all, or one per group. The
         paper's simulation gives five groups 50 rows and five groups 100.
+        :func:`~andrey.multi_group_direct_lingam` takes groups of at least ``d + 1`` rows.
     seed : int
         The seed of every draw. The same arguments and seed give the same groups.
     n_groups : int, default=10
         The number of groups, at least 1. The default is the paper's.
+        :func:`~andrey.multi_group_direct_lingam` takes two or more.
     density : float or None, default=None
         The mean number of neighbors of a variable in the graph, which has
         ``round(density * d / 2)`` edges. ``None`` is ``d / 2``, the paper's mean, where a
@@ -146,6 +148,9 @@ def sample_groups(
         If ``d`` or a group's ``n`` is below 2, ``n_groups`` below 1, ``n`` does not have one
         entry per group, ``density`` is outside ``[0, d - 1]``, ``noise`` is not a family of
         :mod:`andrey.data.noise`, or ``scale`` is not one of its choices.
+    OverflowError
+        If the values, whose variance grows down the causal order, pass the largest number a
+        column can hold, as on a dense graph of thousands of variables.
 
     Notes
     -----
@@ -215,8 +220,15 @@ def sample_groups(
                 for v, family in enumerate(chosen)
             ]
         )
-        for v in draw.topo_order:
-            values[:, v] += values @ drawn[:, v]
+        with np.errstate(over="ignore", invalid="ignore"):  # an overflow raises below
+            for v in draw.topo_order:
+                into = np.flatnonzero(drawn[:, v])
+                values[:, v] += values[:, into] @ drawn[into, v]
+        if not np.all(np.isfinite(values)):
+            raise OverflowError(
+                "generated data has non-finite values: the variance grows down the causal "
+                "order; reduce the density or the number of variables"
+            )
         if scale == "standardize":
             sd = values.std(axis=0)
             values = (values - values.mean(axis=0)) / sd
@@ -241,6 +253,12 @@ def sample_groups(
         {
             "functional": "linear",
             "noise": families,
+            **({"heteroscedastic": True} if noise is not None and noise.heteroscedastic else {}),
+            **(
+                {}
+                if noise is None or noise.variance_range is None
+                else {"variance_range": list(noise.variance_range)}
+            ),
             "n": sizes,
             "scale": scale,
             "shuffle": bool(shuffle),

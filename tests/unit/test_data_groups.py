@@ -111,11 +111,20 @@ def test_group_provenance_records_each_noise_family_and_its_scale():
         assert all(
             family.get("df") in (3.0, 5.0) for family in families if family["name"] == "student_t"
         )
-    plain = _groups(noise=data.noise.uniform()).provenance["config"]["noise"]
-    ranged = _groups(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"][
-        "noise"
+    plain = _groups(noise=data.noise.uniform()).provenance["config"]
+    ranged = _groups(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"]
+    assert plain["noise"] != ranged["noise"]
+    assert "variance_range" not in plain and ranged["variance_range"] == [2.0, 3.0]
+    assert _groups(noise=data.noise.uniform(heteroscedastic=True)).provenance["config"][
+        "heteroscedastic"
     ]
-    assert plain != ranged
+
+
+def test_groups_raise_when_the_values_overflow(monkeypatch):
+    """Weights large enough to pass the largest float along a path of a few edges."""
+    monkeypatch.setattr("andrey.data.groups._WEIGHT_RANGE", (1e100, 1e100))
+    with pytest.raises(OverflowError, match="density"):
+        _groups(d=8, density=7.0, scale="raw")
 
 
 @pytest.mark.parametrize(
