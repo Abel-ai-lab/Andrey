@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import andrey
+import andrey.data
 from tests.recovery.helpers import datagen
 
 
@@ -85,6 +86,20 @@ def test_multi_group_unequal_size_groups_recovers_shared_order():
     out = andrey.multi_group_direct_lingam(groups)
     assert [list(o.ordering) for o in out] == [[0, 1, 2, 3], [0, 1, 2, 3]]
     assert list(andrey.multi_group_direct_lingam(groups)[0].ordering) == list(out[0].ordering)
+
+
+def test_multi_group_recovers_the_order_and_weights_of_sampled_groups():
+    """On ``andrey.data.sample_groups`` at the size of Shimizu (2012), 10 groups of 10 variables,
+    with 1,000 rows each: the shared order is a causal order of the true graph, and the weights
+    are close to each group's own, the two measures of the paper's simulation."""
+    grouped = andrey.data.sample_groups(d=10, n=1000, seed=0)
+    outs = andrey.multi_group_direct_lingam(grouped.groups)
+    for out in outs:
+        position = {variable: k for k, variable in enumerate(out.ordering)}
+        for cause, effect, _ in grouped.graph.oriented_edges(index=True):
+            assert position[cause] < position[effect]
+    estimates = np.stack([np.asarray(out.weighted_adjacency) for out in outs])
+    assert np.mean((estimates - grouped.weights) ** 2) < 0.01
 
 
 def test_multi_group_rejects_non_2d_and_nonfinite_groups():

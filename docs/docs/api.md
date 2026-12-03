@@ -1451,6 +1451,10 @@ the regime of each time step and one graph per regime, the truth that `andrey.rp
 through indicators of its own and no other, the linear non-Gaussian model of Xie et al. (2020)
 with the weights and the noise of its simulations. Its true graph, the indicators of each hidden
 variable and the causal order of the hidden variables, is the one `gin` can identify.
+`andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its own
+weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
+simulation, and returns each group's weights with the graph: the data for
+`multi_group_direct_lingam`.
 
 ```{eval-rst}
 .. currentmodule:: andrey.data
@@ -1467,6 +1471,8 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
    ContextSeries
    sample_regime_series
    RegimeSeries
+   sample_groups
+   GroupedDataset
    interventions.hard
    interventions.soft
    interventions.HardIntervention
