@@ -92,6 +92,11 @@ names its pull request.
 
 ### Changed
 
+- `cdnod`'s docstring states a limit: with `indep_test="kci"`, a change of a variable's noise
+  variance alone, drawn anew in each domain, often goes undetected, as with its authors' code,
+  because the domain label enters a Gaussian kernel that treats neighboring labels as similar. The
+  0.21.0 release card has the numbers, and the recovery test in the paper's setting records the
+  detection of the changing variables. ([#1502])
 - For contributors, no CI run takes the heavy accuracy checks marked `release`, on any trigger:
   the release gates run the whole suite before each release, so every CI job stays near its
   per-pull-request time. ([#1491], [#1504])
@@ -3818,4 +3823,5 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
 [#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
