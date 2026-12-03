@@ -32,6 +32,14 @@ names its pull request.
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 
+### Added
+
+- `andrey.data.sample_cpcm` samples a conditionally parametric causal model, the model `cpcm` and
+  `cpcm_graph` fit: a pair or a graph whose roots are Gaussian and whose other variables follow
+  one of the ten families given their parents, with the parameter functions of the paper's
+  simulations and the values left raw. `andrey.data.cpcm.parameters` returns the parameters each
+  value was drawn with. No other draw changes. ([#N])
+
 ### Changed
 
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a

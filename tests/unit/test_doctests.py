@@ -35,6 +35,7 @@ DOCUMENTED = [
     "andrey.core.knowledge",
     "andrey.core.structure",
     "andrey.data",
+    "andrey.data.cpcm",
     "andrey.data.discrete",
     "andrey.data.interventions",
     "andrey.data.measurement",

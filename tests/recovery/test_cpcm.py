@@ -5,6 +5,9 @@ functions of the cause; the direction is drawn per seed, so a fixed answer score
 cause's column takes a Gaussian family with as many parameters as the effect's, as the paper
 advises. Twelve pairs per family with at least ten right put the 95% Wilson interval of the
 accuracy above one half.
+
+The first tests write their draws by hand. The last two draw from ``andrey.data.sample_cpcm``, at
+the paper's 1,000 rows, and run at the release gates.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import pytest
 from andrey.api.fcm import cpcm_graph
 from andrey.api.irregular import cpcm
 from andrey.core import GraphStructure
+from andrey.data import sample_cpcm
 from andrey.metrics import shd
 
 
@@ -166,4 +170,38 @@ def test_cpcm_graph_recovers_exponential_graphs_better_than_the_empty_graph():
         X, truth, families = _exponential_graph(seed)
         errors += shd(cpcm_graph(X, family=families).structure, truth)
         edges += len(truth.oriented_edges())
+    assert errors <= edges / 2
+
+
+#: The parameter each of these families holds constant, as the hand-written draws above set it.
+CONSTANTS = {"gumbel_fixed_scale": 0.3, "gamma_fixed_shape": 3.0, "negative_binomial": 3.0}
+
+
+@pytest.mark.release
+@pytest.mark.parametrize("family", FAMILIES)
+def test_cpcm_names_the_direction_of_pairs_drawn_by_andrey_data(family):
+    cause_family = "gaussian" if family in TWO_PARAMETERS else "gaussian_fixed_scale"
+    right, causes = 0, set()
+    for seed in range(12):
+        pair = sample_cpcm(family=family, n=1000, seed=seed, constant=CONSTANTS.get(family))
+        ((cause, effect, _),) = pair.graph.oriented_edges()
+        causes.add(cause)
+        families = [cause_family, cause_family]
+        families[effect] = family
+        out = cpcm(pair.data, family=families)
+        right += out.structure.oriented_edges() == [(cause, effect, "directed")]
+    assert causes == {0, 1}  # the seed draws the direction
+    assert right >= 10
+
+
+@pytest.mark.release
+def test_cpcm_graph_recovers_exponential_graphs_drawn_by_andrey_data():
+    # Four variables with four edges: a variable with several parents has the sum of their spline
+    # terms in its rate, which extends the parameter function of the paper's pairs.
+    errors = edges = 0
+    for seed in range(3):
+        graph = sample_cpcm(family="exponential", d=4, n=1000, seed=seed)
+        out = cpcm_graph(graph.data, family=graph.provenance["config"]["families"])
+        errors += shd(out.structure, graph.graph)
+        edges += len(graph.graph.oriented_edges())
     assert errors <= edges / 2

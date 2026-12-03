@@ -25,6 +25,9 @@ values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` draws time series from several datasets with shared contexts, the
 data for :func:`~andrey.jpcmciplus`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+:func:`sample_cpcm` samples a conditionally parametric causal model, each variable given its
+parents in one family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative
+binomial), the data for :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph`.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from . import (
     temporal,
 )
 from .contexts import ContextSeries, sample_context_series
+from .cpcm import sample_cpcm
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
 from .mixed import sample_mixed
@@ -55,6 +59,7 @@ __all__ = [
     "sample_scm",
     "sample_discrete",
     "sample_mixed",
+    "sample_cpcm",
     "sample_context_series",
     "ContextSeries",
     "CausalDataset",
