@@ -683,23 +683,23 @@ The homepage's speed claim and charts come from these release cards.
 
 0.21.0 <benchmarks/0.21.0>
 0.20.0 <benchmarks/0.20.0>
-0.19.0: datasets with overlapping variables <benchmarks/0.19.0>
+0.19.0 <benchmarks/0.19.0>
 0.18.0 <benchmarks/0.18.0>
 0.17.0 <benchmarks/0.17.0>
 0.16.0 <benchmarks/0.16.0>
-0.15.0: multi-domain data <benchmarks/0.15.0>
-0.14.0: interventional data <benchmarks/0.14.0>
-0.13.0: functional causal models <benchmarks/0.13.0>
-0.12.0: calibration <benchmarks/0.12.0>
-0.11.0: ready for real data <benchmarks/0.11.0>
-0.10.0: the boundary <benchmarks/0.10.0>
-0.9.0: acceleration <benchmarks/0.9.0>
-0.8.0: nonlinear tests <benchmarks/0.8.0>
-0.7.0: permutation invariance <benchmarks/0.7.0>
-0.6.0: mixed and categorical data <benchmarks/0.6.0>
-0.5.0: temporal causal discovery <benchmarks/0.5.0>
-0.4.0: pairwise direction <benchmarks/0.4.0>
-0.3.0: score-based search <benchmarks/0.3.0>
-0.2.0: hidden common causes <benchmarks/0.2.0>
-0.1.0: the alpha release <benchmarks/0.1.0>
+0.15.0 <benchmarks/0.15.0>
+0.14.0 <benchmarks/0.14.0>
+0.13.0 <benchmarks/0.13.0>
+0.12.0 <benchmarks/0.12.0>
+0.11.0 <benchmarks/0.11.0>
+0.10.0 <benchmarks/0.10.0>
+0.9.0 <benchmarks/0.9.0>
+0.8.0 <benchmarks/0.8.0>
+0.7.0 <benchmarks/0.7.0>
+0.6.0 <benchmarks/0.6.0>
+0.5.0 <benchmarks/0.5.0>
+0.4.0 <benchmarks/0.4.0>
+0.3.0 <benchmarks/0.3.0>
+0.2.0 <benchmarks/0.2.0>
+0.1.0 <benchmarks/0.1.0>
 ```
