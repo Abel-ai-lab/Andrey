@@ -70,6 +70,7 @@ from .noise import (
     gaussian_mixture,
     gumbel,
     laplace,
+    skew_normal,
     student_t,
     uniform,
 )
@@ -97,6 +98,9 @@ _TEMPORAL_BURN_IN = 200  # discarded prefix so the returned window is stationary
 # without a model seed the two are one root.
 GRAPH, WEIGHTS, NOISE, _LATENT, _LAG, _COLUMNS, INTERVENTION, MISSING = 0, 1, 2, 3, 4, 5, 6, 7
 MEASUREMENT = 8
+ROOT_NOISE = (
+    9  # the noise of the nodes without parents under ``root_noise``; ``(9, k)`` in environment k
+)
 _SEED_SCHEME = 1  # bump if the seed-derivation layout ever changes (recorded in provenance)
 
 
@@ -176,6 +180,14 @@ def _options(functional: Functional, noise: Noise) -> dict:
     }
 
 
+def _root_noise_options(root_noise: Noise | None) -> dict:
+    """Return the provenance entries of ``root_noise``; empty without one."""
+    if root_noise is None:
+        return {}
+    params = {"root_noise_params": root_noise.options} if root_noise.options else {}
+    return {"root_noise": root_noise.name, **params}
+
+
 @dataclass(frozen=True, kw_only=True)
 class SCM:
     """A structural causal model: a causal graph, functional forms, and exogenous noise.
@@ -198,6 +210,13 @@ class SCM:
         :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
     interventions : tuple of (int, HardIntervention or SoftIntervention) pairs, default=()
         The interventions :meth:`do` applied, by column, in column order.
+    root_noise : Noise or None, default=None
+        The noise family of the nodes without parents, when it differs from ``noise``. A node
+        without parents equals its noise, so this is the law of every such variable, such as the
+        Gaussian cause of a pair whose effect has skewed noise. Each node keeps the scale ``noise``
+        draws for it, and the family draws from a stream of its own, so the other nodes' noise is
+        the same with and without it. ``None`` draws every node from ``noise``. Temporal
+        functionals take only ``None``.
 
     Examples
     --------
@@ -217,6 +236,7 @@ class SCM:
     noise: Noise
     latents: int = 0
     interventions: tuple[tuple[int, Intervention], ...] = ()
+    root_noise: Noise | None = None
 
     def do(self, interventions: Mapping[int, Intervention | float]) -> SCM:
         """Return the model under interventions; its :meth:`sample` draws from it.
@@ -419,6 +439,14 @@ class SCM:
             raise ValueError(
                 f"temporal functionals take scale in {_TEMPORAL_SCALES}, got {scale!r}"
             )
+        if self.root_noise is not None:
+            if self.functional.is_temporal:
+                raise ValueError("temporal functionals take root_noise=None")
+            if self.root_noise.heteroscedastic or self.root_noise.variance_range is not None:
+                raise ValueError(
+                    "root_noise takes its scales from noise; use a root_noise without "
+                    "heteroscedastic=True or a variance_range"
+                )
         if scale == "unitless" and not isinstance(self.functional, Linear):
             raise ValueError(
                 f"scale='unitless' takes the linear functional, got {self.functional.name!r}"
@@ -550,7 +578,7 @@ class SCM:
         columns = column_order(model, n_obs, shuffle)
         order[:n_obs] = order[columns]
         if envs is None:
-            innovations = self.noise.draw(n, scales, noise_rng)
+            innovations = self._innovations(n, scales, noise_rng, draw, root)
             values = self.functional.evaluate(
                 draw,
                 weights,
@@ -593,6 +621,7 @@ class SCM:
                 "functional": self.functional.name,
                 "noise": self.noise.name,
                 **_options(self.functional, self.noise),
+                **_root_noise_options(self.root_noise),
                 "n": int(n),
                 "scale": scale,
                 "dtype": np.dtype(dtype).name,
@@ -613,6 +642,28 @@ class SCM:
             env=None if envs is None else env_labels(envs),
             targets=None if envs is None else env_targets(envs),
         )
+
+    def _innovations(
+        self,
+        n: int,
+        scales: np.ndarray,
+        rng: np.random.Generator,
+        draw: DAGDraw,
+        root: np.random.SeedSequence,
+        *stream: int,
+    ) -> np.ndarray:
+        """Draw the ``(n, d)`` noise; under ``root_noise``, the nodes without parents from it.
+
+        The draw of ``noise`` is the one a model without ``root_noise`` makes, so the other nodes
+        and every later draw of ``rng`` are unchanged; the root nodes' columns are then replaced
+        by a draw from the ``(ROOT_NOISE, *stream)`` stream of ``root``.
+        """
+        innovations = self.noise.draw(n, scales, rng)
+        if self.root_noise is not None:
+            roots = np.setdiff1d(np.arange(draw.d), draw.children)
+            root_rng = component_rng(root, ROOT_NOISE, *stream)
+            innovations[:, roots] = self.root_noise.draw(n, scales[roots], root_rng)
+        return innovations
 
     def _evaluate_envs(
         self,
@@ -638,8 +689,13 @@ class SCM:
         """
         noise = np.concatenate(
             [
-                self.noise.draw(
-                    size, scales, noise_rng if k == 0 else component_rng(root, NOISE, k)
+                self._innovations(
+                    size,
+                    scales,
+                    noise_rng if k == 0 else component_rng(root, NOISE, k),
+                    draw,
+                    root,
+                    *((k,) if k else ()),
                 )
                 for k, (_, size) in enumerate(envs)
             ]
@@ -835,6 +891,7 @@ def sample_scm(
     shuffle: bool = True,
     missing: Mechanism | None = None,
     measurements: NoisyChildren | None = None,
+    root_noise: str | None = None,
 ) -> CausalDataset:
     """One-shot convenience: build an :class:`SCM` from string axes and sample it.
 
@@ -846,9 +903,9 @@ def sample_scm(
         ``"hub"``; ``functional`` one of ``"linear"``, ``"additive_noise"``,
         ``"post_nonlinear"``, ``"nonmonotone"``, ``"location_scale"``, ``"random_features"``,
         ``"var"``, and ``"varma"``; ``noise`` one of ``"gaussian"``, ``"uniform"``,
-        ``"laplace"``, ``"exponential"``, ``"gumbel"``, ``"student_t"``, and
-        ``"gaussian_mixture"``. Each name takes its family's defaults; build an :class:`SCM` to
-        set a family's parameters.
+        ``"laplace"``, ``"exponential"``, ``"gumbel"``, ``"student_t"``,
+        ``"gaussian_mixture"``, and ``"skew_normal"``. Each name takes its family's defaults;
+        build an :class:`SCM` to set a family's parameters.
     d, n : int
         Node count and sample count.
     seed : int
@@ -880,6 +937,11 @@ def sample_scm(
     measurements : NoisyChildren or None, default=None
         Measurement columns appended to the sample, from
         :func:`andrey.data.measurement.noisy_children`; forwarded to :meth:`SCM.sample`.
+    root_noise : str or None, default=None
+        The noise family of the nodes without parents, one of the ``noise`` names. ``None`` draws
+        them from ``noise``, as every other node. With ``noise="skew_normal"``, ``"gaussian"``
+        gives the Gaussian causes and ``"uniform"`` the uniform ones of the SkewD simulations;
+        see :class:`SCM`.
 
     Returns
     -------
@@ -888,7 +950,7 @@ def sample_scm(
     Raises
     ------
     ValueError
-        If ``graph``, ``functional``, or ``noise`` is not one of its names, and as
+        If ``graph``, ``functional``, ``noise``, or ``root_noise`` is not one of its names, and as
         :meth:`SCM.sample` raises.
     """
     functional_specs = {
@@ -909,6 +971,7 @@ def sample_scm(
         "gumbel": gumbel,
         "student_t": student_t,
         "gaussian_mixture": gaussian_mixture,
+        "skew_normal": skew_normal,
     }
     graph_spec = named_graph(graph, d, density)
     if functional not in functional_specs:
@@ -917,11 +980,14 @@ def sample_scm(
         )
     if noise not in noise_specs:
         raise ValueError(f"unknown noise {noise!r}; supported: {sorted(noise_specs)}")
+    if root_noise is not None and root_noise not in noise_specs:
+        raise ValueError(f"unknown root_noise {root_noise!r}; supported: {sorted(noise_specs)}")
     scm = SCM(
         graph=graph_spec,
         functional=functional_specs[functional](),
         noise=noise_specs[noise](),
         latents=latents,
+        root_noise=None if root_noise is None else noise_specs[root_noise](),
     )
     return scm.sample(
         n=n,

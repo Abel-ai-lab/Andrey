@@ -1423,9 +1423,18 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 | `"exponential"`, `"gumbel"` | skewed | |
 | `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
 | `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
+| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
+
+`root_noise` names the family of the variables without parents, which equal their noise; without
+it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
+root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
+skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
+`root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
+functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
+class and is not a copy of its simulations.
 
 A sample records its family parameters in `provenance["config"]`, under `functional_params` and
-`noise_params`.
+`noise_params`, and its `root_noise` when one is set.
 
 `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
 scores, and `andrey.data.sample_mixed` a network of categorical and continuous variables, the data
@@ -1434,7 +1443,9 @@ an order shuffled from the seed, with the graph relabeled to match, so the order
 the causal order; `shuffle=False` keeps the order in which the graph was drawn.
 `andrey.data.sample_context_series` draws linear time series from several datasets with time and
 space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
-each context drives exactly one variable, so no hidden context is a common cause of two.
+each context drives exactly one variable, so no hidden context is a common cause of two. Its
+`graph` holds the links between the system variables as the `TemporalStructure` that `jpcmciplus`
+returns, with the true DAG at lag 0.
 `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
 regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
 the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
@@ -1446,6 +1457,36 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
 weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
 simulation, and returns each group's weights with the graph: the data for
 `multi_group_direct_lingam`.
+`andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
+effects that change from one time point to the next, the model of Kadowaki et al. (2013) with the
+values of its simulation, and returns the weights of every time point as a temporal structure with
+a time axis: the data for `longitudinal_lingam`.
+
+`andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
+`d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
+the values left raw so that positive and count variables keep their support. The parameter `theta`
+is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
+paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
+the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
+other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
+paper's simulations by one size for all rows, the law `cpcm` fits. With
+`parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
+one over the sum of the parents' absolute values, and at least 0.1.
+`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
+
+| `family` | Law of a variable given its parents |
+|---|---|
+| `"gaussian"` | Gaussian, mean `theta`, standard deviation `s` |
+| `"gaussian_fixed_scale"` | Gaussian, mean `theta`, standard deviation `constant` (1) |
+| `"exponential"` | exponential, rate `theta` |
+| `"pareto"` | Pareto, scale 1, shape `theta` |
+| `"poisson"` | Poisson, mean `theta` |
+| `"gamma"` | Gamma, shape `theta`, rate `s` |
+| `"gamma_fixed_shape"` | Gamma, shape `constant`, rate `theta` |
+| `"gumbel"` | Gumbel, location `theta`, scale `s` |
+| `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
+| `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
 
 `latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
 series of a time series, each one a cause of at least two other series: the data keep the observed
@@ -1475,12 +1516,15 @@ truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=
    SCM
    sample_discrete
    sample_mixed
+   sample_cpcm
    sample_context_series
    ContextSeries
    sample_regime_series
    RegimeSeries
    sample_groups
    GroupedDataset
+   sample_panel
+   Panel
    latent.window_links
    latent.window_pag
    latent.marginal
@@ -1489,6 +1533,9 @@ truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=
    interventions.soft
    interventions.HardIntervention
    interventions.SoftIntervention
+   interventions.essential_graph
+   interventions.domain_cpdag
+   interventions.domain_pag
    missingness.mcar
    missingness.mar
    missingness.mnar
@@ -1565,6 +1612,29 @@ without interventions on the same noise and apply them to every environment, so 
 environment stays a shift in the data. On discrete data, and on the categorical columns of mixed
 data, `hard(category)` or `hard(probs=...)` gives a variable one distribution whatever its parents,
 and `soft()` draws its table anew. The true graph is the graph without interventions.
+
+A method that reads the environments cannot tell the true DAG from every other DAG, so score it
+against the graph it can identify, which `andrey.data.interventions` computes from the dataset:
+
+| Function | The truth of | What it returns |
+|---|---|---|
+| `essential_graph(ds)` | `gies`, `igsp`, `ut_igsp` | the interventional essential graph of the environments' target sets: an edge with exactly one end among an environment's targets is directed, and Meek's rules follow |
+| `essential_graph(ds, family="singletons")` | `gnies` | the essential graph of the set of all targets: every edge at a target is directed, also one between two targets of the same environment |
+| `domain_cpdag(ds)` | `cdnod` | the partially directed graph the environment index identifies: every edge between a changed variable and an unchanged one is directed |
+| `domain_pag(ds)` | `fci_jci` | the PAG the environment index identifies, with or without hidden variables; `confounded_index` is the option of the fit, and `index=True` keeps the index as the last node |
+
+```python
+from andrey import gies
+from andrey.data.interventions import essential_graph
+from andrey.metrics import shd
+
+out = gies(ds.data, ds.env, targets=ds.targets)
+shd(out.structure, essential_graph(ds))
+```
+
+Each takes a dataset drawn with `envs`, in which every column has an environment that leaves it
+alone, and assumes that every intervention changes the distribution of its target. Only
+`domain_pag` takes hidden variables.
 
 `model_seed=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` keeps one model across
 datasets. The model comes from `model_seed`: the graph, the weights or tables, the noise scales, the

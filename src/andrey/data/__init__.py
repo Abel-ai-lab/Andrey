@@ -20,17 +20,23 @@ conditional probability tables, the data for the discrete tests and scores. :fun
 samples categorical and continuous variables from a conditional linear Gaussian network, the data
 for the mixed-data tests and scores. :meth:`SCM.do` and ``envs=`` on :meth:`SCM.sample`,
 :func:`sample_discrete`, and :func:`sample_mixed` draw data under the hard and soft interventions
-of :mod:`interventions`. ``missing=`` on :meth:`SCM.sample` and :func:`sample_scm` draws missing
-values with a known missingness graph, from :mod:`missingness`.
+of :mod:`interventions`, which also gives the graph a method can identify from the environments,
+the truth to score it against. ``missing=`` on :meth:`SCM.sample` and :func:`sample_scm` draws
+missing values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` draws time series from several datasets with shared contexts, the
 data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time series whose
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
 the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+:func:`sample_cpcm` samples a conditionally parametric causal model, each variable given its
+parents in one family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative
+binomial), the data for :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph`.
 :func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
 through indicators of their own, the data for :func:`~andrey.gin`.
 :func:`sample_groups` draws groups that share one causal graph, each with its own weights, the
 data for :func:`~andrey.multi_group_direct_lingam`.
+:func:`sample_panel` draws the same units at several time points, with same-time and lagged
+effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
 ``latents=`` with a temporal ``functional`` hides series of a time series, and
 :func:`latent.window_links` gives the graph over the observed ones that :func:`~andrey.lpcmci`
 identifies.
@@ -52,11 +58,13 @@ from . import (
     temporal,
 )
 from .contexts import ContextSeries, sample_context_series
+from .cpcm import sample_cpcm
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
 from .groups import GroupedDataset, sample_groups
 from .measurement import sample_measurement_model
 from .mixed import sample_mixed
+from .panel import Panel, sample_panel
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
 from .regimes import RegimeSeries, sample_regime_series
@@ -67,6 +75,7 @@ __all__ = [
     "sample_scm",
     "sample_discrete",
     "sample_mixed",
+    "sample_cpcm",
     "sample_context_series",
     "sample_measurement_model",
     "ContextSeries",
@@ -74,6 +83,8 @@ __all__ = [
     "RegimeSeries",
     "sample_groups",
     "GroupedDataset",
+    "sample_panel",
+    "Panel",
     "CausalDataset",
     "Missingness",
     "Measurements",

@@ -30,6 +30,7 @@ import andrey.core.ci_gpdc
 import andrey.core.ci_kernel
 import andrey.core.ci_missing
 import andrey.core.ci_regression
+import andrey.data.cpcm
 import andrey.data.discrete
 import andrey.data.interventions
 import andrey.data.measurement
@@ -71,8 +72,10 @@ PUBLIC_MODULES = (
     (andrey.data.mixed, "data."),
     (andrey.data.scm, "data."),
     (andrey.data.contexts, "data."),
+    (andrey.data.cpcm, "data."),
     (andrey.data.regimes, "data."),
     (andrey.data.groups, "data."),
+    (andrey.data.panel, "data."),
     (andrey.data.interventions, "data.interventions."),
     (andrey.data.latent, "data.latent."),
     (andrey.data.missingness, "data.missingness."),

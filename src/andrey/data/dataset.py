@@ -54,15 +54,17 @@ class SCMParams:
     ----------
     edges : np.ndarray of shape (m, 2)
         Directed edges ``(parent, child)`` in node-label space; row ``k`` pairs with ``weights[k]``.
-    weights : np.ndarray of shape (m,) or (m, 3, n_features)
+    weights : np.ndarray of shape (m,), (m, 3, n_features), or (m, 3)
         Structural coefficient of each edge (empty for parameter-free functionals). Under the
         location-scale functional, the weight of each edge in the location. Under the
         random-features functional, the frequencies, phases, and amplitudes of each edge's
-        function.
+        function. For :func:`~andrey.data.sample_cpcm`, the three spline coefficients of each
+        edge.
     noise_scales : np.ndarray of shape (d,)
         Per-node exogenous-noise standard deviation. Under the location-scale functional the noise
         of a node is this constant times a scale that depends on its parents. A measurement
-        column's entry is the standard deviation of its measurement noise.
+        column's entry is the standard deviation of its measurement noise. For
+        :func:`~andrey.data.sample_cpcm`, 1 for a root and ``nan`` for a variable with parents.
     functional : str
         Functional-form name (for example, ``"linear"``).
     noise : str
