@@ -11,16 +11,32 @@ the observed truth nodes.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from itertools import combinations
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from andrey.core.structure import ARROW, LATENT, OBSERVED, TAIL, GraphStructure
+from andrey.core.structure import (
+    ARROW,
+    CIRCLE,
+    LATENT,
+    NULL,
+    OBSERVED,
+    TAIL,
+    GraphStructure,
+    TemporalStructure,
+    endpoint_marks,
+)
 
 from .graphs import csr_from_endpoints
 
 if TYPE_CHECKING:
     from andrey.core.knowledge import Constraints
+
+#: Rounds of earlier time steps :func:`window_links` adds before giving up on a settled graph.
+_WINDOW_ROUNDS = 12
+_LINK_START = {TAIL: "-", ARROW: "<", CIRCLE: "o"}
+_LINK_END = {TAIL: "-", ARROW: ">", CIRCLE: "o"}
 
 
 def latent_order(edges: np.ndarray, d: int, n_latent: int, rng: np.random.Generator) -> np.ndarray:
@@ -400,3 +416,275 @@ def pag_projection(
     orient_colliders(marks, sepsets)
     fci_orient(marks, DSepOracle(dag, observed, selection), 0.5, sepsets)
     return GraphStructure.from_numpy(marks, kind="pag")
+
+
+def window_links(
+    graph: TemporalStructure, *, n_observed: int, tau_max: int, max_nodes: int = 500
+) -> list[list[list[str]]]:
+    """Return the links LPCMCI identifies from a time series with hidden variables.
+
+    LPCMCI [1]_ estimates a partial ancestral graph (PAG) over the observed variables at the time
+    steps ``t - tau_max`` to ``t``. This builds that graph from the true one, as exact tests would
+    give it, in three steps. First, the true graph is repeated over the window and earlier time
+    steps, and the hidden variables and the earlier time steps are marginalized: two window nodes
+    are adjacent when their ancestors in the window do not d-separate them, and a link is kept
+    only when every copy of it inside the window is adjacent. Earlier time steps are added until
+    the result no longer changes. Second, every lagged link gets an arrowhead at its later end.
+    Third, the unshielded colliders and the orientation rules of FCI [2]_ orient the rest, each
+    mark copied to every copy of its link, until nothing changes.
+
+    Parameters
+    ----------
+    graph : TemporalStructure
+        The true graph over all variables, the hidden ones last. Its lag 0 is a DAG and it holds
+        ``lag_weights``, whose nonzero entries are its links, as ``graph`` of a
+        :func:`~andrey.data.sample_scm` dataset with ``functional="var"`` does.
+    n_observed : int
+        The number of observed variables, the first ones of ``graph``. For a dataset ``ds`` it is
+        ``ds.data.shape[1]``.
+    tau_max : int
+        The largest lag of the window, at least ``0``: the ``tau_max`` of the fit to compare with.
+    max_nodes : int, default=500
+        The most window nodes, ``n_observed * (tau_max + 1)``, the graph is built for. The work
+        grows with the square of that number, so a larger window raises instead of running long.
+
+    Returns
+    -------
+    list of list of list of str
+        ``links[k][i][j]`` is the link between variable ``i`` at ``t - k`` and variable ``j`` at
+        ``t``, as ``metadata["links"]`` of :func:`~andrey.lpcmci` holds it: ``""`` for no link,
+        else the mark at ``i`` (``-`` tail, ``<`` arrowhead, ``o`` circle), ``-``, and the mark at
+        ``j`` (``>``, ``-``, or ``o``). Lag ``0`` lists both orders of a link.
+
+    Raises
+    ------
+    ValueError
+        If ``graph`` has no ``lag_weights``, has moving-average weights, or has a lag 0 that is
+        not a DAG, ``n_observed`` is not between ``1`` and the number of variables, ``tau_max``
+        is negative, or the window has more than ``max_nodes`` nodes.
+    RuntimeError
+        If the graph does not settle within the earlier time steps tried, or the kept links are
+        not those of an ancestral graph, which the construction does not cover.
+
+    Notes
+    -----
+    **When to use.** Use it to score :func:`~andrey.lpcmci` on simulated data with hidden
+    variables: compare the result with ``metadata["links"]`` of a fit at the same ``tau_max``. The
+    graph depends on ``tau_max``, because a hidden variable that acts through earlier time steps
+    can add links inside the window. :func:`window_pag` gives the same graph as the structure
+    :func:`~andrey.lpcmci` returns. For data without a time order, use :func:`marginal`.
+
+    References
+    ----------
+    .. [1] Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated
+       time series with latent confounders. Advances in Neural Information Processing Systems 33
+       (NeurIPS 2020), 12615-12625.
+    .. [2] Zhang, J. (2008). On the completeness of orientation rules for causal discovery in the
+       presence of latent confounders and selection bias. Artificial Intelligence 172(16-17),
+       1873-1896.
+    """
+    start, end = _window_marks(graph, n_observed, tau_max, max_nodes)
+    return [
+        [
+            [
+                _LINK_START[int(a)] + "-" + _LINK_END[int(b)] if a != NULL else ""
+                for a, b in zip(start_row, end_row, strict=True)
+            ]
+            for start_row, end_row in zip(start_block, end_block, strict=True)
+        ]
+        for start_block, end_block in zip(start, end, strict=True)
+    ]
+
+
+def window_pag(
+    graph: TemporalStructure, *, n_observed: int, tau_max: int, max_nodes: int = 500
+) -> TemporalStructure:
+    """Return the temporal structure LPCMCI identifies from a time series with hidden variables.
+
+    The graph is the one :func:`window_links` builds, in the form of the structure
+    :func:`~andrey.lpcmci` returns.
+
+    Parameters
+    ----------
+    graph : TemporalStructure
+        The true graph over all variables, the hidden ones last, as :func:`window_links` takes it.
+    n_observed : int
+        The number of observed variables, the first ones of ``graph``.
+    tau_max : int
+        The largest lag of the window, at least ``0``: the ``tau_max`` of the fit to compare with.
+    max_nodes : int, default=500
+        The most window nodes, ``n_observed * (tau_max + 1)``, the graph is built for.
+
+    Returns
+    -------
+    TemporalStructure
+        A ``temporal`` structure over the observed variables with lags ``0`` to ``tau_max``.
+        ``lag(0)`` is a ``pag`` of the same-step links. ``lag(k)``, ``k >= 1``, is a ``digraph``
+        of the lagged links whose earlier end is a tail, the definite causes; a lagged link with a
+        circle or an arrowhead at its earlier end is in :func:`window_links` only.
+
+    Raises
+    ------
+    ValueError
+        As :func:`window_links` raises.
+    RuntimeError
+        As :func:`window_links` raises.
+
+    Notes
+    -----
+    **When to use.** Use it as the truth of :func:`~andrey.lpcmci` on simulated data with hidden
+    variables, where a function takes a structure, such as
+    :func:`andrey.metrics.temporal_scores`; :func:`window_links` keeps every mark.
+
+    References
+    ----------
+    .. [1] Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated
+       time series with latent confounders. Advances in Neural Information Processing Systems 33
+       (NeurIPS 2020), 12615-12625.
+    """
+    start, _ = _window_marks(graph, n_observed, tau_max, max_nodes)
+    graphs = [GraphStructure.from_numpy(start[0], kind="pag")]
+    for block in start[1:]:
+        marks = endpoint_marks(block == TAIL)
+        graphs.append(GraphStructure.from_numpy(marks, kind="digraph", allow_self_loops=True))
+    return TemporalStructure.from_lag_graphs(graphs, lags=range(tau_max + 1))
+
+
+def _window_marks(
+    graph: TemporalStructure, n_observed: int, tau_max: int, max_nodes: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the ``(tau_max + 1, n_observed, n_observed)`` marks at both ends of every link.
+
+    ``start[k, i, j]`` is the mark at variable ``i`` at ``t - k`` and ``end[k, i, j]`` the mark at
+    variable ``j`` at ``t`` of their link, ``NULL`` where there is none.
+    """
+    weights = graph.lag_weights
+    if weights is None or graph.lag_weights_ma is not None:
+        raise ValueError(
+            "the window graph needs a truth with lag_weights and no moving-average weights"
+        )
+    if 0 in graph.lags and graph.lag(0).kind != "dag":
+        raise ValueError(f"the truth's lag 0 must be a dag, got {graph.lag(0).kind!r}")
+    if not 1 <= n_observed <= graph.n_nodes:
+        raise ValueError(f"n_observed is between 1 and {graph.n_nodes}, got {n_observed}")
+    if tau_max < 0:
+        raise ValueError(f"tau_max is at least 0, got {tau_max}")
+    if n_observed * (tau_max + 1) > max_nodes:
+        raise ValueError(
+            f"a window of {n_observed * (tau_max + 1)} nodes exceeds max_nodes={max_nodes} "
+            "(the work is quadratic in it); pass max_nodes= to override"
+        )
+    links = [
+        (int(i), int(j), int(graph.lags[k])) for k, i, j in zip(*np.nonzero(weights), strict=True)
+    ]
+    nodes = [(i, s) for s in range(tau_max + 1) for i in range(n_observed)]
+    groups = _link_copies(n_observed, tau_max)
+    step = tau_max + max(graph.lags)
+    found: list[np.ndarray] = []
+    for round_ in range(1, _WINDOW_ROUNDS + 1):
+        mag, anc = _window_mag(links, graph.n_nodes, nodes, groups, tau_max + 1 + round_ * step)
+        if len(found) >= 2 and all(np.array_equal(mag, earlier) for earlier in found[-2:]):
+            marks = _window_orient(nodes, mag, anc, groups)
+            at_t = np.arange(n_observed)
+            start = marks[:, at_t].reshape(tau_max + 1, n_observed, n_observed)
+            end = marks[at_t].T.reshape(tau_max + 1, n_observed, n_observed)
+            return start, end
+        found.append(mag)
+    raise RuntimeError(
+        f"the window graph did not settle within {_WINDOW_ROUNDS} rounds of earlier time steps"
+    )
+
+
+def _link_copies(n_observed: int, tau_max: int) -> list[list[tuple[int, int]]]:
+    """Return each window link's copies as ``(earlier, later)`` positions.
+
+    Node ``(i, s)``, variable ``i`` at ``s`` steps before ``t``, is at position
+    ``s * n_observed + i``.
+    """
+    return [
+        [((k + s) * n_observed + i, s * n_observed + j) for s in range(tau_max - k + 1)]
+        for k in range(tau_max + 1)
+        for i in range(n_observed)
+        for j in range(n_observed)
+        if k > 0 or i < j
+    ]
+
+
+def _window_mag(links, n_nodes: int, nodes, groups, steps: int):
+    """Return the window MAG's marks, with repeating adjacencies, and the window ancestors.
+
+    The true graph is repeated over ``steps`` time steps. Two window nodes are adjacent when their
+    ancestors in the window do not d-separate them, and a link is kept only when all its copies in
+    the window are adjacent. The mark at a node is a tail when it is an ancestor of the other end.
+    """
+    import networkx as nx
+
+    dag = nx.DiGraph()
+    dag.add_nodes_from((i, s) for s in range(steps) for i in range(n_nodes))
+    dag.add_edges_from(((i, s + lag), (j, s)) for i, j, lag in links for s in range(steps - lag))
+    anc = observed_ancestors(dag, nodes)
+    adjacent = _ancestral_adjacency(dag, nodes, ())
+    for group in groups:
+        if not all(adjacent[a, b] for a, b in group):
+            for a, b in group:
+                adjacent[a, b] = adjacent[b, a] = False
+    mag = np.zeros(adjacent.shape, dtype=np.int8)
+    for a, b in zip(*np.nonzero(adjacent), strict=True):
+        mag[a, b] = TAIL if nodes[a] in anc[nodes[b]] else ARROW
+    return mag, anc
+
+
+def _window_orient(nodes, mag: np.ndarray, anc, groups) -> np.ndarray:
+    """Return the PAG of the window MAG under time order and repeating orientations."""
+    import networkx as nx
+
+    from andrey.constraint.fci import circle_pag, fci_orient, orient_colliders
+
+    # m-separation in the MAG is d-separation once a hidden parent stands for each two-headed link.
+    dag = nx.DiGraph()
+    dag.add_nodes_from(range(len(nodes)))
+    for a, b in zip(*np.nonzero(mag), strict=True):
+        if mag[a, b] == TAIL:
+            dag.add_edge(int(a), int(b))
+        elif a < b and mag[b, a] == ARROW:
+            dag.add_edges_from(((("hidden", int(a), int(b)), int(c)) for c in (a, b)))
+    oracle = DSepOracle(dag)
+    # A node is in the separating set of a non-adjacent pair when it is an ancestor of either end.
+    sepsets = {}
+    for a, c in combinations(range(len(nodes)), 2):
+        if mag[a, c] == NULL:
+            near = anc[nodes[a]] | anc[nodes[c]]
+            sep = tuple(x for x, v in enumerate(nodes) if v in near and x not in (a, c))
+            if oracle(a, c, sep) < 0.5:
+                raise RuntimeError(
+                    f"no set separates the non-adjacent {nodes[a]} and {nodes[c]}: the links "
+                    "kept at every shift are not those of an ancestral graph"
+                )
+            sepsets[(a, c)] = sepsets[(c, a)] = sep
+    marks = circle_pag(mag != NULL)
+    for a, b in zip(*np.nonzero(mag), strict=True):
+        if nodes[a][1] < nodes[b][1]:  # a is later, so it cannot be an ancestor of b
+            marks[a, b] = ARROW
+    orient_colliders(marks, sepsets)
+    while True:
+        before = marks.copy()
+        fci_orient(marks, oracle, 0.5, sepsets)
+        _repeat_marks(marks, groups)
+        if np.array_equal(before, marks):
+            break
+    if np.any(np.isin(marks, (TAIL, ARROW)) & (marks != mag)):
+        raise RuntimeError("an oriented mark contradicts the window MAG")
+    return marks
+
+
+def _repeat_marks(marks: np.ndarray, groups) -> None:
+    """Copy every tail and arrowhead to all copies of its link."""
+    for group in groups:
+        for ends in (group, [(b, a) for a, b in group]):
+            seen = {int(marks[end]) for end in ends}
+            definite = seen - {NULL, CIRCLE}
+            if len(definite) > 1:
+                raise RuntimeError(f"copies of one link carry marks {sorted(definite)}")
+            if definite and CIRCLE in seen:
+                for end in ends:
+                    marks[end] = next(iter(definite))

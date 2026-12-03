@@ -191,8 +191,11 @@ class SCM:
         The exogenous-noise family (for example, ``andrey.data.noise.gaussian()``).
     latents : int, default=0
         How many of the ``d`` nodes to hide as latent confounders, chosen among nodes with at least
-        two children: ``data`` drops them, and the true graph lists them last. Temporal
-        functionals take only ``0``.
+        two children: ``data`` drops them, and the true graph lists them last. With a temporal
+        functional, a hidden series is one with a link, at any lag, into at least two other
+        series; ``graph`` then covers all ``d`` series, and
+        :func:`andrey.data.latent.window_links` gives the graph over the observed ones that
+        :func:`~andrey.lpcmci` identifies.
     interventions : tuple of (int, HardIntervention or SoftIntervention) pairs, default=()
         The interventions :meth:`do` applied, by column, in column order.
 
@@ -707,10 +710,6 @@ class SCM:
         self, n, draw, weights, scales, noise_rng, root, model, scale, dtype, shuffle
     ):
         """Generate a VAR/VARMA series; ``n`` is the number of time steps, truth temporal."""
-        if self.latents > 0:
-            raise NotImplementedError(
-                "latent confounders are not supported for temporal functionals"
-            )
         innovations = self.noise.draw(n + _TEMPORAL_BURN_IN, scales, noise_rng)
         series, temporal_truth = self.functional.generate_temporal(  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
             draw, weights, innovations, component_rng(model, _LAG), burn_in=_TEMPORAL_BURN_IN
@@ -723,9 +722,18 @@ class SCM:
                 "temporal generation produced non-finite values (unstable process); "
                 "reduce lag_density or the weight range"
             )
-        # The shuffle relabels the lag-0 DAG and every lag block on both axes.
-        order = column_order(model, draw.d, shuffle)
-        data = np.take(data, order, axis=1)
+        # ``order[j]`` is the drawn label of output node ``j``: the observed series in column
+        # order, then the hidden ones. It relabels the lag-0 DAG and every lag block on both axes.
+        n_obs = draw.d - self.latents
+        order = np.arange(draw.d)
+        if self.latents > 0:
+            # A series is a common cause when it has a link, at any lag, into two other series.
+            causes, effects = np.nonzero(temporal_truth.lag_weights.any(axis=0))
+            links = np.stack([causes, effects], axis=1)[causes != effects]
+            order = latent_order(links, draw.d, self.latents, component_rng(model, _LATENT))
+        columns = column_order(model, n_obs, shuffle)
+        order[:n_obs] = order[columns]
+        data = np.take(data, order[:n_obs], axis=1)
         temporal_truth = relabel_truth(temporal_truth, order)
         edges = np.stack([draw.parents, draw.children], axis=1)  # the instantaneous (lag-0) DAG
         params = SCMParams(
@@ -738,7 +746,7 @@ class SCM:
         provenance = dataset_provenance(
             root,
             model,
-            order,
+            columns,
             self.graph,
             draw.d,
             {
@@ -748,6 +756,7 @@ class SCM:
                 "n": int(n),
                 "scale": scale,
                 "dtype": np.dtype(dtype).name,
+                **({"latents": int(self.latents)} if self.latents else {}),
                 "temporal": True,
                 "n_lags": self.functional.n_lags,  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
                 "ma_lags": getattr(
@@ -852,8 +861,11 @@ def sample_scm(
         ``"standardize"`` and ``"raw"``.
     latents : int, default=0
         How many of the ``d`` nodes to hide as latent confounders, chosen among nodes with at least
-        two children: ``data`` drops them, and the true graph lists them last. Temporal
-        functionals take only ``0``.
+        two children: ``data`` drops them, and the true graph lists them last. With a temporal
+        functional, a hidden series is one with a link, at any lag, into at least two other
+        series; ``graph`` then covers all ``d`` series, and
+        :func:`andrey.data.latent.window_links` gives the graph over the observed ones that
+        :func:`~andrey.lpcmci` identifies.
     dtype : npt.DTypeLike, default=np.float64
         Output dtype of the sampled ``data``; forwarded to :meth:`SCM.sample`.
     shuffle : bool, default=True
