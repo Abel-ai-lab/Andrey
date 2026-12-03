@@ -250,8 +250,8 @@ def test_cdnod_under_d_separation_returns_the_domain_cpdag(monkeypatch):
 
 @pytest.mark.parametrize("confounded_index", [True, False])
 def test_fci_jci_under_d_separation_returns_the_domain_pag(confounded_index, monkeypatch):
-    """On the 8-variable draws with one hidden variable and on the draws of the paper's setting,
-    exactly, the index's edges included."""
+    """On the 8-variable draws with one hidden variable and on the draws adapted from the paper's
+    setting, exactly, the index's edges included."""
     draws = [_domains(seed, latents=1) for seed in SEEDS]
     for ds in (*draws, *_paper_draws(_shifted_context)):
         found = _oracle_fci_jci(ds, monkeypatch, confounded_index)
