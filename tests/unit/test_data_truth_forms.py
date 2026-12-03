@@ -251,6 +251,8 @@ def test_hidden_variables_raise_except_for_the_domain_pag():
         with pytest.raises(ValueError, match="without hidden variables"):
             form(ds)
     assert domain_pag(ds).n_nodes == 5
+    with pytest.raises(ValueError, match="max_nodes=4"):
+        domain_pag(ds, max_nodes=4)
     # Environments without an intervention: the index has no edge, and the PAG is the plain one.
     alike = scm.sample(n=[20, 20], seed=1, envs=[{}, {}])
     full = domain_pag(alike, index=True).to_numpy()

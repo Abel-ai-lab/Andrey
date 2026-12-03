@@ -561,7 +561,11 @@ def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
 
 
 def domain_pag(
-    dataset: CausalDataset, *, confounded_index: bool = True, index: bool = False
+    dataset: CausalDataset,
+    *,
+    confounded_index: bool = True,
+    index: bool = False,
+    max_nodes: int = 500,
 ) -> GraphStructure:
     """Return the PAG the environment index identifies in a dataset drawn with ``envs``.
 
@@ -591,6 +595,10 @@ def domain_pag(
         Whether the result keeps the index, as its last node. Its edges are the truth of
         ``metadata["index_edges"]`` of :func:`~andrey.fci_jci`: ``index -> x`` is ``"directed"``,
         ``index o-> x`` ``"partially_directed"``, and ``index <-> x`` ``"bidirected"``.
+    max_nodes : int, default=500
+        The most columns the dataset may have, as for :func:`andrey.data.latent.marginal`. The
+        work and the memory grow with the square of the number of columns, so a larger dataset
+        raises unless a larger value is given.
 
     Returns
     -------
@@ -601,8 +609,8 @@ def domain_pag(
     Raises
     ------
     ValueError
-        If the dataset was drawn without ``envs`` or has a column that every environment
-        intervenes on.
+        If the dataset was drawn without ``envs``, has a column that every environment
+        intervenes on, or has more than ``max_nodes`` columns.
 
     Notes
     -----
@@ -648,7 +656,7 @@ def domain_pag(
 
     changed = np.flatnonzero(_target_rows(dataset, "domain_pag", latents=True).any(axis=0))
     graph = dataset.graph
-    n_obs, dag, _ = _observed_dag(graph, graph.n_nodes)
+    n_obs, dag, _ = _observed_dag(graph, max_nodes)
     # The index takes position ``n_obs``, after the observed nodes; the hidden ones move up by one.
     dag = nx.relabel_nodes(dag, {j: j + 1 for j in range(n_obs, graph.n_nodes)})
     dag.add_node(n_obs)
