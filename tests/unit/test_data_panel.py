@@ -127,6 +127,14 @@ def test_the_shuffle_reorders_the_variables_at_every_time_point_alike():
     assert shuffled.provenance["config"]["noise"] == [families[v] for v in order]
 
 
+def test_panel_provenance_records_the_noise_scale_settings():
+    plain = _panel(noise=data.noise.uniform()).provenance["config"]
+    ranged = _panel(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"]
+    assert "variance_range" not in plain and ranged["variance_range"] == [2.0, 3.0]
+    assert plain["noise"] != ranged["noise"]
+    assert (plain["d"], plain["n_times"], plain["n"]) == (3, 5, 300)
+
+
 def test_lag_norm_bounds_each_step_and_keeps_every_link():
     plain = _panel(d=5, n_times=8, scale="raw", shuffle=False)
     bounded = _panel(d=5, n_times=8, scale="raw", shuffle=False, lag_norm=0.95)

@@ -298,6 +298,14 @@ def sample_panel(
                     {"name": chosen[v].name, **chosen[v].options, "scale": float(scales[v])}
                     for v in order
                 ],
+                **(
+                    {"heteroscedastic": True} if noise is not None and noise.heteroscedastic else {}
+                ),
+                **(
+                    {}
+                    if noise is None or noise.variance_range is None
+                    else {"variance_range": list(noise.variance_range)}
+                ),
                 "lag_norm": None if lag_norm is None else float(lag_norm),
                 "scale": scale,
                 "shuffle": bool(shuffle),
