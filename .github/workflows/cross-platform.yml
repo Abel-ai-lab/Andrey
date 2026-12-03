@@ -251,8 +251,13 @@ jobs:
         run: |
           set -o pipefail
           uv run --no-sync python - 2>&1 <<'EOF' | tee identity.log
-          import time, traceback
+          import sys, time, traceback, types
           from pathlib import Path
+
+          # The benchmark harness that qa/quality_gate.py imports imports fcntl, which Windows lacks,
+          # for a file lock that the corpus never takes.
+          if sys.platform == "win32":
+              sys.modules.setdefault("fcntl", types.ModuleType("fcntl"))
           from qa import identity
 
           out = Path("identity")
