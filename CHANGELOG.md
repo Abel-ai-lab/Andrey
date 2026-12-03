@@ -10,6 +10,16 @@ names its pull request.
 
 ## [Unreleased]
 
+### Changed
+
+- `pcmci` runs PC1 and then MCI on the `andrey.config(n_jobs=...)` worker processes, one variable
+  per task, so it runs faster with more than one worker, with the same result bit for bit at any
+  number of workers, metadata included. A fit uses the workers only when its `n * n * tau_max`
+  candidate links reach `ANDREY_PCMCI_PARALLEL_MIN_WORK`; `andrey calibrate --method pcmci`
+  measures the value for a machine, and a fit with more than one worker warns once when it nears
+  the default. Fits with `kci`, `rcot`, `cmiknn`, or `degen_gauss` stay in the calling process.
+  ([#1501])
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
@@ -3819,3 +3829,4 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1501]: https://github.com/Abel-ai-lab/Andrey/pull/1501

@@ -23,6 +23,7 @@ from andrey.constraint._skeleton import scan_pairs
 from andrey.core import backend
 from andrey.fcm import _parallel as fp
 from andrey.search import calibrate as cal
+from andrey.temporal import _parallel_pcmci as pp
 from andrey.temporal import _parallel_rpcmci as pr
 from andrey.temporal import rpcmci as rp
 from tests.recovery.helpers.cases import once as _once
@@ -631,6 +632,17 @@ GATES = {
         explicit=((1, 1), (10, 0)),
         text="Regime-PCMCI",
     ),
+    # Four variables at lags 1 and 2 give PCMCI 32 candidate links.
+    "pcmci": Gate(
+        pp,
+        "MIN_POOL_PCMCI_WORK",
+        lambda _, workers: _fit_on(
+            workers, andrey.pcmci, cal.lagged_sample(4, rows=200), tau_max=2
+        ),
+        32,
+        explicit=((1, 1), (10, 0)),
+        text="PCMCI",
+    ),
     # Four variables give RESIT 9 regressions and three give CPCM 9 fits; the work is those by rows.
     "resit": Gate(
         fp,
@@ -723,6 +735,7 @@ MEASURED = {
     "possible_dsep": ((17, 18), (0.1, 0.3), (2**15 - 1, 2**16 - 1), "46000"),
     "blanket": ((100, 200), (0.1, 0.5), (9_900, 39_800), "20000"),
     "rpcmci": ((8, 16), (0.1, 0.5), (8_000, 16_000), "11000"),
+    "pcmci": ((20, 40), (0.1, 0.5), (1_200, 4_800), "2400"),
     "resit": ((3, 4), (0.1, 0.5), (1_000, 4_000), "2000"),
     "cpcm": ((3, 4), (0.1, 0.5), (1_000, 4_000), "2000"),
 }

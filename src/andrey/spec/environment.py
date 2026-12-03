@@ -28,6 +28,7 @@ from andrey.core.missing_groups import (
 from andrey.fcm._parallel import MIN_POOL_CPCM_WORK, MIN_POOL_RESIT_WORK
 from andrey.lingam.pwling import MIN_PRUNE_WORK
 from andrey.search._parallel_ges import MIN_POOL_GES_WORK
+from andrey.temporal._parallel_pcmci import MIN_POOL_PCMCI_WORK
 from andrey.temporal._parallel_rpcmci import MIN_POOL_RPCMCI_WORK
 
 from .models import EnvVarSpec
@@ -178,6 +179,22 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
             "`ANDREY_N_JOBS`) is above 1. A fit with more than one worker warns once on the "
             "default when it reaches a tenth of it; `andrey calibrate --method rpcmci` measures "
             "a value for your machine."
+        ),
+        group="backend",
+    ),
+    EnvVarSpec(
+        name="ANDREY_PCMCI_PARALLEL_MIN_WORK",
+        values="integer (candidate links per fit)",
+        default=str(MIN_POOL_PCMCI_WORK),
+        effect=(
+            "Per-fit crossover gate for the parallel variables of `pcmci`: PC1 and then MCI run "
+            "one variable per task on the worker pool only when `n * n * tau_max` for `n` "
+            "variables is at least this, else in-process. `0` sends every fit with two or more "
+            "variables to the pool. No effect unless the worker count (`n_jobs` / "
+            "`ANDREY_N_JOBS`) is above 1, or with `kci`, `rcot`, `cmiknn`, `degen_gauss`, or a "
+            "test registered outside Andrey, which always run in-process. A fit with more than "
+            "one worker warns once on the default when it reaches a tenth of it; `andrey "
+            "calibrate --method pcmci` measures a value for your machine."
         ),
         group="backend",
     ),

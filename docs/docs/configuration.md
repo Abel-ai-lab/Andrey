@@ -107,6 +107,10 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   workers and less with more. The default is above both, so no fit runs slower than on one process,
   and a long series gains from a smaller value. More variables or lags make a start cost more, so
   the workers repay themselves sooner.
+- `ANDREY_PCMCI_PARALLEL_MIN_WORK`: `pcmci` runs PC1 and then MCI on the workers, one variable per
+  task, only when `n * n * tau_max` for `n` variables is at least this. The default is `20000`; `0`
+  always uses them. A fit with `kci`, `rcot`, `cmiknn`, `degen_gauss`, or a test registered outside
+  Andrey stays in the calling process, as does the false discovery rate correction.
 - `ANDREY_RESIT_PARALLEL_MIN_WORK`: `resit` sends the regressions and tests of its causal order and
   edge removal to the workers only when the regressions of the causal order times the rows reach
   this value, `(d * (d + 1) / 2 - 1) * n` for `d` variables and `n` rows. The default is `50000`,
@@ -126,14 +130,15 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   far more than a Fisher's z test and its cost grows with the rows. The default is `2000000`,
   measured on an Intel Core i7-7820X running Linux with 4 workers; `0` always uses them.
 
-The cutoffs matter only with more than one worker. `andrey calibrate` measures all eight for your
+The cutoffs matter only with more than one worker. `andrey calibrate` measures all nine for your
 machine and prints the values to set; `andrey calibrate --method skeleton` measures the skeleton's
 alone, `--method rcot` RCoT's, `--method possible_dsep` the possible-d-separation search's,
-`--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method rpcmci` the starts
-of Regime-PCMCI, `--method resit` RESIT's, and `--method cpcm` the exact search of CPCM. With more
-than one worker and a default cutoff, a fit warns once when a pass, a possible-d-separation search,
-a full-graph search, the starts of a Regime-PCMCI fit, or the regressions of RESIT or of the CPCM
-search reach a tenth of it; setting the variable, to any value, silences the warning.
+`--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method pcmci` the
+variables of PCMCI, `--method rpcmci` the starts of Regime-PCMCI, `--method resit` RESIT's, and
+`--method cpcm` the exact search of CPCM. With more than one worker and a default cutoff, a fit
+warns once when a pass, a possible-d-separation search, a full-graph search, the candidate links of
+a PCMCI fit, the starts of a Regime-PCMCI fit, or the regressions of RESIT or of the CPCM search
+reach a tenth of it; setting the variable, to any value, silences the warning.
 
 The workers start from a forkserver, whose socket goes in your temporary directory (`TMPDIR`). If
 that directory is on a file system that rejects the socket, as some cluster file systems do, we
