@@ -20,15 +20,15 @@ banner links the website's homepage. -->
 
 ---
 
-## ⭐ What's new in 0.20.0
+## ⭐ What's new in 0.21.0
 
-0.20.0 is an optimization release. Its speed work makes most fits faster without changing their
-answer on the CPU, and several searches hold less memory. LGES, Regime-PCMCI, and the wGCM and PCM
-tests are supported, and the GCM test stays experimental. `missing="em"` is supported in every
-method that takes it, PC and FCI orient colliders by majority vote, RSMAX2 restricts with IAMB and
-maximizes with tabu search, and FGES arrives, experimental.
+0.21.0 adds no methods and changes no defaults. Command-line help is short:
+`andrey run <method> --help` gives each parameter two lines, `--doc` prints the method's full
+reference, and the JSON schema that agents read carries the same text. The package and its tests
+are smaller, with each change to method code checked for the same output, and Andrey now needs
+SciPy 1.15 or later.
 
-**[0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)**
+**[0.21.0 release card](https://andrey.abel.ai/docs/benchmarks/0.21.0.html)**
 
 ---
 

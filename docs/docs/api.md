@@ -1718,23 +1718,25 @@ and `rc_params` return plain data and need no import.
 
 Each argument's text comes from its entry in the method's docstring, the text this page shows:
 `--help` prints the entry's first sentence, and in `--help --json` each parameter carries it as
-`title`, the whole entry as `description`, and a `key=value` `example`. Each parameter also carries
-its bounds as JSON Schema's `minimum` and `maximum`, or `exclusiveMinimum` and `exclusiveMaximum`,
-and the package-wide `concept` it implements. The keys `aliases`, `choice_aliases`, and
-`dropped_args` are always empty. `andrey --help --json` and
+`title`, the whole entry as `description`, and a `key=value` `example`. The output's `description`
+is the docstring's `Returns` section, and a method's `references` list its References section, each
+entry as `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`. Each parameter also
+carries its bounds as JSON Schema's `minimum` and `maximum`, or `exclusiveMinimum` and
+`exclusiveMaximum`, and the package-wide `concept` it implements. The keys `aliases`,
+`choice_aliases`, and `dropped_args` are always empty. `andrey --help --json` and
 `andrey config --help --json` list each concept, such as `alpha` or `max_depth`, with the name each
-method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string or
-a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one per
-target, in place of `structure` and `metadata`. Each method's contract and `andrey list` row give
+method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string
+or a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one
+per target, in place of `structure` and `metadata`. Each method's contract and `andrey list` row give
 `data_kinds`, the data it reads, as listed in the [methods catalog](methods.md).
 
 `--help` selects introspection and `--json` selects the representation: help reads no data or
 configuration file and never executes the method, while `andrey run hc --data data.csv --json` runs
 hill climbing. `--doc` prints the docstring of the command's function: `andrey run <method> --doc`
 the method's, and `andrey bootstrap --doc` and `andrey markov-check --doc` their own. A method's
-help, the help of `bootstrap` and `markov-check`, and `--doc` read the docstrings, so under
-`python -OO`, which strips them, they exit with a usage error. Configuration reports list
-detected backends, not the backend an operation will use.
+help, the help of `bootstrap` and `markov-check`, `--help --json`, and `--doc` read the docstrings,
+so under `python -OO`, which strips them, they exit with the error code `missing_docstrings`.
+Configuration reports list detected backends, not the backend an operation will use.
 
 `andrey bootstrap <method>` takes the inputs, parameters, and options of `andrey run`, and
 `--n-resamples`, `--seed`, `--threshold`, `--strict`, `--resampling`, `--sample-fraction`, and
