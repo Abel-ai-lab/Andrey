@@ -193,9 +193,9 @@ class SCM:
         How many of the ``d`` nodes to hide as latent confounders, chosen among nodes with at least
         two children: ``data`` drops them, and the true graph lists them last. With a temporal
         functional, a hidden series is one with a link, at any lag, into at least two other
-        series; ``graph`` then covers all ``d`` series, and
-        :func:`andrey.data.latent.window_links` gives the graph over the observed ones that
-        :func:`~andrey.lpcmci` identifies.
+        series, and ``graph`` covers all ``d`` series. For ``"var"``,
+        :func:`andrey.data.latent.window_links` gives the graph over the observed series that
+        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
     interventions : tuple of (int, HardIntervention or SoftIntervention) pairs, default=()
         The interventions :meth:`do` applied, by column, in column order.
 
@@ -395,7 +395,8 @@ class SCM:
             ``model_seed``. Also as :func:`~andrey.data.missingness.draw` raises on ``missing``,
             and if ``measurements`` is given with a temporal functional, names a column the sample
             lacks, or measures a column that is constant over the rows.
-            Also if fewer than ``latents`` variables are a cause of at least two others.
+            Also if ``latents`` is not between ``0`` and ``d - 1`` with a temporal functional, or
+            fewer than ``latents`` variables are a cause of at least two others.
 
         References
         ----------
@@ -711,6 +712,8 @@ class SCM:
         self, n, draw, weights, scales, noise_rng, root, model, scale, dtype, shuffle
     ):
         """Generate a VAR/VARMA series; ``n`` is the number of time steps, truth temporal."""
+        if not 0 <= self.latents < draw.d:
+            raise ValueError(f"latents is between 0 and d - 1 = {draw.d - 1}, got {self.latents}")
         innovations = self.noise.draw(n + _TEMPORAL_BURN_IN, scales, noise_rng)
         series, temporal_truth = self.functional.generate_temporal(  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
             draw, weights, innovations, component_rng(model, _LAG), burn_in=_TEMPORAL_BURN_IN
@@ -864,9 +867,9 @@ def sample_scm(
         How many of the ``d`` nodes to hide as latent confounders, chosen among nodes with at least
         two children: ``data`` drops them, and the true graph lists them last. With a temporal
         functional, a hidden series is one with a link, at any lag, into at least two other
-        series; ``graph`` then covers all ``d`` series, and
-        :func:`andrey.data.latent.window_links` gives the graph over the observed ones that
-        :func:`~andrey.lpcmci` identifies.
+        series, and ``graph`` covers all ``d`` series. For ``"var"``,
+        :func:`andrey.data.latent.window_links` gives the graph over the observed series that
+        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
     dtype : npt.DTypeLike, default=np.float64
         Output dtype of the sampled ``data``; forwarded to :meth:`SCM.sample`.
     shuffle : bool, default=True

@@ -172,6 +172,27 @@ def test_a_hidden_series_with_memory_adds_links_as_the_window_grows():
         assert all(links[lag][0][1] and links[lag][1][0] for lag in range(tau_max + 1))
 
 
+def test_a_hidden_cause_many_steps_back_still_links_its_effects():
+    """Series 2 reaches 0 and 1 through two hidden chains of four steps each."""
+    lag_1 = np.zeros((9, 9))
+    for cause, effect in [(2, 3), (3, 4), (4, 5), (5, 0), (2, 6), (6, 7), (7, 8), (8, 1)]:
+        lag_1[cause, effect] = 0.5
+    links = latent.window_links(_truth(np.zeros((9, 9)), lag_1), n_observed=2, tau_max=0)
+    assert links == [[["", "o-o"], ["o-o", ""]]]
+
+
+@pytest.mark.parametrize("latents", [-1, 3])
+def test_a_hidden_count_out_of_range_raises(latents):
+    scm = data.SCM(
+        graph=data.graphs.erdos_renyi(3, 0.0),
+        functional=data.functional.var(lag_density=1.0),
+        noise=data.noise.gaussian(),
+        latents=latents,
+    )
+    with pytest.raises(ValueError, match="latents is between 0 and d - 1"):
+        scm.sample(n=10, seed=0)
+
+
 @pytest.mark.parametrize("truth", [_hidden_cause(), _both_ways()], ids=["one_way", "both_ways"])
 def test_window_pag_has_the_form_of_the_lpcmci_structure(truth):
     """Lag 0 is the PAG of the same-step links; lag ``k`` holds the definite causes, as a fit's."""
