@@ -145,9 +145,10 @@ def sample_regime_series(
     **When to use.** This draws the data :func:`~andrey.rpcmci` (Regime-PCMCI) takes, with the truth
     it estimates: one series whose lagged links, linear in the variables, change between a few
     regimes that each last many time steps. The method finds the regimes only up to their order, so
-    its regimes agree with ``regimes`` only under the best relabeling. Regimes that differ
-    in the direction, the lag, or the sign of a link are the setting the paper claims [1]_. For a
-    series whose links do not change, use :func:`sample_scm` with ``functional="var"``.
+    its regimes agree with ``regimes`` only under the best relabeling. In the paper's
+    models of two variables [1]_, the regimes differ in the direction, the lag, the sign, or the
+    strength of a link. For a series whose links do not change, use :func:`sample_scm` with
+    ``functional="var"``.
 
     References
     ----------
