@@ -43,6 +43,11 @@ class RegimeSeries:
     graphs: tuple[TemporalStructure, ...]
 
 
+def _whole(value: object) -> bool:
+    """Whether ``value`` is an integer and not a boolean, which would index as a mask."""
+    return isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_))
+
+
 def _weights(
     links: Sequence[Mapping[tuple[int, int, int], float]], d: int | None
 ) -> tuple[np.ndarray, int]:
@@ -51,7 +56,7 @@ def _weights(
         raise ValueError("links needs one mapping per regime, got none")
     keys = [key for regime in links for key in regime]
     for key in keys:
-        if len(key) != 3 or not all(isinstance(v, (int, np.integer)) for v in key):
+        if not (isinstance(key, tuple) and len(key) == 3 and all(map(_whole, key))):
             raise ValueError(f"a link is (effect, cause, lag), three integers, got {key!r}")
         if key[2] < 1:
             raise ValueError(f"a link's lag is at least 1, got {key!r}")
@@ -113,7 +118,7 @@ def sample_regime_series(
         Random seed of the regime lengths and the noise. The same seed gives the same series.
     d : int or None, default=None
         The number of variables. ``None``, the default, is one more than the largest variable
-        ``links`` names; give it when the last variables have no link.
+        ``links`` names; a larger value adds variables without links.
     regime_length : tuple[int, int], default=(70, 100)
         The fewest and the most time steps of one stay in a regime, both included. The default is
         the paper's [1]_ range for its models with two regimes.
@@ -131,16 +136,16 @@ def sample_regime_series(
     ValueError
         If ``links`` is empty, a key is not three integers with variables from ``0`` and a lag
         from ``1``, a weight is not finite, ``d`` is smaller than a variable ``links`` names, ``n``
-        is below ``1``, ``regime_length`` is not a pair with ``1 <= low <= high``, or the series
-        grows without bound, as it can when a regime's links or the switching between regimes
-        are not stable.
+        is below ``1``, ``regime_length`` is not two integers with ``1 <= low <= high``, or the
+        series grows without bound, as it can when a regime's links or the switching between
+        regimes are not stable.
 
     Notes
     -----
     **When to use.** This draws the data :func:`~andrey.rpcmci` (Regime-PCMCI) takes, with the truth
     it estimates: one series whose lagged links, linear in the variables, change between a few
     regimes that each last many time steps. The method finds the regimes only up to their order, so
-    compare its regimes with ``regimes`` under the relabeling that agrees best. Regimes that differ
+    its regimes agree with ``regimes`` only under the best relabeling. Regimes that differ
     in the direction, the lag, or the sign of a link are the setting the paper claims [1]_. For a
     series whose links do not change, use :func:`sample_scm` with ``functional="var"``.
 
@@ -167,8 +172,14 @@ def sample_regime_series(
     weights, d = _weights(links, d)
     if n < 1:
         raise ValueError(f"n is at least 1, got {n}")
-    if len(regime_length) != 2 or not 1 <= regime_length[0] <= regime_length[1]:
-        raise ValueError(f"regime_length is (low, high) with 1 <= low <= high, got {regime_length}")
+    if (
+        len(regime_length) != 2
+        or not all(map(_whole, regime_length))
+        or not 1 <= regime_length[0] <= regime_length[1]
+    ):
+        raise ValueError(
+            f"regime_length is two integers (low, high) with 1 <= low <= high, got {regime_length}"
+        )
     rng = np.random.default_rng(seed)
     path: list[int] = []
     regime = 0

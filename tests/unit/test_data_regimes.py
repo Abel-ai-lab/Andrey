@@ -93,6 +93,9 @@ def test_d_adds_variables_without_links():
     [
         ([], "one mapping per regime"),
         ([{(0, 1): 0.5}], "three integers"),
+        ([{0: 0.5}], "three integers"),
+        ([{(True, 0, 1): 0.5}], "three integers"),
+        ([{(0, 1, 1.0): 0.5}], "three integers"),
         ([{(0, 1, 0): 0.5}], "lag is at least 1"),
         ([{(0, -1, 1): 0.5}], "at least 0"),
         ([{(0, 1, 1): float("nan")}], "finite"),
@@ -106,7 +109,7 @@ def test_rejects_malformed_links(links, match):
 def test_rejects_bad_sizes_and_an_unbounded_series():
     with pytest.raises(ValueError, match="n is at least 1"):
         data.sample_regime_series(links=LINKS, n=0, seed=0)
-    for length in [(0, 5), (9, 5), (5,)]:
+    for length in [(0, 5), (9, 5), (5,), (1.5, 1.5), (True, 5)]:
         with pytest.raises(ValueError, match="regime_length"):
             data.sample_regime_series(links=LINKS, n=50, seed=0, regime_length=length)
     with pytest.raises(ValueError, match="without bound"):
