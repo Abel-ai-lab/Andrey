@@ -24,7 +24,7 @@ import andrey
 from andrey.core.structure import GraphStructure, TemporalStructure, endpoint_marks
 
 from .noise import Noise, exponential, laplace, student_t, uniform
-from .scm import NOISE, WEIGHTS, column_order, component_rng
+from .scm import _SEED_SCHEME, NOISE, WEIGHTS, column_order, component_rng
 
 __all__ = ["Panel", "sample_panel"]
 
@@ -289,6 +289,7 @@ def sample_panel(
         provenance={
             "root_entropy": str(root.entropy),
             "spawn_key": list(root.spawn_key),
+            "seed_scheme": _SEED_SCHEME,
             "column_order": order.tolist(),
             "config": {
                 "model": "panel",

@@ -135,6 +135,7 @@ def test_panel_provenance_records_the_noise_scale_settings():
     assert _panel().provenance["config"]["noise_family"] is None
     assert plain["noise"] != ranged["noise"]
     assert (plain["d"], plain["n_times"], plain["n"]) == (3, 5, 300)
+    assert _panel().provenance["seed_scheme"] == 1
 
 
 def test_lag_norm_bounds_each_step_and_keeps_every_link():
