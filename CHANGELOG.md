@@ -39,6 +39,10 @@ names its pull request.
   one of the ten families given their parents, with the parameter functions of the paper's
   simulations and the values left raw. `andrey.data.cpcm.parameters` returns the parameters each
   value was drawn with. No other draw changes. ([#1474])
+- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch
+  between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
+  It returns a `RegimeSeries`: the series, the regime of each time step, and one
+  `TemporalStructure` per regime, the truth that `andrey.rpcmci` estimates. ([#1466])
 
 ### Changed
 
@@ -3732,4 +3736,5 @@ First alpha release.
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
+[#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
