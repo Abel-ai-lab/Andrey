@@ -1435,6 +1435,10 @@ the causal order; `shuffle=False` keeps the order in which the graph was drawn.
 `andrey.data.sample_context_series` draws linear time series from several datasets with time and
 space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
 each context drives exactly one variable, so no hidden context is a common cause of two.
+`andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its own
+weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
+simulation, and returns each group's weights with the graph: the data for
+`multi_group_direct_lingam`.
 
 ```{eval-rst}
 .. currentmodule:: andrey.data
@@ -1449,6 +1453,8 @@ each context drives exactly one variable, so no hidden context is a common cause
    sample_mixed
    sample_context_series
    ContextSeries
+   sample_groups
+   GroupedDataset
    interventions.hard
    interventions.soft
    interventions.HardIntervention
