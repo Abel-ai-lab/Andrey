@@ -14,9 +14,10 @@ raises. On data with missing values, each task counts the rows its tests read
 (:func:`~andrey.core.ci_missing.rows_tested`), and the counts join the calling process's counter as
 they are read, PC1's before MCI's, as a fit in one process counts them.
 
-The tests of :data:`POOLED_TESTS` compute every query on NumPy. KCI, RCoT, and CMIknn keep caches
-that a worker cannot receive, and KCI and CMIknn can choose a GPU for a query, so their fits stay in
-the calling process, as do fits of a test registered outside Andrey.
+The tests of :data:`POOLED_TESTS` compute every query on NumPy. KCI, RCoT, CMIknn, and the
+degenerate-Gaussian test keep caches that a worker cannot receive, and KCI and CMIknn can choose a
+GPU for a query, so their fits stay in the calling process, as do fits of a test registered outside
+Andrey.
 """
 
 from __future__ import annotations
@@ -54,7 +55,6 @@ POOLED_TESTS = frozenset(
         "normal_scores",
         "chisq",
         "gsq",
-        "degen_gauss",
         "cond_gauss",
         "gpdc",
         "gcm",

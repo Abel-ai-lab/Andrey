@@ -1807,6 +1807,23 @@ def test_regime_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> No
     assert started == [2] * len(identity.datasets("RPCMCI"))  # one pool for each series
 
 
+def test_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> None:
+    """The refit sends every PCMCI fit to the pool, so the check compares pooled fits, not serial
+    ones; the corpus series are below the default cutoff."""
+    from andrey.temporal import _parallel_pcmci as pp
+
+    assert "PCMCI" in identity.WORKER_METHODS
+    started: list[int] = []
+    real = pp.ProcessPoolExecutor
+    monkeypatch.setattr(
+        pp, "ProcessPoolExecutor", lambda **k: started.append(k["max_workers"]) or real(**k)
+    )
+    rows, findings = identity.run(["PCMCI"], seeds=1, workers=2)
+    assert findings == []
+    assert {r["workers"] for r in rows} == {1, 2}
+    assert started == [2] * len(identity.datasets("PCMCI"))  # one pool for each series
+
+
 @pytest.mark.parametrize(
     "name, dataset", [("RESIT", "anm_er_n1000_d5"), ("CPCMGraph", "anm_er_n300_d4")]
 )

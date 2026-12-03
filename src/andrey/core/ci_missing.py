@@ -1490,7 +1490,9 @@ def testwise_deletion(
     arr = np.asarray(data, dtype=np.float64)
     mask = None if categorical is None else np.asarray(categorical, dtype=bool)
     build = (
-        partial(_build_mixed, factory, mask, options) if mixed else partial(_build, factory, options)
+        partial(_build_mixed, factory, mask, options)
+        if mixed
+        else partial(_build, factory, options)
     )
     test_class = _shipped_class(factory)
     if test_class is None:
@@ -1527,7 +1529,10 @@ def testwise_deletion(
 
 
 def _build(
-    factory: Callable[..., CITest], options: Mapping[str, Any], block: np.ndarray, columns: list[int]
+    factory: Callable[..., CITest],
+    options: Mapping[str, Any],
+    block: np.ndarray,
+    columns: list[int],
 ) -> CITest:
     """The test ``factory`` builds over ``block`` with ``options``; module-level, so a test-wise
     deletion test pickles for a worker process."""
