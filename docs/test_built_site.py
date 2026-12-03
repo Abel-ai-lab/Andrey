@@ -233,6 +233,12 @@ def test_every_page_has_one_short_description_equal_to_its_preview(html):
     assert not problems, "\n".join(problems)
 
 
+def test_no_page_shows_a_check_result_still_to_fill(html):
+    """A ``{{check: gate | field}}`` on a release page stands for a gate result; none is built."""
+    left = [str(page.relative_to(html)) for page, text in _pages(html) if "{{check:" in text]
+    assert not left, f"unfilled {{{{check: ...}}}} on: {', '.join(left)}"
+
+
 def _is_blog_collection(text: str) -> bool:
     """Whether the page is one ABlog generates: All Posts, a year, the archive, a tag, an author."""
     return 'class="section ablog__collection"' in text or "ablog__catalog_header" in text

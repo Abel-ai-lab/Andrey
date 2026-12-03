@@ -1501,7 +1501,8 @@ def _post_byline(app, doctree, docname) -> None:  # noqa: ANN001
 
 AI_POLICY = "https://github.com/Abel-ai-lab/Andrey/blob/main/DEVELOPMENT.md#ai-tools"
 AI_NUMBERS = (
-    "Every number we measured for this card comes from a recorded run of the benchmark harness; "
+    "Every number we measured for this card comes from a recorded run of the benchmark harness "
+    "or of the release checks; "
     "no AI tool wrote or estimated any of them. "
 )
 AI_USE = {

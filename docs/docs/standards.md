@@ -177,7 +177,7 @@ environments, since continuous integration runs only some of them.
 
 | Release | Outputs against the release before | Quality gate | Reference comparisons | Harness tests |
 |---|---|---|---|---|
-| 0.21.0 | `{{check: identity \| methods, outputs, changed}}` | `{{check: quality gate \| checks, failed}}` | `{{check: reference comparisons \| rows, failed}}` | `{{check: harness tests \| passed, failed, skipped}}` |
+| 0.21.0 | 57 methods, 2,703 outputs, none changed | 164 checks, 0 failed | 3,220 rows, 0 failed | 1,650 passed, 0 failed, 1 skipped |
 | 0.20.0 | 57 methods, 2,703 outputs, 417 changed (185 PC and FCI outputs under the majority collider rule, 147 of them graphs; 184 p-values and statistics of PCMCI, PCMCI+, LPCMCI, J-PCMCI+, and Regime-PCMCI; 36 LGES graphs under ConservativeInsert; 12 CALM graphs with no weight threshold) | 164 checks, 0 failed | 3,220 rows, 0 failed | 1,650 passed, 0 failed, 1 skipped |
 | 0.19.0 | 50 methods, 2,107 outputs, none changed; 5 methods new (DAS, CPCM, CPCM-graph, SkewD, SkewD-MV), and target lists on IAMB, Inter-IAMB, and MMPC | 152 checks, 0 failed | 3,138 rows, 0 failed | 1,584 passed, 0 failed, 1 skipped |
 | 0.18.0 | 49 methods, 1,963 outputs, 124 changed (6 GIN graphs, a renumbering of latents; 118 p-values and statistics of ANM, PNL, LOCI, PCMCI+, and J-PCMCI+); 1 method new | 146 checks, 0 failed | 3,031 rows, 0 failed | 1,570 passed, 0 failed, 1 skipped |
