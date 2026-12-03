@@ -39,6 +39,11 @@ names its pull request.
   `family="singletons"`, `gnies`; `domain_cpdag` for `cdnod`; and `domain_pag` for `fci_jci`, with
   or without hidden variables. `ContextSeries.graph` holds the links between the system variables
   as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#1478])
+- `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
+  `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
+  defaults to 20, the strongly skewed setting of the SkewD paper. `root_noise` on `SCM` and
+  `sample_scm` names another noise family for the variables without parents, such as the Gaussian
+  cause of a pair whose effect has skew-normal noise. No other draw changes. ([#1468])
 - `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch
   between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
   It returns a `RegimeSeries`: the series, the regime of each time step, and one
@@ -48,6 +53,16 @@ names its pull request.
   with the weights and the noise of the simulations of Xie et al. (2020), and returns the graph
   `gin` can identify: the indicators of each hidden variable and the hidden variables' causal
   order. Before, no draw gave a hidden variable a pure indicator. ([#1470])
+- `andrey.data` draws the groups `multi_group_direct_lingam` takes.
+  `andrey.data.sample_groups` samples groups over the same variables that share one causal graph,
+  each with its own weights and non-Gaussian noise, with the values of the simulation of
+  Shimizu (2012), and returns the groups, the graph, and every group's weights. Before, a draw
+  with environments gave one pooled matrix and the first group's weights only. ([#1472])
+- `andrey.data` draws the panels `longitudinal_lingam` takes. `andrey.data.sample_panel` samples
+  the same units at several time points, with same-time and lagged effects drawn anew at each time
+  point and the values of the simulation of Kadowaki et al. (2013), and returns the true weights
+  of every time point as a temporal structure with a time axis, the kind the method returns.
+  Before, no draw gave a panel. ([#1476])
 
 ### Changed
 
@@ -3733,6 +3748,7 @@ First alpha release.
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
 [#1478]: https://github.com/Abel-ai-lab/Andrey/pull/1478
+[#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
@@ -3744,3 +3760,5 @@ First alpha release.
 [#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
 [#1470]: https://github.com/Abel-ai-lab/Andrey/pull/1470
+[#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
+[#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476
