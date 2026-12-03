@@ -228,6 +228,42 @@ def test_regime_pcmci_with_both_cutoffs_at_zero_returns_the_bits_of_one_process(
     assert digest(pooled) == digest(serial)
 
 
+def test_regime_pcmci_in_this_process_pools_its_pcmci_fits_on_their_rows(started, monkeypatch):
+    """With its starts in this process, Regime-PCMCI fits PCMCI on each regime's rows on the pool;
+    5 of its 12 starts fail, as in one process."""
+    x, transitions = regime_series("sign", 300)
+    kwargs = dict(n_starts=12, max_transitions=transitions, tau_max=1, seed=0)
+    with andrey.config(n_jobs=1):
+        serial = andrey.rpcmci(x, **kwargs)
+    monkeypatch.setenv(VARIABLE, "0")
+    with andrey.config(n_jobs=2):
+        pooled = andrey.rpcmci(x, **kwargs)
+    assert started and set(started) == {2}
+    assert serial.metadata["failed_starts"] == 5
+    assert digest(pooled) == digest(serial)
+
+
+@pytest.mark.parametrize("n_rows", [4, 12])
+def test_a_pooled_fit_on_some_rows_returns_or_raises_as_one_process(n_rows, started, monkeypatch):
+    """On 4 rows a test has no degree of freedom: the error of the first variable in order that
+    raises comes back from its worker, as Regime-PCMCI reads it."""
+    rows = np.zeros(X.shape[0] - 2, dtype=bool)
+    rows[:: (X.shape[0] - 2) // n_rows][:n_rows] = True
+
+    def fit(workers: int):
+        with andrey.config(n_jobs=workers):
+            try:
+                return digest(pm.pcmci(X, tau_max=1, rows=rows))
+            except ValueError as error:
+                return str(error)
+
+    serial = fit(1)
+    monkeypatch.setenv(VARIABLE, "0")
+    assert fit(2) == serial
+    assert started == [2]
+    assert ("degrees of freedom" in serial) is (n_rows == 4)
+
+
 def _pcmci_in_a_worker(x: np.ndarray) -> tuple[int, str]:
     """Worker side: the worker count and the digest of a PCMCI fit with the cutoff at 0, where
     starting a PCMCI pool raises."""

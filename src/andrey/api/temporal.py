@@ -672,16 +672,17 @@ def pcmci(
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
     otherwise they are a selected sample that more rows do not correct.
 
-    **Workers.** A variable's PC1 rounds read only its own tests, and once every variable has its
-    parents, so do its MCI tests. With more than one worker (``andrey.config.n_jobs`` or
-    ``ANDREY_N_JOBS``; ``-1`` uses every usable core), a fit whose ``n_variables ** 2 * tau_max``
-    candidate links reach ``ANDREY_PCMCI_PARALLEL_MIN_WORK`` runs PC1 and then MCI on worker
-    processes, one variable per task, on one BLAS thread. The workers ask the tests this process
-    would ask, so the graph, statistics, p-values, and metadata are the same at any worker count.
-    A smaller fit runs in this process, because starting the workers costs more than it saves;
-    ``andrey calibrate --method pcmci`` measures the value for a machine. A fit with ``"kci"``,
-    ``"rcot"``, ``"cmiknn"``, ``"degen_gauss"``, or a test registered with
-    :func:`~andrey.core.ci.register_indep_test` runs in this process.
+    **Workers.** Each variable's PC1 rounds use only its own tests, and once every variable has
+    its parents, its MCI tests do too. With more than one worker (``andrey.config.n_jobs`` or
+    ``ANDREY_N_JOBS``; ``-1`` uses every usable core), a fit with at least
+    ``ANDREY_PCMCI_PARALLEL_MIN_WORK`` candidate links (``n_variables ** 2 * tau_max``) runs PC1
+    and then MCI in worker processes, one variable per task, with one BLAS thread. The workers
+    run the same tests as the current process, so the graph, statistics, p-values, and metadata
+    match at any worker count. Smaller fits run in the current process because starting workers
+    costs more than it saves; ``andrey calibrate --method pcmci`` measures this threshold for a
+    machine. Fits using ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"degen_gauss"``, or a test
+    registered with :func:`~andrey.core.ci.register_indep_test` also run in the current process,
+    as do fits with the backend pinned to a torch device or on ``auto`` once one is live.
 
     **Limitations.** On linear-Gaussian VAR series with the default ``fdr_method="fdr_bh"`` it made
     fewer errors than the empty graph in every setting, and with ``"none"`` more in some, the
