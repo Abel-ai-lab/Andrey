@@ -38,7 +38,7 @@ names its pull request.
   `cpcm_graph` fit: a pair or a graph whose roots are Gaussian and whose other variables follow
   one of the ten families given their parents, with the parameter functions of the paper's
   simulations and the values left raw. `andrey.data.cpcm.parameters` returns the parameters each
-  value was drawn with. No other draw changes. ([#N])
+  value was drawn with. No other draw changes. ([#1474])
 
 ### Changed
 
@@ -3723,6 +3723,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1474]: https://github.com/Abel-ai-lab/Andrey/pull/1474
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
