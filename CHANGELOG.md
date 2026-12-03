@@ -38,6 +38,11 @@ names its pull request.
   between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
   It returns a `RegimeSeries`: the series, the regime of each time step, and one
   `TemporalStructure` per regime, the truth that `andrey.rpcmci` estimates. ([#1466])
+- `latents=` on `andrey.data.sample_scm` and `andrey.data.SCM` now works with `functional="var"`
+  and `"varma"`: it hides series that are a cause of at least two other series, and the true graph
+  covers every series, the hidden ones last. `andrey.data.latent.window_links` and `window_pag`
+  turn the true graph of a `"var"` draw into the graph `andrey.lpcmci` identifies at a given
+  `tau_max`, as its `metadata["links"]` and as its structure. ([#1482])
 
 ### Changed
 
@@ -3731,4 +3736,5 @@ First alpha release.
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
+[#1482]: https://github.com/Abel-ai-lab/Andrey/pull/1482
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
