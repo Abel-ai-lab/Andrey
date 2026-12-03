@@ -59,8 +59,9 @@ class GroupedDataset:
         ``weights[g, i, j]`` is the weight of the edge ``i -> j`` in group ``g``, in the units of
         ``groups[g]``, and ``0`` where the graph has no such edge.
     provenance : dict
-        Regeneration record: the seed, the column order, the settings, each group's noise
-        families under ``config["noise"]``, and the package versions.
+        Regeneration record: the seed, the column order, the settings, and the package versions.
+        ``config["noise"][g][j]`` holds the family of the noise of column ``j`` in group ``g``
+        and its standard deviation as generated, ``scale``.
     """
 
     groups: tuple[np.ndarray, ...]
@@ -108,8 +109,10 @@ def sample_groups(
     n_groups : int, default=10
         The number of groups, at least 1. The default is the paper's.
     density : float or None, default=None
-        The mean number of neighbors of a variable in the graph. ``None`` is ``d / 2``, the
-        paper's, where a variable is adjacent to half of the variables on average.
+        The mean number of neighbors of a variable in the graph, which has
+        ``round(density * d / 2)`` edges. ``None`` is ``d / 2``, the paper's mean, where a
+        variable is adjacent to half of the variables on average; the paper draws each edge on
+        its own, so its number of edges varies.
     noise : Noise or None, default=None
         The family of every variable's noise, from :mod:`andrey.data.noise`. ``None`` follows
         the paper: each variable of each group draws one of five non-Gaussian families and a
@@ -118,6 +121,8 @@ def sample_groups(
         densities [2]_, of which these five are single families. A given family applies to
         every variable of every group with the scales it sets, a variance of 1 unless it says
         otherwise.
+        The model is identified with non-Gaussian noise, so Gaussian noise gives groups whose
+        causal order a method cannot learn from them.
     scale : {"standardize", "raw"}, default="standardize"
         How the columns are scaled. ``"standardize"`` z-scores each column of each group, so its
         variance says nothing of the causal order; ``"raw"`` keeps the values as generated, with
@@ -220,7 +225,12 @@ def sample_groups(
             values += means
         groups.append(np.ascontiguousarray(values[:, order]))
         weights[g] = drawn[np.ix_(order, order)]
-        families.append([{"name": chosen[v].name, **chosen[v].options} for v in order])
+        families.append(
+            [
+                {"name": chosen[v].name, **chosen[v].options, "scale": float(scales[v])}
+                for v in order
+            ]
+        )
 
     provenance = dataset_provenance(
         root,

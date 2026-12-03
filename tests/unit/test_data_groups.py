@@ -94,6 +94,28 @@ def test_the_shuffle_reorders_the_columns_of_every_group_alike():
     for values, moved in zip(plain.groups, shuffled.groups, strict=True):
         np.testing.assert_array_equal(moved, values[:, order])
     np.testing.assert_array_equal(shuffled.weights, plain.weights[:, order][:, :, order])
+    for families, moved in zip(
+        plain.provenance["config"]["noise"], shuffled.provenance["config"]["noise"], strict=True
+    ):
+        assert moved == [families[v] for v in order]
+
+
+def test_group_provenance_records_each_noise_family_and_its_scale():
+    grouped = _groups(n=50_000, scale="raw", shuffle=False)
+    for values, weights, families in zip(
+        grouped.groups, grouped.weights, grouped.provenance["config"]["noise"], strict=True
+    ):
+        centered = values - values.mean(axis=0)
+        sd = (centered - centered @ weights).std(axis=0)  # of each variable's noise
+        np.testing.assert_allclose(sd, [family["scale"] for family in families], rtol=0.05)
+        assert all(
+            family.get("df") in (3.0, 5.0) for family in families if family["name"] == "student_t"
+        )
+    plain = _groups(noise=data.noise.uniform()).provenance["config"]["noise"]
+    ranged = _groups(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"][
+        "noise"
+    ]
+    assert plain != ranged
 
 
 @pytest.mark.parametrize(
