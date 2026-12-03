@@ -1440,6 +1440,10 @@ returns, with the true DAG at lag 0.
 `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
 regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
 the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
+`andrey.data.sample_measurement_model` draws hidden variables that cause one another, each observed
+through indicators of its own and no other, the linear non-Gaussian model of Xie et al. (2020)
+with the weights and the noise of its simulations. Its true graph, the indicators of each hidden
+variable and the causal order of the hidden variables, is the one `gin` can identify.
 
 ```{eval-rst}
 .. currentmodule:: andrey.data
@@ -1470,6 +1474,7 @@ the regime of each time step and one graph per regime, the truth that `andrey.rp
    missingness.draw
    missingness.Mechanism
    missingness.Missingness
+   measurement.sample_measurement_model
    measurement.noisy_children
    measurement.NoisyChildren
    measurement.Measurements
