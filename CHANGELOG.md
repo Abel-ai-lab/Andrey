@@ -39,6 +39,12 @@ names its pull request.
   `family="singletons"`, `gnies`; `domain_cpdag` for `cdnod`; and `domain_pag` for `fci_jci`, with
   or without hidden variables. `ContextSeries.graph` holds the links between the system variables
   as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#1478])
+- `andrey.data.sample_cpcm` samples a conditionally parametric causal model, the model `cpcm` and
+  `cpcm_graph` fit: a pair or a graph whose roots are Gaussian and whose other variables follow
+  one of the ten families given their parents, with the parameter functions of the paper's
+  simulations and the values left raw. `parameter="inverse_sum"` draws the exponential graphs of
+  the paper's graph comparison. `andrey.data.cpcm.parameters` returns the parameters each value
+  was drawn with. No other draw changes. ([#1474])
 - `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
   `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
   defaults to 20, the strongly skewed setting of the SkewD paper. `root_noise` on `SCM` and
@@ -3748,6 +3754,7 @@ First alpha release.
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
 [#1478]: https://github.com/Abel-ai-lab/Andrey/pull/1478
+[#1474]: https://github.com/Abel-ai-lab/Andrey/pull/1474
 [#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456

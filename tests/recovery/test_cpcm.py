@@ -5,6 +5,10 @@ functions of the cause; the direction is drawn per seed, so a fixed answer score
 cause's column takes a Gaussian family with as many parameters as the effect's, as the paper
 advises. Twelve pairs per family with at least ten right put the 95% Wilson interval of the
 accuracy above one half.
+
+The first tests write their draws by hand. The last two draw from ``andrey.data.sample_cpcm``, at
+the paper's 1,000 rows, and run at the release gates: pairs with the parameter function of the
+paper's Appendix B.2, and the exponential graphs of its Section 6.4.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ import pytest
 from andrey.api.fcm import cpcm_graph
 from andrey.api.irregular import cpcm
 from andrey.core import GraphStructure
+from andrey.data import sample_cpcm
 from andrey.metrics import shd
 
 
@@ -167,3 +172,58 @@ def test_cpcm_graph_recovers_exponential_graphs_better_than_the_empty_graph():
         errors += shd(cpcm_graph(X, family=families).structure, truth)
         edges += len(truth.oriented_edges())
     assert errors <= edges / 2
+
+
+#: The parameter each of these families holds constant, as the hand-written draws above set it.
+CONSTANTS = {"gumbel_fixed_scale": 0.3, "gamma_fixed_shape": 3.0}
+
+
+@pytest.mark.release
+@pytest.mark.parametrize("family", FAMILIES[:-1])
+def test_cpcm_names_the_direction_of_pairs_drawn_by_andrey_data(family):
+    # Every family but the negative binomial, whose pairs with means from 0.5 to 5 leave both
+    # directions unrejected: the forced choice is right on 7 of 12 at one size of 3. At the
+    # paper's size, which follows the cause and which the one-size fit does not model, it is
+    # right on 1 of 12 with this Gaussian for the cause and on 9 with the fixed-scale one.
+    cause_family = "gaussian" if family in TWO_PARAMETERS else "gaussian_fixed_scale"
+    right, causes = 0, set()
+    for seed in range(12):
+        pair = sample_cpcm(family=family, n=1000, seed=seed, constant=CONSTANTS.get(family))
+        ((cause, effect, _),) = pair.graph.oriented_edges()
+        causes.add(cause)
+        families = [cause_family, cause_family]
+        families[effect] = family
+        out = cpcm(pair.data, family=families)
+        right += out.structure.oriented_edges() == [(cause, effect, "directed")]
+    assert causes == {0, 1}  # the seed draws the direction
+    assert right >= 10
+
+
+def _random_dag(seed: int, d: int) -> GraphStructure:
+    """The random guess of the paper's Section 6.4: a random order, each pair an edge one time in
+    two."""
+    rng = np.random.default_rng(seed)
+    order = rng.permutation(d)
+    marks = np.zeros((d, d), dtype=np.int8)
+    for a in range(d):
+        for b in range(a + 1, d):
+            if rng.random() < 0.5:
+                marks[order[a], order[b]], marks[order[b], order[a]] = 1, 2
+    return GraphStructure.from_numpy(marks, kind="dag")
+
+
+@pytest.mark.release
+def test_cpcm_graph_recovers_the_exponential_graphs_of_the_paper_drawn_by_andrey_data():
+    # Section 6.4's setting: 5 variables, 5 edges, 1,000 rows, each rate one over the sum of the
+    # parents' absolute values. Five variables take the greedy search. The paper's errors there
+    # are under half of a random graph's and of the edge count; here they are 7 against 64 and 50.
+    errors = empty = random = 0
+    for seed in range(10):
+        graph = sample_cpcm(family="exponential", parameter="inverse_sum", d=5, n=1000, seed=seed)
+        out = cpcm_graph(graph.data, family=graph.provenance["config"]["families"])
+        assert out.metadata["search"] == "greedy"
+        errors += shd(out.structure, graph.graph)
+        empty += len(graph.graph.oriented_edges())
+        random += shd(_random_dag(seed, 5), graph.graph)
+    assert errors <= empty / 2
+    assert errors <= random / 2

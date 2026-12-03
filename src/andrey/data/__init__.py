@@ -28,6 +28,9 @@ data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
 the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+:func:`sample_cpcm` samples a conditionally parametric causal model, each variable given its
+parents in one family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative
+binomial), the data for :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph`.
 :func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
 through indicators of their own, the data for :func:`~andrey.gin`.
 :func:`sample_groups` draws groups that share one causal graph, each with its own weights, the
@@ -52,6 +55,7 @@ from . import (
     temporal,
 )
 from .contexts import ContextSeries, sample_context_series
+from .cpcm import sample_cpcm
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
 from .groups import GroupedDataset, sample_groups
@@ -68,6 +72,7 @@ __all__ = [
     "sample_scm",
     "sample_discrete",
     "sample_mixed",
+    "sample_cpcm",
     "sample_context_series",
     "sample_measurement_model",
     "ContextSeries",
