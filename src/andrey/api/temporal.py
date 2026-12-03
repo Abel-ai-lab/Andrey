@@ -412,6 +412,9 @@ def longitudinal_lingam(
     >>> out = longitudinal_lingam(panel, tau_max=1)
     >>> out.structure.type
     'temporal'
+
+    :func:`~andrey.data.sample_panel` draws a panel of this kind along with the true weights at
+    every time point.
     """
     from andrey.temporal.longitudinal import LongitudinalLiNGAM
 
@@ -1338,6 +1341,9 @@ def jpcmciplus(
     [(0, 1, 'directed')]
     >>> [variable for variable, _ in out.metadata["index_edges"]]
     [0]
+
+    :func:`~andrey.data.sample_context_series` draws datasets of this kind along with the true links
+    between the system variables.
     """
     from andrey.temporal.jpcmciplus import jpcmciplus as _native
     from andrey.temporal.pcmci import design_column_name
@@ -1669,6 +1675,10 @@ def lpcmci(
     '<->'
     >>> out.structure.lag(1).oriented_edges()
     [(0, 0, 'directed'), (1, 1, 'directed')]
+
+    :func:`~andrey.data.sample_scm` draws a series of this kind when called with
+    ``functional="var"`` and ``latents``, and :func:`~andrey.data.latent.window_links` gives the
+    links LPCMCI can identify from it at a given ``tau_max``.
     """
     from andrey.temporal.lpcmci import lpcmci as _native
     from andrey.temporal.lpcmci import unmet_claims
@@ -2354,6 +2364,9 @@ def rpcmci(
     >>> out = rpcmci(x, max_transitions=6, n_starts=10, seed=0)
     >>> out.n_regimes, out.regimes.shape
     (2, (600,))
+
+    :func:`~andrey.data.sample_regime_series` draws a series of this kind along with the true graph
+    for each regime.
     """
     from andrey.temporal.pcmci import design_column_name, design_test
     from andrey.temporal.rpcmci import rpcmci as _native

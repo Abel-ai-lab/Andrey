@@ -853,6 +853,8 @@ def cpcm(
     >>> out = cpcm(np.column_stack([x, y]), family=family, seed=0)
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
+
+    :func:`~andrey.data.sample_cpcm` draws a pair under each family along with its true direction.
     """
     from andrey.fcm.cpcm import Residuals, pair_tests, resolve_families
 
@@ -1086,6 +1088,10 @@ def skewd(
     >>> out = skewd(data, tuning_iter=2, max_iter=50, seed=0)
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
+
+    :func:`~andrey.data.sample_scm` draws a pair of this kind along with its true direction when
+    called with ``functional="location_scale"``, ``noise="skew_normal"``, and
+    ``root_noise="gaussian"``.
     """
     if criterion == "likelihood" and alpha is not None:
         raise ValueError(
