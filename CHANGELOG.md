@@ -39,7 +39,8 @@ names its pull request.
   entry, with two new keys, `title` (the first sentence) and `example` (a `key=value` token), and
   the output's `description` is the docstring's `Returns` section; no key was removed. The flag help
   of `bootstrap` and `markov-check` comes from their docstrings. Help and `--doc` need the
-  docstrings, so under `python -OO` they exit with `missing_docstrings`. ([#1442])
+  docstrings, so under `python -OO` they exit with `missing_docstrings`. For contributors,
+  `ParamSpec`, `InputSpec`, and `OutputSpec` have no `doc` field. ([#1442])
 - `andrey --help --json` lists each method's full References section under `references`, read
   from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
   it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
