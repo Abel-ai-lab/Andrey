@@ -181,6 +181,25 @@ def test_a_hidden_cause_many_steps_back_still_links_its_effects():
     assert links == [[["", "o-o"], ["o-o", ""]]]
 
 
+def test_a_hidden_cause_many_steps_back_links_its_effects_beside_a_common_effect():
+    """As above with memory in every series and a hidden series that every other one drives."""
+    lag_1 = np.eye(10)
+    for cause, effect in [(2, 3), (3, 4), (4, 5), (5, 0), (2, 6), (6, 7), (7, 8), (8, 1)]:
+        lag_1[cause, effect] = 0.5
+    lag_1[:9, 9] = 0.5
+    truth = _truth(np.zeros((10, 10)), lag_1)
+    assert latent.window_links(truth, n_observed=2, tau_max=0)[0][0][1] == "o-o"
+    assert latent.window_links(truth, n_observed=2, tau_max=1)[0][0][1]
+
+
+def test_series_without_a_shared_cause_stay_apart():
+    """Two chains from different hidden series, and a common effect, give no link."""
+    lag_1 = np.eye(5)
+    lag_1[2, 0] = lag_1[3, 1] = lag_1[0, 4] = lag_1[1, 4] = 0.5
+    links = latent.window_links(_truth(np.zeros((5, 5)), lag_1), n_observed=2, tau_max=2)
+    assert all(not links[lag][i][j] for lag in range(3) for i, j in [(0, 1), (1, 0)])
+
+
 @pytest.mark.parametrize("latents", [-1, 3])
 def test_a_hidden_count_out_of_range_raises(latents):
     scm = data.SCM(
@@ -247,7 +266,7 @@ def test_lpcmci_takes_a_draw_with_hidden_series():
         ({"n_observed": 0}, "n_observed"),
         ({"n_observed": 7}, "n_observed"),
         ({"tau_max": -1}, "tau_max"),
-        ({"max_nodes": 10}, "max_nodes"),
+        ({"max_nodes": 17}, "max_nodes"),
     ],
 )
 def test_window_links_reject_arguments_out_of_range(change, match):

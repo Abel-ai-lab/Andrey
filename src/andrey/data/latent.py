@@ -433,8 +433,9 @@ def window_links(
     every lagged link. Third, the unshielded colliders and the FCI orientation rules orient the
     rest, and orientations repeat: at each step a mark is copied to every copy of its link.
 
-    The true graph has no first time step, so the function repeats it over the window and a
-    number of earlier steps, and adds earlier steps until more of them can connect nothing new.
+    The true graph has no first time step. The steps before the window act on it only as common
+    causes, so the function finds every pair of window nodes that shares a cause there, by a
+    search over the variables that ends, and gives each pair a hidden common cause.
 
     Parameters
     ----------
@@ -448,8 +449,9 @@ def window_links(
     tau_max : int
         The largest lag of the window, at least ``0``: the ``tau_max`` of the fit to compare with.
     max_nodes : int, default=500
-        The most window nodes, ``n_observed * (tau_max + 1)``, the graph is built for. The work
-        grows with the square of that number, so a larger window raises instead of running long.
+        The most nodes, all variables at each of the ``tau_max + 1`` time steps, the graph is
+        built for. The work grows with the square of that number, so a larger window raises
+        instead of running long.
 
     Returns
     -------
@@ -513,7 +515,8 @@ def window_pag(
     tau_max : int
         The largest lag of the window, at least ``0``: the ``tau_max`` of the fit to compare with.
     max_nodes : int, default=500
-        The most window nodes, ``n_observed * (tau_max + 1)``, the graph is built for.
+        The most nodes, all variables at each of the ``tau_max + 1`` time steps, the graph is
+        built for.
 
     Returns
     -------
@@ -569,9 +572,9 @@ def _window_marks(
         raise ValueError(f"n_observed is between 1 and {graph.n_nodes}, got {n_observed}")
     if tau_max < 0:
         raise ValueError(f"tau_max is at least 0, got {tau_max}")
-    if n_observed * (tau_max + 1) > max_nodes:
+    if graph.n_nodes * (tau_max + 1) > max_nodes:
         raise ValueError(
-            f"a window of {n_observed * (tau_max + 1)} nodes exceeds max_nodes={max_nodes} "
+            f"a window of {graph.n_nodes * (tau_max + 1)} nodes exceeds max_nodes={max_nodes} "
             "(the work is quadratic in it); pass max_nodes= to override"
         )
     links = [
@@ -579,50 +582,74 @@ def _window_marks(
     ]
     nodes = [(i, s) for s in range(tau_max + 1) for i in range(n_observed)]
     groups = _link_copies(n_observed, tau_max)
-    # Links span at most ``reach`` steps, so the steps before ``t - tau_max - reach`` act on the
-    # window only through how they connect the block of ``reach`` steps below it. Each round adds
-    # one block; the connections of ``r + 1`` blocks follow from those of ``r``, so once a round
-    # leaves them unchanged every later round does, and the graph is that of the unbounded past.
-    reach = max(1, *graph.lags)
-    below = tau_max + 1 + reach
-    connections = None
-    for round_ in range(1, graph.n_nodes * reach + 3):
-        dag = _repeated_dag(links, graph.n_nodes, below + round_ * reach)
-        earlier, connections = connections, _block_connections(dag, below, reach)
-        if connections == earlier:
-            mag, anc = _window_mag(dag, nodes, groups)
-            marks = _window_orient(nodes, mag, anc, groups)
-            at_t = np.arange(n_observed)
-            start = marks[:, at_t].reshape(tau_max + 1, n_observed, n_observed)
-            end = marks[at_t].T.reshape(tau_max + 1, n_observed, n_observed)
-            return start, end
-    raise RuntimeError("the connections of the earlier time steps did not settle")
+    mag, anc = _window_mag(_window_dag(links, graph.n_nodes, tau_max), nodes, groups)
+    marks = _window_orient(nodes, mag, anc, groups)
+    at_t = np.arange(n_observed)
+    start = marks[:, at_t].reshape(tau_max + 1, n_observed, n_observed)
+    end = marks[at_t].T.reshape(tau_max + 1, n_observed, n_observed)
+    return start, end
 
 
-def _repeated_dag(links, n_nodes: int, steps: int):
-    """Return the true graph over ``steps`` time steps; node ``(i, s)`` is ``i`` at ``t - s``."""
-    import networkx as nx
+def _window_dag(links, n_nodes: int, tau_max: int):
+    """Return a DAG over the window that d-separates its nodes as the unbounded true graph does.
 
-    dag = nx.DiGraph()
-    dag.add_nodes_from((i, s) for s in range(steps) for i in range(n_nodes))
-    dag.add_edges_from(((i, s + lag), (j, s)) for i, j, lag in links for s in range(steps - lag))
-    return dag
-
-
-def _block_connections(dag, below: int, reach: int) -> frozenset[frozenset]:
-    """Return which nodes of the first ``reach`` steps from ``below`` on the earlier steps join.
-
-    Two nodes are joined when a path of the moral graph through steps ``below`` and earlier links
-    them. A node is named by its variable and its step counted from ``below``.
+    Node ``(i, s)`` is variable ``i`` at ``t - s``, for every variable and ``s`` up to ``tau_max``.
+    The steps before the window are marginalized exactly: a directed path cannot pass through
+    them between two window nodes, so they act only as common causes, and each pair of window
+    nodes with parents before the window that share an ancestor gets a hidden parent of its own.
     """
     import networkx as nx
 
-    moral = nx.moral_graph(dag).subgraph([node for node in dag if node[1] >= below])
-    return frozenset(
-        block
-        for component in nx.connected_components(moral)
-        if (block := frozenset((i, s - below) for i, s in component if s < below + reach))
-    )
+    dag = nx.DiGraph()
+    dag.add_nodes_from((i, s) for s in range(tau_max + 1) for i in range(n_nodes))
+    parents: list[list[tuple[int, int]]] = [[] for _ in range(n_nodes)]
+    for i, j, lag in links:
+        parents[j].append((i, lag))
+        dag.add_edges_from(((i, s + lag), (j, s)) for s in range(tau_max + 1 - lag))
+    # The parents before the window of each window node, as (variable, steps before t).
+    earlier = {
+        (j, s): [(i, s + lag) for i, lag in parents[j] if s + lag > tau_max]
+        for s in range(tau_max + 1)
+        for j in range(n_nodes)
+    }
+    earlier = {node: found for node, found in earlier.items() if found}
+    shared: dict[tuple[int, int, int], bool] = {}
+    for a, b in combinations(earlier, 2):
+        if any(
+            _share_ancestor(parents, i, k, step_i - step_k, shared)
+            for i, step_i in earlier[a]
+            for k, step_k in earlier[b]
+        ):
+            dag.add_edges_from((("earlier", a, b), node) for node in (a, b))
+    return dag
+
+
+def _share_ancestor(parents, i: int, k: int, gap: int, shared: dict) -> bool:
+    """Whether ``i`` and ``k``, ``gap`` steps after it, share an ancestor or are one node.
+
+    The search walks both back in time, always from the later one, so the gap between them stays
+    within the largest lag and the states it can visit are finitely many.
+    """
+    key = (i, k, gap)
+    if key not in shared:
+        seen, queue = {key}, [key]
+        while queue:
+            a, b, ahead = queue.pop()
+            if a == b and ahead == 0:
+                break
+            steps = []
+            if ahead >= 0:  # b is the later one, or they are at one step
+                steps += [(a, c, ahead - lag) for c, lag in parents[b]]
+            if ahead <= 0:
+                steps += [(c, b, ahead + lag) for c, lag in parents[a]]
+            for state in steps:
+                if state not in seen:
+                    seen.add(state)
+                    queue.append(state)
+        else:
+            a, b, ahead = -1, -2, 0
+        shared[key] = a == b and ahead == 0
+    return shared[key]
 
 
 def _link_copies(n_observed: int, tau_max: int) -> list[list[tuple[int, int]]]:
@@ -643,10 +670,10 @@ def _link_copies(n_observed: int, tau_max: int) -> list[list[tuple[int, int]]]:
 def _window_mag(dag, nodes, groups):
     """Return the window MAG's marks, with repeating adjacencies, and the window ancestors.
 
-    ``dag`` is the true graph repeated over the window and earlier time steps. Two window nodes
-    are adjacent when their ancestors in the window do not d-separate them, and a link is kept
-    only when all its copies in the window are adjacent. The mark at a node is a tail when it is
-    an ancestor of the other end.
+    ``dag`` is the true graph over the window, from :func:`_window_dag`. Two window nodes are
+    adjacent when their ancestors in the window do not d-separate them, and a link is kept only
+    when all its copies in the window are adjacent. The mark at a node is a tail when it is an
+    ancestor of the other end.
     """
     anc = observed_ancestors(dag, nodes)
     adjacent = _ancestral_adjacency(dag, nodes, ())
