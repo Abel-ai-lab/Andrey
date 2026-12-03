@@ -51,8 +51,8 @@ from . import (
 from .contexts import ContextSeries, sample_context_series
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
-from .measurement import sample_measurement_model
 from .groups import GroupedDataset, sample_groups
+from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
