@@ -21,7 +21,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.special import gammaincc
 
-from andrey.core.independence import gamma_gram, hsic_gamma_from_grams, hsic_gamma_log_p
+from andrey.core.independence import (
+    gamma_gram,
+    hsic_gamma_from_grams,
+    hsic_gamma_log_p,
+    keep_grams,
+)
 from andrey.core.ties import KEY_DP, tie_ranks
 from andrey.core.units import unit_factors
 from andrey.lingam import adjacency
@@ -150,7 +155,7 @@ def find_causal_order(
     n = X.shape[0]
     unit = X * unit_factors(X)
     cov = np.cov(unit, rowvar=False)
-    col_grams = [gamma_gram(X[:, [j]]) for j in range(d)]  # per-variable HSIC gram, cached once
+    col_grams = keep_grams([gamma_gram(X[:, [j]]) for j in range(d)])  # cached once
     ranks = tie_ranks(X).tolist()
     U = np.arange(d)
     resolved_sinks: list[int] = []  # most-sink first

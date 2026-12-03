@@ -337,6 +337,40 @@ def gamma_gram(column: np.ndarray, *, median_rows: int | None = 100) -> tuple[np
     return centered, mu
 
 
+class KeptGram(tuple[np.ndarray, float]):
+    """A :func:`gamma_gram` that a fit tests, as the first side, against many other sides.
+
+    Besides the gram it holds its centered matrix's transpose, stored row by row, and a scratch
+    ``n x n`` array that every gram of one :func:`keep_grams` list shares. A test reads the stored
+    transpose and writes its products into the scratch array, where a plain gram's test copies the
+    transpose and allocates new arrays; the products are the same and are summed in the same
+    order, so the test returns the same bits.
+    """
+
+    transposed: np.ndarray
+    scratch: np.ndarray
+
+
+def keep_grams(grams: list[tuple[np.ndarray, float]]) -> list[tuple[np.ndarray, float]]:
+    """``grams`` as :class:`KeptGram` values that share one scratch array, for a caller that tests
+    each of them against many fresh sides (GIN, BottomUpParceLiNGAM).
+
+    The transposes take ``8 n^2`` bytes per gram, as much as the grams themselves, and the scratch
+    array ``8 n^2`` bytes once.
+    """
+    if not grams:
+        return []
+    n = grams[0][0].shape[0]
+    scratch = np.empty((n, n))
+    kept = []
+    for gram in grams:
+        one = KeptGram(gram)
+        one.transposed = np.ascontiguousarray(gram[0].T)
+        one.scratch = scratch
+        kept.append(one)
+    return kept
+
+
 def hsic_gamma_from_grams(
     gram_x: Gram,
     gram_y: Gram,
@@ -481,14 +515,21 @@ def _rounding_bound(gram_x: Gram, gram_y: Gram, n: int) -> float:
 def _gamma_arguments(
     gram_x: Gram, gram_y: Gram, n: int, variance: str
 ) -> tuple[float, float, float]:
-    """The statistic of the gamma HSIC and the gamma law's ``(shape, statistic / scale)``."""
+    """The statistic of the gamma HSIC and the gamma law's ``(shape, statistic / scale)``.
+
+    A :class:`KeptGram` as ``gram_x`` gives the same products through its stored transpose and
+    scratch array.
+    """
     cen_x, mu_x = gram_x[0], gram_x[1]
     cen_y, mu_y = gram_y[0], gram_y[1]
+    kept = isinstance(gram_x, KeptGram)
+    transposed, scratch = (gram_x.transposed, gram_x.scratch) if kept else (cen_x.T, None)
 
-    statistic = 1.0 / n * np.sum(cen_x.T * cen_y)
+    statistic = 1.0 / n * np.sum(np.multiply(transposed, cen_y, out=scratch))
 
     if variance == "bias_corrected":
-        prod = cen_x * (1.0 / 6.0)  # 1/6 * cen_x * cen_y then squared, fused into one reused buffer
+        # 1/6 * cen_x * cen_y then squared, fused into one reused buffer
+        prod = np.multiply(cen_x, 1.0 / 6.0, out=scratch)
         prod *= cen_y
         prod **= 2
         var = 1.0 / n / (n - 1) * (np.sum(prod) - np.trace(prod))

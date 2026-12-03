@@ -39,7 +39,7 @@ from itertools import combinations, count, islice
 import numpy as np
 from scipy.special import gammaincc
 
-from andrey.core.independence import gamma_gram, hsic_gamma_log_p
+from andrey.core.independence import gamma_gram, hsic_gamma_log_p, keep_grams
 from andrey.core.output import StructureOutput
 from andrey.core.structure import ARROW, LATENT, OBSERVED, TAIL, GraphStructure
 from andrey.core.ties import KEY_DP, tie_ranks
@@ -249,7 +249,7 @@ def gin(data: np.ndarray, *, alpha: float = 0.05) -> GINResult:
     ranked -= ranked.mean(axis=0)
     unit = ranked * unit_factors(ranked, standardize=True)
     cov = np.cov(unit, rowvar=False)
-    grams = [gamma_gram(ranked[:, j]) for j in range(ranked.shape[1])]
+    grams = keep_grams([gamma_gram(ranked[:, j]) for j in range(ranked.shape[1])])
     clusters = _find_clusters(unit, cov, grams, alpha)
     ordered, unordered = _order_clusters(unit, cov, grams, clusters, alpha)
 
