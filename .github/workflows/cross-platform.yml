@@ -1,13 +1,20 @@
 name: cross-platform
 
 # On macOS and Windows: installs the core wheel and runs the CLI and small fits. On macOS, also runs
-# the unit tests with torch on the CPU. Runs on demand and on pull requests that change this file;
-# see docs/docs/ci.md.
+# the unit tests with torch on the CPU. A manual run with `suite: full` runs instead, on macOS and
+# Windows, the whole test suite without the `release`-marked checks, in shards, and fits the
+# identity corpus (qa/identity.py), on Linux too, so that the manifests can be compared. Runs on
+# demand and on pull requests that change this file; see docs/docs/ci.md.
 on:
   pull_request:
     paths: [.github/workflows/cross-platform.yml]
   workflow_dispatch:
     inputs:
+      suite:
+        description: unit (the unit tests on macOS) or full (every test and the identity corpus)
+        type: choice
+        options: [unit, full]
+        default: unit
       release:
         description: Also run the release-marked unit tests, the heavy accuracy checks
         type: boolean
@@ -121,7 +128,8 @@ jobs:
 
   unit-tests:
     # The unit suite with the torch extra on the CPU: torch's results must equal numpy's and repeat
-    # exactly. Windows joins once its Linux-only tests are fixed.
+    # exactly. Windows joins once its Linux-only tests are fixed. A full run covers these tests.
+    if: inputs.suite != 'full'
     runs-on: ${{ matrix.os }}
     # A run without the `release` checks takes about 22 minutes; one that asks for them has more.
     timeout-minutes: ${{ inputs.release && 90 || 40 }}
@@ -153,3 +161,119 @@ jobs:
           marks="not release"
           if [ "$RUN_RELEASE" = true ]; then marks=""; fi
           uv run --no-sync python -m pytest tests/unit -m "$marks" -q -rs --durations=15
+
+  full-suite:
+    # Every test but the `release`-marked checks, with the extras of ci.yml's extras job (viz only
+    # where it installs), in the same three shards as there, so a shard's tests match Linux's.
+    if: inputs.suite == 'full'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    env: &threads
+      ANDREY_DEVICE: cpu
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      NUMEXPR_NUM_THREADS: 1
+      VECLIB_MAXIMUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - &sync
+        name: Sync with every extra, or with torch alone when viz does not install
+        run: |
+          uv sync --locked --all-extras --python 3.12 \
+            || { echo "::warning::viz does not install; syncing torch alone"; uv sync --locked --extra torch --python 3.12; }
+      - &describe
+        name: Describe the environment
+        # The BLAS that NumPy and SciPy load decides the last bits of many results.
+        run: |
+          uv run --no-sync python - <<'EOF'
+          import importlib.util, json, platform, numpy, scipy, threadpoolctl, andrey
+          print(platform.platform(), platform.machine(), platform.python_version())
+          print("andrey", andrey.__version__, "| numpy", numpy.__version__, "| scipy", scipy.__version__)
+          for name in ("torch", "matplotlib", "pygraphviz"):
+              print(name, "installed" if importlib.util.find_spec(name) else "missing")
+          numpy.show_config()
+          print(json.dumps(threadpoolctl.threadpool_info(), indent=1))
+          EOF
+      - name: Tests, shard ${{ matrix.shard }} of 3
+        # pytest-timeout ends a test that hangs, such as a worker pool under spawn, after 15 minutes.
+        run: |
+          uv pip install pytest-timeout
+          set -o pipefail
+          uv run --no-sync python -m pytest tests -m "not release" --shard ${{ matrix.shard }}/3 \
+            -n logical --dist loadfile -q -rs --durations=25 --timeout=900 \
+            --junitxml=junit-${{ runner.os }}-${{ matrix.shard }}.xml \
+            2>&1 | tee pytest-${{ runner.os }}-${{ matrix.shard }}.log
+      - name: Upload the JUnit XML and the log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: full-suite-${{ runner.os }}-${{ matrix.shard }}
+          path: |
+            junit-*.xml
+            pytest-*.log
+          if-no-files-found: warn
+
+  identity:
+    # Every method of the identity corpus at five column orders, one method at a time so that one
+    # fit that raises leaves the others' manifests; each manifest compares with another OS's by
+    # `python -m qa.identity --compare`.
+    if: inputs.suite == 'full'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env: *threads
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - *sync
+      - *describe
+      - name: Fit the identity corpus
+        run: |
+          set -o pipefail
+          uv run --no-sync python - 2>&1 <<'EOF' | tee identity.log
+          import time, traceback
+          from pathlib import Path
+          from qa import identity
+
+          out = Path("identity")
+          out.mkdir(exist_ok=True)
+          with open(out / "summary.tsv", "w", encoding="utf-8") as fh:
+              for method in identity.FITS:
+                  start = time.perf_counter()
+                  try:
+                      code = identity.main([method, "--shuffle", "5", "-o", str(out / f"{method}.json")])
+                  except Exception:
+                      traceback.print_exc()
+                      code = "error"
+                  fh.write(f"{method}\t{code}\t{time.perf_counter() - start:.1f}\n")
+                  fh.flush()
+          EOF
+      - name: Upload the manifests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: identity-${{ runner.os }}
+          path: |
+            identity
+            identity.log
+          if-no-files-found: warn
