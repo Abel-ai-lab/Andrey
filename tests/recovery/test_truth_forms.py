@@ -94,29 +94,30 @@ def _fci_jci_randomized(seed: int) -> tuple[int, int]:
     return _fci_jci(seed, confounded_index=False)
 
 
-#: How many of the seeds 0 to 4 each fit equals its truth on, as recorded. GIES, IGSP, GnIES, and
-#: UT-IGSP reach 4 or 5. CD-NOD differs by one edge on two seeds, where the partial correlation of
-#: a true edge, or of the index and a changed variable, given a set with a common effect is near
-#: zero (0.001 and 0.011 at 10,000 rows). FCI-JCI differs on every seed, by an SHD of 1 to 9, as
-#: FCI on the observational rows differs from the PAG of the true graph on three of them. These
-#: are errors of the tests on 10,000 rows, not of the truth, which FCI-JCI returns under
-#: d-separation (below).
-EXACT = {
-    _gies: 5,
-    _igsp: 4,
-    _gnies: 5,
-    _ut_igsp: 4,
-    _cdnod: 3,
-    _fci_jci: 0,
-    _fci_jci_randomized: 0,
+#: Each fit's SHD against its truth on the seeds 0 to 4, as recorded. GIES, IGSP, GnIES, and
+#: UT-IGSP equal it on 4 or 5 seeds. CD-NOD differs by one edge on two seeds, where the partial
+#: correlation of a true edge, or of the index and a changed variable, given a set with a common
+#: effect is near zero (0.001 and 0.011 at 10,000 rows). FCI-JCI differs on every seed, by an SHD
+#: of 1 to 9, as FCI on the observational rows differs from the PAG of the true graph on three of
+#: them. These are errors of the tests on 10,000 rows, not of the truth, which FCI-JCI returns
+#: under d-separation (below).
+RECORDED = {
+    _gies: (0, 0, 0, 0, 0),
+    _igsp: (0, 0, 0, 0, 3),
+    _gnies: (0, 0, 0, 0, 0),
+    _ut_igsp: (0, 0, 0, 0, 6),
+    _cdnod: (1, 0, 0, 0, 1),
+    _fci_jci: (3, 1, 9, 5, 1),
+    _fci_jci_randomized: (3, 1, 9, 5, 1),
 }
 
 
-@pytest.mark.parametrize("fit", list(EXACT), ids=lambda fit: fit.__name__.strip("_"))
+@pytest.mark.parametrize("fit", list(RECORDED), ids=lambda fit: fit.__name__.strip("_"))
 def test_the_method_recovers_its_truth(fit):
-    errors = [fit(seed) for seed in SEEDS]
-    assert sum(found == 0 for found, _ in errors) >= EXACT[fit]
-    assert all(found < empty for found, empty in errors)
+    for seed, recorded in zip(SEEDS, RECORDED[fit], strict=True):
+        found, empty = fit(seed)
+        assert found <= recorded + 1
+        assert found < empty
 
 
 def _with_index(pag, index_edges: list) -> np.ndarray:

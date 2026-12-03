@@ -62,14 +62,15 @@ class ContextSeries:
         -----
         **When to use.** Score :func:`~andrey.jpcmciplus` against it, with
         :func:`~andrey.metrics.temporal_scores`: the method returns the same structure over the
-        system variables, the graph Gunther et al. (2023, Definition 1) call its target, and its
-        ``metadata["context_links"]`` compares with ``context_links``. A link at a positive lag
-        is directed by time, so those graphs compare as they are. At lag 0 this is the true DAG,
-        while the method returns a ``"cpdag"``: it directs a link when a v-structure, a context,
-        or Meek's rules decide it, and leaves the others undirected. An undirected link of the
-        estimate on a true link has the right adjacency and no direction; ``temporal_scores``
-        counts only directed links, so compare the adjacencies of ``lag(0)`` apart when that
-        difference matters.
+        system variables, and its ``metadata["context_links"]`` compares with ``context_links``.
+        The two together are the graph Gunther et al. (2023, Definition 1) call the method's
+        target: the system variables, the observed contexts, and the contexts' links into them.
+        A link at a positive lag is directed by time, so those graphs compare as they are. At lag
+        0 this is the true DAG, while the method returns a ``"cpdag"``: it directs a link when a
+        v-structure, a context, or Meek's rules decide it, and leaves the others undirected. An
+        undirected link of the estimate on a true link has the right adjacency and no direction;
+        ``temporal_scores`` counts only directed links, so compare the adjacencies of ``lag(0)``
+        apart when that difference matters.
 
         References
         ----------

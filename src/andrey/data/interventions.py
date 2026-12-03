@@ -419,14 +419,20 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
     free of interventions it is also the class of soft interventions (Yang et al. 2018, Corollary
     3.12), the data :func:`~andrey.igsp` and :func:`~andrey.ut_igsp` (Squires et al. 2020) read:
     both need that environment. Soft interventions without it identify less: each environment
-    then stands in for the missing one, and two environments direct only the edges with exactly
-    one end among the targets of either (Yang et al. 2018, Theorem 3.14), which this function does
-    not compute.
+    then stands in for the missing one, and a pair of environments directs only the edges with
+    exactly one end in the union of the pair's targets (Yang et al. 2018, Theorem 3.14), a class
+    this function does not compute.
 
     The ``"singletons"`` class is that of a linear Gaussian model whose environments change the
     noise variances of the targets, such as ``soft(noise_scale=...)``, with or without an
     environment free of interventions; its target set is every variable whose noise variance
-    differs between two environments (Gamella et al. 2022, Section 3).
+    differs between two environments (Gamella et al. 2022, Section 3). The data identify this
+    class, and no smaller one, under the paper's two further assumptions (its Theorem 1): between
+    any two environments the variances that change do so by different factors, and the model is
+    what the paper calls truthful. Two targets whose noise is scaled by the same factor in one
+    environment break the first: ``envs=[{}, {0: soft(noise_scale=2), 1: soft(noise_scale=2)}]``
+    can leave an edge between columns 0 and 1 without a direction in the data, where this graph
+    directs it.
 
     The graph is a function of the true DAG and the targets alone. It assumes that every
     intervention changes the distribution of its target given its parents: one that does not,
@@ -519,7 +525,9 @@ def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
     intervenes on every changed variable (Yang et al. 2018, Theorem 3.9). It assumes that every
     intervention changes the distribution of its target given its parents, and that the test sees
     the change: the default test of :func:`~andrey.cdnod` sees a change of the mean that follows
-    the index's values.
+    the index's values. The changed variables are read from the targets alone, which is why every
+    column needs an environment that leaves it alone: whether a column that every environment
+    intervenes on changes depends on the interventions, which the targets do not record.
 
     References
     ----------
@@ -646,6 +654,7 @@ def domain_pag(
     n_obs, dag, _ = _observed_dag(graph, graph.n_nodes)
     # The index takes position ``n_obs``, after the observed nodes; the hidden ones move up by one.
     dag = nx.relabel_nodes(dag, {j: j + 1 for j in range(n_obs, graph.n_nodes)})
+    dag.add_node(n_obs)
     dag.add_edges_from((n_obs, int(j)) for j in changed)
     observed = range(n_obs + 1)
     support = _ancestral_adjacency(dag, observed, ())
