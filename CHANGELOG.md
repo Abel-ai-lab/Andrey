@@ -68,8 +68,9 @@ names its pull request.
 ### Changed
 
 - `cpcm`'s docstring states a limit: with `family="negative_binomial"` the fit uses one size for
-  all rows, and on pairs whose size varies with the cause, as in the paper's own simulation, the
-  forced direction is wrong on most pairs, as with its authors' code. The 0.21.0 release card has
+  all rows, and on pairs whose size varies with the cause, as in the paper's own simulation, with
+  `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
+  authors' code. The 0.21.0 release card has
   the numbers. ([#1484])
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
