@@ -10,41 +10,30 @@ names its pull request.
 
 ## [Unreleased]
 
-### Changed
+## [0.21.0] - 2026-12-03
 
-- `andrey --help --json` lists each method's full References section under `references`, read
-  from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
-  it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
-  For contributors, `MethodSpec` has no `references` field. ([#1458])
+### Highlights
+
+- Command-line help is short, and the full reference is one flag away. `andrey run <method> --help`
+  gives each input and parameter two lines, and `--doc` on `run`, `bootstrap`, and `markov-check`
+  prints the docstring of the command's function. Help, `--doc`, the JSON schema from
+  `--help --json`, and the API reference all read from the docstring, and the schema lists each
+  method's full References section. ([#1435], [#1442], [#1447], [#1458])
+- The package and its tests are smaller, and no fit changes. Code that no caller reached is gone,
+  copied code runs from one place, and test-only helpers now live with the tests. Tests that
+  repeated another test's fit are gone, and every recorded output is still checked on every run.
+  The [0.21.0 release card][card-0210-output] has the checks. ([#1421], [#1434], [#1437], [#1440],
+  [#1448], [#1449], [#1450], [#1456], [#1457])
+- On macOS with Apple's Accelerate, `nogam` and the hyperparameter search in `anm` no longer change
+  in the last bit from one run to the next. ([#1422])
+
+### Breaking
+
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
-- For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
-  of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
-  on its case. Every recorded output is still checked on every run. ([#1457])
-- For contributors, `andrey.core.score_delta` no longer holds the one-move delta that no search
-  called: `local_score_bic_delta`, `DeltaBICScore.delta`, `FullScoreDelta.delta`, and the residual
-  cache of `DeltaBICScore`. Every search reads its score differences through the batched functions,
-  which stay, and no fit changes. ([#1456])
-- For contributors, the method registry no longer holds the sentences on background knowledge
-  that nothing read: help and the JSON schema take that text from the docstrings. Every method's
-  spec and the output of `andrey --help --json` are unchanged. ([#1447])
-- For contributors, `andrey bootstrap` and `andrey markov-check` pass their flags to the fit as one
-  mapping and share one flag check, and `bootstrap` checks its arguments with one helper. Every
-  option, message, and exit code is unchanged. ([#1450])
-- For contributors, the test files share the helpers they copied, in
-  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
-  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
-  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
-  ([#1421])
-- For contributors, code that was copied inside the package runs from one place: `fci_jci` runs
-  `fci` for one domain and for many, `cdnod` runs one sequence for both, `cam`, `resit`,
-  `score_matching`, `nogam`, and `das` share the fit on the columns in rank order, BOSS scores its
-  insertion points in one loop, and `andrey.fges` calls the GES engine, so `andrey.search.fges`
-  is gone. No fit changes. ([#1448])
-- For contributors, the test helpers that several files still copied have one copy each
-  (`tests/recovery/helpers/cases.py`, `tests/unit/conftest.py`), the fresh-interpreter tests share
-  one runner, and the RCoT and KCI failing-stack tests are one parametrized test. No test loses a
-  property it checks. ([#1449])
+
+### Changed
+
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
   text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
@@ -52,19 +41,21 @@ names its pull request.
   entry, with two new keys, `title` (the first sentence) and `example` (a `key=value` token), and
   the output's `description` is the docstring's `Returns` section; no key was removed. The flag help
   of `bootstrap` and `markov-check` comes from their docstrings. Help and `--doc` need the
-  docstrings, so under `python -OO` they exit with `missing_docstrings`. ([#1442])
+  docstrings, so under `python -OO` they exit with `missing_docstrings`. For contributors,
+  `ParamSpec`, `InputSpec`, and `OutputSpec` have no `doc` field. ([#1442])
+- `andrey --help --json` lists each method's full References section under `references`, read
+  from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
+  it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
+  For contributors, `MethodSpec` has no `references` field. ([#1458])
 - For contributors, every parameter entry of a method's docstring opens with a sentence of at
   most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
   and renders them as plain text, and a test checks the rule. ([#1435])
-- For contributors, continuous integration runs the suite with every extra in three jobs per Python
-  version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
-  tests run. ([#1418])
-- For contributors, seven helpers that no package code called live with the tests that compare the
-  package with them, not in `src/andrey`: `hsic_test` of `andrey.core.independence`,
-  `compute_residual` of `andrey.lingam.pwling`, `max_parents_in_class` of
-  `andrey.search.operators`, `mmpc_sets` and `table_size` of `andrey.constraint.blanket`, and the
-  private `_null_means` and `_early_stopped`. None was part of the documented API, and no result
-  changes. ([#1437])
+- For contributors, the method registry no longer holds the sentences on background knowledge
+  that nothing read: help and the JSON schema take that text from the docstrings. Every method's
+  spec and the output of `andrey --help --json` are unchanged. ([#1447])
+- For contributors, `andrey bootstrap` and `andrey markov-check` pass their flags to the fit as one
+  mapping and share one flag check, and `bootstrap` checks its arguments with one helper. Every
+  option, message, and exit code is unchanged. ([#1450])
 - For contributors, a parameter, a choice, or a data input renamed or removed after a release gets a
   row in `REMOVED` (`src/andrey/core/removed.py`), and the call that passes the former name fails
   with an error that gives the current one. The fields that kept a former name working for one
@@ -72,32 +63,62 @@ names its pull request.
   `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` still lists the
   keys `aliases`, `choice_aliases`, and `dropped_args`, which stay empty, and
   `andrey.DeprecatedArgumentWarning` stays, though nothing warns with it now. ([#1434])
-- For contributors, the tests of the repository's own tools (the check of changes to tests, the
-  identity check, the release gates' workflows, and the notebook check) are in
-  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
+- For contributors, seven helpers that no package code called live with the tests that compare the
+  package with them, not in `src/andrey`: `hsic_test` of `andrey.core.independence`,
+  `compute_residual` of `andrey.lingam.pwling`, `max_parents_in_class` of
+  `andrey.search.operators`, `mmpc_sets` and `table_size` of `andrey.constraint.blanket`, and the
+  private `_null_means` and `_early_stopped`. None was part of the documented API, and no result
+  changes. ([#1437])
 - For contributors, branches that no caller in Andrey reaches are gone from the FCI orientation
   rules, the cluster search of `gin`, the eigensolver operator of the additive-model fits, the fast
   Pearson p-value of `rcd`, and the path-claim check of `lpcmci`, along with the unused
   `longitudinal_lingam` function of `andrey.temporal.longitudinal`. `andrey.longitudinal_lingam` and
   every output are unchanged. ([#1440])
+- For contributors, `andrey.core.score_delta` no longer holds the one-move delta that no search
+  called: `local_score_bic_delta`, `DeltaBICScore.delta`, `FullScoreDelta.delta`, and the residual
+  cache of `DeltaBICScore`. Every search reads its score differences through the batched functions,
+  which stay, and no fit changes. ([#1456])
+- For contributors, code that was copied inside the package runs from one place: `fci_jci` runs
+  `fci` for one domain and for many, `cdnod` runs one sequence for both, `cam`, `resit`,
+  `score_matching`, `nogam`, and `das` share the fit on the columns in rank order, BOSS scores its
+  insertion points in one loop, and `andrey.fges` calls the GES engine, so `andrey.search.fges`
+  is gone. No fit changes. ([#1448])
+- For contributors, the test files share the helpers they copied, in
+  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
+  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
+  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
+  ([#1421])
+- For contributors, the test helpers that several files still copied have one copy each
+  (`tests/recovery/helpers/cases.py`, `tests/unit/conftest.py`), the fresh-interpreter tests share
+  one runner, and the RCoT and KCI failing-stack tests are one parametrized test. No test loses a
+  property it checks. ([#1449])
+- For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
+  of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
+  on its case. Every recorded output is still checked on every run. ([#1457])
 - For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
   pool, the residual statistics and the search for copied columns of a partial-correlation test on
   data with missing values, the early-stopping p-value of `cmiknn` on such data, explicit lag values
   of a time-lag grid, a given covariance with `standardize`, a BIC score whose only parent is
   constant, the bounds on the cached inverses of the batched scores, and the separating sets of an
   oracle PAG read as a mapping. ([#1441])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
+- For contributors, continuous integration runs the suite with every extra in three jobs per Python
+  version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
+  tests run. ([#1418])
 
 ### Fixed
 
-- `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
-  it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
-  ([#1428])
 - On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
   the objective of the hyperparameter search of `anm` no longer change in the last bit with where
   the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
   side of 64 rows or more by whether it starts on a 256-byte boundary, and SciPy solves a fresh
   copy, which the allocator can start on or off such a boundary, so the bits could differ from one
   run to the next. Both now solve a copy that starts on a 16 KiB boundary. ([#1422])
+- `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
+  it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
+  ([#1428])
 
 ## [0.20.0] - 2026-11-30
 
@@ -3235,7 +3256,8 @@ First alpha release.
 - `andrey.viz`: SVG drawings of any graph, laid out by Graphviz when it is installed.
 - Python 3.11 to 3.14. Linux is supported; macOS and Windows run it without a guarantee yet.
 
-[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.17.1...v0.18.0
@@ -3567,6 +3589,7 @@ First alpha release.
 [card-0190-cpcm]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
+[card-0210-output]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#the-same-output
 [card-0200-speed]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#speed-and-memory
 [card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
 [card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
