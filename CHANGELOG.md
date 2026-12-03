@@ -48,6 +48,11 @@ names its pull request.
   each with its own weights and non-Gaussian noise, with the values of the simulation of
   Shimizu (2012), and returns the groups, the graph, and every group's weights. Before, a draw
   with environments gave one pooled matrix and the first group's weights only. ([#1472])
+- `andrey.data` draws the panels `longitudinal_lingam` takes. `andrey.data.sample_panel` samples
+  the same units at several time points, with same-time and lagged effects drawn anew at each time
+  point and the values of the simulation of Kadowaki et al. (2013), and returns the true weights
+  of every time point as a temporal structure with a time axis, the kind the method returns.
+  Before, no draw gave a panel. ([#1476])
 
 ### Changed
 
@@ -3744,3 +3749,4 @@ First alpha release.
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
 [#1470]: https://github.com/Abel-ai-lab/Andrey/pull/1470
 [#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
+[#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476

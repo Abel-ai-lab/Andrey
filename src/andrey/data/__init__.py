@@ -31,6 +31,8 @@ the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 through indicators of their own, the data for :func:`~andrey.gin`.
 :func:`sample_groups` draws groups that share one causal graph, each with its own weights, the
 data for :func:`~andrey.multi_group_direct_lingam`.
+:func:`sample_panel` draws the same units at several time points, with same-time and lagged
+effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
 """
 
 from __future__ import annotations
@@ -54,6 +56,7 @@ from .discrete import sample_discrete
 from .groups import GroupedDataset, sample_groups
 from .measurement import sample_measurement_model
 from .mixed import sample_mixed
+from .panel import Panel, sample_panel
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
 from .regimes import RegimeSeries, sample_regime_series
@@ -71,6 +74,8 @@ __all__ = [
     "RegimeSeries",
     "sample_groups",
     "GroupedDataset",
+    "sample_panel",
+    "Panel",
     "CausalDataset",
     "Missingness",
     "Measurements",

@@ -1446,6 +1446,10 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
 weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
 simulation, and returns each group's weights with the graph: the data for
 `multi_group_direct_lingam`.
+`andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
+effects that change from one time point to the next, the model of Kadowaki et al. (2013) with the
+values of its simulation, and returns the weights of every time point as a temporal structure with
+a time axis: the data for `longitudinal_lingam`.
 
 ```{eval-rst}
 .. currentmodule:: andrey.data
@@ -1464,6 +1468,8 @@ simulation, and returns each group's weights with the graph: the data for
    RegimeSeries
    sample_groups
    GroupedDataset
+   sample_panel
+   Panel
    interventions.hard
    interventions.soft
    interventions.HardIntervention
