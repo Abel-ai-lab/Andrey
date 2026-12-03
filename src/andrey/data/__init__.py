@@ -27,6 +27,10 @@ data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
 the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+:func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
+through indicators of their own, the data for :func:`~andrey.gin`.
+:func:`sample_groups` draws groups that share one causal graph, each with its own weights, the
+data for :func:`~andrey.multi_group_direct_lingam`.
 :func:`sample_panel` draws the same units at several time points, with same-time and lagged
 effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
 """
@@ -49,6 +53,8 @@ from . import (
 from .contexts import ContextSeries, sample_context_series
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
+from .groups import GroupedDataset, sample_groups
+from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .panel import Panel, sample_panel
 from .qa import FaithfulnessScreen
@@ -62,9 +68,12 @@ __all__ = [
     "sample_discrete",
     "sample_mixed",
     "sample_context_series",
+    "sample_measurement_model",
     "ContextSeries",
     "sample_regime_series",
     "RegimeSeries",
+    "sample_groups",
+    "GroupedDataset",
     "sample_panel",
     "Panel",
     "CausalDataset",
