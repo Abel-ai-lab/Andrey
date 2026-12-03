@@ -135,6 +135,8 @@ def sample_panel(
         draws from 18 densities [2]_, of which these five are single families. A given family
         applies to every variable with the scales it sets, a variance of 1 unless it says
         otherwise.
+        The model is identified with non-Gaussian noise, so Gaussian noise gives a panel whose
+        same-time effects a method cannot orient.
     lag_norm : float or None, default=None
         The largest spectral norm of the matrix that takes one time point's values to the next,
         positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value scales

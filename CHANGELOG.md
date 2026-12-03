@@ -119,6 +119,11 @@ names its pull request.
 - `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
   it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
   ([#1428])
+- `andrey.data` draws the panels `longitudinal_lingam` takes. `andrey.data.sample_panel` samples
+  the same units at several time points, with same-time and lagged effects drawn anew at each time
+  point and the values of the simulation of Kadowaki et al. (2013), and returns the true weights
+  of every time point as a temporal structure with a time axis, the kind the method returns.
+  Before, no draw gave a panel. ([#1476])
 
 ## [0.20.0] - 2026-11-30
 
@@ -3724,3 +3729,4 @@ First alpha release.
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
+[#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476
