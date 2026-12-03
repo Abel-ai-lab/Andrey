@@ -108,10 +108,9 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   and a long series gains from a smaller value. More variables or lags make a start cost more, so
   the workers repay themselves sooner.
 - `ANDREY_PCMCI_PARALLEL_MIN_WORK`: `pcmci` runs PC1 and then MCI on the workers, one variable per
-  task, only when `n * n * tau_max` for `n` variables is at least this. The default is `DEFAULT`,
-  measured on HARDWARE running Linux with 2, 4, and 8 workers; `0` always uses them. A fit with
-  `kci`, `rcot`, `cmiknn`, `degen_gauss`, or a test registered outside Andrey stays in the calling
-  process, as does the false discovery rate correction.
+  task, only when `n * n * tau_max` for `n` variables is at least this. The default is `20000`; `0`
+  always uses them. A fit with `kci`, `rcot`, `cmiknn`, `degen_gauss`, or a test registered outside
+  Andrey stays in the calling process, as does the false discovery rate correction.
 - `ANDREY_RESIT_PARALLEL_MIN_WORK`: `resit` sends the regressions and tests of its causal order and
   edge removal to the workers only when the regressions of the causal order times the rows reach
   this value, `(d * (d + 1) / 2 - 1) * n` for `d` variables and `n` rows. The default is `50000`,

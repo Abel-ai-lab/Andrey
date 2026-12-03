@@ -190,12 +190,11 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
             "Per-fit crossover gate for the parallel variables of `pcmci`: PC1 and then MCI run "
             "one variable per task on the worker pool only when `n * n * tau_max` for `n` "
             "variables is at least this, else in-process. `0` sends every fit with two or more "
-            "variables to the pool. The default was measured on HARDWARE running Linux with 2, 4, "
-            "and 8 workers. No effect unless the worker count (`n_jobs` / `ANDREY_N_JOBS`) is "
-            "above 1, or with `kci`, `rcot`, `cmiknn`, `degen_gauss`, or a test registered outside "
-            "Andrey, which always run in-process. A fit with more than one worker warns once on "
-            "the default when it reaches a tenth of it; `andrey calibrate --method pcmci` "
-            "measures a value for your machine."
+            "variables to the pool. No effect unless the worker count (`n_jobs` / "
+            "`ANDREY_N_JOBS`) is above 1, or with `kci`, `rcot`, `cmiknn`, `degen_gauss`, or a "
+            "test registered outside Andrey, which always run in-process. A fit with more than "
+            "one worker warns once on the default when it reaches a tenth of it; `andrey "
+            "calibrate --method pcmci` measures a value for your machine."
         ),
         group="backend",
     ),
