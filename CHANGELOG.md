@@ -10,6 +10,12 @@ names its pull request.
 
 ## [Unreleased]
 
+### Changed
+
+- `ges`, the GES phase of `gfci`, and `ages` take less time on each move of the search on large
+  graphs: the forward search rereads only the nodes a move changed, not the whole graph. Every
+  output is unchanged. ([#1500])
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
@@ -3819,3 +3825,4 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1500]: https://github.com/Abel-ai-lab/Andrey/pull/1500
