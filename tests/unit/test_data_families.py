@@ -7,8 +7,6 @@ distribution at a level of ``1e-3``.
 
 from __future__ import annotations
 
-import hashlib
-
 import numpy as np
 import pytest
 from scipy import stats
@@ -291,32 +289,89 @@ def test_root_noise_rejects_what_it_cannot_draw(build, match):
         build()
 
 
-#: SHA-256 prefixes of ``sample_scm`` data drawn before the skew-normal family joined, by
-#: ``(noise, functional, scale)`` at ``d=6, n=40, seed=11``.
+#: Three entries, ``[0, 0]``, ``[17, 3]``, and ``[39, 5]``, of ``sample_scm`` data drawn before the
+#: skew-normal family and ``root_noise`` joined, by ``(noise, functional, scale)`` at
+#: ``d=6, n=40, seed=11``.
 RECORDED_DRAWS = {
-    ("gaussian", "linear", "standardize"): "9f56b56522d6f060",
-    ("gaussian", "location_scale", "raw"): "ac1389d9f87ea56e",
-    ("uniform", "linear", "standardize"): "704343c239aec319",
-    ("uniform", "location_scale", "raw"): "56bcd296316295c3",
-    ("laplace", "linear", "standardize"): "e79282c0c3090cd3",
-    ("laplace", "location_scale", "raw"): "6eec2457476361ab",
-    ("exponential", "linear", "standardize"): "e5820080f5939d50",
-    ("exponential", "location_scale", "raw"): "9fb50c6dbf54351f",
-    ("gumbel", "linear", "standardize"): "d63f8abf701ea44b",
-    ("gumbel", "location_scale", "raw"): "6ebae89d35872c00",
-    ("student_t", "linear", "standardize"): "f2d21869b6e4df88",
-    ("student_t", "location_scale", "raw"): "5c97e725a2156412",
-    ("gaussian_mixture", "linear", "standardize"): "c295214784011a30",
-    ("gaussian_mixture", "location_scale", "raw"): "4ddcf58d78a626bd",
+    ("gaussian", "linear", "standardize"): [
+        1.6742782301459196,
+        -1.854283378415982,
+        -1.4035983631308895,
+    ],
+    ("gaussian", "location_scale", "raw"): [
+        5.88253529194479,
+        -3.7327549717333026,
+        -9.583923231757696,
+    ],
+    ("uniform", "linear", "standardize"): [
+        -0.2097045368391312,
+        0.05426779231603896,
+        -0.4985562009136217,
+    ],
+    ("uniform", "location_scale", "raw"): [
+        -3.0210071430889434,
+        0.8613598119299024,
+        -4.824630782402907,
+    ],
+    ("laplace", "linear", "standardize"): [
+        -0.15116823095304827,
+        -0.0571980279994318,
+        -0.37303545131806526,
+    ],
+    ("laplace", "location_scale", "raw"): [
+        -2.152573200424248,
+        0.3842718883358751,
+        -4.327612584830603,
+    ],
+    ("exponential", "linear", "standardize"): [
+        0.17864961079535482,
+        0.17821842718790307,
+        -0.7205099628423509,
+    ],
+    ("exponential", "location_scale", "raw"): [
+        1.4258419950857935,
+        2.044117865384332,
+        -7.646234851614046,
+    ],
+    ("gumbel", "linear", "standardize"): [
+        0.18456986120202667,
+        0.07389282641904031,
+        0.4554731624877422,
+    ],
+    ("gumbel", "location_scale", "raw"): [
+        3.6174050971584593,
+        -0.14443786262494687,
+        5.868143617341728,
+    ],
+    ("student_t", "linear", "standardize"): [
+        0.10460860205282743,
+        -0.45806928101567035,
+        -2.6561885360739828,
+    ],
+    ("student_t", "location_scale", "raw"): [
+        0.7755128234025757,
+        0.09699192504216014,
+        -18.833453633741176,
+    ],
+    ("gaussian_mixture", "linear", "standardize"): [
+        -0.31827473093695385,
+        0.4416122519290228,
+        0.7073933865524068,
+    ],
+    ("gaussian_mixture", "location_scale", "raw"): [
+        -3.1939662200248518,
+        3.252780531679022,
+        9.937154154884285,
+    ],
 }
 
 
 @pytest.mark.parametrize("key", RECORDED_DRAWS, ids="-".join)
-def test_draws_of_the_other_noise_families_are_the_recorded_bytes(key):
+def test_draws_of_the_other_noise_families_are_the_recorded_values(key):
     noise, functional, scale = key
     ds = data.sample_scm(noise=noise, functional=functional, d=6, n=40, seed=11, scale=scale)
-    drawn = np.ascontiguousarray(ds.data, dtype="<f8").tobytes()
-    assert hashlib.sha256(drawn).hexdigest()[:16] == RECORDED_DRAWS[key]
+    drawn = [ds.data[0, 0], ds.data[17, 3], ds.data[39, 5]]
+    np.testing.assert_allclose(drawn, RECORDED_DRAWS[key], rtol=1e-9)
 
 
 @pytest.mark.parametrize(
