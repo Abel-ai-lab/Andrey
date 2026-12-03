@@ -378,6 +378,18 @@ def test_measurement_model_default_noise_is_a_uniform_variable_to_the_fifth_powe
     np.testing.assert_allclose(roots, np.linspace(-1.0, 1.0, roots.size), atol=0.01)
 
 
+def test_measurement_model_records_its_settings_and_raises_when_values_overflow():
+    plain = _model(noise=data.noise.uniform()).provenance["config"]
+    ranged = _model(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"]
+    assert plain["n"] == 400 and "variance_range" not in plain
+    assert ranged["variance_range"] == [2.0, 3.0]
+    assert _model(noise=data.noise.uniform(heteroscedastic=True)).provenance["config"][
+        "heteroscedastic"
+    ]
+    with pytest.raises(OverflowError, match="fewer latents"):
+        _model(n_latents=2500, indicators=2, n=2)
+
+
 def test_measurement_model_takes_numpy_whole_numbers():
     plain = _model(n_latents=2, indicators=2, n=50)
     typed = _model(n_latents=np.uint64(2), indicators=np.uint64(2), n=np.int32(50))

@@ -312,7 +312,8 @@ def sample_measurement_model(
     ----------
     n_latents : int
         The number of hidden variables, at least 1. The paper's simulations of pure indicators
-        have two and three.
+        have two and three. Each latent adds the effects of every earlier one, so the values
+        of the later latents grow with their number, and the model suits a few latents.
     n : int
         The number of rows, at least 2.
     seed : int
@@ -350,6 +351,9 @@ def sample_measurement_model(
     ValueError
         If ``n_latents`` is below 1, ``indicators`` or ``n`` below 2, ``noise`` is not a family
         of :mod:`andrey.data.noise`, or ``scale`` is not one of its choices.
+    OverflowError
+        If the values of the latents, which grow down their causal order, pass the largest
+        number a column can hold; this takes more than a thousand latents.
 
     Notes
     -----
@@ -401,11 +405,18 @@ def sample_measurement_model(
     noise_scales = family.draw_scales(d, model_rng)
     innovations = family.draw(n, noise_scales, component_rng(root, NOISE))
 
+    between = np.zeros((n_latents, n_latents))  # [cause, effect]
+    between[causes, effects] = latent_weights
     latent = np.zeros((n, n_latents))
-    for j in range(n_latents):
-        into = effects == j
-        latent[:, j] = latent[:, causes[into]] @ latent_weights[into] + innovations[:, n_obs + j]
-    values = latent[:, cluster] * loadings + innovations[:, :n_obs]
+    with np.errstate(over="ignore", invalid="ignore"):  # an overflow raises below
+        for j in range(n_latents):
+            latent[:, j] = latent[:, :j] @ between[:j, j] + innovations[:, n_obs + j]
+        values = latent[:, cluster] * loadings + innovations[:, :n_obs]
+    if not np.all(np.isfinite(values)):
+        raise OverflowError(
+            "generated data has non-finite values: the latents' values grow down their causal "
+            "order; use fewer latents"
+        )
 
     columns = column_order(root, n_obs, shuffle)
     final = np.argsort(columns)  # the output column of each indicator
@@ -430,6 +441,13 @@ def sample_measurement_model(
                 "indicators": int(indicators),
                 "noise": family.name,
                 **({"noise_params": options} if options else {}),
+                **({"heteroscedastic": True} if family.heteroscedastic else {}),
+                **(
+                    {}
+                    if family.variance_range is None
+                    else {"variance_range": list(family.variance_range)}
+                ),
+                "n": n,
                 "scale": scale,
                 "shuffle": bool(shuffle),
             },
