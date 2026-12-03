@@ -140,9 +140,9 @@ def sample_panel(
         same-time effects a method cannot orient.
     lag_norm : float or None, default=None
         The largest spectral norm of the matrix that takes one time point's values to the next.
-        It is positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value scales
-        down the lagged weights of each time point above it, before any standardizing; below 1,
-        such as 0.95, the values no longer grow with ``n_times``. See Notes.
+        It is positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value
+        scales down the lagged weights of each time point above it, before any standardizing;
+        below 1, such as 0.95, the values no longer grow with ``n_times``. See Notes.
     scale : {"standardize", "raw"}, default="standardize"
         How the columns are scaled. ``"standardize"`` z-scores each variable at each time point
         over the units, so its variance says nothing of the causal order; ``"raw"`` keeps the
