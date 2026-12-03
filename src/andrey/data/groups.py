@@ -56,8 +56,8 @@ class GroupedDataset:
     graph : GraphStructure
         The true DAG, the same in every group.
     weights : np.ndarray of shape (n_groups, d, d)
-        ``weights[g, i, j]`` is the weight of the edge ``i -> j`` in group ``g``, in the units of
-        ``groups[g]``, and ``0`` where the graph has no such edge.
+        ``weights[g, i, j]`` is the weight of the edge ``i -> j`` in group ``g``. It is in the
+        units of ``groups[g]``, and ``0`` where the graph has no such edge.
     provenance : dict
         Regeneration record: the seed, the column order, the settings, and the package versions.
         ``config["noise"][g][j]`` holds the family of the noise of column ``j`` in group ``g``
