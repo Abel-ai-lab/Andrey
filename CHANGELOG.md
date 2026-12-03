@@ -37,7 +37,7 @@ names its pull request.
 - `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
   `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
   defaults to 20, the strongly skewed setting of the SkewD paper. No other draw changes.
-  ([#PRNUM])
+  ([#1468])
 
 ### Changed
 
@@ -3722,6 +3722,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
