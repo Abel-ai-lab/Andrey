@@ -22,6 +22,8 @@ contexts. JMLR 21(99), 1-108.
 
 from __future__ import annotations
 
+import gc
+
 import networkx as nx
 import numpy as np
 import pytest
@@ -299,6 +301,8 @@ def test_cdnod_recovers_the_skeleton_as_in_its_paper():
         hits, extras, misses = hits + counts[0], extras + counts[1], misses + counts[2]
         found, empty = _errors(structure, truth)
         found_total, empty_total = found_total + found, empty_total + empty
+        # A fit's kernel matrices, about 1 GB, stay in reference cycles until a collection.
+        gc.collect()
     assert 2 * hits / (2 * hits + extras + misses) >= 0.85
     assert found_total < empty_total
 
