@@ -9,7 +9,8 @@ collider pass, every edge the index keeps gets an arrowhead at its data variable
 variable causes the index (JCI Assumption 1); with ``confounded_index=False`` the edge also gets a
 tail at the index, since no hidden variable causes both (Assumption 2). The orientation rules
 change only circles, so these marks persist. JCI assumes no selection bias, so the rules are R1-R4
-and R8-R10, without R5-R7. The index node is dropped from the returned PAG, and its edges are
+and R8-R10, without R5-R7; R4 runs no test and reads the recorded separating set of a
+discriminating path's ends. The index node is dropped from the returned PAG, and its edges are
 returned beside it.
 """
 

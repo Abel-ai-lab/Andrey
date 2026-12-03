@@ -115,8 +115,9 @@ def fci(
     Joint Causal Inference, as :func:`~andrey.constraint.fci_jci.fci_jci` passes it: a test that
     deletes rows per test treats it as an environment indicator
     (:func:`~andrey.core.ci_missing.mark_environment`), its edges get the JCI marks before each
-    collider pass (:func:`mark_index`, with ``confounded``), and the rules leave out R5-R7, since
-    JCI assumes no selection bias. The returned PAG still holds the index.
+    collider pass (:func:`mark_index`, with ``confounded``), the rules leave out R5-R7, since
+    JCI assumes no selection bias, and R4 runs no test and reads the recorded separating set of a
+    discriminating path's ends (:func:`fci_orient`). The returned PAG still holds the index.
     """
     X = np.asarray(data, dtype=np.float64)
     workers = backend.worker_count(workers)
@@ -191,6 +192,7 @@ def fci(
         in_column_order=in_column_order,
         selection_bias=_index is None,
         flagged=flagged,
+        r4_tests=_index is None,
     )
 
     return GraphStructure.from_numpy(marks, kind="pag")
@@ -992,12 +994,15 @@ def fci_orient(
     in_column_order: bool = False,
     selection_bias: bool = True,
     flagged: Collection[tuple[int, int]] = (),
+    r4_tests: bool = True,
 ) -> None:
     """Apply the FCI orientation rules R1-R10 to a fixed point, in place over ``marks``.
 
     Circles become tails or arrowheads only where the current marks force it; no rule changes a
     tail or an arrowhead, so one present when the rules start, such as one :func:`knowledge_marks`
-    set, stays. ``max_depth`` caps the conditioning sets of R4's tests (:func:`_do_ddp`). The rules
+    set, stays. With ``r4_tests``, R4 tests the discriminating path's ends (:func:`_do_ddp`), and
+    ``max_depth`` caps those tests' conditioning sets; without it, R4 runs no test and reads the
+    recorded separating set of the path's ends, and ``test`` is not called. The rules
     run in rounds. In a round, every rule reads the marks as they stand when the round starts and
     records the marks it implies (:class:`_Implied`). A circle then takes the mark the rules imply
     for it when they imply only that one; a circle they imply both an arrowhead and a tail for stays
@@ -1022,15 +1027,17 @@ def fci_orient(
     might have separated that edge.
     """
     flagged = frozenset((min(a, b), max(a, b)) for a, b in flagged)
+    r4_test = test if r4_tests else None
+    if not in_column_order and r4_test is not None:
+        r4_test = _memoized(r4_test)  # R4 repeats its tests in every round
     if not in_column_order:
-        test = _memoized(test)  # R4 repeats its tests in every round
         while True:
             implied = _Implied()
             _rule_r1r2_cycle(marks, False, ambiguous, out=implied)
             _rule_r3(marks, sepsets, False, ambiguous, out=implied)
             _rule_r4(
                 marks,
-                test,
+                r4_test,
                 alpha,
                 sepsets,
                 False,
@@ -1056,7 +1063,9 @@ def fci_orient(
         change = _rule_r1r2_cycle(marks, change, ambiguous)
         change = _rule_r3(marks, sepsets, change, ambiguous)
         # R4 runs every sweep because a discriminating path can orient an otherwise unchanged graph.
-        change = _rule_r4(marks, test, alpha, sepsets, change, max_depth=max_depth, flagged=flagged)
+        change = _rule_r4(
+            marks, r4_test, alpha, sepsets, change, max_depth=max_depth, flagged=flagged
+        )
         if selection_bias:
             change = _rule_r5(marks, change, ambiguous)
             change = _rule_r6(marks, change)
@@ -1175,7 +1184,7 @@ def _rule_r3(
 
 def _rule_r4(
     marks: np.ndarray,
-    test: CITest,
+    test: CITest | None,
     alpha: float,
     sepsets: Mapping[tuple[int, int], tuple[int, ...]],
     change: bool,
@@ -1280,7 +1289,7 @@ def _ddp_orient(
     a: int,
     b: int,
     c: int,
-    test: CITest,
+    test: CITest | None,
     alpha: float,
     sepsets: Mapping[tuple[int, int], tuple[int, ...]],
     change: bool,
@@ -1328,7 +1337,7 @@ def _do_ddp(
     b: int,
     c: int,
     previous: Mapping[int, int],
-    test: CITest,
+    test: CITest | None,
     alpha: float,
     sepsets: Mapping[tuple[int, int], tuple[int, ...]],
     change: bool,
@@ -1336,17 +1345,22 @@ def _do_ddp(
     max_depth: int | None = None,
     out: np.ndarray | _Implied | None = None,
 ) -> tuple[bool, bool]:
-    """Resolve the discriminating-path endpoint at ``b``: tail if ``b`` separates ``d``/``c``.
+    """Resolve the discriminating-path endpoint at ``b``: a tail if ``b`` separates ``d`` and ``c``.
 
-    ``d`` and ``c`` are tested given the path's inner nodes, with and without ``b``; a set larger
-    than ``max_depth`` is not tested and counts as dependent. When neither test separates them, the
-    recorded separating set decides.
+    With a ``test``, ``d`` and ``c`` are tested given the path's inner nodes, both with and without
+    ``b``: a tail is placed at ``b`` if the test with ``b`` separates them, and arrowheads at ``b``
+    if only the test without ``b`` does. A set larger than ``max_depth`` is not tested and counts as
+    dependent. When neither test separates them, or when ``test`` is ``None``, the recorded
+    separating set of ``d`` and ``c`` decides: a tail is placed at ``b`` if that set contains ``b``,
+    arrowheads at ``b`` otherwise, and no mark if no separating set is recorded.
     """
     out = marks if out is None else out
-    path = _get_path(d, previous)
-    ind = _fits(path, max_depth) and test(d, c, tuple(path)) > alpha
-    path2 = [p for p in path if p != b]
-    ind2 = _fits(path2, max_depth) and test(d, c, tuple(path2)) > alpha
+    ind = ind2 = False
+    if test is not None:
+        path = _get_path(d, previous)
+        ind = _fits(path, max_depth) and test(d, c, tuple(path)) > alpha
+        path2 = [p for p in path if p != b]
+        ind2 = _fits(path2, max_depth) and test(d, c, tuple(path2)) > alpha
 
     if not ind and not ind2:
         sep = separating_set(sepsets, d, c)
