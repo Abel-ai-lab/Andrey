@@ -1423,9 +1423,18 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 | `"exponential"`, `"gumbel"` | skewed | |
 | `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
 | `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
+| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
+
+`root_noise` names the family of the variables without parents, which equal their noise; without
+it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
+root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
+skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
+`root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
+functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
+class and is not a copy of its simulations.
 
 A sample records its family parameters in `provenance["config"]`, under `functional_params` and
-`noise_params`.
+`noise_params`, and its `root_noise` when one is set.
 
 `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
 scores, and `andrey.data.sample_mixed` a network of categorical and continuous variables, the data
@@ -1446,6 +1455,10 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
 weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
 simulation, and returns each group's weights with the graph: the data for
 `multi_group_direct_lingam`.
+`andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
+effects that change from one time point to the next, the model of Kadowaki et al. (2013) with the
+values of its simulation, and returns the weights of every time point as a temporal structure with
+a time axis: the data for `longitudinal_lingam`.
 
 `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
 Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
@@ -1491,6 +1504,8 @@ one over the sum of the parents' absolute values, and at least 0.1.
    RegimeSeries
    sample_groups
    GroupedDataset
+   sample_panel
+   Panel
    interventions.hard
    interventions.soft
    interventions.HardIntervention
