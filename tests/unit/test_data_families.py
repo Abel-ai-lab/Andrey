@@ -202,6 +202,83 @@ def test_a_skew_normal_location_scale_pair_has_its_noise_in_the_residual():
     assert by_name.provenance["config"]["noise_params"] == {"shape": 20.0}
 
 
+def test_root_noise_draws_the_nodes_without_parents_and_leaves_the_others():
+    kwargs = {"functional": "location_scale", "noise": "skew_normal", "d": 8, "n": N // 10}
+    kwargs |= {"seed": 5, "density": 2.0, "scale": "raw", "shuffle": False}
+    plain = data.sample_scm(**kwargs)
+    ds = data.sample_scm(root_noise="gaussian", **kwargs)
+    roots = np.setdiff1d(np.arange(8), plain.params.edges[:, 1])
+    assert 0 < roots.size < 8
+    assert np.array_equal(ds.params.edges, plain.params.edges)
+    assert np.array_equal(ds.params.weights, plain.params.weights)
+    for root in roots:  # Gaussian with it, the skew-normal of ``noise`` without
+        assert stats.kstest(ds.data[:, root], "norm").pvalue > ALPHA
+        assert stats.kstest(plain.data[:, root], _skew_normal_cdf(20.0)).pvalue > ALPHA
+    # A child of roots only reads its parents and its own noise, which is the same draw.
+    child = next(
+        c for c in range(8) if c not in roots and set(_parents(plain, c)) <= set(roots.tolist())
+    )
+    pa = _parents(plain, child)
+    assert not np.array_equal(ds.data[:, child], plain.data[:, child])
+    assert np.array_equal(_noise_of(ds, child, pa), _noise_of(plain, child, pa))
+    assert ds.provenance["config"]["root_noise"] == "gaussian"
+    assert "root_noise" not in plain.provenance["config"]
+    assert np.array_equal(ds.data, data.sample_scm(root_noise="gaussian", **kwargs).data)
+
+
+def _parents(ds, child):
+    return ds.params.edges[ds.params.edges[:, 1] == child, 0].tolist()
+
+
+def _noise_of(ds, child, parents):
+    """The scaled noise of ``child`` in a raw location-scale sample, read back from its row."""
+    rows = np.isin(ds.params.edges[:, 1], child)
+    x = ds.data[:, ds.params.edges[rows, 0]]
+    assert ds.params.edges[rows, 0].tolist() == parents
+    lo, hi = data.functional.LOCATION_SCALE_RANGE
+    location = (x + np.sin(x)) @ ds.params.weights[rows]
+    scale = lo + (hi - lo) * 0.5 * (1.0 + np.tanh(0.5 * (x @ ds.params.scale_weights[rows])))
+    return np.round((ds.data[:, child] - location) / scale, 9)
+
+
+def test_root_noise_draws_each_environment_and_records_its_parameters():
+    scm = data.SCM(
+        graph=data.graphs.erdos_renyi(d=6, avg_degree=2),
+        functional=data.functional.linear(),
+        noise=data.noise.skew_normal(),
+        root_noise=data.noise.student_t(df=7),
+    )
+    ds = scm.sample(n=[300, 300], seed=2, envs=[{}, {0: data.interventions.soft(shift=1.0)}])
+    assert ds.data.shape == (600, 6) and np.all(np.isfinite(ds.data))
+    assert np.array_equal(ds.data[:300], scm.sample(n=[300, 300], seed=2, envs=[{}, {}]).data[:300])
+    assert ds.provenance["config"]["root_noise"] == "student_t"
+    assert ds.provenance["config"]["root_noise_params"] == {"df": 7.0}
+
+
+@pytest.mark.parametrize(
+    ("build", "match"),
+    [
+        (lambda: data.sample_scm(root_noise="cauchy", d=8, n=10, seed=0), "unknown root_noise"),
+        (
+            lambda: data.sample_scm(functional="var", root_noise="gaussian", d=8, n=50, seed=0),
+            "root_noise=None",
+        ),
+        (
+            lambda: data.SCM(
+                graph=data.graphs.erdos_renyi(d=4, avg_degree=2),
+                functional=data.functional.linear(),
+                noise=data.noise.gaussian(),
+                root_noise=data.noise.uniform(heteroscedastic=True),
+            ).sample(n=10, seed=0),
+            "takes its scales from noise",
+        ),
+    ],
+)
+def test_root_noise_rejects_what_it_cannot_draw(build, match):
+    with pytest.raises(ValueError, match=match):
+        build()
+
+
 #: SHA-256 prefixes of ``sample_scm`` data drawn before the skew-normal family joined, by
 #: ``(noise, functional, scale)`` at ``d=6, n=40, seed=11``.
 RECORDED_DRAWS = {

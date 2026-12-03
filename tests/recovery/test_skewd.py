@@ -1,9 +1,10 @@
 """SkewD and SkewD-MV recover the direction of data from their own model, skew-normal
 location-scale models, better than the floors of ``andrey.metrics``.
 
-The first tests write their draws by hand. The last two draw from ``andrey.data``, a
-location-scale model with ``andrey.data.noise.skew_normal`` noise, at the paper's 1,000 rows, and
-run at the release gates; the pairs are checked under the independence criterion.
+The first tests write their draws by hand. The last two draw from ``andrey.data``: a
+location-scale model with ``andrey.data.noise.skew_normal`` noise and, as in the paper's
+simulations, Gaussian causes for the pairs and uniform source nodes for the graph, at the paper's
+1,000 rows. They run at the release gates.
 """
 
 from __future__ import annotations
@@ -86,21 +87,31 @@ def test_skewd_mv_beats_the_empty_graph_on_a_skew_normal_tree(optimizer):
 @pytest.mark.release
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
 def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
-    # The independence criterion; the likelihood criterion is not checked on this draw.
-    predicted, causes = [], set()
+    by_test, by_likelihood, causes = [], [], set()
     for seed in range(PAIRS):
         pair = data.sample_scm(
-            functional="location_scale", noise="skew_normal", d=2, n=1000, seed=seed, density=1.0
+            functional="location_scale",
+            noise="skew_normal",
+            root_noise="gaussian",
+            d=2,
+            n=1000,
+            seed=seed,
+            density=1.0,
         )
         ((cause, effect, _),) = pair.graph.oriented_edges()
         causes.add(cause)
         out = skewd(pair.data, criterion="independence", seed=seed, optimizer=optimizer, **FIT)
         edges = out.structure.oriented_edges()
-        predicted.append(1 if edges == [(cause, effect, "directed")] else -1 if edges else 0)
+        by_test.append(1 if edges == [(cause, effect, "directed")] else -1 if edges else 0)
+        fits = out.metadata["log_likelihoods"]
+        forward = fits["forward"] > fits["backward"]  # forward is column 0 -> column 1
+        by_likelihood.append(1 if forward == (cause == 0) else -1)
     assert causes == {0, 1}  # the seed draws the direction
-    right = sum(p == 1 for p in predicted)
-    interval = binomtest(right, PAIRS).proportion_ci(method="wilson")
-    assert interval.low > 0.5, f"{right} of {PAIRS} pairs: {interval}"
+    # The likelihood criterion, the default, reads the same two fits.
+    for predicted in (by_likelihood, by_test):
+        right = sum(p == 1 for p in predicted)
+        interval = binomtest(right, PAIRS).proportion_ci(method="wilson")
+        assert interval.low > 0.5, f"{right} of {PAIRS} pairs: {interval}"
 
 
 @pytest.mark.release
@@ -111,6 +122,7 @@ def test_skewd_mv_beats_the_empty_graph_on_a_graph_drawn_by_andrey_data(optimize
     graph = data.sample_scm(
         functional="location_scale",
         noise="skew_normal",
+        root_noise="uniform",
         d=6,
         n=1000,
         seed=0,

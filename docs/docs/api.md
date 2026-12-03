@@ -1425,8 +1425,14 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 | `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
 | `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
 
+`root_noise` names the family of the variables without parents, which equal their noise; without
+it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
+root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
+skew-normal noise on the effect, the pairs of the SkewD simulations (Klippert and Marx, 2026), and
+`root_noise="uniform"` gives the uniform source nodes of its graphs.
+
 A sample records its family parameters in `provenance["config"]`, under `functional_params` and
-`noise_params`.
+`noise_params`, and its `root_noise` when one is set.
 
 `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
 scores, and `andrey.data.sample_mixed` a network of categorical and continuous variables, the data

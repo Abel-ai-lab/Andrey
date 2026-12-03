@@ -36,8 +36,9 @@ names its pull request.
 
 - `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
   `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
-  defaults to 20, the strongly skewed setting of the SkewD paper. No other draw changes.
-  ([#1468])
+  defaults to 20, the strongly skewed setting of the SkewD paper. `root_noise` on `SCM` and
+  `sample_scm` names another noise family for the variables without parents, such as the Gaussian
+  cause of a pair whose effect has skew-normal noise. No other draw changes. ([#1468])
 
 ### Changed
 

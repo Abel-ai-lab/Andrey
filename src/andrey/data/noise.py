@@ -423,7 +423,10 @@ def skew_normal(
     **When to use.** The noise of a location-scale model with skewed noise, the model
     :func:`~andrey.skewd` and :func:`~andrey.skewd_mv` fit. With
     :func:`andrey.data.functional.location_scale` it gives that model, on two nodes a cause-effect
-    pair.
+    pair. A node without parents equals its noise, so it is skew-normal too unless ``root_noise``
+    names another family: the causes of the SkewD pairs are Gaussian and the source nodes of its
+    graphs uniform (Klippert and Marx 2026), and the likelihood criterion of
+    :func:`~andrey.skewd` takes a Gaussian cause.
 
     Parameters
     ----------
@@ -451,7 +454,8 @@ def skew_normal(
     >>> import andrey.data as data
     >>> scm = data.SCM(graph=data.graphs.erdos_renyi(d=2, avg_degree=1),
     ...                functional=data.functional.location_scale(),
-    ...                noise=data.noise.skew_normal(shape=-2))
+    ...                noise=data.noise.skew_normal(shape=-2),
+    ...                root_noise=data.noise.gaussian())
     >>> pair = scm.sample(n=1000, seed=0)
     >>> pair.data.shape, pair.provenance["config"]["noise_params"]
     ((1000, 2), {'shape': -2.0})
