@@ -131,6 +131,8 @@ def test_panel_provenance_records_the_noise_scale_settings():
     plain = _panel(noise=data.noise.uniform()).provenance["config"]
     ranged = _panel(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"]
     assert "variance_range" not in plain and ranged["variance_range"] == [2.0, 3.0]
+    assert plain["noise_family"] == "uniform"
+    assert _panel().provenance["config"]["noise_family"] is None
     assert plain["noise"] != ranged["noise"]
     assert (plain["d"], plain["n_times"], plain["n"]) == (3, 5, 300)
 

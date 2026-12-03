@@ -65,6 +65,7 @@ class Panel:
         first time point has no past, so its lag-1 block is ``NaN`` and its lag-1 graph empty.
     provenance : dict
         Regeneration record: the seed, the column order, the settings, and the package versions.
+        ``config["noise_family"]`` is the given family's name, ``None`` for the default draw.
         ``config["noise"][j]`` holds the family of the noise of column ``j`` and its standard
         deviation as generated, ``scale``.
     """
@@ -298,6 +299,7 @@ def sample_panel(
                     {"name": chosen[v].name, **chosen[v].options, "scale": float(scales[v])}
                     for v in order
                 ],
+                "noise_family": None if noise is None else noise.name,
                 **(
                     {"heteroscedastic": True} if noise is not None and noise.heteroscedastic else {}
                 ),
