@@ -34,6 +34,11 @@ names its pull request.
 
 ### Added
 
+- `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
+  `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
+  defaults to 20, the strongly skewed setting of the SkewD paper. `root_noise` on `SCM` and
+  `sample_scm` names another noise family for the variables without parents, such as the Gaussian
+  cause of a pair whose effect has skew-normal noise. No other draw changes. ([#1468])
 - `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch
   between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
   It returns a `RegimeSeries`: the series, the regime of each time step, and one
@@ -3737,6 +3742,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
