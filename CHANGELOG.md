@@ -32,6 +32,18 @@ names its pull request.
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 
+### Added
+
+- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch
+  between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
+  It returns a `RegimeSeries`: the series, the regime of each time step, and one
+  `TemporalStructure` per regime, the truth that `andrey.rpcmci` estimates. ([#1466])
+- `andrey.data` draws the groups `multi_group_direct_lingam` takes.
+  `andrey.data.sample_groups` samples groups over the same variables that share one causal graph,
+  each with its own weights and non-Gaussian noise, with the values of the simulation of
+  Shimizu (2012), and returns the groups, the graph, and every group's weights. Before, a draw
+  with environments gave one pooled matrix and the first group's weights only. ([#1472])
+
 ### Changed
 
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
@@ -119,11 +131,6 @@ names its pull request.
 - `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
   it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
   ([#1428])
-- `andrey.data` draws the groups `multi_group_direct_lingam` takes.
-  `andrey.data.sample_groups` samples groups over the same variables that share one causal graph,
-  each with its own weights and non-Gaussian noise, with the values of the simulation of
-  Shimizu (2012), and returns the groups, the graph, and every group's weights. Before, a draw
-  with environments gave one pooled matrix and the first group's weights only. ([#1472])
 
 ## [0.20.0] - 2026-11-30
 
@@ -3728,5 +3735,6 @@ First alpha release.
 [#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
+[#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
 [#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
