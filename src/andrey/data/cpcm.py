@@ -249,7 +249,12 @@ def sample_cpcm(
 
     **Limitations.** One family serves every variable with parents. The parameter function is
     bounded, so an effect depends on a parent with very large values, as a Pareto one, mostly
-    through that parent's central values.
+    through that parent's central values. A drawn parameter function can be nearly flat over
+    most of a parent's values, and such a sample says little about the direction: at 1,000
+    rows :func:`~andrey.cpcm` names the direction of most pairs of every family but the negative
+    binomial at a small size, and :func:`~andrey.cpcm_graph` misses edges of exponential graphs
+    on four variables. The graphs of the paper's Section 6.4, whose rate is one over the sum of
+    the parents' absolute values, are not among the draws.
 
     References
     ----------
