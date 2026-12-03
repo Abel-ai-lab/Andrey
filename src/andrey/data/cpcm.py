@@ -236,7 +236,8 @@ def sample_cpcm(
     -----
     **When to use.** The sample scores :func:`~andrey.cpcm` on a pair (``d=2``) and
     :func:`~andrey.cpcm_graph` on a graph: data from the model the two fit, with a known
-    direction or DAG. ``provenance["config"]["families"]`` is the ``family`` argument that names
+    direction or DAG. The one draw outside it is ``"negative_binomial"`` without ``constant``,
+    whose size follows the parents. ``provenance["config"]["families"]`` is the ``family`` argument that names
     each column's own family. :func:`~andrey.data.sample_scm` standardizes by default, which
     moves a positive or count variable off its support; these values are raw.
 
@@ -285,8 +286,10 @@ def sample_cpcm(
     setting of the paper: :func:`~andrey.cpcm_graph` misses edges of exponential graphs drawn
     with it, and recovers the same graphs under ``parameter="inverse_sum"``. On negative binomial
     pairs :func:`~andrey.cpcm` rejects neither direction for most and names the direction less
-    often than on the other families' pairs; at the default size, which follows the parent where
-    the fit has one size for all rows, it mostly names the wrong one.
+    often than on the other families' pairs. At the default size, which follows the parent where
+    the fit has one size for all rows, it mostly names the wrong one when the cause's column
+    takes ``"gaussian"``, the family with as many parameters, and not when it takes
+    ``"gaussian_fixed_scale"``.
 
     References
     ----------
