@@ -27,6 +27,8 @@ data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
 the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+:func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
+through indicators of their own, the data for :func:`~andrey.gin`.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ from . import (
 from .contexts import ContextSeries, sample_context_series
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
+from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
@@ -59,6 +62,7 @@ __all__ = [
     "sample_discrete",
     "sample_mixed",
     "sample_context_series",
+    "sample_measurement_model",
     "ContextSeries",
     "sample_regime_series",
     "RegimeSeries",
