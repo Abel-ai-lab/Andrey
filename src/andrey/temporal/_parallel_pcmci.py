@@ -14,10 +14,11 @@ raises. On data with missing values, each task counts the rows its tests read
 (:func:`~andrey.core.ci_missing.rows_tested`), and the counts join the calling process's counter as
 they are read, PC1's before MCI's, as a fit in one process counts them.
 
-The tests of :data:`POOLED_TESTS` compute every query on NumPy. KCI, RCoT, CMIknn, and the
+The tests of :data:`POOLED_TESTS` compute every query on NumPy unless the backend is pinned to a
+torch device or one is live, and such a fit stays in the calling process. KCI, RCoT, CMIknn, and the
 degenerate-Gaussian test keep caches that a worker cannot receive, and KCI and CMIknn can choose a
-GPU for a query, so their fits stay in the calling process, as do fits of a test registered outside
-Andrey.
+GPU for a query, so their fits stay in the calling process, as do fits of a test registered with
+:func:`~andrey.core.ci.register_indep_test`, under a new name or in place of a shipped one.
 """
 
 from __future__ import annotations
@@ -26,11 +27,12 @@ import contextlib
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from andrey.core import backend, env
+from andrey.core import backend, ci, env
 from andrey.core.ci_missing import RowCounts, reading_flags, rows_tested, running_counter
 
 if TYPE_CHECKING:
@@ -46,28 +48,28 @@ if TYPE_CHECKING:
 #: it; ``andrey calibrate --method pcmci`` measures the value for a machine.
 MIN_POOL_PCMCI_WORK: int = 20_000
 
-#: The tests whose fits can run on the pool: each computes every query on NumPy from the data it
-#: holds, and pickles with it.
-POOLED_TESTS = frozenset(
-    {
-        "fisherz",
-        "student_t",
-        "normal_scores",
-        "chisq",
-        "gsq",
-        "cond_gauss",
-        "gpdc",
-        "gcm",
-        "wgcm",
-        "pcm",
-    }
-)
+#: The factories of the tests whose fits can run on the pool, as Andrey registers them: each test
+#: pickles with the data it holds and computes every query on NumPy, unless the backend is pinned
+#: to a torch device or one is live (:func:`_queries_on_numpy`).
+SHIPPED_FACTORIES: dict[str, Any] = {
+    "fisherz": ci.FisherZ,
+    "student_t": ci.StudentT,
+    "normal_scores": ci.NormalScores,
+    "chisq": ci.ChiSquare,
+    "gsq": partial(ci.ChiSquare, g_square=True),
+    "cond_gauss": ci.CGTest,
+    **{name: partial(ci._nonlinear, name) for name in ("gpdc", "gcm", "wgcm", "pcm")},
+}
+POOLED_TESTS = frozenset(SHIPPED_FACTORIES)
 
-#: The environment variables a query reads: the choice of the shared factor in a stacked scan and
-#: the settings of the grouped sums of a test that deletes rows per test. A worker the forkserver
-#: started earlier does not see a value the caller set or removed since, so each fit hands over the
-#: caller's.
+#: The environment variables a query reads: the covariance's GPU cutoff and its calibration, which a
+#: test that deletes rows per test reads as it builds a test for a block, the choice of the shared
+#: factor in a stacked scan, and the settings of the grouped sums of such a test. A worker the
+#: forkserver started earlier does not see a value the caller set or removed since, so each fit
+#: hands over the caller's.
 ENVIRONMENT = (
+    env.COV_GPU_THRESHOLD,
+    env.GPU_CALIBRATE,
     env.SHARED_SCAN_MIN_WORK,
     env.TESTWISE_GROUP_BYTES,
     env.TESTWISE_GROUP_MAX_SCATTER,
@@ -98,16 +100,22 @@ class Fit:
 _WORKER_FIT: Fit | None = None
 
 
-def _init_worker(fit: Fit, environment: tuple[tuple[str, str | None], ...]) -> None:
-    """Keep the caller's ``fit`` for the life of the worker, on one BLAS thread and NumPy, with the
-    caller's ``environment`` (:data:`ENVIRONMENT`, as ``(name, value or None)``), and no workers of
-    its own."""
+def _init_worker(
+    fit: Fit,
+    tie_break: str,
+    numeric_backend: str,
+    environment: tuple[tuple[str, str | None], ...],
+) -> None:
+    """Keep the caller's ``fit`` for the life of the worker, on one BLAS thread, with the caller's
+    ``tie_break`` rule, which the regression tests read, numeric backend, and ``environment``
+    (:data:`ENVIRONMENT`, as ``(name, value or None)``), and no workers of its own."""
     global _WORKER_FIT
     from andrey.search._parallel import pin_blas
 
     pin_blas()
     backend.config.n_jobs = 1
-    backend.config.backend = "numpy"
+    backend.config.backend = numeric_backend
+    backend.config.tie_break = tie_break
     for name, value in environment:
         if value is None:
             os.environ.pop(name, None)
@@ -177,7 +185,8 @@ def pooled_pcmci(
 
     The arguments are :func:`~andrey.temporal.pcmci.pcmci`'s, with ``test`` built over the lagged
     design. A fit runs on the workers when it has more than one worker, at least two variables, an
-    ``indep_test`` of :data:`POOLED_TESTS`, and ``n_vars * n_vars * tau_max`` reaching
+    ``indep_test`` of :data:`POOLED_TESTS` with Andrey's factory, queries on NumPy
+    (:func:`_queries_on_numpy`), and ``n_vars * n_vars * tau_max`` reaching
     :data:`MIN_POOL_PCMCI_WORK`, or the ``ANDREY_PCMCI_PARALLEL_MIN_WORK`` that overrides it. With
     more than one worker and the default cutoff, the first fit that reaches a tenth of it warns
     once. The pool starts here and shuts down before this returns or raises.
@@ -186,7 +195,7 @@ def pooled_pcmci(
     from andrey.search._parallel import min_work
 
     workers = backend.worker_count()
-    if workers < 2 or n_vars < 2 or indep_test not in POOLED_TESTS:
+    if workers < 2 or n_vars < 2 or not _shipped(indep_test) or not _queries_on_numpy():
         return None
     work = n_vars * n_vars * tau_max
     cutoff = min_work(env.PCMCI_PARALLEL_MIN_WORK, MIN_POOL_PCMCI_WORK)
@@ -209,17 +218,43 @@ def pooled_pcmci(
         keeps_sets=_keeps_sets(),
     )
     environment = tuple((setting.name, os.environ.get(setting.name)) for setting in ENVIRONMENT)
-    return _run(fit, environment, min(workers, n_vars), counter)
+    initargs = (fit, backend.config.tie_break, backend.config.backend, environment)
+    return _run(initargs, min(workers, n_vars), counter)
+
+
+def _shipped(indep_test: str) -> bool:
+    """Whether ``indep_test`` names a test of :data:`POOLED_TESTS` still registered with Andrey's
+    factory, not one that :func:`~andrey.core.ci.register_indep_test` put in its place."""
+    shipped = SHIPPED_FACTORIES.get(indep_test)
+    factory = ci._CI_REGISTRY.get(indep_test)
+    if isinstance(shipped, partial) and isinstance(factory, partial):
+        return (shipped.func, shipped.args, shipped.keywords) == (
+            factory.func,
+            factory.args,
+            factory.keywords,
+        )
+    return shipped is not None and factory is shipped
+
+
+def _queries_on_numpy() -> bool:
+    """Whether every query of a pooled test computes on NumPy, here and in a fresh worker: the
+    backend is ``numpy``, or ``auto`` with no torch device live in this process. A test that deletes
+    rows per test builds a test for each block as it queries, and that build can take a torch
+    device on another backend."""
+    preference = backend.config.backend
+    if preference == "numpy":
+        return True
+    return preference == "auto" and not any(
+        backend._is_live(device) for device in backend.TORCH_AUTO if device != "numpy"
+    )
 
 
 def _run(
-    fit: Fit,
-    environment: tuple[tuple[str, str | None], ...],
-    max_workers: int,
-    counter: RowCounts | None,
+    initargs: tuple, max_workers: int, counter: RowCounts | None
 ) -> tuple[tuple[tuple[Link, ...], ...], np.ndarray, np.ndarray]:
-    """PC1 for every variable, then MCI for every variable, on one pool of ``max_workers``; each
-    task's row counts join ``counter`` as its result is read, in the order of the variables."""
+    """PC1 for every variable, then MCI for every variable, on one pool of ``max_workers`` started
+    with ``initargs`` (:func:`_init_worker`); each task's row counts join ``counter`` as its result
+    is read, in the order of the variables."""
     from andrey.search._parallel import collect, pick_context
 
     def read(futures: list) -> list:
@@ -231,12 +266,13 @@ def _run(
             results.append(result)
         return results
 
+    fit: Fit = initargs[0]
     n_vars, tau_max = fit.n_vars, fit.tau_max
     pool = ProcessPoolExecutor(
         max_workers=max_workers,
         mp_context=pick_context(),
         initializer=_init_worker,
-        initargs=(fit, environment),
+        initargs=initargs,
     )
     try:
         selected = read([pool.submit(_pc1, j) for j in range(n_vars)])

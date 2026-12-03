@@ -34,12 +34,18 @@ def unset_settings(monkeypatch):
 
 @pytest.fixture
 def started(monkeypatch) -> list[int]:
-    """The worker counts of the PCMCI pools started, in order."""
+    """The worker counts of the PCMCI pools started, in order; each starts its workers from the
+    forkserver where the platform has one."""
     calls: list[int] = []
     real = pp.ProcessPoolExecutor
-    monkeypatch.setattr(
-        pp, "ProcessPoolExecutor", lambda **k: calls.append(k["max_workers"]) or real(**k)
-    )
+
+    def spy(**kwargs):
+        if "forkserver" in par.mp.get_all_start_methods():
+            assert kwargs["mp_context"].get_start_method() == "forkserver"
+        calls.append(kwargs["max_workers"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(pp, "ProcessPoolExecutor", spy)
     return calls
 
 
@@ -92,6 +98,11 @@ CASES = {
     "missing values, undecided pairs": (missing(missing(X, 0.05, 2), 0.9, 3, 2), dict(tau_max=2)),
     "missing values, flagged links": (missing(missing(X, 0.05, 3), 0.9, 4, 2), dict(tau_max=2)),
     "missing values and knowledge": (missing(X, 0.15, 4), dict(tau_max=2, knowledge=KNOWLEDGE)),
+    # A test that deletes rows builds a normal-scores test for each block on the worker.
+    "missing values and normal_scores": (
+        missing(X, 0.15, 5),
+        dict(tau_max=2, indep_test="normal_scores"),
+    ),
     "normal_scores": (X, dict(tau_max=2, indep_test="normal_scores")),
     "chisq": (coded(X[:, :3]), dict(tau_max=1, indep_test="chisq")),
     "gsq": (coded(X[:, :3]), dict(tau_max=1, indep_test="gsq")),
@@ -114,9 +125,9 @@ def test_a_pooled_fit_returns_the_bits_of_a_fit_in_one_process(name, started, mo
     with andrey.config(n_jobs=1):
         serial = andrey.pcmci(x, **kwargs)
     monkeypatch.setenv(VARIABLE, "0")
-    with andrey.config(n_jobs=2):
+    with andrey.config(n_jobs=3):
         pooled = andrey.pcmci(x, **kwargs)
-    assert started == [2]
+    assert started == [min(3, x.shape[1])]
     assert digest(pooled) == digest(serial)
     assert repr(pooled.metadata) == repr(serial.metadata)  # in order; NaN reads alike
     if name.startswith("missing values,"):
@@ -162,6 +173,37 @@ def test_a_fit_of_exactly_the_cutoff_runs_on_the_pool(started, monkeypatch):
     assert started == [2]
 
 
+@pytest.mark.parametrize("test", ["pcm", "gcm", "wgcm"])
+def test_the_workers_read_the_callers_tie_break_rule(test, started, monkeypatch):
+    """The regression tests order rows by the rule's ranks as they answer a query."""
+    with andrey.config(n_jobs=1, tie_break="position"):
+        serial = andrey.pcmci(PAIR, tau_max=1, indep_test=test, seed=3)
+    monkeypatch.setenv(VARIABLE, "0")
+    with andrey.config(n_jobs=2, tie_break="position"):
+        pooled = andrey.pcmci(PAIR, tau_max=1, indep_test=test, seed=3)
+    assert started == [2]
+    assert digest(pooled) == digest(serial)
+
+
+def test_a_test_registered_in_place_of_a_pooled_one_stays_in_this_process(started, monkeypatch):
+    from andrey.core import ci
+
+    monkeypatch.setitem(ci._CI_REGISTRY, "normal_scores", lambda data, **_: ci.NormalScores(data))
+    monkeypatch.setenv(VARIABLE, "0")
+    with andrey.config(n_jobs=2):
+        assert pp.pooled_pcmci(None, "normal_scores", 5, 2, 0.2, range(5), None, None) is None  # type: ignore[arg-type]
+    assert started == []
+
+
+@pytest.mark.parametrize("pinned", ["cpu", "cuda"])
+def test_a_fit_pinned_to_a_torch_device_stays_in_this_process(pinned, started, monkeypatch):
+    monkeypatch.setenv(VARIABLE, "0")
+    monkeypatch.setattr(backend.config, "backend", pinned)
+    monkeypatch.setattr(backend.config, "n_jobs", 2)
+    assert pp.pooled_pcmci(None, "fisherz", 5, 2, 0.2, range(5), None, None) is None  # type: ignore[arg-type]
+    assert started == []
+
+
 @pytest.mark.parametrize("name", ["kci", "rcot", "cmiknn", "degen_gauss", "a registered test"])
 def test_a_test_outside_the_pooled_tests_stays_in_this_process(name, started, monkeypatch):
     monkeypatch.setenv(VARIABLE, "0")
@@ -177,8 +219,12 @@ def test_regime_pcmci_with_both_cutoffs_at_zero_returns_the_bits_of_one_process(
         serial = andrey.rpcmci(x, **kwargs)
     monkeypatch.setenv(VARIABLE, "0")
     monkeypatch.setenv(cal.METHODS["rpcmci"].variable, "0")
+    regime_pools: list[int] = []
+    real = pr.ProcessPoolExecutor
+    monkeypatch.setattr(pr, "ProcessPoolExecutor", lambda **k: regime_pools.append(1) or real(**k))
     with andrey.config(n_jobs=2):
         pooled = andrey.rpcmci(x, **kwargs)
+    assert regime_pools == [1]
     assert digest(pooled) == digest(serial)
 
 
