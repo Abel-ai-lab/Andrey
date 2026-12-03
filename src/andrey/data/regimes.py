@@ -188,7 +188,7 @@ def sample_regime_series(
     regimes = np.empty(n, dtype=np.int64)
     start, regime = 0, 0
     while start < n:
-        stay = int(rng.integers(regime_length[0], regime_length[1] + 1))
+        stay = int(rng.integers(regime_length[0], regime_length[1], endpoint=True))
         regimes[start : start + stay] = regime  # the series cuts the last stay short
         start += stay
         regime = (regime + 1) % len(links)
