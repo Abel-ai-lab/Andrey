@@ -1444,10 +1444,13 @@ Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default
 `d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
 the values left raw so that positive and count variables keep their support. The parameter `theta`
 is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
-paper's simulations, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
-the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, and the other
-three families that have one need it. `andrey.data.cpcm.parameters` returns the parameters each
-value was drawn with.
+paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
+the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
+other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
+paper's simulations by one size for all rows, the law `cpcm` fits. With
+`parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
+one over the sum of the parents' absolute values, and at least 0.1.
+`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
 
 | `family` | Law of a variable given its parents |
 |---|---|
@@ -1460,7 +1463,7 @@ value was drawn with.
 | `"gamma_fixed_shape"` | Gamma, shape `constant`, rate `theta` |
 | `"gumbel"` | Gumbel, location `theta`, scale `s` |
 | `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
-| `"negative_binomial"` | negative binomial, mean `theta`, size `constant` |
+| `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
 
 ```{eval-rst}
 .. currentmodule:: andrey.data

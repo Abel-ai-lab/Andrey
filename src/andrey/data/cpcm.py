@@ -37,6 +37,9 @@ __all__ = ["sample_cpcm"]
 # from spline coefficients uniform on (-2, 2).
 _THETA_RANGE = (0.5, 5.0)
 _COEFFICIENT_RANGE = (-2.0, 2.0)
+# The least rate of the exponential graphs of the same paper's Section 6.4, as its code draws them.
+_LEAST_RATE = 0.1
+_PARAMETERS = ("spline", "inverse_sum")
 _ROOT = "gaussian_fixed_scale"
 
 Quantile = Callable[[np.ndarray, np.ndarray, "np.ndarray | float"], np.ndarray]
@@ -57,8 +60,9 @@ _QUANTILES: dict[str, Quantile] = {
         u, second, second / (second + theta)
     ),
 }
-# The families whose second parameter varies with the parents, and those where it is a constant.
-_VARYING = ("gaussian", "gamma", "gumbel")
+# The families whose second parameter varies with the parents, and those where it is a constant;
+# the negative binomial's size varies unless a constant is given.
+_VARYING = ("gaussian", "gamma", "gumbel", "negative_binomial")
 _CONSTANT = ("gaussian_fixed_scale", "gamma_fixed_shape", "gumbel_fixed_scale", "negative_binomial")
 _LEAST = {"exponential": 0.0, "gamma": 0.0, "gamma_fixed_shape": 0.0, "pareto": 1.0}
 
@@ -109,22 +113,28 @@ def natural_spline_basis(x: np.ndarray) -> np.ndarray:
 
 
 def _node_parameters(
-    family: str, parents: np.ndarray, coefficients: np.ndarray, constant: float | None
+    family: str, parents: np.ndarray, coefficients: np.ndarray | None, constant: float | None
 ) -> tuple[np.ndarray, np.ndarray | float]:
     """Return a node's parameter function and second parameter at its parents' values.
 
     ``parents`` holds one column per parent and ``coefficients`` one row of three spline
-    coefficients per parent. The second parameter is ``1 + sum |parent|`` for a family where it
-    varies, ``constant`` where it is constant, and ``nan`` for a one-parameter family.
+    coefficients per parent, or ``None`` for the rate ``max(0.1, 1 / sum |parent|)``. The second
+    parameter is ``constant`` when one is set, ``1 + sum |parent|`` for a family where it varies,
+    and ``nan`` for a one-parameter family.
     """
-    inner = sum(
-        natural_spline_basis(parents[:, k]) @ coefficients[k] for k in range(parents.shape[1])
-    )
-    low, high = _THETA_RANGE
-    theta = low + (high - low) * (np.tanh(inner) + 1.0) / 2.0
-    if family in _VARYING:
-        return theta, 1.0 + np.abs(parents).sum(axis=1)
-    return theta, np.nan if constant is None else constant
+    total = np.abs(parents).sum(axis=1)
+    if coefficients is None:
+        with np.errstate(divide="ignore"):
+            theta = np.maximum(_LEAST_RATE, 1.0 / total)
+    else:
+        inner = sum(
+            natural_spline_basis(parents[:, k]) @ coefficients[k] for k in range(parents.shape[1])
+        )
+        low, high = _THETA_RANGE
+        theta = low + (high - low) * (np.tanh(inner) + 1.0) / 2.0
+    if constant is not None:
+        return theta, constant
+    return theta, 1.0 + total if family in _VARYING else np.nan
 
 
 def _constant(family: str, constant: float | None) -> float | None:
@@ -136,6 +146,8 @@ def _constant(family: str, constant: float | None) -> float | None:
             raise ValueError(f"family {family!r} has no constant parameter; leave constant unset")
         return None
     if constant is None:
+        if family in _VARYING:
+            return None
         if family != "gaussian_fixed_scale":
             raise ValueError(
                 f"family {family!r} needs constant, the value of its constant parameter: the "
@@ -156,6 +168,7 @@ def sample_cpcm(
     seed: int,
     density: float | None = None,
     constant: float | None = None,
+    parameter: str = "spline",
     shuffle: bool = True,
 ) -> CausalDataset:
     """Sample a conditionally parametric causal model: each effect given its causes is in a family.
@@ -180,8 +193,15 @@ def sample_cpcm(
     constant : float or None, default=None
         The value of the parameter a family holds constant, positive. It is the standard
         deviation of ``"gaussian_fixed_scale"``, where ``None`` takes 1, the scale of
-        ``"gumbel_fixed_scale"``, the shape of ``"gamma_fixed_shape"``, and the size of
-        ``"negative_binomial"``; these three need it. No other family takes it.
+        ``"gumbel_fixed_scale"``, and the shape of ``"gamma_fixed_shape"``; these two need it.
+        Under ``"negative_binomial"`` it is one size for all rows, and ``None`` takes the size of
+        the paper's simulations, ``s`` in Notes, which follows the parents. No other family takes
+        it.
+    parameter : {"spline", "inverse_sum"}, default="spline"
+        The parameter function ``theta`` of a variable with parents; see Notes. ``"spline"`` is
+        that of the paper's pairs (Appendix B.2). ``"inverse_sum"``, under ``"exponential"`` only,
+        is the rate of the paper's graphs (Section 6.4): one over the sum of the parents' absolute
+        values, and at least 0.1.
     shuffle : bool, default=True
         Shuffle the columns with a permutation from the seed's own column stream, and relabel the
         true graph and the parameters to match, as for :func:`~andrey.data.sample_scm`.
@@ -192,18 +212,21 @@ def sample_cpcm(
     CausalDataset
         ``data``, shape ``(n, d)``, holds the raw values, counts as whole floating-point numbers;
         ``graph`` is the true DAG. ``params.weights``, shape ``(m, 3)``, holds the three spline
-        coefficients of each edge and ``params.noise_scales`` is 1 for a root and ``nan``
-        elsewhere. ``provenance["config"]["families"]`` names each column's family, a root's
-        being ``"gaussian_fixed_scale"``, and ``provenance["config"]["constant"]`` holds the
-        constant parameter, ``None`` for a family without one. ``andrey.data.cpcm.parameters``
-        returns the parameters of every value.
+        coefficients of each edge, and is empty under ``parameter="inverse_sum"``, which has
+        none; ``params.noise_scales`` is 1 for a root and ``nan`` elsewhere.
+        ``provenance["config"]["families"]`` names each column's family, a root's being
+        ``"gaussian_fixed_scale"``, ``provenance["config"]["constant"]`` holds the constant
+        parameter, ``None`` where there is none, and ``provenance["config"]["parameter"]`` the
+        parameter function. ``andrey.data.cpcm.parameters`` returns the parameters of every
+        value.
 
     Raises
     ------
     ValueError
         If ``family`` or ``graph`` names none, ``d`` is less than 2, ``density`` is outside what
         the graph can draw, ``constant`` is missing for a family that needs it, given for one that
-        has none, or not positive, or the terciles of a parent both equal its least or its
+        has none, or not positive, ``parameter`` names none or is ``"inverse_sum"`` under a family
+        other than ``"exponential"``, or the terciles of a parent both equal its least or its
         greatest value, so that it has no spline basis.
     OverflowError
         If a value is not finite or is outside the family's support, as a Gamma value that
@@ -240,22 +263,30 @@ def sample_cpcm(
     ``"gamma_fixed_shape"``           Gamma, shape ``constant``, rate ``theta``
     ``"gumbel"``                      Gumbel, location ``theta``, scale ``s``
     ``"gumbel_fixed_scale"``          Gumbel, location ``theta``, scale ``constant``
-    ``"negative_binomial"``           negative binomial, mean ``theta``, size ``constant``
+    ``"negative_binomial"``           negative binomial, mean ``theta``, size ``s`` or ``constant``
     ================================  ==============================================
 
-    The Gaussian, exponential, Pareto, Poisson, and Gamma laws are those of the paper's
-    simulations. The Gumbel laws follow the Gaussian ones, ``"gamma_fixed_shape"`` is the
-    exponential law at ``constant=1``, and the negative binomial has a constant size, as the
-    family :func:`~andrey.cpcm` fits, where the paper's simulations vary it with the parent.
+    The Gaussian, exponential, Pareto, Poisson, Gamma, and negative binomial laws are those of the
+    paper's simulations. The Gumbel laws follow the Gaussian ones, and ``"gamma_fixed_shape"`` is
+    the exponential law at ``constant=1``. The negative binomial of the paper's simulations has
+    the size ``s``, which follows the parent; with ``constant`` it has one size for all rows, the
+    law :func:`~andrey.cpcm` fits.
 
-    **Limitations.** One family serves every variable with parents. The parameter function is
-    bounded, so an effect depends on a parent with very large values, as a Pareto one, mostly
-    through that parent's central values. A drawn parameter function can be nearly flat over
-    most of a parent's values, and such a sample says little about the direction:
-    :func:`~andrey.cpcm` names the direction of negative binomial pairs less often than that of
-    the other families' pairs, and :func:`~andrey.cpcm_graph` misses edges of exponential
-    graphs. The graphs of the paper's Section 6.4, whose rate is one over the sum of the
-    parents' absolute values, are not among the draws.
+    Under ``parameter="inverse_sum"`` the rate of an exponential variable is
+    ``theta = max(0.1, 1 / sum_k |x_k|)``, so that its mean is the sum of its parents' absolute
+    values, up to 10: the exponential graphs of the paper's Section 6.4 and Appendix B.1.1, as
+    the code published with the paper draws them. No coefficient is drawn. With the default
+    ``density`` the graph has exactly ``d`` edges, where each of the paper's graphs has ``d`` on
+    average.
+
+    **Limitations.** One family serves every variable with parents. The ``"spline"`` parameter
+    function is bounded, so an effect depends on a parent with very large values, as a Pareto
+    one, mostly through that parent's central values. Its sum over several parents is not a
+    setting of the paper: :func:`~andrey.cpcm_graph` misses edges of exponential graphs drawn
+    with it, and recovers the same graphs under ``parameter="inverse_sum"``. On negative binomial
+    pairs :func:`~andrey.cpcm` rejects neither direction for most and names the direction less
+    often than on the other families' pairs; at the default size, which follows the parent where
+    the fit has one size for all rows, it mostly names the wrong one.
 
     References
     ----------
@@ -271,14 +302,22 @@ def sample_cpcm(
     ((500, 2), 'dag', ['poisson', 'gaussian_fixed_scale'])
     """
     constant = _constant(family, constant)
+    if parameter not in _PARAMETERS:
+        raise ValueError(f"unknown parameter {parameter!r}; supported: {list(_PARAMETERS)}")
+    if parameter == "inverse_sum" and family != "exponential":
+        raise ValueError(
+            f'parameter="inverse_sum" is the rate of family "exponential", got family {family!r}'
+        )
     if d < 2:
         raise ValueError(f"d must be at least 2, got {d}")
     spec = named_graph(graph, d, min(2.0, d - 1.0) if density is None else density)
     root = np.random.SeedSequence(seed)
     _, draw = spec.materialize(component_rng(root, GRAPH))
-    coefficients = component_rng(root, WEIGHTS).uniform(
-        *_COEFFICIENT_RANGE, size=(draw.parents.shape[0], 3)
-    )
+    coefficients = None
+    if parameter == "spline":
+        coefficients = component_rng(root, WEIGHTS).uniform(
+            *_COEFFICIENT_RANGE, size=(draw.parents.shape[0], 3)
+        )
     # A uniform draw of exactly 0 has an infinite Gaussian or Gumbel quantile.
     uniforms = np.maximum(component_rng(root, NOISE).random((n, draw.d)), np.finfo(float).tiny)
     values = np.empty((n, draw.d))
@@ -290,7 +329,10 @@ def sample_cpcm(
             continue
         has_parents[c] = True
         theta, second = _node_parameters(
-            family, values[:, draw.parents[own]], coefficients[own], constant
+            family,
+            values[:, draw.parents[own]],
+            None if coefficients is None else coefficients[own],
+            constant,
         )
         column = _QUANTILES[family](uniforms[:, c], theta, second)
         if not (np.all(np.isfinite(column)) and np.all(column > _LEAST.get(family, -np.inf))):
@@ -307,7 +349,7 @@ def sample_cpcm(
     has_parents = has_parents[order]
     params = SCMParams(
         edges=edges,
-        weights=coefficients,
+        weights=np.empty(0) if coefficients is None else coefficients,
         noise_scales=np.where(has_parents, np.nan, 1.0),
         functional="cpcm",
         noise=family,
@@ -323,6 +365,7 @@ def sample_cpcm(
             "family": family,
             "families": [family if child else _ROOT for child in has_parents.tolist()],
             "constant": constant,
+            "parameter": parameter,
             "n": int(n),
             "shuffle": bool(shuffle),
         },
@@ -362,7 +405,7 @@ def parameters(dataset: CausalDataset) -> tuple[np.ndarray, np.ndarray]:
         theta[:, c], second[:, c] = _node_parameters(
             config["family"],
             dataset.data[:, edges[own, 0]],
-            dataset.params.weights[own],
+            dataset.params.weights[own] if config["parameter"] == "spline" else None,
             config["constant"],
         )
     return theta, second

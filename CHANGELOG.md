@@ -37,8 +37,9 @@ names its pull request.
 - `andrey.data.sample_cpcm` samples a conditionally parametric causal model, the model `cpcm` and
   `cpcm_graph` fit: a pair or a graph whose roots are Gaussian and whose other variables follow
   one of the ten families given their parents, with the parameter functions of the paper's
-  simulations and the values left raw. `andrey.data.cpcm.parameters` returns the parameters each
-  value was drawn with. No other draw changes. ([#1474])
+  simulations and the values left raw. `parameter="inverse_sum"` draws the exponential graphs of
+  the paper's graph comparison. `andrey.data.cpcm.parameters` returns the parameters each value
+  was drawn with. No other draw changes. ([#1474])
 - `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch
   between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
   It returns a `RegimeSeries`: the series, the regime of each time step, and one

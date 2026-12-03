@@ -138,6 +138,54 @@ def test_the_parameter_function_is_that_of_the_paper():
         assert stats.kstest(uniform, "uniform").pvalue > ALPHA
 
 
+def test_the_negative_binomial_without_a_constant_has_the_size_of_the_paper():
+    """Size ``1 + sum |parents|``, on three variables, one with one parent and one with two."""
+    ds = sample_cpcm(family="negative_binomial", d=3, n=20_000, seed=0)
+    assert ds.provenance["config"]["constant"] is None
+    theta, second = parameters(ds)
+    randomizer = np.random.default_rng(1).random(ds.data.shape[0])
+    children = np.unique(ds.params.edges[:, 1])
+    assert children.size == 2
+    for c in children:
+        parents = ds.params.edges[ds.params.edges[:, 1] == c, 0]
+        size = 1.0 + np.abs(ds.data[:, parents]).sum(axis=1)
+        np.testing.assert_allclose(second[:, c], size, rtol=1e-12)
+        law = stats.nbinom(size, size / (size + theta[:, c]))
+        p = law.cdf(ds.data[:, c] - 1) + randomizer * law.pmf(ds.data[:, c])
+        assert stats.kstest(p, "uniform").pvalue > ALPHA
+        for parent in parents:
+            assert stats.spearmanr(p, ds.data[:, parent]).pvalue > ALPHA
+            assert stats.spearmanr(np.abs(p - 0.5), np.abs(ds.data[:, parent])).pvalue > ALPHA
+
+
+def test_the_inverse_sum_rate_is_that_of_the_graphs_of_the_paper():
+    """An exponential variable of rate ``max(0.1, 1 / sum |parents|)``, with no coefficients."""
+    ds = sample_cpcm(family="exponential", parameter="inverse_sum", d=3, n=20_000, seed=0)
+    spline = sample_cpcm(family="exponential", d=3, n=20_000, seed=0)
+    assert ds.provenance["config"]["parameter"] == "inverse_sum"
+    assert spline.provenance["config"]["parameter"] == "spline"
+    assert ds.params.weights.size == 0
+    # The option changes the rate alone: the graph and the roots are those of the default.
+    np.testing.assert_array_equal(ds.params.edges, spline.params.edges)
+    theta, second = parameters(ds)
+    assert np.isnan(second).all()
+    children = np.unique(ds.params.edges[:, 1])
+    assert children.size == 2
+    for c in range(3):
+        if c not in children:
+            np.testing.assert_array_equal(ds.data[:, c], spline.data[:, c])
+            continue
+        parents = ds.params.edges[ds.params.edges[:, 1] == c, 0]
+        rate = np.maximum(0.1, 1.0 / np.abs(ds.data[:, parents]).sum(axis=1))
+        np.testing.assert_allclose(theta[:, c], rate, rtol=1e-12)
+        assert rate.min() >= 0.1 and (ds.data[:, c] > 0).all()
+        p = -np.expm1(-ds.data[:, c] * rate)
+        assert stats.kstest(p, "uniform").pvalue > ALPHA
+        for parent in parents:
+            assert stats.spearmanr(p, ds.data[:, parent]).pvalue > ALPHA
+            assert stats.spearmanr(np.abs(p - 0.5), np.abs(ds.data[:, parent])).pvalue > ALPHA
+
+
 def test_the_second_parameter_is_the_constant_or_follows_the_parents():
     varying = _sample("gamma", n=200, seed=0, shuffle=False)
     ((parent, child),) = varying.params.edges
@@ -197,10 +245,15 @@ def test_the_arguments_are_checked():
     with pytest.raises(ValueError, match="unknown family 'weibull'"):
         sample_cpcm(family="weibull", n=10, seed=0)
     for family in CONSTANTS:
-        with pytest.raises(ValueError, match=f"family '{family}' needs constant"):
-            sample_cpcm(family=family, n=10, seed=0)
+        if family != "negative_binomial":  # whose size follows the parents without a constant
+            with pytest.raises(ValueError, match=f"family '{family}' needs constant"):
+                sample_cpcm(family=family, n=10, seed=0)
         with pytest.raises(ValueError, match="constant must be a positive number"):
             sample_cpcm(family=family, n=10, seed=0, constant=0.0)
+    with pytest.raises(ValueError, match="unknown parameter 'linear'"):
+        sample_cpcm(family="exponential", n=10, seed=0, parameter="linear")
+    with pytest.raises(ValueError, match='is the rate of family "exponential"'):
+        sample_cpcm(family="poisson", n=10, seed=0, parameter="inverse_sum")
     with pytest.raises(ValueError, match="family 'poisson' has no constant parameter"):
         sample_cpcm(family="poisson", n=10, seed=0, constant=1.0)
     with pytest.raises(ValueError, match="d must be at least 2"):
