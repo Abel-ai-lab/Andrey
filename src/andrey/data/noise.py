@@ -297,7 +297,7 @@ class SkewNormal(Noise):
         return {"shape": self.shape}
 
     def _standard(self, shape, rng):
-        delta = self.shape / np.sqrt(1.0 + self.shape**2)
+        delta = self.shape / np.hypot(1.0, self.shape)  # no overflow at a large finite shape
         mean = np.sqrt(2.0 / np.pi) * delta
         half_normal = np.abs(rng.standard_normal(shape))
         draw = delta * half_normal + np.sqrt(1.0 - delta**2) * rng.standard_normal(shape)
@@ -421,8 +421,9 @@ def skew_normal(
     """Build a skew-normal noise spec of zero mean and unit variance.
 
     **When to use.** The noise of a location-scale model with skewed noise, the model
-    :func:`~andrey.skewd` and :func:`~andrey.skewd_mv` fit: pair it with
-    :func:`andrey.data.functional.location_scale`, on two nodes for a cause-effect pair.
+    :func:`~andrey.skewd` and :func:`~andrey.skewd_mv` fit. With
+    :func:`andrey.data.functional.location_scale` it gives that model, on two nodes a cause-effect
+    pair.
 
     Parameters
     ----------

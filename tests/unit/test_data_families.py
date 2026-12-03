@@ -180,6 +180,10 @@ def test_skew_normal_noise_defaults_to_the_shape_of_the_skewd_paper():
     other = _standard(data.noise.skew_normal(shape=-2))  # the paper's second setting
     assert stats.skew(other) == pytest.approx(-0.454, abs=0.02)
     assert stats.skew(_standard(data.noise.skew_normal(shape=-20.0))) < -0.9
+    # A large finite shape is the half-normal limit, of skewness 0.9953, on either side.
+    for shape in (1e200, -1e200):
+        limit = _standard(data.noise.skew_normal(shape=shape))
+        assert stats.skew(limit) == pytest.approx(np.sign(shape) * 0.9953, abs=0.02)
 
 
 def test_a_skew_normal_location_scale_pair_has_its_noise_in_the_residual():
