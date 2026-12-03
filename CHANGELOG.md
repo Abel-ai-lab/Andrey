@@ -10,6 +10,8 @@ names its pull request.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-03
+
 ### Highlights
 
 - Command-line help is short, and the full reference is one flag away. `andrey run <method> --help`
@@ -3254,7 +3256,8 @@ First alpha release.
 - `andrey.viz`: SVG drawings of any graph, laid out by Graphviz when it is installed.
 - Python 3.11 to 3.14. Linux is supported; macOS and Windows run it without a guarantee yet.
 
-[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.17.1...v0.18.0
