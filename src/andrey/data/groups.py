@@ -150,8 +150,8 @@ def sample_groups(
         entry per group, ``density`` is outside ``[0, d - 1]``, ``noise`` is not a family of
         :mod:`andrey.data.noise`, or ``scale`` is not one of its choices.
     OverflowError
-        If the values, whose variance grows down the causal order, pass the largest number a
-        column can hold, as on a dense graph of thousands of variables.
+        If the values, whose variance grows down the causal order, pass what a column and its
+        variance can hold, as on a dense graph of thousands of variables.
 
     Notes
     -----
@@ -225,13 +225,13 @@ def sample_groups(
             for v in draw.topo_order:
                 into = np.flatnonzero(drawn[:, v])
                 values[:, v] += values[:, into] @ drawn[into, v]
-        if not np.all(np.isfinite(values)):
+            sd = values.std(axis=0)  # not finite when a value or its square overflows
+        if not np.all(np.isfinite(sd)):
             raise OverflowError(
                 "generated data has non-finite values: the variance grows down the causal "
                 "order; reduce the density or the number of variables"
             )
         if scale == "standardize":
-            sd = values.std(axis=0)
             values = (values - values.mean(axis=0)) / sd
             drawn *= sd[:, None] / sd[None, :]
         else:

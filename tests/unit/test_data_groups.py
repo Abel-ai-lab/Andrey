@@ -127,6 +127,8 @@ def test_groups_raise_when_the_values_overflow(monkeypatch):
     monkeypatch.setattr("andrey.data.groups._WEIGHT_RANGE", (1e100, 1e100))
     with pytest.raises(OverflowError, match="density"):
         _groups(d=8, density=7.0, scale="raw")
+    with pytest.raises(OverflowError, match="density"):  # the variance overflows, not the values
+        _groups(d=3, density=2.0)
 
 
 @pytest.mark.parametrize(
