@@ -22,6 +22,7 @@ from andrey.cli import calibration_report, main, render_calibration
 from andrey.constraint._skeleton import scan_pairs
 from andrey.core import backend
 from andrey.fcm import _parallel as fp
+from andrey.search import _parallel as par
 from andrey.search import calibrate as cal
 from andrey.temporal import _parallel_rpcmci as pr
 from andrey.temporal import rpcmci as rp
@@ -82,6 +83,71 @@ def test_serial_and_pooled_fits_agree_around_a_forced_cutoff(method, offset, poo
     if pooled is not None:
         assert bool(created) is pooled
     np.testing.assert_array_equal(parallel, _fit(method, workers=1, d=d))
+
+
+def test_the_gate_counts_the_targets_the_scan_enumerates_again(monkeypatch):
+    """Below the cutoff, a fit with workers estimates every target on the first pass, then only the
+    targets the last move touched."""
+    d = 12
+    sizes = []
+    real = pg.forward_work_per_target
+    monkeypatch.setattr(
+        pg, "forward_work_per_target", lambda adj, *a: sizes.append(len(a[3])) or real(adj, *a)
+    )
+    monkeypatch.setattr(pg, "_create_pool", lambda *a: pytest.fail("a pass reached the pool"))
+    monkeypatch.setenv(cal.METHODS["ges"].variable, str(10**12))
+    parallel = _fit("ges", workers=2, d=d)
+    assert sizes[0] == d and 0 < max(sizes[1:]) < d
+    np.testing.assert_array_equal(parallel, _fit("ges", workers=1, d=d))
+
+
+def test_a_pass_after_a_pooled_one_counts_the_targets_the_workers_left(monkeypatch):
+    """A cutoff one below the first pass's work d * (d - 1) pools that pass. The in-process scan
+    would then enumerate every target again, so the gate counts all of them and pools the next
+    pass."""
+    d = 12
+    calls = []
+    real = par.StableWorkerSet.dispatch
+    monkeypatch.setattr(
+        par.StableWorkerSet,
+        "dispatch",
+        lambda self, fn, *a: calls.append(fn.__name__) or real(self, fn, *a),
+    )
+    monkeypatch.setenv(cal.METHODS["ges"].variable, str(d * (d - 1) - 1))
+    parallel = _fit("ges", workers=2, d=d)
+    assert calls.count("_forward_task") >= 2
+    np.testing.assert_array_equal(parallel, _fit("ges", workers=1, d=d))
+
+
+def test_a_fit_that_cannot_pool_estimates_no_work(monkeypatch):
+    """One worker, or a score the workers do not run, sends no pass to the work estimate."""
+    monkeypatch.setattr(pg, "forward_work_per_target", lambda *a: pytest.fail("estimated"))
+    monkeypatch.setattr(pg, "backward_work_per_target", lambda *a: pytest.fail("estimated"))
+    _fit("ges", workers=1, d=12)
+    rng = np.random.default_rng(0)
+    with andrey.config(n_jobs=2):
+        andrey.ges(rng.integers(0, 2, (300, 6)), score_func="bdeu")
+
+
+def test_the_default_cutoff_is_at_least_one_candidate_per_pair(monkeypatch):
+    """When unset, the cutoff over d variables is the built-in value or d * (d - 1), whichever is
+    larger. An explicit value is used as given."""
+    monkeypatch.delenv(cal.METHODS["ges"].variable, raising=False)
+    assert pg._min_work(12) == pg.MIN_POOL_GES_WORK
+    assert pg._min_work(1000) == 1000 * 999 > pg.MIN_POOL_GES_WORK
+    monkeypatch.setenv(cal.METHODS["ges"].variable, "5")
+    assert pg._min_work(1000) == 5
+
+
+def test_a_sparse_fit_whose_first_pass_passes_the_built_in_value_runs_in_one_process(monkeypatch):
+    """The first pass over 120 variables counts d * (d - 1) = 14,280, which exceeds the built-in
+    value but not the default cutoff at that size. No later pass of a sparse fit reaches it."""
+    monkeypatch.setattr(pg, "_create_pool", lambda *a: pytest.fail("a pass reached the pool"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", andrey.PerformanceWarning)
+        parallel = _fit("ges", workers=2, d=120)
+    assert pg.MIN_POOL_GES_WORK < pg.largest_pass_work <= 120 * 119
+    np.testing.assert_array_equal(parallel, _fit("ges", workers=1, d=120))
 
 
 def test_a_fit_on_the_default_cutoff_runs_in_one_process(monkeypatch):

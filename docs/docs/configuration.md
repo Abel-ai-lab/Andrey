@@ -84,7 +84,9 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   BLAS threads it can take longer in wall time than a multithreaded run, while it uses less CPU
   time.
 - `ANDREY_GES_PARALLEL_MIN_WORK`: a GES pass uses the workers only when it expects to evaluate more
-  candidates than this. The default is `10000`; `0` always uses them.
+  candidates than this. The default is `10000` or `d * (d - 1)` for `d` variables, whichever is
+  larger: a pass on the workers sends the whole graph to each of them, so a pass with about one
+  candidate per pair of variables runs faster in one process. `0` always uses them.
 - `ANDREY_SKELETON_PARALLEL_MIN_WORK`: a conditioning-size pass of the skeleton search of PC, FCI,
   GFCI, BOSS-FCI, GRaSP-FCI, CD-NOD, and RSMAX2 with `restrict="pc"` uses the workers only when it
   holds at least this many conditional-independence tests. The default is `500000`, measured on an

@@ -402,8 +402,8 @@ def test_forward_work_estimate_is_density_aware():
     for i in range(8):  # an undirected clique among the first 8 nodes
         for j in range(i + 1, 8):
             dense[i, j] = dense[j, i] = TAIL
-    w_sparse = sum(pg.forward_work_per_target(n, pg.neighborhood_state(sparse), None))
-    w_dense = sum(pg.forward_work_per_target(n, pg.neighborhood_state(dense), None))
+    w_sparse = sum(pg.forward_work_per_target(sparse, None))
+    w_dense = sum(pg.forward_work_per_target(dense, None))
     assert w_dense > 10 * w_sparse  # 2^7 per clique candidate dwarfs the sparse all-singleton scan
 
 
@@ -412,9 +412,8 @@ def test_work_estimate_never_overflows_at_high_degree():
     n = 60
     adj = np.ones((n, n), dtype=np.int8)  # every off-diagonal TAIL -> undirected near-clique
     np.fill_diagonal(adj, 0)
-    state = pg.neighborhood_state(adj)
-    assert isinstance(sum(pg.forward_work_per_target(n, state, None)), int)
-    assert isinstance(sum(pg.backward_work_per_target(n, state)), int)
+    assert isinstance(sum(pg.forward_work_per_target(adj, None)), int)
+    assert isinstance(sum(pg.backward_work_per_target(n, pg.neighborhood_state(adj))), int)
 
 
 # --- load-balanced degree-aware chunking + cross-pass cache ---------------------------------------
@@ -567,6 +566,45 @@ def test_forward_scan_refreshed_moves_apart_enumerates_as_a_fresh_scan(monkeypat
             assert {b: g[:2] for b, g in kept.groups[y].items()} == {
                 b: g[:2] for b, g in fresh.groups[y].items()
             }
+
+
+@pytest.mark.parametrize("cover", [False, True])
+def test_forward_scan_after_worker_passes_selects_as_a_fresh_scan(monkeypatch, cover):
+    """A scan that leaves runs of a fit's passes to the workers (:meth:`skip`) keeps the masks and
+    groups of a new scan on each graph it scans, and selects the same move."""
+    d = 70
+    x = _gaussian_sem(7, 600, d, 0.06)
+    graphs = []
+    real_refresh = pg._ForwardScan._refresh
+
+    def record(self, adj):
+        graphs.append(adj.copy())
+        real_refresh(self, adj)
+
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", record)
+    with threadpool_limits(limits=1):
+        ges(x, workers=1)
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", real_refresh)
+    rng = np.random.default_rng(7)
+    engine = DeltaBICScore(BICScore(x, penalty_discount=1.0))
+    kept = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+    scanned = skipped = 0
+    for adj in graphs:
+        kept.pending(adj)
+        if rng.random() < 0.6:
+            kept.skip(adj)
+            skipped += 1
+            continue
+        best = kept.best(adj)
+        fresh = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+        assert best == fresh.best(adj)
+        assert (kept.succ, kept.adjacent, kept.lines) == (fresh.succ, fresh.adjacent, fresh.lines)
+        for y in range(d):
+            assert {b: g[:2] for b, g in kept.groups[y].items()} == {
+                b: g[:2] for b, g in fresh.groups[y].items()
+            }
+        scanned += 1
+    assert scanned > 10 and skipped > 10
 
 
 def _check_groups(scan: pg._ForwardScan, engine: DeltaBICScore) -> int:
