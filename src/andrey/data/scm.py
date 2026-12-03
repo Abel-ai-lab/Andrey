@@ -426,7 +426,7 @@ class SCM:
             ``model_seed``. Also as :func:`~andrey.data.missingness.draw` raises on ``missing``,
             and if ``measurements`` is given with a temporal functional, names a column the sample
             lacks, or measures a column that is constant over the rows.
-            Also if ``latents`` is not between ``0`` and ``d - 1`` with a temporal functional or
+            Also if ``latents`` is negative, or above ``d - 1`` with a temporal functional or
             with ``latent_choice="random"``, ``latent_choice`` is not one of its names, or, with
             ``"common_cause"``, fewer than ``latents`` variables are a cause of at least two
             others. Also if a ``"var"`` functional with ``autocorrelation`` asks for more lagged
@@ -586,6 +586,8 @@ class SCM:
         # ``order[j]`` is the drawn label of output node ``j``: the observed nodes in column order,
         # then the latents. Edge rows keep their order, so ``weights`` stays aligned with ``edges``.
         edges = np.stack([draw.parents, draw.children], axis=1)
+        if self.latents < 0:
+            raise ValueError(f"latents is at least 0, got {self.latents}")
         n_obs = draw.d - self.latents
         order = np.arange(draw.d)
         node_types = None

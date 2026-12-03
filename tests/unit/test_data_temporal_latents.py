@@ -176,6 +176,12 @@ def test_a_random_choice_hides_nodes_of_a_static_model():
     assert latent.marginal(ds.graph).n_nodes == 4
 
 
+@pytest.mark.parametrize(("latents", "match"), [(-1, "at least 0"), (6, "d - 1 = 5")])
+def test_a_static_model_rejects_a_hidden_count_out_of_range(latents, match):
+    with pytest.raises(ValueError, match=match):
+        data.sample_scm(d=6, n=10, seed=0, latents=latents, latent_choice="random")
+
+
 @pytest.mark.parametrize(
     ("changes", "match"),
     [

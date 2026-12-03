@@ -491,15 +491,17 @@ class VAR(Functional):
     ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t``. The sampled DAG is the instantaneous ``B0``;
     ``n_lags`` autoregressive matrices ``A_k`` are drawn in one of two ways. By default every
     ``A_k`` has a full diagonal and each other entry with probability ``lag_density``, and the
-    matrices are scaled down to a spectral radius of 0.6. With ``autocorrelation`` the
-    coefficients stay as drawn, which gives the strongly autocorrelated series of the simulations
-    of Gerhardus and Runge (2020), Sect. 4.
+    matrices are scaled down when the reduced-form spectral radius is above 0.6, to that value.
+    With ``autocorrelation`` the coefficients stay as drawn, which gives the strongly
+    autocorrelated series of the simulations of Gerhardus and Runge (2020), Sect. 4.
     A modest-d subsystem (dense weight-stack truth) -- see :mod:`andrey.data.temporal`.
 
     Parameters
     ----------
     weight_range : tuple of float, default=(0.5, 2.0)
-        The magnitude of each link's coefficient, at lag 0 and at the lags, is uniform on it.
+        The magnitude of each coefficient is drawn uniformly from it, at lag 0 and in the lag
+        matrices, before the default scaling. With ``autocorrelation``, the autodependencies come
+        from that range instead.
     n_lags : int, default=1
         The number of lag matrices, the largest lag of a link.
     lag_density : float, default=0.3
@@ -703,7 +705,7 @@ def var(
     lag_density : float, default=0.3
         How many lagged links between distinct series there are; see :class:`VAR`.
     weight_range : tuple of float, default=(0.5, 2.0)
-        The magnitude of each link's coefficient is uniform on it.
+        The magnitude of each coefficient is drawn uniformly from it; see :class:`VAR`.
     autocorrelation : tuple of float or None, default=None
         The range of each series' coefficient on its own value one step back. With it the
         coefficients stay as drawn and each lagged link sits at one lag; see :class:`VAR`.

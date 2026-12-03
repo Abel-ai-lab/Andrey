@@ -1506,7 +1506,7 @@ truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=
 ```
 
 By default a `"var"` model has links at every lag with probability `lag_density`, scaled down to a
-spectral radius of 0.6, and `latents=` hides common causes. Two options draw the strongly
+spectral radius of at most 0.6, and `latents=` hides common causes. Two options draw the strongly
 autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
 `andrey.data.functional.var` gives every series one dependence on its own last value, drawn from
 that range, puts each lagged link between two series at one lag from 1 to `n_lags`, and keeps

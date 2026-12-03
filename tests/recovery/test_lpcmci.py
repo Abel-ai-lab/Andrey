@@ -97,6 +97,9 @@ def test_independent_autocorrelated_series_give_only_autodependencies():
 # hidden; three links within a time step and four at lags drawn from 1 to 3, with coefficients of
 # magnitude 0.2 to 0.8; autodependencies from 0.65 to 0.95; noise scales from 0.5 to 2; 500 steps;
 # a fit with ``tau_max=5``, ``alpha=0.01``, partial correlation and four preliminary iterations.
+# The authors' run also caps the conditioning sets of the last removal phase at three, to limit
+# its runtime; ``lpcmci`` has no cap for that phase alone, and the fit here runs without one.
+# With ``max_p_global=3``, which caps that phase and the others, every count below is the same.
 # The measures are the figure's, pooled over the draws: the share of true links found and of
 # absent links reported, and the edge marks of the links present in both graphs that agree, as a
 # share of the true links' marks (recall) and of the found links' marks (precision).
