@@ -25,8 +25,8 @@ values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` draws time series from several datasets with shared contexts, the
 data for :func:`~andrey.jpcmciplus`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
-:func:`sample_measurement_model` draws hidden variables observed only through indicators of their
-own, the data for :func:`~andrey.gin`.
+:func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
+through indicators of their own, the data for :func:`~andrey.gin`.
 """
 
 from __future__ import annotations

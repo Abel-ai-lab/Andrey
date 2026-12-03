@@ -1453,7 +1453,6 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
    sample_mixed
    sample_context_series
    ContextSeries
-   sample_measurement_model
    interventions.hard
    interventions.soft
    interventions.HardIntervention
@@ -1465,6 +1464,7 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
    missingness.draw
    missingness.Mechanism
    missingness.Missingness
+   measurement.sample_measurement_model
    measurement.noisy_children
    measurement.NoisyChildren
    measurement.Measurements
