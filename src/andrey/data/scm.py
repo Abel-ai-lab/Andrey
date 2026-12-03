@@ -216,8 +216,8 @@ class SCM:
     latent_choice : {"common_cause", "random"}, default="common_cause"
         Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
         children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
-        probability, as the simulations of Gerhardus and Runge (2020) hide series: a hidden node
-        can then also lie on a path between two observed ones, or touch none of them.
+        probability: a hidden node can then also lie on a path between two observed ones, or
+        touch none of them. :func:`andrey.data.functional.var` shows a model that uses it.
     interventions : tuple of (int, HardIntervention or SoftIntervention) pairs, default=()
         The interventions :meth:`do` applied, by column, in column order.
     root_noise : Noise or None, default=None
@@ -963,8 +963,8 @@ def sample_scm(
     latent_choice : {"common_cause", "random"}, default="common_cause"
         Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
         children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
-        probability, as the simulations of Gerhardus and Runge (2020) hide series: a hidden node
-        can then also lie on a path between two observed ones, or touch none of them.
+        probability: a hidden node can then also lie on a path between two observed ones, or
+        touch none of them. :func:`andrey.data.functional.var` shows a model that uses it.
     dtype : npt.DTypeLike, default=np.float64
         Output dtype of the sampled ``data``; forwarded to :meth:`SCM.sample`.
     shuffle : bool, default=True

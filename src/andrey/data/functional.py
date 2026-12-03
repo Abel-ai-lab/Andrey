@@ -493,7 +493,7 @@ class VAR(Functional):
     ``A_k`` has a full diagonal and each other entry with probability ``lag_density``, and the
     matrices are scaled down to a spectral radius of 0.6. With ``autocorrelation`` the
     coefficients stay as drawn, which gives the strongly autocorrelated series of the simulations
-    of Runge (2020) and Gerhardus and Runge (2020).
+    of Gerhardus and Runge (2020), Sect. 4.
     A modest-d subsystem (dense weight-stack truth) -- see :mod:`andrey.data.temporal`.
 
     Parameters
@@ -516,13 +516,9 @@ class VAR(Functional):
 
     References
     ----------
-    Runge, J. (2020). Discovering contemporaneous and lagged causal relations in autocorrelated
-    nonlinear time series datasets. Proceedings of the 36th Conference on Uncertainty in
-    Artificial Intelligence, PMLR 124, 1388-1397.
-
     Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated time
-    series with latent confounders. Advances in Neural Information Processing Systems 33,
-    12615-12625.
+    series with latent confounders. Advances in Neural Information Processing Systems 33
+    (NeurIPS 2020), 12615-12625.
     """
 
     name: str = "var"
