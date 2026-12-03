@@ -274,6 +274,17 @@ def test_window_links_reject_arguments_out_of_range(change, match):
         latent.window_links(_hidden_cause(), **{"n_observed": 5, "tau_max": 2, **change})
 
 
+def test_the_size_limit_counts_the_pairs_that_share_an_earlier_cause():
+    """Six series with one hidden cause at lag 1: 7 nodes and one more for each of 15 pairs."""
+    lag_1 = np.zeros((7, 7))
+    lag_1[6, :6] = 0.5
+    truth = _truth(np.zeros((7, 7)), lag_1)
+    with pytest.raises(ValueError, match="max_nodes"):
+        latent.window_links(truth, n_observed=6, tau_max=0, max_nodes=21)
+    links = latent.window_links(truth, n_observed=6, tau_max=0, max_nodes=22)
+    assert all(links[0][i][j] == "o-o" for i in range(6) for j in range(6) if i != j)
+
+
 def test_window_links_reject_a_truth_they_do_not_cover():
     varma = data.sample_scm(**{**DRAW, "functional": "varma"}, latents=1)
     assert varma.data.shape == (300, 6)

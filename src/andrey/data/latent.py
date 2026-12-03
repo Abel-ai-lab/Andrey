@@ -420,7 +420,7 @@ def pag_projection(
 
 
 def window_links(
-    graph: TemporalStructure, *, n_observed: int, tau_max: int, max_nodes: int = 500
+    graph: TemporalStructure, *, n_observed: int, tau_max: int, max_nodes: int = 2000
 ) -> list[list[list[str]]]:
     """Return the links LPCMCI identifies from a time series with hidden variables.
 
@@ -448,10 +448,10 @@ def window_links(
         ``ds.data.shape[1]``.
     tau_max : int
         The largest lag of the window, at least ``0``: the ``tau_max`` of the fit to compare with.
-    max_nodes : int, default=500
-        The most nodes, all variables at each of the ``tau_max + 1`` time steps, the graph is
-        built for. The work grows with the square of that number, so a larger window raises
-        instead of running long.
+    max_nodes : int, default=2000
+        The most nodes the graph is built with: every variable at each of the ``tau_max + 1``
+        time steps, and one node for each pair that shares a cause before the window. The work
+        grows with the square of that number, so a larger graph raises instead of running long.
 
     Returns
     -------
@@ -466,7 +466,7 @@ def window_links(
     ValueError
         If ``graph`` has no ``lag_weights``, has moving-average weights, or has a lag 0 that is
         not a DAG, ``n_observed`` is not between ``1`` and the number of variables, ``tau_max``
-        is negative, or the window has more than ``max_nodes`` nodes.
+        is negative, or the graph takes more than ``max_nodes`` nodes.
     RuntimeError
         If the kept links are not those of an ancestral graph, which the construction does not
         cover.
@@ -499,12 +499,12 @@ def window_links(
 
 
 def window_pag(
-    graph: TemporalStructure, *, n_observed: int, tau_max: int, max_nodes: int = 500
+    graph: TemporalStructure, *, n_observed: int, tau_max: int, max_nodes: int = 2000
 ) -> TemporalStructure:
     """Return the temporal structure LPCMCI identifies from a time series with hidden variables.
 
-    The graph is the one :func:`window_links` builds, in the form of the structure
-    :func:`~andrey.lpcmci` returns.
+    The graph is the one :func:`window_links` builds, the aim of LPCMCI [1]_, in the form of the
+    structure :func:`~andrey.lpcmci` returns.
 
     Parameters
     ----------
@@ -514,9 +514,8 @@ def window_pag(
         The number of observed variables, the first ones of ``graph``.
     tau_max : int
         The largest lag of the window, at least ``0``: the ``tau_max`` of the fit to compare with.
-    max_nodes : int, default=500
-        The most nodes, all variables at each of the ``tau_max + 1`` time steps, the graph is
-        built for.
+    max_nodes : int, default=2000
+        The most nodes the graph is built with, as :func:`window_links` counts them.
 
     Returns
     -------
@@ -572,17 +571,12 @@ def _window_marks(
         raise ValueError(f"n_observed is between 1 and {graph.n_nodes}, got {n_observed}")
     if tau_max < 0:
         raise ValueError(f"tau_max is at least 0, got {tau_max}")
-    if graph.n_nodes * (tau_max + 1) > max_nodes:
-        raise ValueError(
-            f"a window of {graph.n_nodes * (tau_max + 1)} nodes exceeds max_nodes={max_nodes} "
-            "(the work is quadratic in it); pass max_nodes= to override"
-        )
     links = [
         (int(i), int(j), int(graph.lags[k])) for k, i, j in zip(*np.nonzero(weights), strict=True)
     ]
     nodes = [(i, s) for s in range(tau_max + 1) for i in range(n_observed)]
     groups = _link_copies(n_observed, tau_max)
-    mag, anc = _window_mag(_window_dag(links, graph.n_nodes, tau_max), nodes, groups)
+    mag, anc = _window_mag(_window_dag(links, graph.n_nodes, tau_max, max_nodes), nodes, groups)
     marks = _window_orient(nodes, mag, anc, groups)
     at_t = np.arange(n_observed)
     start = marks[:, at_t].reshape(tau_max + 1, n_observed, n_observed)
@@ -590,7 +584,7 @@ def _window_marks(
     return start, end
 
 
-def _window_dag(links, n_nodes: int, tau_max: int):
+def _window_dag(links, n_nodes: int, tau_max: int, max_nodes: int):
     """Return a DAG over the window that d-separates its nodes as the unbounded true graph does.
 
     Node ``(i, s)`` is variable ``i`` at ``t - s``, for every variable and ``s`` up to ``tau_max``.
@@ -600,6 +594,14 @@ def _window_dag(links, n_nodes: int, tau_max: int):
     """
     import networkx as nx
 
+    def check_size(n: int) -> None:
+        if n > max_nodes:
+            raise ValueError(
+                f"the window graph takes more than max_nodes={max_nodes} nodes (the work is "
+                "quadratic in them); pass max_nodes= to override"
+            )
+
+    check_size(n_nodes * (tau_max + 1))
     dag = nx.DiGraph()
     dag.add_nodes_from((i, s) for s in range(tau_max + 1) for i in range(n_nodes))
     parents: list[list[tuple[int, int]]] = [[] for _ in range(n_nodes)]
@@ -621,6 +623,7 @@ def _window_dag(links, n_nodes: int, tau_max: int):
             for k, step_k in earlier[b]
         ):
             dag.add_edges_from((("earlier", a, b), node) for node in (a, b))
+            check_size(dag.number_of_nodes())
     return dag
 
 
