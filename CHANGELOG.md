@@ -69,6 +69,16 @@ names its pull request.
   point and the values of the simulation of Kadowaki et al. (2013), and returns the true weights
   of every time point as a temporal structure with a time axis, the kind the method returns.
   Before, no draw gave a panel. ([#1476])
+- `latents=` on `andrey.data.sample_scm` and `andrey.data.SCM` now works with `functional="var"`
+  and `"varma"`: it hides series that are a cause of at least two other series, and the true graph
+  covers every series, the hidden ones last. `andrey.data.latent.window_links` and `window_pag`
+  turn the true graph of a `"var"` draw into the graph `andrey.lpcmci` identifies at a given
+  `tau_max`, as its `metadata["links"]` and as its structure. `autocorrelation=` on
+  `andrey.data.functional.var` states each series' dependence on its own last value, puts each
+  lagged link at one lag up to `n_lags` and keeps the coefficients as drawn, and
+  `latent_choice="random"` hides any variable, not only common causes: together they draw the
+  linear simulation of the LPCMCI paper, where the recovery test now holds `andrey.lpcmci` to bars
+  set a little below the rates the paper's figure shows. ([#1482])
 
 ### Changed
 
@@ -3770,6 +3780,7 @@ First alpha release.
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
+[#1482]: https://github.com/Abel-ai-lab/Andrey/pull/1482
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
 [#1470]: https://github.com/Abel-ai-lab/Andrey/pull/1470
 [#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472

@@ -1399,7 +1399,7 @@ as the simulations of GnIES (Gamella et al. 2022) do.
 | `"random_features"` | a sum of one function per parent plus noise, each function an approximate draw of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
 | `"post_nonlinear"` | an invertible transform of a weighted sum of the parents plus noise | `weight_range`, `outer` |
 | `"location_scale"` | `additive_noise` with a noise scale that depends on the parents | `weight_range`, `scale_range` |
-| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `ma_lags` |
+| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `ma_lags` |
 
 `outer` on `andrey.data.functional.post_nonlinear` names the transform, each strictly increasing on
 the real line. It draws nothing, so the weights and the noise are the same for every one:
@@ -1488,6 +1488,48 @@ one over the sum of the parents' absolute values, and at least 0.1.
 | `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
 | `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
 
+`latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
+series of a time series, each one a cause of at least two other series: the data keep the observed
+series, and the true graph covers every series, the hidden ones last. What `andrey.lpcmci` can
+identify from such data depends on the fit's `tau_max`, so `andrey.data.latent.window_links` turns
+the true graph into the links of the partial ancestral graph that Gerhardus and Runge (2020) set as
+the aim of LPCMCI, in the form of `metadata["links"]`, and `andrey.data.latent.window_pag` gives
+the same graph as the structure `lpcmci` returns:
+
+```python
+import andrey
+import andrey.data as data
+
+ds = data.sample_scm(functional="var", d=7, n=500, seed=2, density=2.0, latents=2)
+out = andrey.lpcmci(ds.data, tau_max=2)
+truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=2)
+```
+
+By default a `"var"` model has links at every lag with probability `lag_density`, scaled down to a
+spectral radius of at most 0.6, and `latents=` hides common causes. Two options draw the strongly
+autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
+`andrey.data.functional.var` gives every series one dependence on its own last value, drawn from
+that range, puts each lagged link between two series at one lag from 1 to `n_lags`, and keeps
+every coefficient as drawn: a model that is not stationary is drawn again. `latent_choice="random"`
+on `sample_scm` and `SCM` hides any series with equal probability, so a hidden series can also sit
+on a path between two observed ones. This is the linear simulation of Gerhardus and Runge (2020,
+Sect. 4) with five of seven series observed:
+
+```python
+scm = data.SCM(
+    graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),  # 3 links within a time step
+    functional=data.functional.var(
+        n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
+    ),  # 4 lagged links at lags 1 to 3
+    noise=data.noise.gaussian(heteroscedastic=True),
+    latents=2,
+    latent_choice="random",
+)
+ds = scm.sample(n=500, seed=0)
+out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
+truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
+```
+
 ```{eval-rst}
 .. currentmodule:: andrey.data
 
@@ -1508,6 +1550,10 @@ one over the sum of the parents' absolute values, and at least 0.1.
    GroupedDataset
    sample_panel
    Panel
+   latent.window_links
+   latent.window_pag
+   latent.marginal
+   latent.DSepOracle
    interventions.hard
    interventions.soft
    interventions.HardIntervention

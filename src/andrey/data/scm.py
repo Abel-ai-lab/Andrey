@@ -62,7 +62,7 @@ from .interventions import (
     pooled_rows,
     record,
 )
-from .latent import latent_order
+from .latent import LATENT_CHOICES, latent_order
 from .noise import (
     Noise,
     exponential,
@@ -180,6 +180,11 @@ def _options(functional: Functional, noise: Noise) -> dict:
     }
 
 
+def _latent_choice_option(latent_choice: str) -> dict:
+    """Return the provenance entry of ``latent_choice``; empty at its default."""
+    return {} if latent_choice == "common_cause" else {"latent_choice": latent_choice}
+
+
 def _root_noise_options(root_noise: Noise | None) -> dict:
     """Return the provenance entries of ``root_noise``; empty without one."""
     if root_noise is None:
@@ -203,8 +208,16 @@ class SCM:
         The exogenous-noise family (for example, ``andrey.data.noise.gaussian()``).
     latents : int, default=0
         How many of the ``d`` nodes to hide as latent confounders, chosen among nodes with at least
-        two children: ``data`` drops them, and the true graph lists them last. Temporal
-        functionals take only ``0``.
+        two children: ``data`` drops them, and the true graph lists them last. With a temporal
+        functional, a hidden series is one with a link, at any lag, into at least two other
+        series, and ``graph`` covers all ``d`` series. For ``"var"``,
+        :func:`andrey.data.latent.window_links` gives the graph over the observed series that
+        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
+    latent_choice : {"common_cause", "random"}, default="common_cause"
+        Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
+        children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
+        probability: a hidden node can then also lie on a path between two observed ones, or
+        touch none of them. :func:`andrey.data.functional.var` shows a model that uses it.
     interventions : tuple of (int, HardIntervention or SoftIntervention) pairs, default=()
         The interventions :meth:`do` applied, by column, in column order.
     root_noise : Noise or None, default=None
@@ -232,6 +245,7 @@ class SCM:
     functional: Functional
     noise: Noise
     latents: int = 0
+    latent_choice: str = "common_cause"
     interventions: tuple[tuple[int, Intervention], ...] = ()
     root_noise: Noise | None = None
 
@@ -412,6 +426,11 @@ class SCM:
             ``model_seed``. Also as :func:`~andrey.data.missingness.draw` raises on ``missing``,
             and if ``measurements`` is given with a temporal functional, names a column the sample
             lacks, or measures a column that is constant over the rows.
+            Also if ``latents`` is negative, or above ``d - 1`` with a temporal functional or
+            with ``latent_choice="random"``, ``latent_choice`` is not one of its names, or, with
+            ``"common_cause"``, fewer than ``latents`` variables are a cause of at least two
+            others. Also if a ``"var"`` functional with ``autocorrelation`` asks for more lagged
+            links than there are pairs of series, or draws no stationary process.
 
         References
         ----------
@@ -430,6 +449,10 @@ class SCM:
         """
         if scale not in _SCALES:
             raise ValueError(f"scale must be one of {_SCALES}, got {scale!r}")
+        if self.latent_choice not in LATENT_CHOICES:
+            raise ValueError(
+                f"latent_choice must be one of {LATENT_CHOICES}, got {self.latent_choice!r}"
+            )
         if self.functional.is_temporal and scale not in _TEMPORAL_SCALES:
             raise ValueError(
                 f"temporal functionals take scale in {_TEMPORAL_SCALES}, got {scale!r}"
@@ -563,11 +586,19 @@ class SCM:
         # ``order[j]`` is the drawn label of output node ``j``: the observed nodes in column order,
         # then the latents. Edge rows keep their order, so ``weights`` stays aligned with ``edges``.
         edges = np.stack([draw.parents, draw.children], axis=1)
+        if self.latents < 0:
+            raise ValueError(f"latents is at least 0, got {self.latents}")
         n_obs = draw.d - self.latents
         order = np.arange(draw.d)
         node_types = None
         if self.latents > 0:
-            order = latent_order(edges, draw.d, self.latents, component_rng(model, _LATENT))
+            order = latent_order(
+                edges,
+                draw.d,
+                self.latents,
+                component_rng(model, _LATENT),
+                choice=self.latent_choice,
+            )
             node_types = np.full(draw.d, OBSERVED, dtype=np.int8)
             node_types[n_obs:] = LATENT
         columns = column_order(model, n_obs, shuffle)
@@ -621,6 +652,7 @@ class SCM:
                 "scale": scale,
                 "dtype": np.dtype(dtype).name,
                 "latents": int(self.latents),
+                **_latent_choice_option(self.latent_choice),
                 "shuffle": bool(shuffle),
                 **({} if envs is None else {"envs": record(envs)}),
             },
@@ -763,10 +795,8 @@ class SCM:
         self, n, draw, weights, scales, noise_rng, root, model, scale, dtype, shuffle
     ):
         """Generate a VAR/VARMA series; ``n`` is the number of time steps, truth temporal."""
-        if self.latents > 0:
-            raise NotImplementedError(
-                "latent confounders are not supported for temporal functionals"
-            )
+        if not 0 <= self.latents < draw.d:
+            raise ValueError(f"latents is between 0 and d - 1 = {draw.d - 1}, got {self.latents}")
         innovations = self.noise.draw(n + _TEMPORAL_BURN_IN, scales, noise_rng)
         series, temporal_truth = self.functional.generate_temporal(  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
             draw, weights, innovations, component_rng(model, _LAG), burn_in=_TEMPORAL_BURN_IN
@@ -779,9 +809,24 @@ class SCM:
                 "temporal generation produced non-finite values (unstable process); "
                 "reduce lag_density or the weight range"
             )
-        # The shuffle relabels the lag-0 DAG and every lag block on both axes.
-        order = column_order(model, draw.d, shuffle)
-        data = np.take(data, order, axis=1)
+        # ``order[j]`` is the drawn label of output node ``j``: the observed series in column
+        # order, then the hidden ones. It relabels the lag-0 DAG and every lag block on both axes.
+        n_obs = draw.d - self.latents
+        order = np.arange(draw.d)
+        if self.latents > 0:
+            # A series is a common cause when it has a link, at any lag, into two other series.
+            causes, effects = np.nonzero(temporal_truth.lag_weights.any(axis=0))
+            links = np.stack([causes, effects], axis=1)[causes != effects]
+            order = latent_order(
+                links,
+                draw.d,
+                self.latents,
+                component_rng(model, _LATENT),
+                choice=self.latent_choice,
+            )
+        columns = column_order(model, n_obs, shuffle)
+        order[:n_obs] = order[columns]
+        data = np.take(data, order[:n_obs], axis=1)
         temporal_truth = relabel_truth(temporal_truth, order)
         edges = np.stack([draw.parents, draw.children], axis=1)  # the instantaneous (lag-0) DAG
         params = SCMParams(
@@ -794,7 +839,7 @@ class SCM:
         provenance = dataset_provenance(
             root,
             model,
-            order,
+            columns,
             self.graph,
             draw.d,
             {
@@ -804,6 +849,8 @@ class SCM:
                 "n": int(n),
                 "scale": scale,
                 "dtype": np.dtype(dtype).name,
+                **({"latents": int(self.latents)} if self.latents else {}),
+                **_latent_choice_option(self.latent_choice),
                 "temporal": True,
                 "n_lags": self.functional.n_lags,  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
                 "ma_lags": getattr(
@@ -874,6 +921,7 @@ def sample_scm(
     density: float = 4.0,
     scale: str = "standardize",
     latents: int = 0,
+    latent_choice: str = "common_cause",
     dtype: npt.DTypeLike = np.float64,
     shuffle: bool = True,
     missing: Mechanism | None = None,
@@ -909,8 +957,16 @@ def sample_scm(
         ``"standardize"`` and ``"raw"``.
     latents : int, default=0
         How many of the ``d`` nodes to hide as latent confounders, chosen among nodes with at least
-        two children: ``data`` drops them, and the true graph lists them last. Temporal
-        functionals take only ``0``.
+        two children: ``data`` drops them, and the true graph lists them last. With a temporal
+        functional, a hidden series is one with a link, at any lag, into at least two other
+        series, and ``graph`` covers all ``d`` series. For ``"var"``,
+        :func:`andrey.data.latent.window_links` gives the graph over the observed series that
+        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
+    latent_choice : {"common_cause", "random"}, default="common_cause"
+        Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
+        children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
+        probability: a hidden node can then also lie on a path between two observed ones, or
+        touch none of them. :func:`andrey.data.functional.var` shows a model that uses it.
     dtype : npt.DTypeLike, default=np.float64
         Output dtype of the sampled ``data``; forwarded to :meth:`SCM.sample`.
     shuffle : bool, default=True
@@ -971,6 +1027,7 @@ def sample_scm(
         functional=functional_specs[functional](),
         noise=noise_specs[noise](),
         latents=latents,
+        latent_choice=latent_choice,
         root_noise=None if root_noise is None else noise_specs[root_noise](),
     )
     return scm.sample(

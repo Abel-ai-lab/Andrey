@@ -37,6 +37,11 @@ through indicators of their own, the data for :func:`~andrey.gin`.
 data for :func:`~andrey.multi_group_direct_lingam`.
 :func:`sample_panel` draws the same units at several time points, with same-time and lagged
 effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
+``latents=`` with a temporal ``functional`` hides series of a time series, and
+:func:`latent.window_links` gives the graph over the observed ones that :func:`~andrey.lpcmci`
+identifies. ``autocorrelation=`` on :func:`functional.var` states each series' dependence on its
+own last value and puts each lagged link at one lag, and ``latent_choice="random"`` hides any
+series; :func:`functional.var` shows the two in the linear simulation of the LPCMCI paper.
 """
 
 from __future__ import annotations
