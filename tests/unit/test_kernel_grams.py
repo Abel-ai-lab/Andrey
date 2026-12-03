@@ -213,14 +213,15 @@ def test_hsic_gram_is_the_plain_gram(n):
 @pytest.mark.parametrize("variance", ["bias_corrected", "product"])
 @pytest.mark.parametrize("n", (7, 64, 129, 513))
 def test_kept_grams_test_as_the_plain_grams(n, variance):
-    """Kept grams share one scratch array; every pair, tested in turn, gives the plain bits."""
-    rng = np.random.default_rng(n)
-    columns = (rng.standard_normal(n), rng.uniform(-1, 1, n) ** 3, layouts(n, 2)["F"])
-    grams = [independence.gamma_gram(column) for column in columns]
+    """Kept grams share one scratch array; every pair, tested in turn, gives the plain bits, also
+    against a gram in another layout, which takes the plain path."""
+    rng = np.random.default_rng(1)  # in another layout, the sums differ in their last bits here
+    grams = [independence.gamma_gram(rng.standard_normal(n)) for _ in range(3)]
+    others = grams + [(np.asfortranarray(centered), mu) for centered, mu in grams]
     kept = independence.keep_grams(grams)
-    for x, y in itertools.product(range(3), repeat=2):
-        want = independence.hsic_gamma_from_grams(grams[x], grams[y], n, variance=variance)
-        got = independence.hsic_gamma_from_grams(kept[x], grams[y], n, variance=variance)
+    for x, y in itertools.product(range(3), range(6)):
+        want = independence.hsic_gamma_from_grams(grams[x], others[y], n, variance=variance)
+        got = independence.hsic_gamma_from_grams(kept[x], others[y], n, variance=variance)
         assert same_bits(got, want)
 
 

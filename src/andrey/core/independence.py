@@ -344,7 +344,8 @@ class KeptGram(tuple[np.ndarray, float]):
     ``n x n`` array that every gram of one :func:`keep_grams` list shares. A test reads the stored
     transpose and writes its products into the scratch array, where a plain gram's test copies the
     transpose and allocates new arrays; the products are the same and are summed in the same
-    order, so the test returns the same bits.
+    order, so the test returns the same bits. Two tests of one list must not run at once, since
+    they share the scratch array.
     """
 
     transposed: np.ndarray
@@ -518,11 +519,12 @@ def _gamma_arguments(
     """The statistic of the gamma HSIC and the gamma law's ``(shape, statistic / scale)``.
 
     A :class:`KeptGram` as ``gram_x`` gives the same products through its stored transpose and
-    scratch array.
+    scratch array when both centered grams are stored row by row, as :func:`gamma_gram` stores
+    them; in another layout NumPy's own product could sum in another order, so the plain path runs.
     """
     cen_x, mu_x = gram_x[0], gram_x[1]
     cen_y, mu_y = gram_y[0], gram_y[1]
-    kept = isinstance(gram_x, KeptGram)
+    kept = isinstance(gram_x, KeptGram) and cen_x.flags.c_contiguous and cen_y.flags.c_contiguous
     transposed, scratch = (gram_x.transposed, gram_x.scratch) if kept else (cen_x.T, None)
 
     statistic = 1.0 / n * np.sum(np.multiply(transposed, cen_y, out=scratch))
