@@ -5,7 +5,8 @@ from the data) while keeping them in the ground-truth graph flagged via ``node_t
 Latents are chosen among nodes with at least two children -- common causes -- so hiding them
 actually induces confounding, directly or transitively (a leaf or single-child latent would
 project away to nothing). Observed nodes are re-indexed first so the data columns align 1:1 with
-the observed truth nodes.
+the observed truth nodes. :func:`marginal` gives the graph over the observed variables of such a
+truth, and :func:`window_links` and :func:`window_pag` that of a time series with hidden series.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ from .graphs import csr_from_endpoints
 
 if TYPE_CHECKING:
     from andrey.core.knowledge import Constraints
+
+__all__ = ["DSepOracle", "marginal", "window_links", "window_pag"]
 
 #: Rounds of earlier time steps :func:`window_links` adds before giving up on a settled graph.
 _WINDOW_ROUNDS = 12
@@ -424,14 +427,16 @@ def window_links(
     """Return the links LPCMCI identifies from a time series with hidden variables.
 
     LPCMCI [1]_ estimates a partial ancestral graph (PAG) over the observed variables at the time
-    steps ``t - tau_max`` to ``t``. This builds that graph from the true one, as exact tests would
-    give it, in three steps. First, the true graph is repeated over the window and earlier time
-    steps, and the hidden variables and the earlier time steps are marginalized: two window nodes
-    are adjacent when their ancestors in the window do not d-separate them, and a link is kept
-    only when every copy of it inside the window is adjacent. Earlier time steps are added until
-    the result no longer changes. Second, every lagged link gets an arrowhead at its later end.
-    Third, the unshielded colliders and the orientation rules of FCI [2]_ orient the rest, each
-    mark copied to every copy of its link, until nothing changes.
+    steps ``t - tau_max`` to ``t``. This builds the graph [1]_ sets as its aim (Sect. 2.3) from the
+    true one, as exact tests would give it, in three steps. First, the hidden variables and every
+    time step before ``t - tau_max`` are marginalized: two window nodes are adjacent when no set
+    of window nodes d-separates them. Adjacencies then repeat: a link is kept only when every copy
+    of it inside the window is adjacent. Second, time order puts an arrowhead at the later end of
+    every lagged link. Third, the unshielded colliders and the FCI orientation rules orient the
+    rest, and orientations repeat: at each step a mark is copied to every copy of its link.
+
+    The true graph has no first time step, so the function repeats it over the window and a
+    number of earlier steps, and adds earlier steps until the result no longer changes.
 
     Parameters
     ----------
@@ -479,9 +484,6 @@ def window_links(
     .. [1] Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated
        time series with latent confounders. Advances in Neural Information Processing Systems 33
        (NeurIPS 2020), 12615-12625.
-    .. [2] Zhang, J. (2008). On the completeness of orientation rules for causal discovery in the
-       presence of latent confounders and selection bias. Artificial Intelligence 172(16-17),
-       1873-1896.
     """
     start, end = _window_marks(graph, n_observed, tau_max, max_nodes)
     return [

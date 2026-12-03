@@ -15,7 +15,7 @@ import pandas as pd
 import pytest
 
 from andrey_bench import scoring
-from andrey_bench.window import ARROW, CIRCLE, NULL, TAIL, WindowGraph
+from andrey_bench.window import ARROW, CIRCLE, NULL, TAIL, WindowGraph, marks_from_link_strings
 from andrey_bench.window_pag import DesignOracle, _Separation, true_window_pag
 
 BENCH = Path(__file__).resolve().parents[1]
@@ -206,3 +206,31 @@ def test_the_rescore_scores_lpcmci_fits_against_the_true_pag(tmp_path: Path) -> 
     assert floor_row["adjacency_recall"] == 0.0
     assert floor_row["endpoint_shd"] == 2 * floor_row["n_true_links"]
     assert ours_row["endpoint_shd"] < floor_row["endpoint_shd"]
+
+
+@pytest.mark.parametrize(("d", "hidden", "tau_max"), [(5, 1, 2), (6, 2, 1), (7, 2, 3)])
+def test_the_package_window_links_are_the_harness_window_pag(d, hidden, tau_max):
+    """``andrey.data.latent.window_links`` gives the harness's graph, mark for mark, on draws."""
+    import andrey.data as data
+
+    compared = 0
+    for seed in range(6):
+        scm = data.SCM(
+            graph=data.graphs.erdos_renyi(d, 1.5),
+            functional=data.functional.var(n_lags=1 + seed % 2, lag_density=0.15),
+            noise=data.noise.gaussian(),
+            latents=hidden,
+        )
+        try:
+            truth = scm.sample(n=50, seed=seed).graph
+        except ValueError:  # the draw has too few common causes to hide
+            continue
+        links = truth.lag_weights != 0
+        marks = np.where(links, TAIL, 0).astype(np.int8)
+        marks[0][links[0].T] = ARROW
+        expected = true_window_pag(WindowGraph(marks, lag0="dag", latents=hidden), tau_max).marks
+        found = data.latent.window_links(truth, n_observed=d - hidden, tau_max=tau_max)
+        found = marks_from_link_strings(np.array(found, dtype=object).transpose(1, 2, 0))
+        assert np.array_equal(found, expected)
+        compared += 1
+    assert compared >= 3

@@ -395,6 +395,7 @@ class SCM:
             ``model_seed``. Also as :func:`~andrey.data.missingness.draw` raises on ``missing``,
             and if ``measurements`` is given with a temporal functional, names a column the sample
             lacks, or measures a column that is constant over the rows.
+            Also if fewer than ``latents`` variables are a cause of at least two others.
 
         References
         ----------

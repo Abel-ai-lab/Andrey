@@ -27,6 +27,9 @@ data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
 the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+``latents=`` with a temporal ``functional`` hides series of a time series, and
+:func:`latent.window_links` gives the graph over the observed ones that :func:`~andrey.lpcmci`
+identifies.
 """
 
 from __future__ import annotations

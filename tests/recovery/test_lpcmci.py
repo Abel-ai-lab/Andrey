@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.data import temporal
+from andrey.data import latent, temporal
 
 # Six variables; X5 is white noise and hidden. B0[effect, cause] within one step:
 # X5 -> X1, X5 -> X2, X2 -> X3. A1[effect, cause] at lag 1: memory in X0..X4, X0 -> X1, X3 -> X4.
@@ -90,3 +90,37 @@ def test_independent_autocorrelated_series_give_only_autodependencies():
     data = temporal.generate(np.eye(4), 0.9 * np.eye(4)[None], None, innovations, burn_in=200)
     out = andrey.lpcmci(data, tau_max=2, alpha=0.01)
     assert _links(out) == {f"{i}-->{i}@1" for i in range(4)}
+
+
+# The simulation of Gerhardus and Runge (2020), Sect. 4, as near as ``var`` reaches: seven series
+# with about seven cross-links, 30% of them within one step, coefficients of magnitude 0.2 to 0.8,
+# noise scales 0.5 to 2, two series hidden (30%), 500 steps, alpha 0.01 and four preliminary
+# iterations. ``var`` puts every lagged link at lag 1 and hides only common causes. The seeds are
+# the first ten whose draw has two series to hide.
+PAPER_SEEDS = (0, 2, 5, 8, 9, 11, 13, 16, 17, 18)
+
+
+def test_recovers_the_window_graph_of_sampled_series_with_hidden_ones():
+    """Over the draws, the fit is nearer to ``window_links`` than a graph without links is."""
+    scm = andrey.data.SCM(
+        graph=andrey.data.graphs.erdos_renyi(7, avg_degree=0.6),
+        functional=andrey.data.functional.VAR(n_lags=1, lag_density=0.12, weight_range=(0.2, 0.8)),
+        noise=andrey.data.noise.gaussian(heteroscedastic=True),
+        latents=2,
+    )
+    true_links = wrong_links = wrong_adjacencies = 0
+    for seed in PAPER_SEEDS:
+        ds = scm.sample(n=500, seed=seed)
+        truth = latent.window_links(ds.graph, n_observed=5, tau_max=3)
+        out = andrey.lpcmci(ds.data, tau_max=3, alpha=0.01, n_preliminary_iterations=4)
+        for lag, (true_block, found_block) in enumerate(
+            zip(truth, out.metadata["links"], strict=True)
+        ):
+            for i, j in np.ndindex(5, 5):
+                if lag > 0 or i < j:
+                    true, found = true_block[i][j], found_block[i][j]
+                    true_links += bool(true)
+                    wrong_links += true != found
+                    wrong_adjacencies += bool(true) != bool(found)
+    assert wrong_adjacencies <= wrong_links < true_links
+    assert wrong_adjacencies < true_links

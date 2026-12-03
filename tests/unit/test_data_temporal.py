@@ -63,15 +63,7 @@ def test_temporal_size_gate_raises():
 
 
 @pytest.mark.parametrize("scale", ["rescale", "unitless"])
-def test_temporal_rejects_latents_and_scale(scale):
-    scm = data.SCM(
-        graph=data.graphs.erdos_renyi(8, 2.0),
-        functional=data.functional.var(),
-        noise=data.noise.gaussian(),
-        latents=2,
-    )
-    with pytest.raises(NotImplementedError, match="latent"):
-        scm.sample(n=100, seed=0, scale="raw")
+def test_temporal_rejects_other_scales(scale):
     with pytest.raises(ValueError, match="temporal functionals take scale"):
         _var_scm().sample(n=100, seed=0, scale=scale)
 

@@ -1439,6 +1439,23 @@ each context drives exactly one variable, so no hidden context is a common cause
 regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
 the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
 
+`latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
+series of a time series, each one a cause of at least two other series: the data keep the observed
+series, and the true graph covers every series, the hidden ones last. What `andrey.lpcmci` can
+identify from such data depends on the fit's `tau_max`, so `andrey.data.latent.window_links` turns
+the true graph into the links of the partial ancestral graph that Gerhardus and Runge (2020) set as
+the aim of LPCMCI, in the form of `metadata["links"]`, and `andrey.data.latent.window_pag` gives
+the same graph as the structure `lpcmci` returns:
+
+```python
+import andrey
+import andrey.data as data
+
+ds = data.sample_scm(functional="var", d=7, n=500, seed=2, density=2.0, latents=2)
+out = andrey.lpcmci(ds.data, tau_max=2)
+truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=2)
+```
+
 ```{eval-rst}
 .. currentmodule:: andrey.data
 
@@ -1454,6 +1471,10 @@ the regime of each time step and one graph per regime, the truth that `andrey.rp
    ContextSeries
    sample_regime_series
    RegimeSeries
+   latent.window_links
+   latent.window_pag
+   latent.marginal
+   latent.DSepOracle
    interventions.hard
    interventions.soft
    interventions.HardIntervention
