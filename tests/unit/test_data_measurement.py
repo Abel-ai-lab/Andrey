@@ -386,8 +386,10 @@ def test_measurement_model_records_its_settings_and_raises_when_values_overflow(
     assert _model(noise=data.noise.uniform(heteroscedastic=True)).provenance["config"][
         "heteroscedastic"
     ]
-    with pytest.raises(OverflowError, match="fewer latents"):
-        _model(n_latents=2500, indicators=2, n=2)
+    assert plain["n"] == ranged["n"] and _model().provenance["seed_scheme"] == 1
+    for n_latents in (1200, 2500):  # the variance overflows, then the values
+        with pytest.raises(OverflowError, match="fewer latents"):
+            _model(n_latents=n_latents, indicators=2, n=2)
 
 
 def test_measurement_model_takes_numpy_whole_numbers():

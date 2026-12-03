@@ -62,7 +62,7 @@ from andrey.core.structure import LATENT, OBSERVED
 from .dataset import CausalDataset, Measurements, QAReport, SCMParams
 from .graphs import dag_truth
 from .noise import Noise, gaussian
-from .scm import MEASUREMENT, NOISE, WEIGHTS, column_order, component_rng
+from .scm import _SEED_SCHEME, MEASUREMENT, NOISE, WEIGHTS, column_order, component_rng
 from .sortability import standardize
 
 __all__ = ["Measurements", "NoisyChildren", "noisy_children", "sample_measurement_model"]
@@ -352,8 +352,8 @@ def sample_measurement_model(
         If ``n_latents`` is below 1, ``indicators`` or ``n`` below 2, ``noise`` is not a family
         of :mod:`andrey.data.noise`, or ``scale`` is not one of its choices.
     OverflowError
-        If the values of the latents, which grow down their causal order, pass the largest
-        number a column can hold; this takes more than a thousand latents.
+        If the values of the latents, which grow down their causal order, pass what a column
+        and its variance can hold; this takes many hundreds of latents.
 
     Notes
     -----
@@ -412,7 +412,8 @@ def sample_measurement_model(
         for j in range(n_latents):
             latent[:, j] = latent[:, :j] @ between[:j, j] + innovations[:, n_obs + j]
         values = latent[:, cluster] * loadings + innovations[:, :n_obs]
-    if not np.all(np.isfinite(values)):
+        spread = values.std(axis=0)  # not finite when a value or its square overflows
+    if not np.all(np.isfinite(spread)):
         raise OverflowError(
             "generated data has non-finite values: the latents' values grow down their causal "
             "order; use fewer latents"
@@ -434,6 +435,7 @@ def sample_measurement_model(
         provenance={
             "root_entropy": str(root.entropy),
             "spawn_key": list(root.spawn_key),
+            "seed_scheme": _SEED_SCHEME,
             "column_order": columns.tolist(),
             "config": {
                 "model": "measurement_model",
