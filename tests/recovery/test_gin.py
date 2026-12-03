@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import andrey
+import andrey.data
 from andrey.core import LATENT, OBSERVED, GraphStructure, StructureOutput
 from andrey.core.ties import tie_ranks
 from tests.recovery.helpers import datagen
@@ -180,3 +181,25 @@ def test_gin_root_is_the_passing_candidate_with_the_highest_p_value(monkeypatch)
     ordered, unordered = engine._order_clusters(np.zeros((1, 6)), np.eye(6), [], clusters, 0.05)
     assert ordered == [[2, 3]]
     assert unordered == [[0, 1], [4, 5]]
+
+
+@pytest.mark.parametrize(
+    ("n_latents", "indicators"),
+    [
+        pytest.param(2, 2, id="2_latents_2_indicators"),
+        pytest.param(2, 3, id="2_latents_3_indicators", marks=pytest.mark.release),
+        pytest.param(3, 3, id="3_latents_3_indicators", marks=pytest.mark.release),
+    ],
+)
+def test_gin_recovers_the_sampled_measurement_model(n_latents: int, indicators: int) -> None:
+    """On ``andrey.data.sample_measurement_model`` at the largest sample size of Xie et al. (2020),
+    GIN returns the true graph: every cluster and the latents in their causal order. The paper's
+    pure-indicator simulations have two latents of two indicators and three latents of three."""
+    ds = andrey.data.sample_measurement_model(
+        n_latents=n_latents, indicators=indicators, n=2000, seed=0
+    )
+    out = andrey.gin(ds.data)
+    assert list(out.structure.node_types) == list(ds.graph.node_types)
+    assert sorted(out.structure.oriented_edges(index=True)) == sorted(
+        ds.graph.oriented_edges(index=True)
+    )

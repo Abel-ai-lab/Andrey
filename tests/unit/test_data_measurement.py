@@ -297,3 +297,119 @@ def test_a_sample_rejects_measurements_it_cannot_draw():
     )
     with pytest.raises(ValueError, match=r"columns \[2\] are constant"):
         scm.do({2: hard(1.0)}).sample(n=50, seed=0, measurements=measurement.noisy_children([2]))
+
+
+def _model(**kwargs):
+    return data.sample_measurement_model(**{"n_latents": 3, "n": 400, "seed": 0, **kwargs})
+
+
+def _implied_correlation(ds) -> np.ndarray:
+    """The correlation of the columns that the returned edges, weights, and noise scales imply."""
+    d = ds.graph.n_nodes
+    weights = np.zeros((d, d))  # [cause, effect]
+    weights[ds.params.edges[:, 0], ds.params.edges[:, 1]] = ds.params.weights
+    mixing = np.linalg.inv(np.eye(d) - weights)  # [noise, variable]
+    covariance = mixing.T @ np.diag(ds.params.noise_scales**2) @ mixing
+    observed = covariance[: ds.data.shape[1], : ds.data.shape[1]]
+    sd = np.sqrt(np.diag(observed))
+    return observed / np.outer(sd, sd)
+
+
+def test_measurement_model_is_the_same_for_the_same_seed_and_differs_for_another():
+    first, again, other = _model(), _model(), _model(seed=1)
+    assert first.data.tobytes() == again.data.tobytes()
+    assert first.graph == again.graph
+    assert np.array_equal(first.params.weights, again.params.weights)
+    assert not np.array_equal(first.data, other.data)
+    assert not np.array_equal(first.params.weights, other.params.weights)
+
+
+@pytest.mark.parametrize("shuffle", [True, False])
+def test_measurement_model_gives_each_latent_its_indicators_and_orders_the_latents(shuffle):
+    ds = _model(n_latents=3, indicators=4, shuffle=shuffle)
+    assert ds.data.shape == (400, 12)
+    assert ds.data.dtype == np.float64 and ds.data.flags.c_contiguous
+    assert ds.graph.kind == "dag" and ds.graph.n_nodes == 15
+    assert list(ds.graph.node_types) == [OBSERVED] * 12 + [LATENT] * 3
+    order = ds.provenance["column_order"]
+    assert sorted(order) == list(range(12))
+    assert (order == list(range(12))) is (not shuffle)
+    # Before the column order, indicator c measures latent c // 4.
+    want = {(12 + order[column] // 4, column) for column in range(12)}
+    want |= {(12, 13), (12, 14), (13, 14)}
+    assert _edges(ds.graph) == want
+    assert {tuple(edge) for edge in ds.params.edges.tolist()} == want
+    assert _edges(ds.observed_graph) == set()
+    assert ds.measurements is None and ds.env is None
+
+
+@pytest.mark.parametrize("scale", ["standardize", "raw"])
+@pytest.mark.parametrize("noise", [None, data.noise.uniform(variance_range=(0.5, 2.0))])
+def test_measurement_model_columns_correlate_as_the_returned_model_implies(scale, noise):
+    """The edges, weights, and noise scales are those of the columns, whatever their order."""
+    ds = _model(n=200_000, seed=3, scale=scale, noise=noise)
+    assert np.abs(np.corrcoef(ds.data.T) - _implied_correlation(ds)).max() < 0.02
+    weights = np.abs(ds.params.weights)
+    assert weights.min() >= 0.5 and weights.max() <= 2.0
+    if scale == "standardize":
+        np.testing.assert_allclose(ds.data.mean(axis=0), 0.0, atol=1e-12)
+        np.testing.assert_allclose(ds.data.std(axis=0), 1.0, rtol=1e-12)
+
+
+def test_measurement_model_scale_and_shuffle_keep_the_drawn_values():
+    raw = _model(scale="raw")
+    plain = _model(scale="raw", shuffle=False)
+    np.testing.assert_array_equal(raw.data, plain.data[:, raw.provenance["column_order"]])
+    np.testing.assert_allclose(
+        _model().data, (raw.data - raw.data.mean(axis=0)) / raw.data.std(axis=0)
+    )
+
+
+def test_measurement_model_default_noise_is_a_uniform_variable_to_the_fifth_power():
+    """Scaled to variance 1: the fifth root of each draw, scaled back, is uniform on [-1, 1]."""
+    ds = _model(n_latents=1, indicators=2, scale="raw")
+    assert ds.params.noise == "uniform_fifth_power"
+    np.testing.assert_array_equal(ds.params.noise_scales, 1.0)
+    family = measurement._UniformFifthPower()
+    assert family.name == ds.params.noise
+    draws = family.draw(200_000, np.ones(1), np.random.default_rng(0))[:, 0]
+    assert abs(draws.var() - 1.0) < 0.02
+    roots = np.sort(np.sign(draws) * np.abs(draws / np.sqrt(11.0)) ** 0.2)
+    np.testing.assert_allclose(roots, np.linspace(-1.0, 1.0, roots.size), atol=0.01)
+
+
+def test_measurement_model_records_its_settings_and_raises_when_values_overflow():
+    plain = _model(noise=data.noise.uniform()).provenance["config"]
+    ranged = _model(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"]
+    assert plain["n"] == 400 and "variance_range" not in plain
+    assert ranged["variance_range"] == [2.0, 3.0]
+    assert _model(noise=data.noise.uniform(heteroscedastic=True)).provenance["config"][
+        "heteroscedastic"
+    ]
+    assert plain["n"] == ranged["n"] and _model().provenance["seed_scheme"] == 1
+    for n_latents in (1200, 2500):  # the variance overflows, then the values
+        with pytest.raises(OverflowError, match="fewer latents"):
+            _model(n_latents=n_latents, indicators=2, n=2)
+
+
+def test_measurement_model_takes_numpy_whole_numbers():
+    plain = _model(n_latents=2, indicators=2, n=50)
+    typed = _model(n_latents=np.uint64(2), indicators=np.uint64(2), n=np.int32(50))
+    assert typed.data.tobytes() == plain.data.tobytes()
+    assert typed.provenance == plain.provenance
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"n_latents": 0},
+        {"n_latents": 2.0},
+        {"indicators": 1},
+        {"n": 1},
+        {"noise": "uniform"},
+        {"scale": "rescale"},
+    ],
+)
+def test_measurement_model_rejects_arguments_out_of_range(kwargs):
+    with pytest.raises(ValueError, match=next(iter(kwargs))):
+        _model(**kwargs)
