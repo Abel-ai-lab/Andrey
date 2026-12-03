@@ -139,8 +139,8 @@ def sample_panel(
         The model is identified with non-Gaussian noise, so Gaussian noise gives a panel whose
         same-time effects a method cannot orient.
     lag_norm : float or None, default=None
-        The largest spectral norm of the matrix that takes one time point's values to the next,
-        positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value scales
+        The largest spectral norm of the matrix that takes one time point's values to the next.
+        It is positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value scales
         down the lagged weights of each time point above it, before any standardizing; below 1,
         such as 0.95, the values no longer grow with ``n_times``. See Notes.
     scale : {"standardize", "raw"}, default="standardize"
@@ -182,9 +182,11 @@ def sample_panel(
     same weights at every step, use ``functional="var"`` on :func:`~andrey.data.sample_scm`.
 
     **Growth.** Each time point multiplies the values of the one before by a new matrix, and the
-    paper does not bound it. At the paper's sizes the values stay well within double precision.
-    With more variables the product grows by orders of magnitude per time point, and the noise
-    of a late time point is lost to rounding: the draw then raises ``ValueError`` and names
+    paper does not bound it. With the paper's 2 and 3 variables the values stay small. With its
+    5 variables they grow by orders of magnitude over its 50 time points, and with more
+    variables at every time point, until the noise of a late time point is lost to rounding.
+    A draw whose values pass ``1e8``, as some seeds do with 5 variables at 50 time points and
+    most do with 8 variables or more at 20, raises ``ValueError`` and names
     ``lag_norm``, whose values below 1 make every step a contraction of the values as
     generated. A scaled time point keeps every link and every same-time weight. The same-time
     effects alone still grow with ``d``, so a panel of many tens of variables can raise with
