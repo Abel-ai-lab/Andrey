@@ -119,6 +119,11 @@ names its pull request.
 - `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
   it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
   ([#1428])
+- `andrey.data` draws the model `gin` learns. `andrey.data.sample_measurement_model` samples hidden
+  variables that cause one another, each observed through indicators of its own and no other,
+  with the weights and the noise of the simulations of Xie et al. (2020), and returns the graph
+  `gin` can identify: the indicators of each hidden variable and the hidden variables' causal
+  order. Before, no draw gave a hidden variable a pure indicator. ([#1470])
 
 ## [0.20.0] - 2026-11-30
 
@@ -3724,3 +3729,4 @@ First alpha release.
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
+[#1470]: https://github.com/Abel-ai-lab/Andrey/pull/1470
