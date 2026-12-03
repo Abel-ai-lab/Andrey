@@ -210,9 +210,9 @@ def sample_cpcm(
 
     Notes
     -----
-    **When to use.** Use it to score :func:`~andrey.cpcm` on a pair (``d=2``) and
-    :func:`~andrey.cpcm_graph` on a graph, with data from the model the two fit and a known
-    direction or DAG; ``provenance["config"]["families"]`` is the ``family`` argument that names
+    **When to use.** The sample scores :func:`~andrey.cpcm` on a pair (``d=2``) and
+    :func:`~andrey.cpcm_graph` on a graph: data from the model the two fit, with a known
+    direction or DAG. ``provenance["config"]["families"]`` is the ``family`` argument that names
     each column's own family. :func:`~andrey.data.sample_scm` standardizes by default, which
     moves a positive or count variable off its support; these values are raw.
 

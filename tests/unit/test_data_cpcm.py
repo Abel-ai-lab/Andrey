@@ -122,6 +122,22 @@ def test_each_family_keeps_its_support(family):
         assert support == "real numbers"
 
 
+def test_the_parameter_function_is_that_of_the_paper():
+    """``0.5 + 4.5 (tanh(b(x) u) + 1) / 2``, with the spline terms of several parents summed."""
+    ds = _sample("exponential", d=3, n=500, seed=0)
+    theta, _ = parameters(ds)
+    for c in np.unique(ds.params.edges[:, 1]):
+        inner = np.zeros(500)
+        for (parent, child), u in zip(ds.params.edges, ds.params.weights, strict=True):
+            if child == c:
+                inner += natural_spline_basis(ds.data[:, parent]) @ u
+        expected = 0.5 + 4.5 * (np.tanh(inner) + 1.0) / 2.0
+        np.testing.assert_allclose(theta[:, c], expected, rtol=1e-12)
+        # The exponential quantile at rate theta, of a uniform that the rate does not move.
+        uniform = -np.expm1(-ds.data[:, c] * expected)
+        assert stats.kstest(uniform, "uniform").pvalue > ALPHA
+
+
 def test_the_second_parameter_is_the_constant_or_follows_the_parents():
     varying = _sample("gamma", n=200, seed=0, shuffle=False)
     ((parent, child),) = varying.params.edges
