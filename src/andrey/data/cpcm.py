@@ -4,7 +4,7 @@
 one parametric family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative binomial)
 with parameters that are smooth functions of the parents: the conditionally parametric causal model
 of Bodik and Chavez-Demoulin (2025), which :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph` fit.
-The values are raw, so positive and count variables keep their support. :func:`parameters` returns
+The values are raw, so positive and count variables keep their support. ``parameters`` returns
 the parameters each value was drawn with.
 
 As in :mod:`andrey.data.scm`, the graph, the coefficients, and the samples each come from their own
@@ -31,7 +31,7 @@ from .scm import (
     named_graph,
 )
 
-__all__ = ["sample_cpcm", "parameters", "natural_spline_basis"]
+__all__ = ["sample_cpcm"]
 
 # The parameter function of Bodik and Chavez-Demoulin (2025), Appendix B.2: values from 0.5 to 5,
 # from spline coefficients uniform on (-2, 2).
@@ -175,7 +175,8 @@ def sample_cpcm(
     density : float or None, default=None
         Mean total degree (``2 * |E| / d``) of the graph. ``None`` takes ``min(2, d - 1)``: the
         one edge of a pair, and ``d`` edges on more variables, the number the random graphs of
-        Bodik and Chavez-Demoulin (2025, Section 6.4) have on average.
+        Bodik and Chavez-Demoulin (2025, Section 6.4) have on average. A ``graph`` that cannot
+        draw that degree on ``d`` nodes, as ``"scale_free"`` on a pair, needs ``density``.
     constant : float or None, default=None
         The value of the parameter a family holds constant, positive. It is the standard
         deviation of ``"gaussian_fixed_scale"``, where ``None`` takes 1, the scale of
@@ -194,7 +195,7 @@ def sample_cpcm(
         coefficients of each edge and ``params.noise_scales`` is 1 for a root and ``nan``
         elsewhere. ``provenance["config"]["families"]`` names each column's family, a root's
         being ``"gaussian_fixed_scale"``, and ``provenance["config"]["constant"]`` holds the
-        constant parameter, ``None`` for a family without one. :func:`andrey.data.cpcm.parameters`
+        constant parameter, ``None`` for a family without one. ``andrey.data.cpcm.parameters``
         returns the parameters of every value.
 
     Raises
@@ -221,7 +222,7 @@ def sample_cpcm(
     parameter function of the paper's Appendix B.2,
     ``theta = 0.5 + 4.5 * (tanh(sum_k b(x_k) @ u_k) + 1) / 2``, between 0.5 and 5. ``b`` is the
     natural cubic spline basis with three degrees of freedom of
-    :func:`andrey.data.cpcm.natural_spline_basis`, and each of the three coefficients ``u_k`` of
+    ``andrey.data.cpcm.natural_spline_basis``, and each of the three coefficients ``u_k`` of
     an edge is uniform on ``(-2, 2)``. With one parent this is the paper's function. The sum over
     several parents, and ``s = 1 + sum_k |x_k|`` below for more than one parent, extend it. The
     knots of ``b`` are quantiles of the sampled parent, so ``theta`` at a given value depends on

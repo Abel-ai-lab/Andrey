@@ -1471,8 +1471,6 @@ value was drawn with.
    sample_discrete
    sample_mixed
    sample_cpcm
-   cpcm.parameters
-   cpcm.natural_spline_basis
    sample_context_series
    ContextSeries
    interventions.hard
