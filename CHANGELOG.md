@@ -32,6 +32,14 @@ names its pull request.
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 
+### Added
+
+- `andrey.data.interventions` gives the graph a method can identify from a dataset drawn with
+  `envs`, the truth to score it against: `essential_graph` for `gies`, `igsp`, `ut_igsp`, and, with
+  `family="singletons"`, `gnies`; `domain_cpdag` for `cdnod`; and `domain_pag` for `fci_jci`, with
+  or without hidden variables. `ContextSeries.graph` holds the links between the system variables
+  as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#NNNN])
+
 ### Changed
 
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a

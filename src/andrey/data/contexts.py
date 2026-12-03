@@ -13,6 +13,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from andrey.core.structure import TemporalStructure
+
+from .graphs import dag_truth
+from .temporal import _lag_digraph
+
 __all__ = ["ContextSeries", "sample_context_series"]
 
 _DRAWS = 1000  # draws of the weights before giving up on a stationary model
@@ -29,6 +34,7 @@ class ContextSeries:
     between system variables, a variable's link to its own past included. ``context_links`` holds
     the ``(context, lag, variable)`` links from the observed contexts, by column position, and
     ``hidden_links`` the ``(lag, variable)`` links from the contexts the datasets leave out.
+    :attr:`graph` holds ``links`` as a :class:`~andrey.core.TemporalStructure`.
     """
 
     datasets: tuple[np.ndarray, ...]
@@ -37,6 +43,55 @@ class ContextSeries:
     links: frozenset[tuple[int, int, int]]
     context_links: frozenset[tuple[int, int, int]]
     hidden_links: frozenset[tuple[int, int]]
+
+    @property
+    def graph(self) -> TemporalStructure:
+        """The true links between the system variables, one graph per lag.
+
+        Returns
+        -------
+        TemporalStructure
+            Over the system variables, by column position: ``graph.lag(0)`` is the true DAG of the
+            links within a time step, of kind ``"dag"``, and ``graph.lag(k)``, for each ``k`` from
+            1 to the largest lag of ``links``, a ``"digraph"`` whose edge ``i -> j`` is the link
+            from variable ``i`` at ``t - k`` to variable ``j`` at ``t``, a variable's link to its
+            own past a self-loop. The links from the contexts stay in ``context_links`` and
+            ``hidden_links``.
+
+        Notes
+        -----
+        **When to use.** Score :func:`~andrey.jpcmciplus` against it, with
+        :func:`~andrey.metrics.temporal_scores`: the method returns the same structure over the
+        system variables, the graph Gunther et al. (2023, Definition 1) call its target, and its
+        ``metadata["context_links"]`` compares with ``context_links``. A link at a positive lag
+        is directed by time, so those graphs compare as they are. At lag 0 this is the true DAG,
+        while the method returns a ``"cpdag"``: it directs a link when a v-structure, a context,
+        or Meek's rules decide it, and leaves the others undirected. An undirected link of the
+        estimate on a true link has the right adjacency and no direction; ``temporal_scores``
+        counts only directed links, so compare the adjacencies of ``lag(0)`` apart when that
+        difference matters.
+
+        References
+        ----------
+        Gunther, W., Ninad, U., and Runge, J. (2023). Causal discovery for time series from
+        multiple datasets with latent contexts. Proceedings of the 39th Conference on Uncertainty
+        in Artificial Intelligence (UAI), PMLR 216, 766-776.
+
+        Examples
+        --------
+        >>> from andrey.data import sample_context_series
+        >>> series = sample_context_series(n_system=3, n_steps=50, seed=0)
+        >>> series.graph.lags, series.graph.lag(0).kind, series.graph.lag(1).kind
+        ((0, 1, 2), 'dag', 'digraph')
+        """
+        n_system = self.datasets[0].shape[1] - len(self.time_contexts) - len(self.space_contexts)
+        support = np.zeros((max(lag for _, _, lag in self.links) + 1, n_system, n_system), bool)
+        for cause, effect, lag in self.links:
+            support[lag, effect, cause] = True
+        effects, causes = np.nonzero(support[0])
+        return TemporalStructure.from_lag_graphs(
+            [dag_truth(causes, effects, n_system), *(_lag_digraph(block) for block in support[1:])]
+        )
 
 
 def _lag(rng: np.random.Generator, tau_max: int) -> int:
