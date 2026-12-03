@@ -1428,8 +1428,10 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 `root_noise` names the family of the variables without parents, which equal their noise; without
 it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
 root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
-skew-normal noise on the effect, the pairs of the SkewD simulations (Klippert and Marx, 2026), and
-`root_noise="uniform"` gives the uniform source nodes of its graphs.
+skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
+`root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
+functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
+class and is not a copy of its simulations.
 
 A sample records its family parameters in `provenance["config"]`, under `functional_params` and
 `noise_params`, and its `root_noise` when one is set.
