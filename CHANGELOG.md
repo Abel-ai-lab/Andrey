@@ -95,6 +95,11 @@ names its pull request.
   `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
   authors' code. The 0.21.0 release card has
   the numbers. ([#1484])
+- The docstrings of the methods the new simulators serve (`rpcmci`, `skewd`, `skewd_mv`, `gin`,
+  `multi_group_direct_lingam`, `cpcm`, `cpcm_graph`, `longitudinal_lingam`, `gies`, `gnies`,
+  `igsp`, `ut_igsp`, `cdnod`, `fci_jci`, `jpcmciplus`, and `lpcmci`) end their Examples with the
+  `andrey.data` call that draws their input or gives the truth to score against, and the
+  Simulators section of the API reference opens with a list of every simulator. ([#1489])
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
   text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
@@ -162,6 +167,10 @@ names its pull request.
   of a time-lag grid, a given covariance with `standardize`, a BIC score whose only parent is
   constant, the bounds on the cached inverses of the batched scores, and the separating sets of an
   oracle PAG read as a mapping. ([#1441])
+- For contributors, `tests/unit/test_data_covers_methods.py` contains, for each supported method,
+  an `andrey.data` call that draws the method's input, and fails when a supported method has none.
+  A method becomes supported along with its row ("Mark it supported" in `DEVELOPMENT.md`).
+  ([#1489])
 - For contributors, the tests of the repository's own tools (the check of changes to tests, the
   identity check, the release gates' workflows, and the notebook check) are in
   `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
@@ -3795,3 +3804,4 @@ First alpha release.
 [#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
 [#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
+[#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
