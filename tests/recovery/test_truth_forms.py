@@ -1,4 +1,4 @@
-"""Each method that reads environments recovers the truth ``andrey.data`` gives for it.
+"""Each method that reads environments, against the truth ``andrey.data`` gives for it.
 
 One linear Gaussian model on 8 variables, 5 seeds, 5,000 rows per environment: GIES, IGSP, GnIES,
 and UT-IGSP against :func:`~andrey.data.interventions.essential_graph`, CD-NOD against
@@ -113,7 +113,7 @@ RECORDED = {
 
 
 @pytest.mark.parametrize("fit", list(RECORDED), ids=lambda fit: fit.__name__.strip("_"))
-def test_the_method_recovers_its_truth(fit):
+def test_the_method_is_as_close_to_its_truth_as_recorded(fit):
     for seed, recorded in zip(SEEDS, RECORDED[fit], strict=True):
         found, empty = fit(seed)
         assert found <= recorded + 1

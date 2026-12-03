@@ -445,12 +445,10 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
     Markov equivalence classes of directed acyclic graphs. JMLR 13, 2409-2464.
 
     Yang, K. D., Katcoff, A., and Uhler, C. (2018). Characterizing and learning equivalence
-    classes of causal DAGs under interventions. Proceedings of the 35th International Conference
-    on Machine Learning, PMLR 80, 5541-5550.
+    classes of causal DAGs under interventions. ICML, PMLR 80, 5537-5546.
 
     Squires, C., Wang, Y., and Uhler, C. (2020). Permutation-based causal structure learning with
-    unknown intervention targets. Proceedings of the 36th Conference on Uncertainty in Artificial
-    Intelligence, PMLR 124, 1039-1048.
+    unknown intervention targets. UAI, PMLR 124, 1039-1048.
 
     Gamella, J. L., Taeb, A., Heinze-Deml, C., and Buhlmann, P. (2022). Characterization and
     greedy learning of Gaussian structural causal models under unknown interventions.
@@ -535,8 +533,7 @@ def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
     B. (2020). Causal discovery from heterogeneous/nonstationary data. JMLR 21(89), 1-53.
 
     Yang, K. D., Katcoff, A., and Uhler, C. (2018). Characterizing and learning equivalence
-    classes of causal DAGs under interventions. Proceedings of the 35th International Conference
-    on Machine Learning, PMLR 80, 5541-5550.
+    classes of causal DAGs under interventions. ICML, PMLR 80, 5537-5546.
 
     Examples
     --------
