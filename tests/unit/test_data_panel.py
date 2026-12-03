@@ -77,6 +77,20 @@ def test_each_time_point_regresses_onto_its_true_causes_with_the_returned_weight
         assert np.abs(np.corrcoef(residuals.T) - np.eye(3)).max() < 0.02
 
 
+def test_panel_noise_has_the_recorded_scales_with_variances_between_one_and_two():
+    """What is left of each variable after its causes is its noise, of the same scale at every
+    time point; the variances differ between variables and lie on the paper's range."""
+    panel = _panel(d=4, n=100_000, scale="raw", shuffle=False)
+    weights = panel.graph.time_weights
+    centered = panel.data - panel.data.mean(axis=1, keepdims=True)
+    recorded = np.array([family["scale"] for family in panel.provenance["config"]["noise"]])
+    assert recorded.min() >= 1.0 and recorded.max() <= np.sqrt(2.0)
+    assert np.ptp(recorded) > 0.01
+    for t in range(1, 5):
+        noise = centered[t] - centered[t] @ weights[t, 0] - centered[t - 1] @ weights[t, 1]
+        np.testing.assert_allclose(noise.std(axis=0), recorded, rtol=0.05)
+
+
 def test_the_first_time_point_has_a_hidden_common_cause():
     """What is left of each variable after its same-time and lagged causes is its noise, plus the
     hidden variable at the first time point, where every pair of those remainders correlates."""
@@ -109,9 +123,8 @@ def test_the_shuffle_reorders_the_variables_at_every_time_point_alike():
     np.testing.assert_array_equal(
         shuffled.graph.time_weights, plain.graph.time_weights[:, :, order][:, :, :, order]
     )
-    assert [family["name"] for family in shuffled.provenance["config"]["noise"]] == [
-        plain.provenance["config"]["noise"][v]["name"] for v in order
-    ]
+    families = plain.provenance["config"]["noise"]
+    assert shuffled.provenance["config"]["noise"] == [families[v] for v in order]
 
 
 def test_lag_norm_bounds_each_step_and_keeps_every_link():

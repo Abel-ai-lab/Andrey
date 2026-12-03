@@ -64,8 +64,9 @@ class Panel:
         in the units of ``data``, and ``graph.at(t, k)`` the graph of the nonzero ones. The
         first time point has no past, so its lag-1 block is ``NaN`` and its lag-1 graph empty.
     provenance : dict
-        Regeneration record: the seed, the column order, the settings, each variable's noise
-        family under ``config["noise"]``, and the package versions.
+        Regeneration record: the seed, the column order, the settings, and the package versions.
+        ``config["noise"][j]`` holds the family of the noise of column ``j`` and its standard
+        deviation as generated, ``scale``.
     """
 
     data: np.ndarray
@@ -140,8 +141,8 @@ def sample_panel(
     lag_norm : float or None, default=None
         The largest spectral norm of the matrix that takes one time point's values to the next,
         positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value scales
-        down the lagged weights of each time point above it; below 1, such as 0.95, the values
-        stay bounded for any ``d`` and ``n_times``. See Notes.
+        down the lagged weights of each time point above it, before any standardizing; below 1,
+        such as 0.95, the values no longer grow with ``n_times``. See Notes.
     scale : {"standardize", "raw"}, default="standardize"
         How the columns are scaled. ``"standardize"`` z-scores each variable at each time point
         over the units, so its variance says nothing of the causal order; ``"raw"`` keeps the
@@ -169,7 +170,7 @@ def sample_panel(
     ValueError
         If ``d``, ``n_times``, or ``n`` is below 2, ``noise`` is not a family of
         :mod:`andrey.data.noise`, ``lag_norm`` is not finite and positive, or ``scale`` is not
-        one of its choices. Also if the values grow past ``1e8``, which ``lag_norm`` prevents.
+        one of its choices. Also if a value as generated is ``1e8`` or more in magnitude.
 
     Notes
     -----
@@ -184,8 +185,10 @@ def sample_panel(
     paper does not bound it. At the paper's sizes the values stay well within double precision.
     With more variables the product grows by orders of magnitude per time point, and the noise
     of a late time point is lost to rounding: the draw then raises ``ValueError`` and names
-    ``lag_norm``, whose values below 1 make every step a contraction. A scaled time point keeps
-    every link and every same-time weight.
+    ``lag_norm``, whose values below 1 make every step a contraction of the values as
+    generated. A scaled time point keeps every link and every same-time weight. The same-time
+    effects alone still grow with ``d``, so a panel of many tens of variables can raise with
+    ``lag_norm`` too.
 
     References
     ----------
@@ -289,7 +292,10 @@ def sample_panel(
                 "d": d,
                 "n_times": n_times,
                 "n": n,
-                "noise": [{"name": chosen[v].name, **chosen[v].options} for v in order],
+                "noise": [
+                    {"name": chosen[v].name, **chosen[v].options, "scale": float(scales[v])}
+                    for v in order
+                ],
                 "lag_norm": None if lag_norm is None else float(lag_norm),
                 "scale": scale,
                 "shuffle": bool(shuffle),
