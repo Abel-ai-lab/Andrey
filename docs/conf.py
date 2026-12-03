@@ -1501,10 +1501,15 @@ def _post_byline(app, doctree, docname) -> None:  # noqa: ANN001
 
 AI_POLICY = "https://github.com/Abel-ai-lab/Andrey/blob/main/DEVELOPMENT.md#ai-tools"
 AI_NUMBERS = (
-    "Every number we measured for this card comes from a recorded run of the benchmark harness "
-    "or of the release checks; "
+    "Every number we measured for this card comes from a recorded run of the benchmark harness; "
     "no AI tool wrote or estimated any of them. "
 )
+#: From 0.21.0 a card also reports the release checks; a released card keeps its sentence.
+AI_NUMBERS_CHECKS = (
+    "Every number we measured for this card comes from a recorded run of the benchmark harness or "
+    "of the release checks; no AI tool wrote or estimated any of them. "
+)
+AI_NUMBERS_CHECKS_FROM = (0, 21, 0)
 AI_USE = {
     "none": "No AI tools were used to write this {page}.",
     "edited": (
@@ -1547,9 +1552,12 @@ def _ai_statement(app, doctree) -> None:  # noqa: ANN001
         be="are" if several else "is",
         tools=html.escape(tools),
     )
+    numbers = ""
+    if card:
+        release = tuple(int(part) for part in docname.rsplit("/", 1)[1].split("."))
+        numbers = AI_NUMBERS_CHECKS if release >= AI_NUMBERS_CHECKS_FROM else AI_NUMBERS
     statement = (
-        f'<p class="ai-statement"><a href="{AI_POLICY}">AI statement.</a> '
-        f"{AI_NUMBERS if card else ''}{text}</p>"
+        f'<p class="ai-statement"><a href="{AI_POLICY}">AI statement.</a> {numbers}{text}</p>'
     )
     next(doctree.findall(nodes.section), doctree).append(nodes.raw("", statement, format="html"))
 

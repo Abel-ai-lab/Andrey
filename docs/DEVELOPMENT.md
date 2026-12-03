@@ -245,7 +245,8 @@ them.
 
 Every card sets `ai` and `ai_tools` as a post does ("The blog"). Its last paragraph opens with one
 fixed sentence on its numbers, "Every number we measured for this card comes from a recorded run of
-the benchmark harness; no AI tool wrote or estimated any of them.", and continues with the post's
+the benchmark harness; no AI tool wrote or estimated any of them." (from 0.21.0, "a recorded run of
+the benchmark harness or of the release checks"), and continues with the post's
 sentence for its value, with "card" for "post" and "We" for "The author".
 
 [`docs/benchmarks.md`](docs/benchmarks.md), the Release cards page, leads with the latest release as
