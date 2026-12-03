@@ -56,11 +56,11 @@ that was deleted, or an existing test pointed at a new baseline file. A pass is 
 sufficient, so it does not replace review. To see the flags before you push, run `uv run python
 scripts/check_test_changes.py --base origin/<release branch>`.
 
-Each release's pull request into `main` runs the `release`-marked checks too (the longest of them,
-marked `gate`, run before the release outside CI), and a quality gate that fits every supported
-method ({{ n_supported }}) and the supported nonlinear tests to data with known graphs, and many of
-them to the Sachs data too, and the release merges only when every method passes. A push that
-changes only the documentation, the website's files, or a top-level Markdown file such as the
+No CI run takes the `release`-marked checks; they run with the whole suite before each release,
+outside CI. Each release's pull request into `main` also runs a quality gate that fits every
+supported method ({{ n_supported }}) and the supported nonlinear tests to data with known graphs,
+and many of them to the Sachs data too, and the release merges only when every method passes. A push
+that changes only the documentation, the website's files, or a top-level Markdown file such as the
 CHANGELOG reuses the last passing run instead of fitting the methods again. The publish reuses a run
 when the tagged commit has the same files as the commit the gate checked, and runs the gate again
 when it does not.
