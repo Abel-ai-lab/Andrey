@@ -119,6 +119,11 @@ names its pull request.
 - `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
   it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
   ([#1428])
+- `andrey.data` draws the groups `multi_group_direct_lingam` takes.
+  `andrey.data.sample_groups` samples groups over the same variables that share one causal graph,
+  each with its own weights and non-Gaussian noise, with the values of the simulation of
+  Shimizu (2012), and returns the groups, the graph, and every group's weights. Before, a draw
+  with environments gave one pooled matrix and the first group's weights only. ([#1472])
 
 ## [0.20.0] - 2026-11-30
 
@@ -3724,3 +3729,4 @@ First alpha release.
 [#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
+[#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
