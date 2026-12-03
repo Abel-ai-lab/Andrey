@@ -115,6 +115,8 @@ def test_group_provenance_records_each_noise_family_and_its_scale():
     ranged = _groups(noise=data.noise.uniform(variance_range=(2.0, 3.0))).provenance["config"]
     assert plain["noise"] != ranged["noise"]
     assert "variance_range" not in plain and ranged["variance_range"] == [2.0, 3.0]
+    assert plain["noise_family"] == "uniform"
+    assert _groups().provenance["config"]["noise_family"] is None
     assert _groups(noise=data.noise.uniform(heteroscedastic=True)).provenance["config"][
         "heteroscedastic"
     ]
