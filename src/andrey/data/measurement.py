@@ -319,12 +319,14 @@ def sample_measurement_model(
         The seed of every draw. The same arguments and seed give the same dataset.
     indicators : int, default=3
         The number of observed indicators of each latent, at least 2. The paper's simulations
-        give each latent two or three; two is the fewest with which its method can find a
-        latent.
+        give each latent two or three. Two is the fewest with which its method can find a
+        latent, and a model of one latent needs three.
     noise : Noise or None, default=None
         The family of every variable's noise, from :mod:`andrey.data.noise`. ``None`` is the
         paper's: a uniform variable on ``[-1, 1]`` raised to the fifth power, here scaled to
         variance 1, which changes every variable by one common factor.
+        The method's guarantee needs non-Gaussian noise, so Gaussian noise gives a model it
+        cannot identify.
     scale : {"standardize", "raw"}, default="standardize"
         How the columns are scaled. ``"standardize"`` z-scores each column, so its variance
         says nothing of the model; ``"raw"`` keeps the values as generated.
@@ -379,6 +381,7 @@ def sample_measurement_model(
         whole = isinstance(value, int | np.integer) and not isinstance(value, bool)
         if not whole or value < least:
             raise ValueError(f"{name} must be a whole number of at least {least}, got {value!r}")
+    n_latents, indicators, n = int(n_latents), int(indicators), int(n)
     family = _UniformFifthPower() if noise is None else noise
     if not isinstance(family, Noise):
         raise ValueError(f"noise must be a family of andrey.data.noise, got {noise!r}")

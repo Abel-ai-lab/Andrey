@@ -193,8 +193,8 @@ def test_gin_root_is_the_passing_candidate_with_the_highest_p_value(monkeypatch)
 )
 def test_gin_recovers_the_sampled_measurement_model(n_latents: int, indicators: int) -> None:
     """On ``andrey.data.sample_measurement_model`` at the largest sample size of Xie et al. (2020),
-    whose pure-indicator simulations have these sizes, GIN returns the true graph: every cluster
-    and the latents in their causal order."""
+    GIN returns the true graph: every cluster and the latents in their causal order. The paper's
+    pure-indicator simulations have two latents of two indicators and three latents of three."""
     ds = andrey.data.sample_measurement_model(
         n_latents=n_latents, indicators=indicators, n=2000, seed=0
     )

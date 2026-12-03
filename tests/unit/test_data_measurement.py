@@ -366,15 +366,23 @@ def test_measurement_model_scale_and_shuffle_keep_the_drawn_values():
 
 
 def test_measurement_model_default_noise_is_a_uniform_variable_to_the_fifth_power():
-    """With variance 1: its fifth root, scaled back, is uniform on [-1, 1]."""
-    ds = _model(n_latents=1, indicators=2, n=100_000, scale="raw")
+    """Scaled to variance 1: the fifth root of each draw, scaled back, is uniform on [-1, 1]."""
+    ds = _model(n_latents=1, indicators=2, scale="raw")
     assert ds.params.noise == "uniform_fifth_power"
     np.testing.assert_array_equal(ds.params.noise_scales, 1.0)
-    latent_weight = ds.params.weights[0] / ds.params.weights[1]
-    noise = ds.data[:, 0] - latent_weight * ds.data[:, 1]  # e_0 - ratio * e_1: no latent left
-    assert abs(noise.var() - (1 + latent_weight**2)) < 0.05 * (1 + latent_weight**2)
-    kurtosis = (noise**4).mean() / noise.var() ** 2
-    assert kurtosis > 3.5  # heavier tails than a Gaussian variable; a uniform one has 1.8
+    family = measurement._UniformFifthPower()
+    assert family.name == ds.params.noise
+    draws = family.draw(200_000, np.ones(1), np.random.default_rng(0))[:, 0]
+    assert abs(draws.var() - 1.0) < 0.02
+    roots = np.sort(np.sign(draws) * np.abs(draws / np.sqrt(11.0)) ** 0.2)
+    np.testing.assert_allclose(roots, np.linspace(-1.0, 1.0, roots.size), atol=0.01)
+
+
+def test_measurement_model_takes_numpy_whole_numbers():
+    plain = _model(n_latents=2, indicators=2, n=50)
+    typed = _model(n_latents=np.uint64(2), indicators=np.uint64(2), n=np.int32(50))
+    assert typed.data.tobytes() == plain.data.tobytes()
+    assert typed.provenance == plain.provenance
 
 
 @pytest.mark.parametrize(
