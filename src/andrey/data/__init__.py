@@ -24,7 +24,9 @@ of :mod:`interventions`, which also gives the graph a method can identify from t
 the truth to score it against. ``missing=`` on :meth:`SCM.sample` and :func:`sample_scm` draws
 missing values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` draws time series from several datasets with shared contexts, the
-data for :func:`~andrey.jpcmciplus`. ``measurements=`` on :meth:`SCM.sample` and
+data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time series whose
+lagged links switch between regimes, with the regime of each time step and one graph per regime,
+the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
 """
 
@@ -49,6 +51,7 @@ from .discrete import sample_discrete
 from .mixed import sample_mixed
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
+from .regimes import RegimeSeries, sample_regime_series
 from .scm import SCM, sample_scm
 
 __all__ = [
@@ -58,6 +61,8 @@ __all__ = [
     "sample_mixed",
     "sample_context_series",
     "ContextSeries",
+    "sample_regime_series",
+    "RegimeSeries",
     "CausalDataset",
     "Missingness",
     "Measurements",
