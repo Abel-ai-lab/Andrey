@@ -120,6 +120,14 @@ METHODS = {
         timers=lambda workers: [rpcmci_timers(workers)],
         sizes=((4, 8, 16, 32), 2, 128),
     ),
+    "pcmci": Method(
+        "ANDREY_PCMCI_PARALLEL_MIN_WORK",
+        "PCMCI",
+        at_cutoff=True,
+        default=_constant("andrey.temporal._parallel_pcmci", "MIN_POOL_PCMCI_WORK"),
+        timers=lambda workers: [pcmci_timers(workers)],
+        sizes=((10, 20, 40, 80), 4, 160),
+    ),
     "resit": Method(
         "ANDREY_RESIT_PARALLEL_MIN_WORK",
         "RESIT",
@@ -648,6 +656,47 @@ def rpcmci_timers(workers: int) -> Timers:
         (lambda d: run(d, 1, None)),
         (lambda d: run(d, workers, "0")),
         lambda d: d * RPCMCI_REGIMES * RPCMCI_ROWS,
+    )
+
+
+# The series of the PCMCI probe: PCMCI_ROWS steps of d variables, each driven by its own past and
+# the past of the variable before it, fitted with lags up to PCMCI_TAU_MAX.
+PCMCI_ROWS = 1000
+PCMCI_TAU_MAX = 3
+
+
+def lagged_sample(d: int, rows: int = PCMCI_ROWS, seed: int = 0) -> np.ndarray:
+    """``rows`` steps of ``d`` variables: each is ``0.4`` times its own last value, plus ``0.3``
+    times the last value of the variable before it, plus standard normal noise."""
+    noise = np.random.default_rng(seed).standard_normal((rows, d))
+    x = np.zeros((rows, d))
+    for t in range(1, rows):
+        x[t] = 0.4 * x[t - 1] + 0.3 * np.roll(x[t - 1], 1) + noise[t]
+    return x
+
+
+def pcmci_timers(workers: int) -> Timers:
+    """Serial and pooled timing functions for a whole PCMCI fit over ``d`` variables of
+    :func:`lagged_sample` data, with ``tau_max`` :data:`PCMCI_TAU_MAX`.
+
+    The serial arm fits in this process; the pooled arm runs ``workers`` processes with the cutoff
+    set to 0, so every variable goes to the pool and the time includes starting and closing it.
+    Times are as in :func:`fit_timers`. The third function gives the fit's work, ``d * d *
+    tau_max`` candidate links, as the gate counts it.
+    """
+    import andrey
+
+    var = METHODS["pcmci"].variable
+
+    def run(d: int, n_workers: int, cutoff: str | None) -> float:
+        x = lagged_sample(d)
+        with _cutoff(var, cutoff), andrey.config(n_jobs=n_workers):
+            return _time(lambda: andrey.pcmci(x, tau_max=PCMCI_TAU_MAX), _REPEATS)
+
+    return (
+        (lambda d: run(d, 1, None)),
+        (lambda d: run(d, workers, "0")),
+        lambda d: d * d * PCMCI_TAU_MAX,
     )
 
 
