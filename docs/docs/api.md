@@ -1435,6 +1435,9 @@ the causal order; `shuffle=False` keeps the order in which the graph was drawn.
 `andrey.data.sample_context_series` draws linear time series from several datasets with time and
 space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
 each context drives exactly one variable, so no hidden context is a common cause of two.
+`andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
+regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
+the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
 `andrey.data.sample_measurement_model` draws hidden variables that cause one another, each observed
 through indicators of its own and no other, the linear non-Gaussian model of Xie et al. (2020)
 with the weights and the noise of its simulations. Its true graph, the indicators of each hidden
@@ -1453,6 +1456,8 @@ variable and the causal order of the hidden variables, is the one `gin` can iden
    sample_mixed
    sample_context_series
    ContextSeries
+   sample_regime_series
+   RegimeSeries
    interventions.hard
    interventions.soft
    interventions.HardIntervention
