@@ -91,7 +91,7 @@ from typing import Any, NoReturn, Protocol, Self, cast, runtime_checkable
 import numpy as np
 import numpy.typing as npt
 from scipy.linalg import get_lapack_funcs
-from scipy.special import chdtrc, gammaln, ndtr, stdtr
+from scipy.special import chdtrc, gammaln, ndtr, ndtri, stdtr
 
 from . import categorical, env, stats
 from .categorical import BATCH_CELLS, DENSE_MIN, DENSE_ROWS
@@ -510,14 +510,36 @@ class PartialCorrelationTest:
         if conds.shape[1] == 0:
             r = corr[lo, hi]
         elif conds.shape[1] == 1:
-            z_idx = conds[:, 0]
-            rxz = corr[lo, z_idx]
-            ryz = corr[hi, z_idx]
-            r = (corr[lo, hi] - rxz * ryz) / np.sqrt((1.0 - rxz * rxz) * (1.0 - ryz * ryz))
+            r = self._first_order_stack(lo, hi, conds[:, 0])
         else:
             r = self._second_or_higher_order_stack(lo, hi, conds)
         r = np.clip(r, -ONE_MINUS_EPS, ONE_MINUS_EPS)
         return r, np.asarray(self._pvalue(r, df))
+
+    def _first_order_stack(self, lo: np.ndarray, hi: np.ndarray, z: np.ndarray) -> np.ndarray:
+        """The unclamped first-order partial correlations of canonical queries, elementwise by the
+        closed form."""
+        corr = self._corr
+        rxz = corr[lo, z]
+        ryz = corr[hi, z]
+        return (corr[lo, hi] - rxz * ryz) / np.sqrt((1.0 - rxz * rxz) * (1.0 - ryz * ryz))
+
+    def _first_order_pvalues_within(
+        self, x: np.ndarray, y: np.ndarray, conditions: np.ndarray, bound: float
+    ) -> np.ndarray:
+        """``_canonical_pvalues`` of the first-order canonical queries whose clamped partial
+        correlation lies in ``(-bound, bound)``; NaN for the others.
+
+        Each computed p-value has the bits ``_canonical_pvalues`` gives the query, as the closed
+        form, the clamp, and the p-value are elementwise. A caller passes a ``bound`` at or beyond
+        which a p-value cannot change the decision (:meth:`FisherZ._separating_bound`).
+        """
+        df = self._degrees_of_freedom(1)
+        r = np.clip(self._first_order_stack(x, y, conditions[:, 0]), -ONE_MINUS_EPS, ONE_MINUS_EPS)
+        values = np.full(len(r), np.nan)
+        near = np.flatnonzero(np.abs(r) < bound)
+        values[near] = self._pvalue(r[near], df)
+        return values
 
     def _second_or_higher_order_stack(
         self, lo: np.ndarray, hi: np.ndarray, conds: np.ndarray
@@ -798,6 +820,28 @@ class FisherZ(PartialCorrelationTest):
     def _pvalue(r: np.ndarray | float, df: int) -> np.ndarray | float:
         z = 0.5 * np.log((1.0 + r) / (1.0 - r))
         return 2.0 * ndtr(-np.sqrt(df) * np.abs(z))
+
+    def _separating_bound(self, alpha: float) -> float | None:
+        """The bound on a first-order query's clamped partial correlation ``r`` at or beyond which
+        its p-value is at most ``alpha``, or ``None`` when no bound is safe.
+
+        The p-value exceeds ``alpha`` exactly when ``sqrt(df) * |atanh(r)|`` is below the upper
+        ``alpha / 2`` normal quantile ``q``, that is when ``|r| < tanh(q / sqrt(df))``. The bound
+        widens that value by one part in a million, well above the rounding of the p-value, so no
+        query at or beyond it has a computed p-value above ``alpha``. ``None`` when ``alpha`` is
+        outside ``(0, 1)``, the degrees of freedom are not positive, the widened bound is not below
+        the clamp, or the bound is below ``1e-6``, where the rounding of the p-value is no longer
+        small against the widening.
+        """
+        try:
+            df = self._degrees_of_freedom(1)
+        except ValueError:
+            return None
+        if df == 0 or not 0.0 < alpha < 1.0:
+            return None
+        bound = math.tanh(-float(ndtri(alpha / 2.0)) / math.sqrt(df))
+        widened = bound * (1.0 + 1e-6)
+        return widened if bound >= 1e-6 and widened < ONE_MINUS_EPS else None
 
 
 class StudentT(PartialCorrelationTest):
