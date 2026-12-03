@@ -49,7 +49,7 @@ def _whole(value: object) -> bool:
 
 
 def _weights(
-    links: Sequence[Mapping[tuple[int, int, int], float]], d: int | None
+    links: Sequence[Mapping[tuple[int, int, int], float]], d: int | None, n: int
 ) -> tuple[np.ndarray, int]:
     """Return the ``(n_regimes, n_lags, d, d)`` weights ``[regime, lag - 1, effect, cause]``."""
     if len(links) == 0:
@@ -58,15 +58,18 @@ def _weights(
     for key in keys:
         if not (isinstance(key, tuple) and len(key) == 3 and all(map(_whole, key))):
             raise ValueError(f"a link is (effect, cause, lag), three integers, got {key!r}")
-        if key[2] < 1:
-            raise ValueError(f"a link's lag is at least 1, got {key!r}")
+        if not 1 <= key[2] < max(n, 2):
+            raise ValueError(f"a link's lag is at least 1 and below n, got {key!r}")
         if min(key[:2]) < 0:
             raise ValueError(f"a link's variables are at least 0, got {key!r}")
     largest = max((max(key[:2]) for key in keys), default=0)
     if d is None:
         d = largest + 1
-    elif d <= largest:
-        raise ValueError(f"links name variable {largest}, so d is at least {largest + 1}, got {d}")
+    elif not _whole(d) or d <= largest:
+        raise ValueError(
+            f"links name variable {largest}, so d is an integer of at least {largest + 1}, "
+            f"got {d!r}"
+        )
     n_lags = max((key[2] for key in keys), default=1)
     weights = np.zeros((len(links), n_lags, d, d))
     for k, regime in enumerate(links):
@@ -111,7 +114,7 @@ def sample_regime_series(
     links : Sequence[Mapping[tuple[int, int, int], float]]
         The links of each regime, one mapping per regime. A key ``(effect, cause, lag)`` with value
         ``weight`` adds ``weight * x_{t - lag}[cause]`` to ``x_t[effect]``; ``lag`` is at least
-        ``1``, and ``effect == cause`` is a variable's link to its own past.
+        ``1`` and below ``n``, and ``effect == cause`` is a variable's link to its own past.
     n : int
         The number of time steps, at least ``1``.
     seed : int
@@ -135,10 +138,10 @@ def sample_regime_series(
     ------
     ValueError
         If ``links`` is empty, a key is not three integers with variables from ``0`` and a lag
-        from ``1``, a weight is not finite, ``d`` is smaller than a variable ``links`` names, ``n``
-        is not an integer from ``1``, ``regime_length`` is not two integers with
-        ``1 <= low <= high``, or the series grows without bound, as it can when a regime's links
-        or the switching between regimes are not stable.
+        from ``1`` and below ``n``, a weight is not finite, ``d`` is not an integer above every
+        variable ``links`` names, ``n`` is not an integer from ``1``, ``regime_length`` is not two
+        integers with ``1 <= low <= high``, or the series grows without bound, as it can when a
+        regime's links or the switching between regimes are not stable.
 
     Notes
     -----
@@ -170,9 +173,9 @@ def sample_regime_series(
     >>> series.graphs[1].lag(1).oriented_edges()
     [(0, 0, 'directed'), (0, 1, 'directed'), (1, 1, 'directed')]
     """
-    weights, d = _weights(links, d)
     if not _whole(n) or n < 1:
         raise ValueError(f"n is an integer of at least 1, got {n!r}")
+    weights, d = _weights(links, d, n)
     if (
         len(regime_length) != 2
         or not all(map(_whole, regime_length))

@@ -84,8 +84,9 @@ def test_d_adds_variables_without_links():
     assert series.graphs[0].n_nodes == 4
     two = data.sample_regime_series(links=LINKS, n=50, seed=0)
     assert not np.array_equal(series.data[:, :2], two.data)  # the noise is drawn for 4 columns
-    with pytest.raises(ValueError, match="d is at least 2"):
-        data.sample_regime_series(links=LINKS, n=50, seed=0, d=1)
+    for d in (1, 2.5, True):
+        with pytest.raises(ValueError, match="d is an integer of at least 2"):
+            data.sample_regime_series(links=LINKS, n=50, seed=0, d=d)
 
 
 @pytest.mark.parametrize(
@@ -97,6 +98,7 @@ def test_d_adds_variables_without_links():
         ([{(True, 0, 1): 0.5}], "three integers"),
         ([{(0, 1, 1.0): 0.5}], "three integers"),
         ([{(0, 1, 0): 0.5}], "lag is at least 1"),
+        ([{(0, 1, 50): 0.5}], "below n"),
         ([{(0, -1, 1): 0.5}], "at least 0"),
         ([{(0, 1, 1): float("nan")}], "finite"),
     ],
