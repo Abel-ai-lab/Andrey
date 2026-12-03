@@ -1460,6 +1460,32 @@ effects that change from one time point to the next, the model of Kadowaki et al
 values of its simulation, and returns the weights of every time point as a temporal structure with
 a time axis: the data for `longitudinal_lingam`.
 
+`andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
+`d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
+the values left raw so that positive and count variables keep their support. The parameter `theta`
+is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
+paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
+the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
+other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
+paper's simulations by one size for all rows, the law `cpcm` fits. With
+`parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
+one over the sum of the parents' absolute values, and at least 0.1.
+`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
+
+| `family` | Law of a variable given its parents |
+|---|---|
+| `"gaussian"` | Gaussian, mean `theta`, standard deviation `s` |
+| `"gaussian_fixed_scale"` | Gaussian, mean `theta`, standard deviation `constant` (1) |
+| `"exponential"` | exponential, rate `theta` |
+| `"pareto"` | Pareto, scale 1, shape `theta` |
+| `"poisson"` | Poisson, mean `theta` |
+| `"gamma"` | Gamma, shape `theta`, rate `s` |
+| `"gamma_fixed_shape"` | Gamma, shape `constant`, rate `theta` |
+| `"gumbel"` | Gumbel, location `theta`, scale `s` |
+| `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
+| `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
+
 ```{eval-rst}
 .. currentmodule:: andrey.data
 
@@ -1471,6 +1497,7 @@ a time axis: the data for `longitudinal_lingam`.
    SCM
    sample_discrete
    sample_mixed
+   sample_cpcm
    sample_context_series
    ContextSeries
    sample_regime_series
