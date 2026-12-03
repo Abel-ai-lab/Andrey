@@ -12,7 +12,9 @@ depends only on its query, so the parents, statistics, and p-values are those of
 process. The results are read in the order of the variables, so the first error in that order
 raises. On data with missing values, each task counts the rows its tests read
 (:func:`~andrey.core.ci_missing.rows_tested`), and the counts join the calling process's counter as
-they are read, PC1's before MCI's, as a fit in one process counts them.
+they are read, PC1's before MCI's, as a fit in one process counts them. Each worker holds its own
+copy of the test, the lagged design of ``T * n * (2 * tau_max + 1)`` values included, so a fit on
+``k`` workers holds ``k + 1`` copies.
 
 The tests of :data:`POOLED_TESTS` compute every query on NumPy unless the backend is pinned to a
 torch device or one is live, and such a fit stays in the calling process. KCI, RCoT, CMIknn, and the
