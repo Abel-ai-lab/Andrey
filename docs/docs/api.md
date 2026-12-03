@@ -1489,7 +1489,7 @@ as the simulations of GnIES (Gamella et al. 2022) do.
 | `"random_features"` | a sum of one function per parent plus noise, each function an approximate draw of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
 | `"post_nonlinear"` | an invertible transform of a weighted sum of the parents plus noise | `weight_range`, `outer` |
 | `"location_scale"` | `additive_noise` with a noise scale that depends on the parents | `weight_range`, `scale_range` |
-| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `ma_lags` |
+| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `weight_range`, `ma_lags` |
 
 `outer` on `andrey.data.functional.post_nonlinear` names the transform, each strictly increasing on
 the real line. It draws nothing, so the weights and the noise are the same for every one:
