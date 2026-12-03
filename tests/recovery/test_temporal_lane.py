@@ -148,3 +148,16 @@ def test_granger_keeps_only_small_weights_between_independent_series():
 
     noise = np.random.default_rng(1).standard_normal((1000, 3))
     assert np.abs(granger(noise).structure.lag_weights).max() < 0.1  # measured 0.043
+
+
+def test_longitudinal_lingam_recovers_the_same_time_weights_of_a_sampled_panel():
+    """On ``andrey.data.sample_panel`` at a size of Kadowaki et al. (2013), 3 variables at 20 time
+    points with 1,000 units, the root mean squared error of the same-time weights is below the
+    0.16 the paper reports there."""
+    import andrey
+    import andrey.data
+
+    panel = andrey.data.sample_panel(d=3, n_times=20, n=1000, seed=0, scale="raw")
+    out = andrey.longitudinal_lingam(list(panel.data)).structure
+    error = out.time_weights[:, 0] - panel.graph.time_weights[1:, 0]
+    assert np.sqrt(np.mean(error**2)) < 0.16
