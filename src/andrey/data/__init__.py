@@ -41,7 +41,7 @@ effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
 :func:`latent.window_links` gives the graph over the observed ones that :func:`~andrey.lpcmci`
 identifies. ``autocorrelation=`` on :func:`functional.var` states each series' dependence on its
 own last value and puts each lagged link at one lag, and ``latent_choice="random"`` hides any
-series: together they draw the simulations of Gerhardus and Runge (2020).
+series; :func:`functional.var` shows the two in the linear simulation of the LPCMCI paper.
 """
 
 from __future__ import annotations

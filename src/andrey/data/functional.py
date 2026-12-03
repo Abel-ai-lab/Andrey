@@ -493,7 +493,7 @@ class VAR(Functional):
     ``A_k`` has a full diagonal and each other entry with probability ``lag_density``, and the
     matrices are scaled down when the reduced-form spectral radius is above 0.6, to that value.
     With ``autocorrelation`` the coefficients stay as drawn, which gives the strongly
-    autocorrelated series of the simulations of Gerhardus and Runge (2020), Sect. 4.
+    autocorrelated series of the linear simulation of Gerhardus and Runge (2020), Sect. 4.
     A modest-d subsystem (dense weight-stack truth) -- see :mod:`andrey.data.temporal`.
 
     Parameters
@@ -716,8 +716,8 @@ def var(
 
     Examples
     --------
-    The linear model of Gerhardus and Runge (2020), Sect. 4, with seven series: three links
-    within a time step, four at lags 1 to 3, strong autodependencies, and two series hidden.
+    The linear simulation model that :class:`VAR` cites, with seven series: three links within
+    a time step, four at lags 1 to 3, strong autodependencies, and two series hidden.
 
     >>> import andrey.data as data
     >>> scm = data.SCM(

@@ -76,14 +76,20 @@ def draw_autocorrelated_stack(
     ordered pairs of distinct series, among those without a lag-0 link from the first to the
     second, get one lagged link each: its lag is uniform on ``1..n_lags`` and its coefficient has
     a magnitude uniform on ``weight_range`` and a random sign. The coefficients are kept as drawn:
-    a stack whose reduced-form process is not stationary is drawn again, as in the simulations of
-    Gerhardus and Runge (2020, Sect. 4).
+    a stack whose reduced-form process is not stationary is drawn again, as in the linear
+    simulation of Gerhardus and Runge (2020, Sect. 4).
 
     Raises
     ------
     ValueError
         If there are fewer free ordered pairs than lagged links, or none of the draws is
         stationary.
+
+    References
+    ----------
+    Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated time
+    series with latent confounders. Advances in Neural Information Processing Systems 33
+    (NeurIPS 2020), 12615-12625.
     """
     d = b0.shape[0]
     free = np.flatnonzero((b0 == 0) & ~np.eye(d, dtype=bool))  # [effect, cause], row-major

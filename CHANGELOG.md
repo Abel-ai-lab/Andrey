@@ -77,8 +77,8 @@ names its pull request.
   `andrey.data.functional.var` states each series' dependence on its own last value, puts each
   lagged link at one lag up to `n_lags` and keeps the coefficients as drawn, and
   `latent_choice="random"` hides any variable, not only common causes: together they draw the
-  simulations of the LPCMCI paper, where the recovery test now holds `andrey.lpcmci` to the rates
-  the paper reports. ([#1482])
+  linear simulation of the LPCMCI paper, where the recovery test now holds `andrey.lpcmci` to bars
+  set a little below the rates the paper's figure shows. ([#1482])
 
 ### Changed
 
