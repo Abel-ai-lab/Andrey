@@ -29,6 +29,8 @@ the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
 :func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
 through indicators of their own, the data for :func:`~andrey.gin`.
+:func:`sample_groups` draws groups that share one causal graph, each with its own weights, the
+data for :func:`~andrey.multi_group_direct_lingam`.
 """
 
 from __future__ import annotations
@@ -49,6 +51,7 @@ from . import (
 from .contexts import ContextSeries, sample_context_series
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
+from .groups import GroupedDataset, sample_groups
 from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .qa import FaithfulnessScreen
@@ -66,6 +69,8 @@ __all__ = [
     "ContextSeries",
     "sample_regime_series",
     "RegimeSeries",
+    "sample_groups",
+    "GroupedDataset",
     "CausalDataset",
     "Missingness",
     "Measurements",
