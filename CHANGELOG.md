@@ -38,7 +38,7 @@ names its pull request.
   `envs`, the truth to score it against: `essential_graph` for `gies`, `igsp`, `ut_igsp`, and, with
   `family="singletons"`, `gnies`; `domain_cpdag` for `cdnod`; and `domain_pag` for `fci_jci`, with
   or without hidden variables. `ContextSeries.graph` holds the links between the system variables
-  as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#NNNN])
+  as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#1478])
 
 ### Changed
 
@@ -3723,6 +3723,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1478]: https://github.com/Abel-ai-lab/Andrey/pull/1478
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
 [#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
 [#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
