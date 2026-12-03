@@ -275,9 +275,9 @@ def sample_cpcm(
     Under ``parameter="inverse_sum"`` the rate of an exponential variable is
     ``theta = max(0.1, 1 / sum_k |x_k|)``, so that its mean is the sum of its parents' absolute
     values, up to 10: the exponential graphs of the paper's Section 6.4 and Appendix B.1.1, as
-    the code published with the paper draws them. No coefficient is drawn. With the default
-    ``density`` the graph has exactly ``d`` edges, where each of the paper's graphs has ``d`` on
-    average.
+    the code published with the paper draws them. No coefficient is drawn. The default
+    ``graph`` and ``density`` on three or more variables draw exactly ``d`` edges, where each of
+    the paper's graphs has ``d`` on average.
 
     **Limitations.** One family serves every variable with parents. The ``"spline"`` parameter
     function is bounded, so an effect depends on a parent with very large values, as a Pareto

@@ -165,9 +165,11 @@ def test_the_inverse_sum_rate_is_that_of_the_graphs_of_the_paper():
     assert ds.provenance["config"]["parameter"] == "inverse_sum"
     assert spline.provenance["config"]["parameter"] == "spline"
     assert ds.params.weights.size == 0
-    # The option changes the rate alone: the graph and the roots are those of the default.
+    # The option changes the rate alone: the graph, the roots, and each variable's uniform draw
+    # are those of the default.
     np.testing.assert_array_equal(ds.params.edges, spline.params.edges)
     theta, second = parameters(ds)
+    drawn = -np.expm1(-spline.data * parameters(spline)[0])
     assert np.isnan(second).all()
     children = np.unique(ds.params.edges[:, 1])
     assert children.size == 2
@@ -180,6 +182,7 @@ def test_the_inverse_sum_rate_is_that_of_the_graphs_of_the_paper():
         np.testing.assert_allclose(theta[:, c], rate, rtol=1e-12)
         assert rate.min() >= 0.1 and (ds.data[:, c] > 0).all()
         p = -np.expm1(-ds.data[:, c] * rate)
+        np.testing.assert_allclose(p, drawn[:, c], rtol=1e-9, atol=1e-12)
         assert stats.kstest(p, "uniform").pvalue > ALPHA
         for parent in parents:
             assert stats.spearmanr(p, ds.data[:, parent]).pvalue > ALPHA
