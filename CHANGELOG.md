@@ -12,9 +12,9 @@ names its pull request.
 
 ### Changed
 
-- `ges`, the GES phase of `gfci`, and `ages` take less time on each move of the search on large
-  graphs: the forward search rereads only the nodes a move changed, not the whole graph. Every
-  output is unchanged. ([#1500])
+- `ges` takes less time on each move of its search on large graphs: the forward search rereads
+  only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
+  search. Every output is unchanged. ([#1500])
 
 ## [0.21.0] - 2026-12-03
 

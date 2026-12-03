@@ -518,6 +518,40 @@ def test_forward_scan_masks_equal_a_whole_graph_read_on_every_refresh(monkeypatc
     assert len(marked) > d and max(marked) < d  # each refresh after the first marks some targets
 
 
+@pytest.mark.parametrize("cover", [False, True])
+def test_forward_scan_refreshed_moves_apart_enumerates_as_a_fresh_scan(monkeypatch, cover):
+    """A scan refreshed on graphs of a fit one to four moves apart, and then on the fit's result,
+    keeps the masks a whole-graph read gives and the groups a scan new on each graph enumerates."""
+    d = 70
+    x = _gaussian_sem(5, 600, d, 0.06)
+    graphs = []
+    real_refresh = pg._ForwardScan._refresh
+
+    def record(self, adj):
+        graphs.append(adj.copy())
+        real_refresh(self, adj)
+
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", record)
+    with threadpool_limits(limits=1):
+        result, _ = ges(x, workers=1)
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", real_refresh)
+    rng = np.random.default_rng(5)
+    at = np.cumsum(rng.integers(1, 5, size=len(graphs)))
+    sequence = [graphs[i] for i in at[at < len(graphs)]] + [result.to_numpy().astype(np.int8)]
+    assert len(sequence) > 10
+    engine = DeltaBICScore(BICScore(x, penalty_discount=1.0))
+    kept = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+    for adj in sequence:
+        kept._refresh(adj)
+        fresh = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+        fresh._refresh(adj)
+        assert (kept.succ, kept.adjacent, kept.lines) == (fresh.succ, fresh.adjacent, fresh.lines)
+        for y in range(d):
+            assert {b: g[:2] for b, g in kept.groups[y].items()} == {
+                b: g[:2] for b, g in fresh.groups[y].items()
+            }
+
+
 def _check_groups(scan: pg._ForwardScan, engine: DeltaBICScore) -> int:
     """Check that each group holds one batch's deltas and bounds and screens by them, and return
     the number of groups whose batch holds sources beyond the group's."""
