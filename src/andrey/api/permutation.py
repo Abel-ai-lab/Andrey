@@ -1106,6 +1106,10 @@ def igsp(
     >>> out = igsp(pd.DataFrame({"x": x, "y": y}), env, targets=targets, seed=0)
     >>> out.structure.oriented_edges()
     [('x', 'y', 'directed')]
+
+    For data drawn by :mod:`andrey.data` with ``envs``,
+    :func:`~andrey.data.interventions.essential_graph` gives the interventional essential graph to
+    score the result against.
     """
     from andrey.core.environments import normalize_env_targets
     from andrey.search.igsp import igsp as _igsp
@@ -1458,6 +1462,10 @@ def ut_igsp(
     >>> codes = np.repeat([0, 1, 2], 1000)
     >>> ut_igsp(data, codes, targets={0: [], 1: ["x"], 2: None}, seed=0).metadata["targets"]
     {0: [], 1: ['x'], 2: ['y']}
+
+    For data drawn by :mod:`andrey.data` with ``envs``,
+    :func:`~andrey.data.interventions.essential_graph` gives the interventional essential graph to
+    score the result against.
     """
     from andrey.core.environments import normalize_env_targets
     from andrey.search.igsp import ut_igsp as _ut_igsp

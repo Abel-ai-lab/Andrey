@@ -1379,6 +1379,96 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 
 ### Simulators
 
+`andrey.data` draws data from a model you choose and returns it with the truth to score a method
+against. Every supported method has a simulator that draws the kind of data it takes:
+
+- `andrey.data.sample_scm` samples a structural causal model named by its graph, functional form,
+  and noise, for a linear, nonlinear, or time-series model, and `andrey.data.SCM` builds one from
+  those parts ([Structural causal models](#structural-causal-models)).
+- `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
+  scores.
+- `andrey.data.sample_mixed` samples a network of categorical and continuous variables, the data
+  for the mixed-data tests and scores.
+- `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+  Chavez-Demoulin, 2025), the model that `cpcm` and `cpcm_graph` fit, as a pair or a graph
+  ([Conditionally parametric models](#conditionally-parametric-models)).
+- `andrey.data.sample_measurement_model` draws hidden variables that cause one another, each
+  observed through indicators of its own and no other, using the weights and noise from the
+  simulations of Xie et al. (2020), and its true graph is the one `gin` can identify: the
+  indicators of each hidden variable and the causal order of the hidden variables.
+- `andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its
+  own weights and non-Gaussian noise as in the simulation of Shimizu (2012), and returns each
+  group's weights with the graph, the data for `multi_group_direct_lingam`.
+- `andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
+  effects that change from one time point to the next as in the simulation of Kadowaki et al.
+  (2013), and returns the weights of every time point as a temporal structure with a time axis, the
+  data for `longitudinal_lingam`.
+- `andrey.data.sample_context_series` draws linear time series from several datasets with time and
+  space contexts, following the model of Gunther, Ninad, and Runge (2023), and its `graph` holds
+  the links between the system variables as the `TemporalStructure` that `jpcmciplus` returns.
+- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
+  regimes, following the model of Saggioro et al. (2020), from the links you give for each regime,
+  and returns the regime at each time step and one graph per regime, the truth that
+  `andrey.rpcmci` estimates.
+- `andrey.data.interventions` takes a dataset drawn with environments and computes the graph that
+  `gies`, `gnies`, `igsp`, `ut_igsp`, `cdnod`, or `fci_jci` can identify
+  ([Interventions](#interventions)).
+- `andrey.data.latent.window_links` and `window_pag` turn the true graph of a time series with
+  hidden variables into the graph that `lpcmci` can identify
+  ([Hidden variables](#hidden-variables)).
+
+`sample_discrete` and `sample_mixed` return the data with the true graph. They shuffle the column
+order using the seed and relabel the graph to match, so the column order reveals nothing about the
+causal order. Set `shuffle=False` to keep the order in which the simulator drew the graph. In a draw
+from `sample_context_series`, each context drives exactly one variable, so no hidden context is a
+common cause of two variables, and the graph contains the true DAG at lag 0.
+
+```{eval-rst}
+.. currentmodule:: andrey.data
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   sample_scm
+   SCM
+   sample_discrete
+   sample_mixed
+   sample_cpcm
+   sample_context_series
+   ContextSeries
+   sample_regime_series
+   RegimeSeries
+   sample_groups
+   GroupedDataset
+   sample_panel
+   Panel
+   latent.window_links
+   latent.window_pag
+   latent.marginal
+   latent.DSepOracle
+   interventions.hard
+   interventions.soft
+   interventions.HardIntervention
+   interventions.SoftIntervention
+   interventions.essential_graph
+   interventions.domain_cpdag
+   interventions.domain_pag
+   missingness.mcar
+   missingness.mar
+   missingness.mnar
+   missingness.self_masking
+   missingness.draw
+   missingness.Mechanism
+   missingness.Missingness
+   measurement.sample_measurement_model
+   measurement.noisy_children
+   measurement.NoisyChildren
+   measurement.Measurements
+```
+
+#### Structural causal models
+
 `andrey.data.sample_scm` samples a structural causal model named by its graph, functional form, and
 noise, and `andrey.data.SCM` builds one from those parts; both take a linear, nonlinear, or
 time-series model. `functional="location_scale"` gives each variable noise whose scale depends on
@@ -1436,31 +1526,7 @@ class and is not a copy of its simulations.
 A sample records its family parameters in `provenance["config"]`, under `functional_params` and
 `noise_params`, and its `root_noise` when one is set.
 
-`andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
-scores, and `andrey.data.sample_mixed` a network of categorical and continuous variables, the data
-for the mixed-data tests and scores. Each returns the data with the true graph. The columns come in
-an order shuffled from the seed, with the graph relabeled to match, so the order says nothing about
-the causal order; `shuffle=False` keeps the order in which the graph was drawn.
-`andrey.data.sample_context_series` draws linear time series from several datasets with time and
-space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
-each context drives exactly one variable, so no hidden context is a common cause of two. Its
-`graph` holds the links between the system variables as the `TemporalStructure` that `jpcmciplus`
-returns, with the true DAG at lag 0.
-`andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
-regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
-the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
-`andrey.data.sample_measurement_model` draws hidden variables that cause one another, each observed
-through indicators of its own and no other, the linear non-Gaussian model of Xie et al. (2020)
-with the weights and the noise of its simulations. Its true graph, the indicators of each hidden
-variable and the causal order of the hidden variables, is the one `gin` can identify.
-`andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its own
-weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
-simulation, and returns each group's weights with the graph: the data for
-`multi_group_direct_lingam`.
-`andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
-effects that change from one time point to the next, the model of Kadowaki et al. (2013) with the
-values of its simulation, and returns the weights of every time point as a temporal structure with
-a time axis: the data for `longitudinal_lingam`.
+#### Conditionally parametric models
 
 `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
 Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
@@ -1487,6 +1553,8 @@ one over the sum of the parents' absolute values, and at least 0.1.
 | `"gumbel"` | Gumbel, location `theta`, scale `s` |
 | `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
 | `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
+
+#### Hidden variables
 
 `latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
 series of a time series, each one a cause of at least two other series: the data keep the observed
@@ -1528,50 +1596,6 @@ scm = data.SCM(
 ds = scm.sample(n=500, seed=0)
 out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
 truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
-```
-
-```{eval-rst}
-.. currentmodule:: andrey.data
-
-.. autosummary::
-   :toctree: api
-   :nosignatures:
-
-   sample_scm
-   SCM
-   sample_discrete
-   sample_mixed
-   sample_cpcm
-   sample_context_series
-   ContextSeries
-   sample_regime_series
-   RegimeSeries
-   sample_groups
-   GroupedDataset
-   sample_panel
-   Panel
-   latent.window_links
-   latent.window_pag
-   latent.marginal
-   latent.DSepOracle
-   interventions.hard
-   interventions.soft
-   interventions.HardIntervention
-   interventions.SoftIntervention
-   interventions.essential_graph
-   interventions.domain_cpdag
-   interventions.domain_pag
-   missingness.mcar
-   missingness.mar
-   missingness.mnar
-   missingness.self_masking
-   missingness.draw
-   missingness.Mechanism
-   missingness.Missingness
-   measurement.sample_measurement_model
-   measurement.noisy_children
-   measurement.NoisyChildren
-   measurement.Measurements
 ```
 
 #### Scale

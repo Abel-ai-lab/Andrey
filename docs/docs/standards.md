@@ -23,6 +23,8 @@ docstring states that setting in a **When to use.** paragraph, and where it stop
 **Check.** `tests/unit/test_spec_registry.py` fails when a docstring lacks either paragraph. The
 recovery tests (`tests/recovery/`), the quality gate (`qa/quality_gate.py`), and the benchmark
 campaigns draw their data from the claimed setting; review, not a test, checks that they do.
+`tests/unit/test_data_covers_methods.py` fails when a supported method has no call in `andrey.data`
+that draws its input.
 
 **Exceptions.** A benchmark row measured outside the claim carries `"claim": "out"` in its
 published summary: its release card reports it, and no gate judges it.

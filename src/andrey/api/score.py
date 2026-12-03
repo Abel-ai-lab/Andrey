@@ -1165,6 +1165,10 @@ def gies(
     >>> data = pd.DataFrame({"a": pd.Categorical(a), "b": pd.Categorical(b)})
     >>> gies(data, env, targets={0: [], 1: ["b"]}).structure.oriented_edges()
     [('a', 'b', 'directed')]
+
+    For data drawn by :mod:`andrey.data` with ``envs``,
+    :func:`~andrey.data.interventions.essential_graph` gives the interventional essential graph to
+    score the result against.
     """
     from andrey.core.environments import normalize_env_targets
     from andrey.search.gies import gies as _gies
@@ -1421,6 +1425,10 @@ def gnies(
     [('x', 'y', 'directed')]
     >>> out.metadata["changing_variables"]
     ['y']
+
+    For data drawn by :mod:`andrey.data` with ``envs``,
+    :func:`~andrey.data.interventions.essential_graph` with ``family="singletons"`` gives the graph
+    to score the result against.
     """
     from andrey.core.environments import (
         check_constant_columns,

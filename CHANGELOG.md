@@ -14,6 +14,14 @@ names its pull request.
 
 ### Highlights
 
+- `andrey.data` draws the input for every supported method, along with the graph that the method
+  can identify as the truth to score it against. New samplers draw a time series with regimes, a
+  measurement model, groups that share a causal order, a panel, and a conditionally parametric
+  model, each using the simulation values from its method's paper. `sample_scm` now draws
+  skew-normal noise and time series with hidden variables, and `andrey.data.interventions` gives
+  the graph that a method can identify from environments. The
+  [0.21.0 release card][card-0210-data] lists each simulator's setting and the recovery we measured
+  there. ([#1466], [#1468], [#1470], [#1472], [#1474], [#1476], [#1478], [#1482])
 - Command-line help is short, and the full reference is one flag away. `andrey run <method> --help`
   gives each input and parameter two lines, and `--doc` on `run`, `bootstrap`, and `markov-check`
   prints the docstring of the command's function. Help, `--doc`, the JSON schema from
@@ -3643,6 +3651,7 @@ First alpha release.
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
 [card-0210-output]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#the-same-output
+[card-0210-data]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#simulated-data
 [card-0200-speed]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#speed-and-memory
 [card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
 [card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
