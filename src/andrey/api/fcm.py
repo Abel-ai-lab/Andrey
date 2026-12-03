@@ -1573,7 +1573,7 @@ def skewd_mv(
     ('dag', 3)
 
     :func:`~andrey.data.sample_scm` draws a graph of this kind along with its true DAG when called
-    with ``functional="location_scale"`` and ``noise="skew_normal"``.
+    with ``functional="location_scale"``, ``noise="skew_normal"``, and ``root_noise="uniform"``.
     """
     from andrey.api.constraint import pc
     from andrey.core import backend

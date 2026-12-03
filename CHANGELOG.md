@@ -20,7 +20,7 @@ names its pull request.
   model, each using the simulation values from its method's paper. `sample_scm` now draws
   skew-normal noise and time series with hidden variables, and `andrey.data.interventions` gives
   the graph that a method can identify from environments. The
-  [0.21.0 release card][card-0210-data] lists each simulator's setting and the recovery we measured
+  [0.21.0 release card][card-0210-data] lists each simulator's setting and the recovery measured
   there. ([#1466], [#1468], [#1470], [#1472], [#1474], [#1476], [#1478], [#1482])
 - Command-line help is short, and the full reference is one flag away. `andrey run <method> --help`
   gives each input and parameter two lines, and `--doc` on `run`, `bootstrap`, and `markov-check`
