@@ -127,6 +127,7 @@ testpaths = ["tests"]
 pythonpath = ["src", "."]  # "." for test helpers and QA tools
 markers = [
     "release: a heavy accuracy check that pull requests into release or topic branches skip",
+    "gate: a release check of several minutes; CI never runs it, the release gates do",
 ]
 
 [tool.ty.environment]

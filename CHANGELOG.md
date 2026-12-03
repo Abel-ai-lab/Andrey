@@ -92,6 +92,10 @@ names its pull request.
 
 ### Changed
 
+- For contributors, a `release` test that takes several minutes on its own also carries the `gate`
+  mark, and no CI run takes it: the release pull request, a push to `main`, and a manual run select
+  `not gate`. The release gates run the whole suite before each release. SkewD's four checks on data
+  drawn by `andrey.data` carry the mark. ([#1491])
 - `cpcm`'s docstring states a limit: with `family="negative_binomial"` the fit uses one size for
   all rows, and on pairs whose size varies with the cause, as in the paper's own simulation, with
   `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
@@ -3814,3 +3818,4 @@ First alpha release.
 [#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
+[#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491

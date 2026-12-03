@@ -84,6 +84,7 @@ def test_skewd_mv_beats_the_empty_graph_on_a_skew_normal_tree(optimizer):
     assert shd(dag, truth) == 0  # the likelihood picks the true DAG among the tree's four
 
 
+@pytest.mark.gate
 @pytest.mark.release
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
 def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
@@ -114,6 +115,7 @@ def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
         assert interval.low > 0.5, f"{right} of {PAIRS} pairs: {interval}"
 
 
+@pytest.mark.gate
 @pytest.mark.release
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
 def test_skewd_mv_beats_the_empty_graph_on_a_graph_drawn_by_andrey_data(optimizer):
