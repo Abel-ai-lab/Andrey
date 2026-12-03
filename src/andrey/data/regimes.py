@@ -136,9 +136,9 @@ def sample_regime_series(
     ValueError
         If ``links`` is empty, a key is not three integers with variables from ``0`` and a lag
         from ``1``, a weight is not finite, ``d`` is smaller than a variable ``links`` names, ``n``
-        is below ``1``, ``regime_length`` is not two integers with ``1 <= low <= high``, or the
-        series grows without bound, as it can when a regime's links or the switching between
-        regimes are not stable.
+        is not an integer from ``1``, ``regime_length`` is not two integers with
+        ``1 <= low <= high``, or the series grows without bound, as it can when a regime's links
+        or the switching between regimes are not stable.
 
     Notes
     -----
@@ -171,8 +171,8 @@ def sample_regime_series(
     [(0, 0, 'directed'), (0, 1, 'directed'), (1, 1, 'directed')]
     """
     weights, d = _weights(links, d)
-    if n < 1:
-        raise ValueError(f"n is at least 1, got {n}")
+    if not _whole(n) or n < 1:
+        raise ValueError(f"n is an integer of at least 1, got {n!r}")
     if (
         len(regime_length) != 2
         or not all(map(_whole, regime_length))
@@ -182,12 +182,13 @@ def sample_regime_series(
             f"regime_length is two integers (low, high) with 1 <= low <= high, got {regime_length}"
         )
     rng = np.random.default_rng(seed)
-    path: list[int] = []
-    regime = 0
-    while len(path) < n:
-        path += [regime] * int(rng.integers(regime_length[0], regime_length[1] + 1))
+    regimes = np.empty(n, dtype=np.int64)
+    start, regime = 0, 0
+    while start < n:
+        stay = int(rng.integers(regime_length[0], regime_length[1] + 1))
+        regimes[start : start + stay] = regime  # the series cuts the last stay short
+        start += stay
         regime = (regime + 1) % len(links)
-    regimes = np.array(path[:n])
     noise = rng.standard_normal((n, d))
     data = np.zeros((n, d))
     with np.errstate(over="ignore", invalid="ignore"):

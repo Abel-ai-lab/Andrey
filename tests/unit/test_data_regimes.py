@@ -107,8 +107,11 @@ def test_rejects_malformed_links(links, match):
 
 
 def test_rejects_bad_sizes_and_an_unbounded_series():
-    with pytest.raises(ValueError, match="n is at least 1"):
-        data.sample_regime_series(links=LINKS, n=0, seed=0)
+    for n in (0, 1.5, True):
+        with pytest.raises(ValueError, match="n is an integer of at least 1"):
+            data.sample_regime_series(links=LINKS, n=n, seed=0)
+    long = data.sample_regime_series(links=LINKS, n=50, seed=0, regime_length=(10**12, 10**12))
+    assert not long.regimes.any()  # one stay longer than the series
     for length in [(0, 5), (9, 5), (5,), (1.5, 1.5), (True, 5)]:
         with pytest.raises(ValueError, match="regime_length"):
             data.sample_regime_series(links=LINKS, n=50, seed=0, regime_length=length)
