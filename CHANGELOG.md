@@ -73,7 +73,12 @@ names its pull request.
   and `"varma"`: it hides series that are a cause of at least two other series, and the true graph
   covers every series, the hidden ones last. `andrey.data.latent.window_links` and `window_pag`
   turn the true graph of a `"var"` draw into the graph `andrey.lpcmci` identifies at a given
-  `tau_max`, as its `metadata["links"]` and as its structure. ([#1482])
+  `tau_max`, as its `metadata["links"]` and as its structure. `autocorrelation=` on
+  `andrey.data.functional.var` states each series' dependence on its own last value, puts each
+  lagged link at one lag up to `n_lags` and keeps the coefficients as drawn, and
+  `latent_choice="random"` hides any variable, not only common causes: together they draw the
+  simulations of the LPCMCI paper, where the recovery test now holds `andrey.lpcmci` to the rates
+  the paper reports. ([#1482])
 
 ### Changed
 

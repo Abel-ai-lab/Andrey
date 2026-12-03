@@ -131,6 +131,91 @@ def test_too_few_common_causes_raise():
         scm.sample(n=50, seed=0)
 
 
+def _paper_model(**changes) -> data.SCM:
+    """Seven autocorrelated series, links at lags 1 to 3, two of the series hidden at random."""
+    settings = {"latents": 2, "latent_choice": "random", **changes}
+    return data.SCM(
+        graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),
+        functional=data.functional.var(
+            n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
+        ),
+        noise=data.noise.gaussian(heteroscedastic=True),
+        **settings,
+    )
+
+
+def test_a_random_choice_hides_any_series():
+    hidden_labels, fewest_effects = set(), 7
+    for seed in range(30):
+        full = _paper_model(latents=0).sample(n=30, seed=seed, shuffle=False)
+        ds = _paper_model().sample(n=30, seed=seed, shuffle=False)
+        kept = [j for j in range(7) if any(np.array_equal(full.data[:, j], c) for c in ds.data.T)]
+        hidden = [j for j in range(7) if j not in kept]
+        assert len(hidden) == 2
+        np.testing.assert_array_equal(ds.data, full.data[:, kept])
+        order = kept + hidden
+        np.testing.assert_array_equal(
+            ds.graph.lag_weights, full.graph.lag_weights[:, order][:, :, order]
+        )
+        assert ds.provenance["config"]["latent_choice"] == "random"
+        hidden_labels.update(hidden)
+        links = ds.graph.lag_weights.any(axis=0)
+        np.fill_diagonal(links, False)
+        fewest_effects = min(fewest_effects, int(links[5:].sum(axis=1).min()))
+    assert hidden_labels == set(range(7))
+    assert fewest_effects == 0  # not only common causes
+
+
+def test_the_default_choice_is_not_recorded():
+    assert "latent_choice" not in data.sample_scm(**DRAW, latents=2).provenance["config"]
+
+
+def test_a_random_choice_hides_nodes_of_a_static_model():
+    ds = data.sample_scm(d=6, n=40, seed=0, density=1.0, latents=2, latent_choice="random")
+    assert ds.data.shape == (40, 4)
+    assert latent.marginal(ds.graph).n_nodes == 4
+
+
+@pytest.mark.parametrize(
+    ("changes", "match"),
+    [
+        ({"latent_choice": "children"}, "latent_choice must be one of"),
+        ({"latents": 7}, "d - 1 = 6"),
+    ],
+)
+def test_a_random_choice_rejects_its_arguments_out_of_range(changes, match):
+    with pytest.raises(ValueError, match=match):
+        _paper_model(**changes).sample(n=20, seed=0)
+
+
+def test_window_links_take_links_at_several_lags_through_a_hidden_series():
+    # 0 -> 2 -> 1, one step each, and series 2 hidden: 0 causes 1 two steps later.
+    weights = np.zeros((2, 3, 3))  # [lag, cause, effect]
+    weights[1, 0, 2] = weights[1, 2, 1] = 0.5
+    weights[1, 0, 0] = weights[1, 1, 1] = 0.6
+    graphs = [
+        GraphStructure.from_numpy(np.zeros((3, 3), dtype=np.int8), kind="dag"),
+        GraphStructure.from_numpy(
+            endpoint_marks(weights[1] != 0), kind="digraph", allow_self_loops=True
+        ),
+    ]
+    truth = TemporalStructure.from_lag_graphs(graphs, lags=[0, 1], lag_weights=weights)
+    links = latent.window_links(truth, n_observed=2, tau_max=2)
+    assert links[2][0][1][1:] == "->" and links[1][0][1] == "" and links[2][1][0] == ""
+    assert links[1][0][0] == links[1][1][1] == "-->"
+
+
+def test_window_links_take_a_draw_with_series_hidden_at_random():
+    for seed in range(5):
+        ds = _paper_model().sample(n=30, seed=seed)
+        links = latent.window_links(ds.graph, n_observed=5, tau_max=5)
+        pag = latent.window_pag(ds.graph, n_observed=5, tau_max=5)
+        assert np.shape(links) == (6, 5, 5) and pag.lags == tuple(range(6))
+        weights = ds.graph.lag_weights[:, :5, :5]
+        for lag, i, j in zip(*np.nonzero(weights), strict=True):
+            assert links[lag][i][j]  # a link between two observed series stays
+
+
 def test_missing_values_are_drawn_over_the_observed_series():
     ds = data.sample_scm(**DRAW, latents=2, missing=data.missingness.mcar(0.2))
     assert ds.data.shape == (300, 5) and ds.missing.mask.shape == (300, 5)

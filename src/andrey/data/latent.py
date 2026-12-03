@@ -40,8 +40,19 @@ _LINK_START = {TAIL: "-", ARROW: "<", CIRCLE: "o"}
 _LINK_END = {TAIL: "-", ARROW: ">", CIRCLE: "o"}
 
 
-def latent_order(edges: np.ndarray, d: int, n_latent: int, rng: np.random.Generator) -> np.ndarray:
-    """Choose ``n_latent`` confounders; return the node order that puts them last.
+#: How ``latent_order`` chooses the hidden nodes.
+LATENT_CHOICES = ("common_cause", "random")
+
+
+def latent_order(
+    edges: np.ndarray,
+    d: int,
+    n_latent: int,
+    rng: np.random.Generator,
+    *,
+    choice: str = "common_cause",
+) -> np.ndarray:
+    """Choose ``n_latent`` hidden nodes; return the node order that puts them last.
 
     Parameters
     ----------
@@ -50,9 +61,12 @@ def latent_order(edges: np.ndarray, d: int, n_latent: int, rng: np.random.Genera
     d : int
         Total node count.
     n_latent : int
-        Number of latent confounders to hide.
+        Number of nodes to hide.
     rng : np.random.Generator
         Stream for choosing which qualifying nodes become latent.
+    choice : {"common_cause", "random"}, default="common_cause"
+        Which nodes qualify: ``"common_cause"`` the nodes with at least two children,
+        ``"random"`` every node.
 
     Returns
     -------
@@ -63,15 +77,25 @@ def latent_order(edges: np.ndarray, d: int, n_latent: int, rng: np.random.Genera
     Raises
     ------
     ValueError
-        If fewer than ``n_latent`` nodes have >= 2 children (no genuine confounder to hide).
+        If ``choice`` is not one of the two names, or fewer than ``n_latent`` nodes qualify: with
+        ``"common_cause"``, nodes with >= 2 children (no genuine confounder to hide).
     """
-    out_degree = np.bincount(edges[:, 0], minlength=d) if edges.shape[0] else np.zeros(d, dtype=int)
-    candidates = np.flatnonzero(out_degree >= 2)  # >= 2 children (confounding, possibly transitive)
-    if candidates.size < n_latent:
-        raise ValueError(
-            f"only {candidates.size} node(s) have >= 2 children; "
-            f"cannot hide {n_latent} latent confounder(s)"
+    if choice not in LATENT_CHOICES:
+        raise ValueError(f"latent_choice must be one of {LATENT_CHOICES}, got {choice!r}")
+    if choice == "random":
+        candidates = np.arange(d)
+        if n_latent >= d:
+            raise ValueError(f"latents is between 0 and d - 1 = {d - 1}, got {n_latent}")
+    else:
+        out_degree = (
+            np.bincount(edges[:, 0], minlength=d) if edges.shape[0] else np.zeros(d, dtype=int)
         )
+        candidates = np.flatnonzero(out_degree >= 2)  # >= 2 children (confounding)
+        if candidates.size < n_latent:
+            raise ValueError(
+                f"only {candidates.size} node(s) have >= 2 children; "
+                f"cannot hide {n_latent} latent confounder(s)"
+            )
     chosen = rng.choice(candidates, size=n_latent, replace=False)
     is_latent = np.zeros(d, dtype=bool)
     is_latent[chosen] = True

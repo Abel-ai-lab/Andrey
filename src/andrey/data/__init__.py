@@ -39,7 +39,9 @@ data for :func:`~andrey.multi_group_direct_lingam`.
 effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
 ``latents=`` with a temporal ``functional`` hides series of a time series, and
 :func:`latent.window_links` gives the graph over the observed ones that :func:`~andrey.lpcmci`
-identifies.
+identifies. ``autocorrelation=`` on :func:`functional.var` states each series' dependence on its
+own last value and puts each lagged link at one lag, and ``latent_choice="random"`` hides any
+series: together they draw the simulations of Gerhardus and Runge (2020).
 """
 
 from __future__ import annotations

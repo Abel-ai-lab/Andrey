@@ -1,4 +1,4 @@
-"""LPCMCI recovery: a planted process with a hidden common cause, and the null case."""
+"""LPCMCI recovery: a planted hidden common cause, the null case, and its paper's simulation."""
 
 from __future__ import annotations
 
@@ -92,35 +92,97 @@ def test_independent_autocorrelated_series_give_only_autodependencies():
     assert _links(out) == {f"{i}-->{i}@1" for i in range(4)}
 
 
-# The simulation of Gerhardus and Runge (2020), Sect. 4, as near as ``var`` reaches: seven series
-# with about seven cross-links, 30% of them within one step, coefficients of magnitude 0.2 to 0.8,
-# noise scales 0.5 to 2, two series hidden (30%), 500 steps, alpha 0.01 and four preliminary
-# iterations. ``var`` puts every lagged link at lag 1 and hides only common causes. The seeds are
-# the first ten whose draw has two series to hide.
-PAPER_SEEDS = (0, 2, 5, 8, 9, 11, 13, 16, 17, 18)
+# The linear simulation of Gerhardus and Runge (2020), Sect. 4, at the setting of their Figure 2B
+# with autocorrelation a = 0.95: seven series, five of them observed and two, chosen at random,
+# hidden; three links within a time step and four at lags drawn from 1 to 3, with coefficients of
+# magnitude 0.2 to 0.8; autodependencies from 0.65 to 0.95; noise scales from 0.5 to 2; 500 steps;
+# a fit with ``tau_max=5``, ``alpha=0.01``, partial correlation and four preliminary iterations.
+# The measures are the figure's, pooled over the draws: the share of true links found and of
+# absent links reported, and the edge marks of the links present in both graphs that agree, as a
+# share of the true links' marks (recall) and of the found links' marks (precision).
+# Each bar lies a little below (for the false positive rate, above) the value the figure shows
+# for LPCMCI with four preliminary iterations, given beside it.
+PAPER_DRAWS = 100
+PAPER_BARS = {
+    "contemporaneous": {"tpr": 0.58, "fpr": 0.02, "recall": 0.42, "precision": 0.64},
+    "auto": {"tpr": 0.45, "fpr": 0.02, "recall": 0.35, "precision": 0.68},
+    "lagged": {"tpr": 0.15, "fpr": 0.02, "recall": 0.10, "precision": 0.56},
+}
+PAPER_VALUES = {
+    "contemporaneous": {"tpr": 0.66, "fpr": 0.01, "recall": 0.49, "precision": 0.72},
+    "auto": {"tpr": 0.53, "fpr": 0.01, "recall": 0.42, "precision": 0.76},
+    "lagged": {"tpr": 0.20, "fpr": 0.01, "recall": 0.14, "precision": 0.64},
+}
+# The figure's shares of the true links that are directed, two-headed, and neither.
+PAPER_TRUE_LINKS = {"-->": 0.22, "<->": 0.06, "other": 0.72}
 
 
-def test_recovers_the_window_graph_of_sampled_series_with_hidden_ones():
-    """Over the draws, the fit is nearer to ``window_links`` than a graph without links is."""
+def _entries(links):
+    """Yield ``(group, link)`` for every pair the measures count, a lag-0 pair once."""
+    for lag, block in enumerate(links):
+        for i, row in enumerate(block):
+            for j, link in enumerate(row):
+                if lag == 0 and i < j:
+                    yield "contemporaneous", link
+                elif lag > 0:
+                    yield ("auto" if i == j else "lagged"), link
+
+
+@pytest.fixture(scope="module")
+def paper_setting():
+    """The true and the fitted links of every draw in the paper's setting, as ``(group, link)``."""
     scm = andrey.data.SCM(
-        graph=andrey.data.graphs.erdos_renyi(7, avg_degree=0.6),
-        functional=andrey.data.functional.VAR(n_lags=1, lag_density=0.12, weight_range=(0.2, 0.8)),
+        graph=andrey.data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),
+        functional=andrey.data.functional.var(
+            n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
+        ),
         noise=andrey.data.noise.gaussian(heteroscedastic=True),
         latents=2,
+        latent_choice="random",
     )
-    true_links = wrong_links = wrong_adjacencies = 0
-    for seed in PAPER_SEEDS:
+    true, found = [], []
+    for seed in range(PAPER_DRAWS):
         ds = scm.sample(n=500, seed=seed)
-        truth = latent.window_links(ds.graph, n_observed=5, tau_max=3)
-        out = andrey.lpcmci(ds.data, tau_max=3, alpha=0.01, n_preliminary_iterations=4)
-        for lag, (true_block, found_block) in enumerate(
-            zip(truth, out.metadata["links"], strict=True)
-        ):
-            for i, j in np.ndindex(5, 5):
-                if lag > 0 or i < j:
-                    true, found = true_block[i][j], found_block[i][j]
-                    true_links += bool(true)
-                    wrong_links += true != found
-                    wrong_adjacencies += bool(true) != bool(found)
-    assert wrong_adjacencies <= wrong_links < true_links
-    assert wrong_adjacencies < true_links
+        out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
+        true += _entries(latent.window_links(ds.graph, n_observed=5, tau_max=5))
+        found += _entries(out.metadata["links"])
+    return true, found
+
+
+@pytest.mark.release
+def test_the_true_links_of_the_paper_setting_have_the_paper_shares(paper_setting):
+    links = [link for _, link in paper_setting[0] if link]
+    kinds = [
+        "-->" if link in ("-->", "<--") else link if link == "<->" else "other" for link in links
+    ]
+    for kind, share in PAPER_TRUE_LINKS.items():
+        assert kinds.count(kind) / len(kinds) == pytest.approx(share, abs=0.06)
+
+
+@pytest.mark.release
+def test_recovers_the_paper_setting_at_the_paper_rates(paper_setting):
+    """In the setting of Gerhardus and Runge (2020), Fig. 2B, every measure reaches its bar."""
+    measured = {}
+    for group in PAPER_BARS:
+        pairs = [
+            (true, found)
+            for (name, true), (_, found) in zip(*paper_setting, strict=True)
+            if name == group
+        ]
+        n_true = sum(bool(true) for true, _ in pairs)
+        n_found = sum(bool(found) for _, found in pairs)
+        both = [(true, found) for true, found in pairs if true and found]
+        matches = sum((true[0] == found[0]) + (true[2] == found[2]) for true, found in both)
+        measured[group] = {
+            "tpr": len(both) / n_true,
+            "fpr": (n_found - len(both)) / (len(pairs) - n_true),
+            "recall": matches / (2 * n_true),
+            "precision": matches / (2 * n_found),
+        }
+    misses = {
+        (group, name): (measured[group][name], bar, PAPER_VALUES[group][name])
+        for group, bars in PAPER_BARS.items()
+        for name, bar in bars.items()
+        if (measured[group][name] > bar if name == "fpr" else measured[group][name] < bar)
+    }
+    assert not misses, f"(measured, bar, paper) of each miss: {misses}; all: {measured}"
