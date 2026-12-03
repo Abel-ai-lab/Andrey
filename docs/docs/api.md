@@ -1443,7 +1443,9 @@ an order shuffled from the seed, with the graph relabeled to match, so the order
 the causal order; `shuffle=False` keeps the order in which the graph was drawn.
 `andrey.data.sample_context_series` draws linear time series from several datasets with time and
 space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
-each context drives exactly one variable, so no hidden context is a common cause of two.
+each context drives exactly one variable, so no hidden context is a common cause of two. Its
+`graph` holds the links between the system variables as the `TemporalStructure` that `jpcmciplus`
+returns, with the true DAG at lag 0.
 `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
 regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
 the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
@@ -1510,6 +1512,9 @@ one over the sum of the parents' absolute values, and at least 0.1.
    interventions.soft
    interventions.HardIntervention
    interventions.SoftIntervention
+   interventions.essential_graph
+   interventions.domain_cpdag
+   interventions.domain_pag
    missingness.mcar
    missingness.mar
    missingness.mnar
@@ -1586,6 +1591,29 @@ without interventions on the same noise and apply them to every environment, so 
 environment stays a shift in the data. On discrete data, and on the categorical columns of mixed
 data, `hard(category)` or `hard(probs=...)` gives a variable one distribution whatever its parents,
 and `soft()` draws its table anew. The true graph is the graph without interventions.
+
+A method that reads the environments cannot tell the true DAG from every other DAG, so score it
+against the graph it can identify, which `andrey.data.interventions` computes from the dataset:
+
+| Function | The truth of | What it returns |
+|---|---|---|
+| `essential_graph(ds)` | `gies`, `igsp`, `ut_igsp` | the interventional essential graph of the environments' target sets: an edge with exactly one end among an environment's targets is directed, and Meek's rules follow |
+| `essential_graph(ds, family="singletons")` | `gnies` | the essential graph of the set of all targets: every edge at a target is directed, also one between two targets of the same environment |
+| `domain_cpdag(ds)` | `cdnod` | the partially directed graph the environment index identifies: every edge between a changed variable and an unchanged one is directed |
+| `domain_pag(ds)` | `fci_jci` | the PAG the environment index identifies, with or without hidden variables; `confounded_index` is the option of the fit, and `index=True` keeps the index as the last node |
+
+```python
+from andrey import gies
+from andrey.data.interventions import essential_graph
+from andrey.metrics import shd
+
+out = gies(ds.data, ds.env, targets=ds.targets)
+shd(out.structure, essential_graph(ds))
+```
+
+Each takes a dataset drawn with `envs`, in which every column has an environment that leaves it
+alone, and assumes that every intervention changes the distribution of its target. Only
+`domain_pag` takes hidden variables.
 
 `model_seed=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` keeps one model across
 datasets. The model comes from `model_seed`: the graph, the weights or tables, the noise scales, the

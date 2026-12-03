@@ -34,6 +34,11 @@ names its pull request.
 
 ### Added
 
+- `andrey.data.interventions` gives the graph a method can identify from a dataset drawn with
+  `envs`, the truth to score it against: `essential_graph` for `gies`, `igsp`, `ut_igsp`, and, with
+  `family="singletons"`, `gnies`; `domain_cpdag` for `cdnod`; and `domain_pag` for `fci_jci`, with
+  or without hidden variables. `ContextSeries.graph` holds the links between the system variables
+  as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#1478])
 - `andrey.data.sample_cpcm` samples a conditionally parametric causal model, the model `cpcm` and
   `cpcm_graph` fit: a pair or a graph whose roots are Gaussian and whose other variables follow
   one of the ten families given their parents, with the parameter functions of the paper's
@@ -3748,6 +3753,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1478]: https://github.com/Abel-ai-lab/Andrey/pull/1478
 [#1474]: https://github.com/Abel-ai-lab/Andrey/pull/1474
 [#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
 [#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450

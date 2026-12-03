@@ -20,8 +20,9 @@ conditional probability tables, the data for the discrete tests and scores. :fun
 samples categorical and continuous variables from a conditional linear Gaussian network, the data
 for the mixed-data tests and scores. :meth:`SCM.do` and ``envs=`` on :meth:`SCM.sample`,
 :func:`sample_discrete`, and :func:`sample_mixed` draw data under the hard and soft interventions
-of :mod:`interventions`. ``missing=`` on :meth:`SCM.sample` and :func:`sample_scm` draws missing
-values with a known missingness graph, from :mod:`missingness`.
+of :mod:`interventions`, which also gives the graph a method can identify from the environments,
+the truth to score it against. ``missing=`` on :meth:`SCM.sample` and :func:`sample_scm` draws
+missing values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` draws time series from several datasets with shared contexts, the
 data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` draws one time series whose
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
