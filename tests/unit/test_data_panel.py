@@ -138,6 +138,19 @@ def test_panel_provenance_records_the_noise_scale_settings():
     assert _panel().provenance["seed_scheme"] == 1
 
 
+def test_the_noise_family_changes_no_weight_of_the_panel():
+    """Not the same-time or lagged weights, and not the hidden variable's at the first time point:
+    with the noise scaled down to nothing, two families give the same values."""
+    quiet = [
+        _panel(scale="raw", noise=family(variance_range=(1e-20, 1e-20)))
+        for family in (data.noise.uniform, data.noise.laplace)
+    ]
+    np.testing.assert_array_equal(quiet[0].graph.time_weights[1:], quiet[1].graph.time_weights[1:])
+    np.testing.assert_allclose(quiet[0].data, quiet[1].data, atol=1e-8)
+    default = _panel(scale="raw").graph.time_weights
+    np.testing.assert_array_equal(default[1:], quiet[0].graph.time_weights[1:])
+
+
 def test_lag_norm_bounds_each_step_and_keeps_every_link():
     plain = _panel(d=5, n_times=8, scale="raw", shuffle=False)
     bounded = _panel(d=5, n_times=8, scale="raw", shuffle=False, lag_norm=0.95)

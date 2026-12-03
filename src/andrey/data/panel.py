@@ -231,6 +231,7 @@ def sample_panel(
         stack[t, 0] = np.where(lower, signed, 0.0)
         if t:
             stack[t, 1] = model_rng.uniform(-_LAGGED_BOUND, _LAGGED_BOUND, (d, d))
+    hidden_weights = model_rng.uniform(0.0, 1.0, d)
     if lag_norm is not None:
         _contract(stack, float(lag_norm))
     if noise is None:
@@ -239,7 +240,6 @@ def sample_panel(
     else:
         chosen = [noise] * d
         scales = noise.draw_scales(d, model_rng)
-    hidden_weights = model_rng.uniform(0.0, 1.0, d)
 
     noise_rng = component_rng(root, NOISE)
     innovations = np.stack(
