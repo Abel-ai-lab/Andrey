@@ -526,6 +526,9 @@ def multi_group_direct_lingam(
     [(1, 0), (1, 0)]
     >>> [round(float(out.weighted_adjacency[1, 0]), 1) for out in outs]
     [0.8, -1.5]
+
+    :func:`~andrey.data.sample_groups` draws groups of this kind along with their shared graph and
+    each group's true weights.
     """
     from andrey.lingam.multi_group import multi_group_direct_lingam as _native
 

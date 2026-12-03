@@ -14,6 +14,14 @@ names its pull request.
 
 ### Highlights
 
+- `andrey.data` draws the input for every supported method, along with the graph that the method
+  can identify as the truth to score it against. New samplers draw a time series with regimes, a
+  measurement model, groups that share a causal order, a panel, and a conditionally parametric
+  model, each following the simulation of its method's paper. `sample_scm` now draws
+  skew-normal noise and time series with hidden variables, and `andrey.data.interventions` gives
+  the graph that a method can identify from environments. The
+  [0.21.0 release card][card-0210-data] lists each simulator's setting and the recovery measured
+  there. ([#1466], [#1468], [#1470], [#1472], [#1474], [#1476], [#1478], [#1482])
 - Command-line help is short, and the full reference is one flag away. `andrey run <method> --help`
   gives each input and parameter two lines, and `--doc` on `run`, `bootstrap`, and `markov-check`
   prints the docstring of the command's function. Help, `--doc`, the JSON schema from
@@ -62,23 +70,25 @@ names its pull request.
 - `andrey.data` draws the groups `multi_group_direct_lingam` takes.
   `andrey.data.sample_groups` samples groups over the same variables that share one causal graph,
   each with its own weights and non-Gaussian noise, with the values of the simulation of
-  Shimizu (2012), and returns the groups, the graph, and every group's weights. Before, a draw
-  with environments gave one pooled matrix and the first group's weights only. ([#1472])
+  Shimizu (2012), and returns a `GroupedDataset`: the groups, the graph, and every group's
+  weights. Before, a draw with environments gave one pooled matrix and the first group's weights
+  only. ([#1472])
 - `andrey.data` draws the panels `longitudinal_lingam` takes. `andrey.data.sample_panel` samples
   the same units at several time points, with same-time and lagged effects drawn anew at each time
-  point and the values of the simulation of Kadowaki et al. (2013), and returns the true weights
-  of every time point as a temporal structure with a time axis, the kind the method returns.
-  Before, no draw gave a panel. ([#1476])
-- `latents=` on `andrey.data.sample_scm` and `andrey.data.SCM` now works with `functional="var"`
-  and `"varma"`: it hides series that are a cause of at least two other series, and the true graph
-  covers every series, the hidden ones last. `andrey.data.latent.window_links` and `window_pag`
-  turn the true graph of a `"var"` draw into the graph `andrey.lpcmci` identifies at a given
-  `tau_max`, as its `metadata["links"]` and as its structure. `autocorrelation=` on
+  point and the values of the simulation of Kadowaki et al. (2013), and returns a `Panel` with
+  the true weights of every time point as a temporal structure with a time axis, the kind the
+  method returns. Before, no draw gave a panel. ([#1476])
+- `latents=` on `andrey.data.sample_scm` and `andrey.data.SCM` now works with `functional="var"` and
+  `"varma"`: it hides series that are a cause of at least two other series, and the true graph
+  covers every series, the hidden ones last. `andrey.data.latent.window_links` and `window_pag` turn
+  the true graph of a `"var"` draw into the graph `andrey.lpcmci` identifies at a given `tau_max`,
+  as its `metadata["links"]` and as its structure. `autocorrelation=` on
   `andrey.data.functional.var` states each series' dependence on its own last value, puts each
-  lagged link at one lag up to `n_lags` and keeps the coefficients as drawn, and
-  `latent_choice="random"` hides any variable, not only common causes: together they draw the
-  linear simulation of the LPCMCI paper, where the recovery test now holds `andrey.lpcmci` to bars
-  set a little below the rates the paper's figure shows. ([#1482])
+  lagged link at one lag up to `n_lags` and keeps the coefficients as drawn, `weight_range=` there
+  sets the range of the coefficients' magnitudes, and `latent_choice="random"` hides any variable,
+  not only common causes: together they draw the linear simulation of the LPCMCI paper, where the
+  recovery test now holds `andrey.lpcmci` to bars set a little below the rates the paper's figure
+  shows. ([#1482])
 
 ### Changed
 
@@ -91,6 +101,17 @@ names its pull request.
   `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
   authors' code. The 0.21.0 release card has
   the numbers. ([#1484])
+- The docstrings of the methods the new simulators serve (`rpcmci`, `skewd`, `skewd_mv`, `gin`,
+  `multi_group_direct_lingam`, `cpcm`, `cpcm_graph`, `longitudinal_lingam`, `gies`, `gnies`,
+  `igsp`, `ut_igsp`, `cdnod`, `fci_jci`, `jpcmciplus`, and `lpcmci`) end their Examples with the
+  `andrey.data` call that draws their input or gives the truth to score against, and the
+  Simulators section of the API reference opens with a list of the simulators that draw a
+  method's input. ([#1489])
+- The `knowledge` entries of the docstrings of the CPDAG and PAG methods, which `--help` and `--doc`
+  print, state again three facts the help carried before it was built from docstrings: which kept
+  path claims `metadata["ancestor_clauses"]` records, which claims set no mark or are dropped by
+  `fci`, `fci_jci`, `gfci`, `boss_fci`, and `grasp_fci`, and that the test phase of `gfci`,
+  `boss_fci`, and `grasp_fci` also starts from every confounded pair. ([#1460])
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
   type line (choices, bounds, null), then the first sentence of its docstring entry. The full
   text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
@@ -158,6 +179,10 @@ names its pull request.
   of a time-lag grid, a given covariance with `standardize`, a BIC score whose only parent is
   constant, the bounds on the cached inverses of the batched scores, and the separating sets of an
   oracle PAG read as a mapping. ([#1441])
+- For contributors, `tests/unit/test_data_covers_methods.py` contains, for each supported method,
+  an `andrey.data` call that draws the method's input, and fails when a supported method has none.
+  A method becomes supported along with its row ("Mark it supported" in `DEVELOPMENT.md`).
+  ([#1489])
 - For contributors, the tests of the repository's own tools (the check of changes to tests, the
   identity check, the release gates' workflows, and the notebook check) are in
   `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
@@ -3647,6 +3672,7 @@ First alpha release.
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
 [card-0210-output]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#the-same-output
+[card-0210-data]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#simulated-data
 [card-0200-speed]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#speed-and-memory
 [card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
 [card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
@@ -3772,6 +3798,7 @@ First alpha release.
 [#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
 [#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
 [#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1460]: https://github.com/Abel-ai-lab/Andrey/pull/1460
 [#1478]: https://github.com/Abel-ai-lab/Andrey/pull/1478
 [#1474]: https://github.com/Abel-ai-lab/Andrey/pull/1474
 [#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
@@ -3790,4 +3817,5 @@ First alpha release.
 [#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
 [#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
+[#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491

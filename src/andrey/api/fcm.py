@@ -603,6 +603,8 @@ def cpcm_graph(
     >>> out = cpcm_graph(np.column_stack([x, y, z]), family=family, seed=0)
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed'), (1, 2, 'directed')]
+
+    :func:`~andrey.data.sample_cpcm` draws a graph under each family along with its true DAG.
     """
     from andrey.core.ties import tie_ranks
     from andrey.fcm.cpcm import Residuals, resolve_families, search
@@ -1569,6 +1571,9 @@ def skewd_mv(
     >>> out = skewd_mv(data, indep_test="fisherz", tuning_iter=1, max_iter=20, seed=0)
     >>> out.structure.kind, out.metadata["candidates"]
     ('dag', 3)
+
+    :func:`~andrey.data.sample_scm` draws a graph of this kind along with its true DAG when called
+    with ``functional="location_scale"``, ``noise="skew_normal"``, and ``root_noise="uniform"``.
     """
     from andrey.api.constraint import pc
     from andrey.core import backend

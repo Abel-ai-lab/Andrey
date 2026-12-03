@@ -1379,156 +1379,49 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 
 ### Simulators
 
-`andrey.data.sample_scm` samples a structural causal model named by its graph, functional form, and
-noise, and `andrey.data.SCM` builds one from those parts; both take a linear, nonlinear, or
-time-series model. `functional="location_scale"` gives each variable noise whose scale depends on
-its parents, the location-scale noise model of Immer et al. (2023); with `scale="rescale"` that
-scale stays a smooth function of the parents at every depth of the graph.
-`andrey.data.functional.linear(positive=True)` makes every weight positive, and
-`variance_range=(lo, hi)` on a noise family draws each variable's noise variance from `U[lo, hi]`,
-as the simulations of GnIES (Gamella et al. 2022) do.
+`andrey.data` draws data from a model you choose and returns it with the truth to score a method
+against. Every supported method has a simulator that draws the kind of data it takes:
 
-`functional` names how a variable depends on its parents, by name in `sample_scm` or as a spec from
-`andrey.data.functional` in `SCM`, which also sets a family's parameters:
+- `andrey.data.sample_scm` samples a structural causal model named by its graph, functional form,
+  and noise, for a linear, nonlinear, or time-series model, and `andrey.data.SCM` builds one from
+  those parts ([Structural causal models](#structural-causal-models)).
+- `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
+  scores.
+- `andrey.data.sample_mixed` samples a network of categorical and continuous variables, the data
+  for the mixed-data tests and scores.
+- `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+  Chavez-Demoulin, 2025), the model that `cpcm` and `cpcm_graph` fit, as a pair or a graph
+  ([Conditionally parametric models](#conditionally-parametric-models)).
+- `andrey.data.sample_measurement_model` draws hidden variables that cause one another, each
+  observed through indicators of its own and no other, using the weights and noise from the
+  simulations of Xie et al. (2020), and its true graph is the one `gin` can identify: the
+  indicators of each hidden variable and the causal order of the hidden variables.
+- `andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its
+  own weights and non-Gaussian noise as in the simulation of Shimizu (2012), and returns each
+  group's weights with the graph, the data for `multi_group_direct_lingam`.
+- `andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
+  effects that change from one time point to the next as in the simulation of Kadowaki et al.
+  (2013), and returns the weights of every time point as a temporal structure with a time axis, the
+  data for `longitudinal_lingam`.
+- `andrey.data.sample_context_series` draws linear time series from several datasets with time and
+  space contexts, following the model of Gunther, Ninad, and Runge (2023), and its `graph` holds
+  the links between the system variables as the `TemporalStructure` that `jpcmciplus` returns.
+- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
+  regimes, following the model of Saggioro et al. (2020), from the links you give for each regime,
+  and returns the regime at each time step and one graph per regime, the truth that
+  `andrey.rpcmci` estimates.
+- `andrey.data.interventions` takes a dataset drawn with environments and computes the graph that
+  `gies`, `gnies`, `igsp`, `ut_igsp`, `cdnod`, or `fci_jci` can identify
+  ([Interventions](#interventions)).
+- `andrey.data.latent.window_links` and `window_pag` turn the true graph of a time series with
+  hidden variables into the graph that `lpcmci` can identify
+  ([Hidden variables](#hidden-variables)).
 
-| `functional` | Model of a variable given its parents | Parameters |
-|---|---|---|
-| `"linear"` (default) | a weighted sum of the parents plus noise | `weight_range`, `positive` |
-| `"additive_noise"` | a weighted sum of `z + sin(z)` of each parent, plus noise | `weight_range` |
-| `"nonmonotone"` | a weighted sum of `cos(z)` of each parent, plus noise | `weight_range` |
-| `"random_features"` | a sum of one function per parent plus noise, each function an approximate draw of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
-| `"post_nonlinear"` | an invertible transform of a weighted sum of the parents plus noise | `weight_range`, `outer` |
-| `"location_scale"` | `additive_noise` with a noise scale that depends on the parents | `weight_range`, `scale_range` |
-| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `ma_lags` |
-
-`outer` on `andrey.data.functional.post_nonlinear` names the transform, each strictly increasing on
-the real line. It draws nothing, so the weights and the noise are the same for every one:
-
-| `outer` | Transform | Note |
-|---|---|---|
-| `"tanh"` (default) | `z + 0.5 tanh(z)` | grows as its argument does |
-| `"cube"` | `z**3` (Montagna et al., 2023) | use `scale="rescale"` on paths of more than a few edges, where raw values overflow |
-| `"cube_root"` | `z**(1/3)`, the inverse of `"cube"` | compresses large values |
-| `"sigmoid"` | `1 / (1 + exp(-z))` (Lachapelle et al., 2020) | values in (0, 1) |
-
-`noise` names the family of each variable's noise, by name or as a spec from `andrey.data.noise`.
-Every family has mean 0 and variance 1 before its scale, so the family changes the shape of the
-noise and never its size; `heteroscedastic` and `variance_range` set the scales for every family:
-
-| `noise` | Shape | Parameters |
-|---|---|---|
-| `"gaussian"` (default) | normal | |
-| `"uniform"` | flat, bounded | |
-| `"laplace"` | symmetric, heavier tails | |
-| `"exponential"`, `"gumbel"` | skewed | |
-| `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
-| `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
-| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
-
-`root_noise` names the family of the variables without parents, which equal their noise; without
-it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
-root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
-skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
-`root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
-functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
-class and is not a copy of its simulations.
-
-A sample records its family parameters in `provenance["config"]`, under `functional_params` and
-`noise_params`, and its `root_noise` when one is set.
-
-`andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
-scores, and `andrey.data.sample_mixed` a network of categorical and continuous variables, the data
-for the mixed-data tests and scores. Each returns the data with the true graph. The columns come in
-an order shuffled from the seed, with the graph relabeled to match, so the order says nothing about
-the causal order; `shuffle=False` keeps the order in which the graph was drawn.
-`andrey.data.sample_context_series` draws linear time series from several datasets with time and
-space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
-each context drives exactly one variable, so no hidden context is a common cause of two. Its
-`graph` holds the links between the system variables as the `TemporalStructure` that `jpcmciplus`
-returns, with the true DAG at lag 0.
-`andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
-regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
-the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
-`andrey.data.sample_measurement_model` draws hidden variables that cause one another, each observed
-through indicators of its own and no other, the linear non-Gaussian model of Xie et al. (2020)
-with the weights and the noise of its simulations. Its true graph, the indicators of each hidden
-variable and the causal order of the hidden variables, is the one `gin` can identify.
-`andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its own
-weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
-simulation, and returns each group's weights with the graph: the data for
-`multi_group_direct_lingam`.
-`andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
-effects that change from one time point to the next, the model of Kadowaki et al. (2013) with the
-values of its simulation, and returns the weights of every time point as a temporal structure with
-a time axis: the data for `longitudinal_lingam`.
-
-`andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
-Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
-`d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
-the values left raw so that positive and count variables keep their support. The parameter `theta`
-is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
-paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
-the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
-other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
-paper's simulations by one size for all rows, the law `cpcm` fits. With
-`parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
-one over the sum of the parents' absolute values, and at least 0.1.
-`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
-
-| `family` | Law of a variable given its parents |
-|---|---|
-| `"gaussian"` | Gaussian, mean `theta`, standard deviation `s` |
-| `"gaussian_fixed_scale"` | Gaussian, mean `theta`, standard deviation `constant` (1) |
-| `"exponential"` | exponential, rate `theta` |
-| `"pareto"` | Pareto, scale 1, shape `theta` |
-| `"poisson"` | Poisson, mean `theta` |
-| `"gamma"` | Gamma, shape `theta`, rate `s` |
-| `"gamma_fixed_shape"` | Gamma, shape `constant`, rate `theta` |
-| `"gumbel"` | Gumbel, location `theta`, scale `s` |
-| `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
-| `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
-
-`latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
-series of a time series, each one a cause of at least two other series: the data keep the observed
-series, and the true graph covers every series, the hidden ones last. What `andrey.lpcmci` can
-identify from such data depends on the fit's `tau_max`, so `andrey.data.latent.window_links` turns
-the true graph into the links of the partial ancestral graph that Gerhardus and Runge (2020) set as
-the aim of LPCMCI, in the form of `metadata["links"]`, and `andrey.data.latent.window_pag` gives
-the same graph as the structure `lpcmci` returns:
-
-```python
-import andrey
-import andrey.data as data
-
-ds = data.sample_scm(functional="var", d=7, n=500, seed=2, density=2.0, latents=2)
-out = andrey.lpcmci(ds.data, tau_max=2)
-truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=2)
-```
-
-By default a `"var"` model has links at every lag with probability `lag_density`, scaled down to a
-spectral radius of at most 0.6, and `latents=` hides common causes. Two options draw the strongly
-autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
-`andrey.data.functional.var` gives every series one dependence on its own last value, drawn from
-that range, puts each lagged link between two series at one lag from 1 to `n_lags`, and keeps
-every coefficient as drawn: a model that is not stationary is drawn again. `latent_choice="random"`
-on `sample_scm` and `SCM` hides any series with equal probability, so a hidden series can also sit
-on a path between two observed ones. This is the linear simulation of Gerhardus and Runge (2020,
-Sect. 4) with five of seven series observed:
-
-```python
-scm = data.SCM(
-    graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),  # 3 links within a time step
-    functional=data.functional.var(
-        n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
-    ),  # 4 lagged links at lags 1 to 3
-    noise=data.noise.gaussian(heteroscedastic=True),
-    latents=2,
-    latent_choice="random",
-)
-ds = scm.sample(n=500, seed=0)
-out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
-truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
-```
+`sample_discrete` and `sample_mixed` return the data with the true graph. They shuffle the column
+order using the seed and relabel the graph to match, so the column order reveals nothing about the
+causal order. Set `shuffle=False` to keep the order in which the simulator drew the graph. In a draw
+from `sample_context_series`, each context drives exactly one variable, so no hidden context is a
+common cause of two variables, and the graph contains the true DAG at lag 0.
 
 ```{eval-rst}
 .. currentmodule:: andrey.data
@@ -1572,6 +1465,137 @@ truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
    measurement.noisy_children
    measurement.NoisyChildren
    measurement.Measurements
+```
+
+#### Structural causal models
+
+`andrey.data.sample_scm` samples a structural causal model named by its graph, functional form, and
+noise, and `andrey.data.SCM` builds one from those parts; both take a linear, nonlinear, or
+time-series model. `functional="location_scale"` gives each variable noise whose scale depends on
+its parents, the location-scale noise model of Immer et al. (2023); with `scale="rescale"` that
+scale stays a smooth function of the parents at every depth of the graph.
+`andrey.data.functional.linear(positive=True)` makes every weight positive, and
+`variance_range=(lo, hi)` on a noise family draws each variable's noise variance from `U[lo, hi]`,
+as the simulations of GnIES (Gamella et al. 2022) do.
+
+`functional` names how a variable depends on its parents, by name in `sample_scm` or as a spec from
+`andrey.data.functional` in `SCM`, which also sets a family's parameters:
+
+| `functional` | Model of a variable given its parents | Parameters |
+|---|---|---|
+| `"linear"` (default) | a weighted sum of the parents plus noise | `weight_range`, `positive` |
+| `"additive_noise"` | a weighted sum of `z + sin(z)` of each parent, plus noise | `weight_range` |
+| `"nonmonotone"` | a weighted sum of `cos(z)` of each parent, plus noise | `weight_range` |
+| `"random_features"` | a sum of one function per parent plus noise, each function an approximate draw of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
+| `"post_nonlinear"` | an invertible transform of a weighted sum of the parents plus noise | `weight_range`, `outer` |
+| `"location_scale"` | `additive_noise` with a noise scale that depends on the parents | `weight_range`, `scale_range` |
+| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `weight_range`, `ma_lags` |
+
+`outer` on `andrey.data.functional.post_nonlinear` names the transform, each strictly increasing on
+the real line. It draws nothing, so the weights and the noise are the same for every one:
+
+| `outer` | Transform | Note |
+|---|---|---|
+| `"tanh"` (default) | `z + 0.5 tanh(z)` | grows as its argument does |
+| `"cube"` | `z**3` (Montagna et al., 2023) | use `scale="rescale"` on paths of more than a few edges, where raw values overflow |
+| `"cube_root"` | `z**(1/3)`, the inverse of `"cube"` | compresses large values |
+| `"sigmoid"` | `1 / (1 + exp(-z))` (Lachapelle et al., 2020) | values in (0, 1) |
+
+`noise` names the family of each variable's noise, by name or as a spec from `andrey.data.noise`.
+Every family has mean 0 and variance 1 before its scale, so the family changes the shape of the
+noise and never its size; `heteroscedastic` and `variance_range` set the scales for every family:
+
+| `noise` | Shape | Parameters |
+|---|---|---|
+| `"gaussian"` (default) | normal | |
+| `"uniform"` | flat, bounded | |
+| `"laplace"` | symmetric, heavier tails | |
+| `"exponential"`, `"gumbel"` | skewed | |
+| `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
+| `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
+| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
+
+`root_noise` names the family of the variables without parents, which equal their noise; without
+it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
+root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
+skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
+`root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
+functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
+class and is not a copy of its simulations.
+
+A sample records its family parameters in `provenance["config"]`, under `functional_params` and
+`noise_params`, and its `root_noise` when one is set.
+
+#### Conditionally parametric models
+
+`andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
+`d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
+the values left raw so that positive and count variables keep their support. The parameter `theta`
+is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
+paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
+the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
+other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
+paper's simulations by one size for all rows, the law `cpcm` fits. With
+`parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
+one over the sum of the parents' absolute values, and at least 0.1.
+`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
+
+| `family` | Law of a variable given its parents |
+|---|---|
+| `"gaussian"` | Gaussian, mean `theta`, standard deviation `s` |
+| `"gaussian_fixed_scale"` | Gaussian, mean `theta`, standard deviation `constant` (1) |
+| `"exponential"` | exponential, rate `theta` |
+| `"pareto"` | Pareto, scale 1, shape `theta` |
+| `"poisson"` | Poisson, mean `theta` |
+| `"gamma"` | Gamma, shape `theta`, rate `s` |
+| `"gamma_fixed_shape"` | Gamma, shape `constant`, rate `theta` |
+| `"gumbel"` | Gumbel, location `theta`, scale `s` |
+| `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
+| `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
+
+#### Hidden variables
+
+`latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
+series of a time series, each one a cause of at least two other series: the data keep the observed
+series, and the true graph covers every series, the hidden ones last. What `andrey.lpcmci` can
+identify from such data depends on the fit's `tau_max`, so `andrey.data.latent.window_links` turns
+the true graph into the links of the partial ancestral graph that Gerhardus and Runge (2020) set as
+the aim of LPCMCI, in the form of `metadata["links"]`, and `andrey.data.latent.window_pag` gives
+the same graph as the structure `lpcmci` returns:
+
+```python
+import andrey
+import andrey.data as data
+
+ds = data.sample_scm(functional="var", d=7, n=500, seed=2, density=2.0, latents=2)
+out = andrey.lpcmci(ds.data, tau_max=2)
+truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=2)
+```
+
+By default a `"var"` model has links at every lag with probability `lag_density`, scaled down to a
+spectral radius of at most 0.6, and `latents=` hides common causes. Two options draw the strongly
+autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
+`andrey.data.functional.var` gives every series one dependence on its own last value, drawn from
+that range, puts each lagged link between two series at one lag from 1 to `n_lags`, and keeps
+every coefficient as drawn: a model that is not stationary is drawn again. `latent_choice="random"`
+on `sample_scm` and `SCM` hides any series with equal probability, so a hidden series can also sit
+on a path between two observed ones. This is the linear simulation of Gerhardus and Runge (2020,
+Sect. 4) with five of seven series observed:
+
+```python
+scm = data.SCM(
+    graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),  # 3 links within a time step
+    functional=data.functional.var(
+        n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
+    ),  # 4 lagged links at lags 1 to 3
+    noise=data.noise.gaussian(heteroscedastic=True),
+    latents=2,
+    latent_choice="random",
+)
+ds = scm.sample(n=500, seed=0)
+out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
+truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
 ```
 
 #### Scale

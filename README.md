@@ -22,11 +22,12 @@ banner links the website's homepage. -->
 
 ## ⭐ What's new in 0.21.0
 
-0.21.0 adds no methods and changes no defaults. Command-line help is short:
-`andrey run <method> --help` gives each parameter two lines, `--doc` prints the method's full
-reference, and the JSON schema that agents read carries the same text. The package and its tests
-are smaller, with each change to method code checked for the same output, and Andrey now needs
-SciPy 1.15 or later.
+0.21.0 adds no methods and changes no defaults. `andrey.data` now draws the input for every
+supported method, along with the graph that the method can identify as the truth to score it
+against. Command-line help is short: `andrey run <method> --help` gives each parameter two lines,
+`--doc` prints the method's full reference, and the JSON schema that agents read carries the same
+text. The package and its tests are smaller, with each change to method code checked for the same
+output, and Andrey now needs SciPy 1.15 or later.
 
 **[0.21.0 release card](https://andrey.abel.ai/docs/benchmarks/0.21.0.html)**
 

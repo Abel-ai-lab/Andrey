@@ -1812,6 +1812,10 @@ def cdnod(
     >>> data = pd.DataFrame({"x": x, "y": y, "site": np.repeat(["north", "south"], 300)})
     >>> cdnod(data, "site").structure.oriented_edges()
     [('x', 'y', 'directed')]
+
+    For data drawn by :mod:`andrey.data` with ``envs``,
+    :func:`~andrey.data.interventions.domain_cpdag` gives the graph that the index identifies, to
+    score the result against.
     """
     from andrey.constraint.cdnod import cdnod as _cdnod
     from andrey.core.ties import resolve_collider_order, resolve_in_column_order
@@ -2196,6 +2200,10 @@ def fci_jci(
     [(0, 1, 'directed')]
     >>> out.metadata["index_edges"]
     [[0, 'partially_directed']]
+
+    For data drawn by :mod:`andrey.data` with ``envs``,
+    :func:`~andrey.data.interventions.domain_pag` gives the PAG that the domain identifies, to score
+    the result against.
     """
     from andrey.constraint.fci_jci import fci_jci as _fci_jci
     from andrey.core.ties import resolve_in_column_order, resolve_possible_dsep
