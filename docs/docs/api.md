@@ -1435,6 +1435,9 @@ the causal order; `shuffle=False` keeps the order in which the graph was drawn.
 `andrey.data.sample_context_series` draws linear time series from several datasets with time and
 space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
 each context drives exactly one variable, so no hidden context is a common cause of two.
+`andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
+regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
+the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
 `andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
 effects that change from one time point to the next, the model of Kadowaki et al. (2013) with the
 values of its simulation, and returns the weights of every time point as a temporal structure with
@@ -1453,6 +1456,8 @@ a time axis: the data for `longitudinal_lingam`.
    sample_mixed
    sample_context_series
    ContextSeries
+   sample_regime_series
+   RegimeSeries
    sample_panel
    Panel
    interventions.hard
