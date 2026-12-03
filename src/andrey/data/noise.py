@@ -2,9 +2,10 @@
 
 A noise spec draws per-node scales and then a unit-variance innovation array; both from an explicit
 RNG so a dataset is regenerable from its seed. Gaussian is the causally-sufficient default;
-non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM identifiability, and
-:func:`student_t` and :func:`gaussian_mixture` add heavy tails and two modes. Every family is
-normalized to zero mean and unit variance so ``scales`` is the sole variance knob.
+non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM identifiability,
+:func:`student_t` and :func:`gaussian_mixture` add heavy tails and two modes, and
+:func:`skew_normal` a skewness set by one parameter. Every family is normalized to zero mean and
+unit variance so ``scales`` is the sole variance knob.
 """
 
 from __future__ import annotations
@@ -243,6 +244,66 @@ class GaussianMixture(Noise):
         return (means[component] + sds[component] * rng.standard_normal(shape) - mean) / sd
 
 
+@dataclass(frozen=True, kw_only=True)
+class SkewNormal(Noise):
+    """Skew-normal exogenous noise with shape ``shape``, centered and scaled to unit variance.
+
+    A skew-normal variable ``SN(0, 1, shape)`` has the density ``2 phi(x) Phi(shape * x)``, with
+    ``phi`` and ``Phi`` the standard normal density and distribution function. With
+    ``delta = shape / sqrt(1 + shape**2)`` and ``b = sqrt(2 / pi)``, its mean is ``b * delta``, its
+    variance ``1 - b**2 * delta**2``, and its skewness
+    ``(4 - pi) / 2 * (b * delta)**3 / (1 - b**2 * delta**2)**1.5`` (Klippert and Marx 2026,
+    Appendix A.1). Each draw is ``delta * |u| + sqrt(1 - delta**2) * v`` for independent standard
+    normal ``u`` and ``v``, minus the mean and divided by the standard deviation, so only the
+    shape of the density reaches the data. The noise is skewed to the right for a positive
+    ``shape`` and to the left for a negative one, Gaussian at ``0``, and its skewness stays
+    inside ``(-0.9953, 0.9953)``.
+
+    The default, ``20``, is the strongly skewed setting of Klippert and Marx (2026): the noise of
+    their skewed cause-effect pairs and of their graphs (skewness 0.985). Their other pair
+    setting is ``-2`` (skewness -0.454).
+
+    Parameters
+    ----------
+    shape : float, default=20.0
+        The shape of the skew-normal density, finite; its sign is the side of the long tail.
+    heteroscedastic, variance_range
+        The noise scales; see :class:`Noise`.
+
+    Raises
+    ------
+    ValueError
+        If ``shape`` is not finite.
+
+    References
+    ----------
+    Klippert, D., and Marx, A. (2026). Skewness-robust causal discovery in location-scale noise
+    models. ICML, PMLR 306.
+    """
+
+    name: str = "skew_normal"
+    shape: float = 20.0
+
+    def __post_init__(self) -> None:
+        """Check the shape, then the scale arguments."""
+        if not np.isfinite(self.shape):
+            raise ValueError(f"skew_normal takes a finite shape, got {self.shape!r}")
+        object.__setattr__(self, "shape", float(self.shape))
+        super().__post_init__()
+
+    @property
+    def options(self) -> dict:
+        """The shape."""
+        return {"shape": self.shape}
+
+    def _standard(self, shape, rng):
+        delta = self.shape / np.sqrt(1.0 + self.shape**2)
+        mean = np.sqrt(2.0 / np.pi) * delta
+        half_normal = np.abs(rng.standard_normal(shape))
+        draw = delta * half_normal + np.sqrt(1.0 - delta**2) * rng.standard_normal(shape)
+        return (draw - mean) / np.sqrt(1.0 - mean**2)
+
+
 def gaussian(
     heteroscedastic: bool = False, variance_range: tuple[float, float] | None = None
 ) -> Gaussian:
@@ -350,3 +411,48 @@ def gaussian_mixture(
         heteroscedastic=heteroscedastic,
         variance_range=variance_range,
     )
+
+
+def skew_normal(
+    shape: float = 20.0,
+    heteroscedastic: bool = False,
+    variance_range: tuple[float, float] | None = None,
+) -> SkewNormal:
+    """Build a skew-normal noise spec of zero mean and unit variance.
+
+    **When to use.** The noise of a location-scale model with skewed noise, the model
+    :func:`~andrey.skewd` and :func:`~andrey.skewd_mv` fit: pair it with
+    :func:`andrey.data.functional.location_scale`, on two nodes for a cause-effect pair.
+
+    Parameters
+    ----------
+    shape : float, default=20.0
+        The shape of the skew-normal density, finite; its sign is the side of the long tail.
+        ``0`` is the Gaussian. The default is the strongly skewed setting of Klippert and Marx
+        (2026), of skewness 0.985; their other setting is ``-2``.
+    heteroscedastic : bool, default=False
+        Draw per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
+    variance_range : tuple of float or None, default=None
+        The bounds of the per-node noise variances; see :class:`Noise`.
+
+    Returns
+    -------
+    SkewNormal
+        See :class:`SkewNormal` for the density, the centering, and the reference.
+
+    Raises
+    ------
+    ValueError
+        If ``shape`` is not finite.
+
+    Examples
+    --------
+    >>> import andrey.data as data
+    >>> scm = data.SCM(graph=data.graphs.erdos_renyi(d=2, avg_degree=1),
+    ...                functional=data.functional.location_scale(),
+    ...                noise=data.noise.skew_normal(shape=-2))
+    >>> pair = scm.sample(n=1000, seed=0)
+    >>> pair.data.shape, pair.provenance["config"]["noise_params"]
+    ((1000, 2), {'shape': -2.0})
+    """
+    return SkewNormal(shape=shape, heteroscedastic=heteroscedastic, variance_range=variance_range)

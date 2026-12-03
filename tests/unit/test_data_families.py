@@ -1,10 +1,13 @@
-"""Student-t and Gaussian-mixture noise, random-feature links, and the outer transforms.
+"""Student-t, Gaussian-mixture, and skew-normal noise, random-feature links, and the outer
+transforms.
 
 The distribution checks draw large samples on fixed seeds and compare them with the family's
 distribution at a level of ``1e-3``.
 """
 
 from __future__ import annotations
+
+import hashlib
 
 import numpy as np
 import pytest
@@ -87,7 +90,7 @@ def test_samples_without_the_new_options_keep_their_recorded_values():
         )
 
 
-@pytest.mark.parametrize("noise", ["student_t", "gaussian_mixture"])
+@pytest.mark.parametrize("noise", ["student_t", "gaussian_mixture", "skew_normal"])
 def test_a_new_noise_family_leaves_the_model_streams_as_they_are(noise):
     gaussian = data.sample_scm(d=12, n=50, seed=3)
     ds = data.sample_scm(noise=noise, d=12, n=50, seed=3)
@@ -152,6 +155,77 @@ def test_the_default_mixture_is_bimodal_and_an_unequal_one_is_skewed():
     assert stats.skew(skewed) < -1.0
 
 
+def _skew_normal_cdf(shape):
+    """The CDF of ``SN(0, 1, shape)`` after its centering and scaling."""
+    delta = shape / np.sqrt(1 + shape**2)
+    mean = np.sqrt(2 / np.pi) * delta
+    sd = np.sqrt(1 - mean**2)
+    return lambda x: stats.skewnorm.cdf(x * sd + mean, shape)
+
+
+@pytest.mark.parametrize("shape", [20.0, -2.0, 0.5, 0.0])
+def test_skew_normal_noise_is_the_standardized_skew_normal(shape):
+    x = _standard(data.noise.skew_normal(shape=shape))
+    assert stats.kstest(x, _skew_normal_cdf(shape)).pvalue > ALPHA
+    assert abs(x.mean()) < 0.01
+    assert x.var() == pytest.approx(1.0, rel=0.03)
+    # The skewness of the paper's formula: 0.985 at shape 20 and -0.454 at shape -2.
+    assert stats.skew(x) == pytest.approx(float(stats.skewnorm.stats(shape, moments="s")), abs=0.02)
+
+
+def test_skew_normal_noise_defaults_to_the_shape_of_the_skewd_paper():
+    spec = data.noise.skew_normal()
+    assert spec.shape == 20.0
+    assert stats.skew(_standard(spec)) == pytest.approx(0.985, abs=0.02)
+    other = _standard(data.noise.skew_normal(shape=-2))  # the paper's second setting
+    assert stats.skew(other) == pytest.approx(-0.454, abs=0.02)
+    assert stats.skew(_standard(data.noise.skew_normal(shape=-20.0))) < -0.9
+
+
+def test_a_skew_normal_location_scale_pair_has_its_noise_in_the_residual():
+    ds, parent, child = _pair(data.functional.location_scale(), data.noise.skew_normal(), n=N)
+    x, y = ds.data[:, parent], ds.data[:, child]
+    lo, hi = data.functional.LOCATION_SCALE_RANGE
+    location = ds.params.weights[0] * (x + np.sin(x))
+    scale = lo + (hi - lo) / (1 + np.exp(-ds.params.scale_weights[0] * x))
+    residual = (y - location) / scale
+    assert stats.kstest(residual, _skew_normal_cdf(20.0)).pvalue > ALPHA
+    assert ds.graph.oriented_edges() == [(parent, child, "directed")]
+    by_name = data.sample_scm(
+        functional="location_scale", noise="skew_normal", d=2, n=50, seed=0, density=1.0
+    )
+    assert by_name.params.noise == "skew_normal"
+    assert by_name.provenance["config"]["noise_params"] == {"shape": 20.0}
+
+
+#: SHA-256 prefixes of ``sample_scm`` data drawn before the skew-normal family joined, by
+#: ``(noise, functional, scale)`` at ``d=6, n=40, seed=11``.
+RECORDED_DRAWS = {
+    ("gaussian", "linear", "standardize"): "9f56b56522d6f060",
+    ("gaussian", "location_scale", "raw"): "ac1389d9f87ea56e",
+    ("uniform", "linear", "standardize"): "704343c239aec319",
+    ("uniform", "location_scale", "raw"): "56bcd296316295c3",
+    ("laplace", "linear", "standardize"): "e79282c0c3090cd3",
+    ("laplace", "location_scale", "raw"): "6eec2457476361ab",
+    ("exponential", "linear", "standardize"): "e5820080f5939d50",
+    ("exponential", "location_scale", "raw"): "9fb50c6dbf54351f",
+    ("gumbel", "linear", "standardize"): "d63f8abf701ea44b",
+    ("gumbel", "location_scale", "raw"): "6ebae89d35872c00",
+    ("student_t", "linear", "standardize"): "f2d21869b6e4df88",
+    ("student_t", "location_scale", "raw"): "5c97e725a2156412",
+    ("gaussian_mixture", "linear", "standardize"): "c295214784011a30",
+    ("gaussian_mixture", "location_scale", "raw"): "4ddcf58d78a626bd",
+}
+
+
+@pytest.mark.parametrize("key", RECORDED_DRAWS, ids="-".join)
+def test_draws_of_the_other_noise_families_are_the_recorded_bytes(key):
+    noise, functional, scale = key
+    ds = data.sample_scm(noise=noise, functional=functional, d=6, n=40, seed=11, scale=scale)
+    drawn = np.ascontiguousarray(ds.data, dtype="<f8").tobytes()
+    assert hashlib.sha256(drawn).hexdigest()[:16] == RECORDED_DRAWS[key]
+
+
 @pytest.mark.parametrize(
     ("build", "match"),
     [
@@ -163,6 +237,9 @@ def test_the_default_mixture_is_bimodal_and_an_unequal_one_is_skewed():
         (lambda: data.noise.gaussian_mixture(sds=(1.0, 0.0)), "two finite positive sds"),
         (lambda: data.noise.gaussian_mixture(sds=(1.0,)), "two finite positive sds"),
         (lambda: data.noise.student_t(variance_range=(1.0, 0.5)), "variance_range"),
+        (lambda: data.noise.skew_normal(shape=np.inf), "finite shape"),
+        (lambda: data.noise.skew_normal(shape=np.nan), "finite shape"),
+        (lambda: data.noise.skew_normal(heteroscedastic=True, variance_range=(1, 2)), "not both"),
     ],
 )
 def test_a_noise_family_rejects_parameters_outside_its_range(build, match):
@@ -178,6 +255,8 @@ def test_a_noise_family_rejects_parameters_outside_its_range(build, match):
             data.noise.gaussian_mixture(weight=0.3),
             {"weight": 0.3, "means": [-1.0, 1.0], "sds": [2 / 3, 2 / 3]},
         ),
+        (data.noise.skew_normal(), {"shape": 20.0}),
+        (data.noise.skew_normal(shape=-2), {"shape": -2.0}),
     ],
 )
 def test_a_sample_records_its_noise_parameters_and_is_reproducible(noise, recorded):
@@ -207,7 +286,7 @@ def test_new_noise_families_take_the_scale_arguments_and_every_scale_mode():
 
 
 def test_sample_scm_names_the_allowed_families():
-    with pytest.raises(ValueError, match="gaussian_mixture.*student_t"):
+    with pytest.raises(ValueError, match="gaussian_mixture.*skew_normal.*student_t"):
         data.sample_scm(noise="cauchy", d=8, n=10, seed=0)
     with pytest.raises(ValueError, match="random_features"):
         data.sample_scm(functional="gp", d=8, n=10, seed=0)

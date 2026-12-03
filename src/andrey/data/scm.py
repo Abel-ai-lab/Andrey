@@ -70,6 +70,7 @@ from .noise import (
     gaussian_mixture,
     gumbel,
     laplace,
+    skew_normal,
     student_t,
     uniform,
 )
@@ -833,9 +834,9 @@ def sample_scm(
         ``"hub"``; ``functional`` one of ``"linear"``, ``"additive_noise"``,
         ``"post_nonlinear"``, ``"nonmonotone"``, ``"location_scale"``, ``"random_features"``,
         ``"var"``, and ``"varma"``; ``noise`` one of ``"gaussian"``, ``"uniform"``,
-        ``"laplace"``, ``"exponential"``, ``"gumbel"``, ``"student_t"``, and
-        ``"gaussian_mixture"``. Each name takes its family's defaults; build an :class:`SCM` to
-        set a family's parameters.
+        ``"laplace"``, ``"exponential"``, ``"gumbel"``, ``"student_t"``,
+        ``"gaussian_mixture"``, and ``"skew_normal"``. Each name takes its family's defaults;
+        build an :class:`SCM` to set a family's parameters.
     d, n : int
         Node count and sample count.
     seed : int
@@ -893,6 +894,7 @@ def sample_scm(
         "gumbel": gumbel,
         "student_t": student_t,
         "gaussian_mixture": gaussian_mixture,
+        "skew_normal": skew_normal,
     }
     graph_spec = named_graph(graph, d, density)
     if functional not in functional_specs:

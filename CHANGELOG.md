@@ -32,6 +32,13 @@ names its pull request.
 - Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
   it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
 
+### Added
+
+- `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
+  `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
+  defaults to 20, the strongly skewed setting of the SkewD paper. No other draw changes.
+  ([#PRNUM])
+
 ### Changed
 
 - `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
