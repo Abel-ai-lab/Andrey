@@ -820,10 +820,14 @@ def cpcm(
     **Limitations.** On its paper's pairs the forced direction was right as often as with its
     authors' code and more often than a coin flip, except on Pareto pairs whose effect follows none
     of the families the support rule can pick, where both were right less often than a coin flip.
-    The family must be chosen, as the paper's support rule is not offered; on location-scale and
-    multiplicative pairs pass ``"gaussian"`` (see ``family``). The
-    `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ has the
-    numbers.
+    With the ``"negative_binomial"`` family, the fit uses a single size for all rows; on pairs whose
+    size varies with the cause, as in the paper's own negative binomial simulation, the forced
+    direction was wrong on most pairs, as it was with its authors' code. The family must be chosen,
+    as the paper's support rule is not offered; on location-scale and multiplicative pairs pass
+    ``"gaussian"`` (see ``family``). The
+    `0.19.0 <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ and
+    `0.21.0 <https://andrey.abel.ai/docs/benchmarks/0.21.0.html#cpcm-negative-binomial>`__ release
+    cards have the numbers.
 
     References
     ----------
