@@ -297,3 +297,97 @@ def test_a_sample_rejects_measurements_it_cannot_draw():
     )
     with pytest.raises(ValueError, match=r"columns \[2\] are constant"):
         scm.do({2: hard(1.0)}).sample(n=50, seed=0, measurements=measurement.noisy_children([2]))
+
+
+def _model(**kwargs):
+    return data.sample_measurement_model(**{"n_latents": 3, "n": 400, "seed": 0, **kwargs})
+
+
+def _implied_correlation(ds) -> np.ndarray:
+    """The correlation of the columns that the returned edges, weights, and noise scales imply."""
+    d = ds.graph.n_nodes
+    weights = np.zeros((d, d))  # [cause, effect]
+    weights[ds.params.edges[:, 0], ds.params.edges[:, 1]] = ds.params.weights
+    mixing = np.linalg.inv(np.eye(d) - weights)  # [noise, variable]
+    covariance = mixing.T @ np.diag(ds.params.noise_scales**2) @ mixing
+    observed = covariance[: ds.data.shape[1], : ds.data.shape[1]]
+    sd = np.sqrt(np.diag(observed))
+    return observed / np.outer(sd, sd)
+
+
+def test_measurement_model_is_the_same_for_the_same_seed_and_differs_for_another():
+    first, again, other = _model(), _model(), _model(seed=1)
+    assert first.data.tobytes() == again.data.tobytes()
+    assert first.graph == again.graph
+    assert np.array_equal(first.params.weights, again.params.weights)
+    assert not np.array_equal(first.data, other.data)
+    assert not np.array_equal(first.params.weights, other.params.weights)
+
+
+@pytest.mark.parametrize("shuffle", [True, False])
+def test_measurement_model_gives_each_latent_its_indicators_and_orders_the_latents(shuffle):
+    ds = _model(n_latents=3, indicators=4, shuffle=shuffle)
+    assert ds.data.shape == (400, 12)
+    assert ds.data.dtype == np.float64 and ds.data.flags.c_contiguous
+    assert ds.graph.kind == "dag" and ds.graph.n_nodes == 15
+    assert list(ds.graph.node_types) == [OBSERVED] * 12 + [LATENT] * 3
+    order = ds.provenance["column_order"]
+    assert sorted(order) == list(range(12))
+    assert (order == list(range(12))) is (not shuffle)
+    # Before the column order, indicator c measures latent c // 4.
+    want = {(12 + order[column] // 4, column) for column in range(12)}
+    want |= {(12, 13), (12, 14), (13, 14)}
+    assert _edges(ds.graph) == want
+    assert {tuple(edge) for edge in ds.params.edges.tolist()} == want
+    assert _edges(ds.observed_graph) == set()
+    assert ds.measurements is None and ds.env is None
+
+
+@pytest.mark.parametrize("scale", ["standardize", "raw"])
+@pytest.mark.parametrize("noise", [None, data.noise.uniform(variance_range=(0.5, 2.0))])
+def test_measurement_model_columns_correlate_as_the_returned_model_implies(scale, noise):
+    """The edges, weights, and noise scales are those of the columns, whatever their order."""
+    ds = _model(n=200_000, seed=3, scale=scale, noise=noise)
+    assert np.abs(np.corrcoef(ds.data.T) - _implied_correlation(ds)).max() < 0.02
+    weights = np.abs(ds.params.weights)
+    assert weights.min() >= 0.5 and weights.max() <= 2.0
+    if scale == "standardize":
+        np.testing.assert_allclose(ds.data.mean(axis=0), 0.0, atol=1e-12)
+        np.testing.assert_allclose(ds.data.std(axis=0), 1.0, rtol=1e-12)
+
+
+def test_measurement_model_scale_and_shuffle_keep_the_drawn_values():
+    raw = _model(scale="raw")
+    plain = _model(scale="raw", shuffle=False)
+    np.testing.assert_array_equal(raw.data, plain.data[:, raw.provenance["column_order"]])
+    np.testing.assert_allclose(
+        _model().data, (raw.data - raw.data.mean(axis=0)) / raw.data.std(axis=0)
+    )
+
+
+def test_measurement_model_default_noise_is_a_uniform_variable_to_the_fifth_power():
+    """With variance 1: its fifth root, scaled back, is uniform on [-1, 1]."""
+    ds = _model(n_latents=1, indicators=2, n=100_000, scale="raw")
+    assert ds.params.noise == "uniform_fifth_power"
+    np.testing.assert_array_equal(ds.params.noise_scales, 1.0)
+    latent_weight = ds.params.weights[0] / ds.params.weights[1]
+    noise = ds.data[:, 0] - latent_weight * ds.data[:, 1]  # e_0 - ratio * e_1: no latent left
+    assert abs(noise.var() - (1 + latent_weight**2)) < 0.05 * (1 + latent_weight**2)
+    kurtosis = (noise**4).mean() / noise.var() ** 2
+    assert kurtosis > 3.5  # heavier tails than a Gaussian variable; a uniform one has 1.8
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"n_latents": 0},
+        {"n_latents": 2.0},
+        {"indicators": 1},
+        {"n": 1},
+        {"noise": "uniform"},
+        {"scale": "rescale"},
+    ],
+)
+def test_measurement_model_rejects_arguments_out_of_range(kwargs):
+    with pytest.raises(ValueError, match=next(iter(kwargs))):
+        _model(**kwargs)

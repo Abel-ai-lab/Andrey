@@ -1,4 +1,8 @@
-"""Measurement columns on simulated data: noisy children whose measured column is known.
+"""Measurement columns on simulated data, and a model of hidden variables with pure indicators.
+
+:func:`sample_measurement_model` draws hidden variables that cause one another, each observed
+only through indicators of its own, the model :func:`~andrey.gin` learns [3]_; its docstring
+describes the draw. The rest of this page is about measurement columns added to a sample.
 
 :func:`noisy_children` describes measurement columns, and ``measurements=`` on
 :meth:`~andrey.data.SCM.sample` and :func:`~andrey.data.sample_scm` adds them to the sampled
@@ -40,6 +44,9 @@ References
    Causal discovery with linear non-Gaussian models under measurement error: structural
    identifiability results. Proceedings of the 34th Conference on Uncertainty in Artificial
    Intelligence.
+.. [3] Xie, F., Cai, R., Huang, B., Glymour, C., Hao, Z., and Zhang, K. (2020). Generalized
+   independent noise condition for estimating latent variable causal graphs. Advances in
+   Neural Information Processing Systems 33 (NeurIPS 2020).
 """
 
 from __future__ import annotations
@@ -49,15 +56,16 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from andrey.core.structure import OBSERVED
+import andrey
+from andrey.core.structure import LATENT, OBSERVED
 
-from .dataset import CausalDataset, Measurements
+from .dataset import CausalDataset, Measurements, QAReport, SCMParams
 from .graphs import dag_truth
 from .noise import Noise, gaussian
-from .scm import MEASUREMENT, column_order, component_rng
+from .scm import MEASUREMENT, NOISE, WEIGHTS, column_order, component_rng
 from .sortability import standardize
 
-__all__ = ["Measurements", "NoisyChildren", "noisy_children"]
+__all__ = ["Measurements", "NoisyChildren", "noisy_children", "sample_measurement_model"]
 
 # The streams under MEASUREMENT: the choice of the measured columns and the column order, parts
 # of the model, and the measurement noise, part of the rows.
@@ -259,3 +267,176 @@ def _measured(spec: NoisyChildren, n_obs: int, rng: np.random.Generator) -> np.n
         return np.arange(n_obs, dtype=np.int64)
     k = max(1, int(round(spec.share * n_obs)))
     return np.sort(rng.choice(n_obs, size=k, replace=False)).astype(np.int64)
+
+
+# The magnitude range of every weight of a measurement model; the sign is random [3]_.
+_WEIGHT_RANGE = (0.5, 2.0)
+
+
+@dataclass(frozen=True, kw_only=True)
+class _UniformFifthPower(Noise):
+    """A uniform variable on ``[-1, 1]`` raised to the fifth power [3]_, scaled to variance 1."""
+
+    name: str = "uniform_fifth_power"
+
+    def _standard(self, shape, rng):
+        return rng.uniform(-1.0, 1.0, size=shape) ** 5 * np.sqrt(11.0)  # E[u**10] = 1 / 11
+
+
+def _signed_weights(count: int, rng: np.random.Generator) -> np.ndarray:
+    """``count`` weights, uniform in magnitude on :data:`_WEIGHT_RANGE`, each with a random sign."""
+    return rng.uniform(*_WEIGHT_RANGE, count) * rng.choice([-1.0, 1.0], count)
+
+
+def sample_measurement_model(
+    *,
+    n_latents: int,
+    n: int,
+    seed: int,
+    indicators: int = 3,
+    noise: Noise | None = None,
+    scale: str = "standardize",
+    shuffle: bool = True,
+) -> CausalDataset:
+    """Sample hidden variables that cause one another, each observed through pure indicators.
+
+    The model is linear with non-Gaussian noise, the latent-variable model of Xie et al. [1]_.
+    Every hidden variable, a latent, is a cause of every later one, as in the paper's simulations
+    with two and with three latents, so the latents have one causal order. Each latent has
+    ``indicators`` observed children, each with that latent as its only parent, and no observed
+    variable causes another variable. Every weight is uniform in magnitude on ``[0.5, 2]`` with
+    a random sign, the paper's range, and every variable is the weighted sum of its parents plus
+    its own noise.
+
+    Parameters
+    ----------
+    n_latents : int
+        The number of hidden variables, at least 1. The paper's simulations of pure indicators
+        have two and three.
+    n : int
+        The number of rows, at least 2.
+    seed : int
+        The seed of every draw. The same arguments and seed give the same dataset.
+    indicators : int, default=3
+        The number of observed indicators of each latent, at least 2. The paper's simulations
+        give each latent two or three; two is the fewest with which its method can find a
+        latent.
+    noise : Noise or None, default=None
+        The family of every variable's noise, from :mod:`andrey.data.noise`. ``None`` is the
+        paper's: a uniform variable on ``[-1, 1]`` raised to the fifth power, here scaled to
+        variance 1, which changes every variable by one common factor.
+    scale : {"standardize", "raw"}, default="standardize"
+        How the columns are scaled. ``"standardize"`` z-scores each column, so its variance
+        says nothing of the model; ``"raw"`` keeps the values as generated.
+    shuffle : bool, default=True
+        Whether the columns come in an order drawn from the seed. With ``False`` the indicators
+        of the first latent come first, then those of the second, and so on.
+
+    Returns
+    -------
+    CausalDataset
+        ``data`` holds the ``n_latents * indicators`` indicators, one per column. ``graph`` is
+        the DAG over the indicators and, after them, the latents in causal order, flagged in
+        ``graph.node_types``: each latent points to its indicators and to every later latent.
+        It is the graph :func:`~andrey.gin` returns when it finds every cluster and the
+        latents' order. ``params`` holds the model as drawn, before any scaling: each edge's
+        weight and each node's noise standard deviation. ``provenance["column_order"][j]`` is
+        the index column ``j`` has with ``shuffle=False``.
+
+    Raises
+    ------
+    ValueError
+        If ``n_latents`` is below 1, ``indicators`` or ``n`` below 2, ``noise`` is not a family
+        of :mod:`andrey.data.noise`, or ``scale`` is not one of its choices.
+
+    Notes
+    -----
+    **When to use.** Draw data for :func:`~andrey.gin`, or for another method that learns hidden
+    variables from their indicators: the graph is the one GIN can identify, the clusters of
+    indicators and the causal order of their latents [1]_. The latents have no column. For
+    hidden common causes of variables that also cause one another, use ``latents=`` on
+    :func:`~andrey.data.sample_scm`; for a noisy copy of an observed variable, use
+    :func:`noisy_children`.
+
+    References
+    ----------
+    .. [1] Xie, F., Cai, R., Huang, B., Glymour, C., Hao, Z., and Zhang, K. (2020). Generalized
+       independent noise condition for estimating latent variable causal graphs. Advances in
+       Neural Information Processing Systems 33 (NeurIPS 2020).
+
+    Examples
+    --------
+    >>> import andrey.data as data
+    >>> ds = data.sample_measurement_model(n_latents=2, n=500, seed=0)
+    >>> ds.data.shape, ds.graph.n_nodes, int((ds.graph.node_types == 1).sum())
+    ((500, 6), 8, 2)
+    """
+    for name, value, least in (
+        ("n_latents", n_latents, 1),
+        ("indicators", indicators, 2),
+        ("n", n, 2),
+    ):
+        whole = isinstance(value, int | np.integer) and not isinstance(value, bool)
+        if not whole or value < least:
+            raise ValueError(f"{name} must be a whole number of at least {least}, got {value!r}")
+    family = _UniformFifthPower() if noise is None else noise
+    if not isinstance(family, Noise):
+        raise ValueError(f"noise must be a family of andrey.data.noise, got {noise!r}")
+    if scale not in ("standardize", "raw"):
+        raise ValueError(f"scale must be 'standardize' or 'raw', got {scale!r}")
+
+    root = np.random.SeedSequence(seed)
+    model_rng = component_rng(root, WEIGHTS)
+    n_obs = n_latents * indicators
+    d = n_obs + n_latents
+    # Before the column order, indicator c measures latent cluster[c], and latent j is node
+    # n_obs + j, a child of every earlier latent.
+    cluster = np.repeat(np.arange(n_latents), indicators)
+    causes, effects = np.triu_indices(n_latents, k=1)
+    latent_weights = _signed_weights(causes.size, model_rng)
+    loadings = _signed_weights(n_obs, model_rng)
+    noise_scales = family.draw_scales(d, model_rng)
+    innovations = family.draw(n, noise_scales, component_rng(root, NOISE))
+
+    latent = np.zeros((n, n_latents))
+    for j in range(n_latents):
+        into = effects == j
+        latent[:, j] = latent[:, causes[into]] @ latent_weights[into] + innovations[:, n_obs + j]
+    values = latent[:, cluster] * loadings + innovations[:, :n_obs]
+
+    columns = column_order(root, n_obs, shuffle)
+    final = np.argsort(columns)  # the output column of each indicator
+    data = np.ascontiguousarray(values[:, columns])
+    if scale == "standardize":
+        data = standardize(data)
+    parents = np.concatenate([n_obs + cluster, n_obs + causes])
+    children = np.concatenate([final, n_obs + effects])
+    types = np.concatenate([np.full(n_obs, OBSERVED), np.full(n_latents, LATENT)]).astype(np.int8)
+    options = family.options
+    return CausalDataset(
+        data=data,
+        graph=dag_truth(parents, children, d, node_types=types),
+        report=QAReport(scale=scale),
+        provenance={
+            "root_entropy": str(root.entropy),
+            "spawn_key": list(root.spawn_key),
+            "column_order": columns.tolist(),
+            "config": {
+                "model": "measurement_model",
+                "n_latents": int(n_latents),
+                "indicators": int(indicators),
+                "noise": family.name,
+                **({"noise_params": options} if options else {}),
+                "scale": scale,
+                "shuffle": bool(shuffle),
+            },
+            "versions": {"andrey": andrey.__version__, "numpy": np.__version__},
+        },
+        params=SCMParams(
+            edges=np.column_stack([parents, children]),
+            weights=np.concatenate([loadings, latent_weights]),
+            noise_scales=np.concatenate([noise_scales[:n_obs][columns], noise_scales[n_obs:]]),
+            functional="linear",
+            noise=family.name,
+        ),
+    )

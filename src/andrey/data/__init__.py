@@ -25,6 +25,8 @@ values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` draws time series from several datasets with shared contexts, the
 data for :func:`~andrey.jpcmciplus`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
+:func:`sample_measurement_model` draws hidden variables observed only through indicators of their
+own, the data for :func:`~andrey.gin`.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ from . import (
 from .contexts import ContextSeries, sample_context_series
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
+from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
@@ -56,6 +59,7 @@ __all__ = [
     "sample_discrete",
     "sample_mixed",
     "sample_context_series",
+    "sample_measurement_model",
     "ContextSeries",
     "CausalDataset",
     "Missingness",
