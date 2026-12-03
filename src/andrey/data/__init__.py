@@ -30,6 +30,10 @@ the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_cpcm` samples a conditionally parametric causal model, each variable given its
 parents in one family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative
 binomial), the data for :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph`.
+:func:`~andrey.data.measurement.sample_measurement_model` draws hidden variables observed only
+through indicators of their own, the data for :func:`~andrey.gin`.
+:func:`sample_groups` draws groups that share one causal graph, each with its own weights, the
+data for :func:`~andrey.multi_group_direct_lingam`.
 """
 
 from __future__ import annotations
@@ -51,6 +55,8 @@ from .contexts import ContextSeries, sample_context_series
 from .cpcm import sample_cpcm
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
+from .groups import GroupedDataset, sample_groups
+from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .qa import FaithfulnessScreen
 from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
@@ -64,9 +70,12 @@ __all__ = [
     "sample_mixed",
     "sample_cpcm",
     "sample_context_series",
+    "sample_measurement_model",
     "ContextSeries",
     "sample_regime_series",
     "RegimeSeries",
+    "sample_groups",
+    "GroupedDataset",
     "CausalDataset",
     "Missingness",
     "Measurements",

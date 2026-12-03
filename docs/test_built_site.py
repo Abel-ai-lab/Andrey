@@ -74,6 +74,7 @@ PUBLIC_MODULES = (
     (andrey.data.contexts, "data."),
     (andrey.data.cpcm, "data."),
     (andrey.data.regimes, "data."),
+    (andrey.data.groups, "data."),
     (andrey.data.interventions, "data.interventions."),
     (andrey.data.missingness, "data.missingness."),
     (andrey.data.measurement, "data.measurement."),

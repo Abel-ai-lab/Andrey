@@ -1438,6 +1438,14 @@ each context drives exactly one variable, so no hidden context is a common cause
 `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
 regimes, the model of Saggioro et al. (2020), from the links you give for each regime. It returns
 the regime of each time step and one graph per regime, the truth that `andrey.rpcmci` estimates.
+`andrey.data.sample_measurement_model` draws hidden variables that cause one another, each observed
+through indicators of its own and no other, the linear non-Gaussian model of Xie et al. (2020)
+with the weights and the noise of its simulations. Its true graph, the indicators of each hidden
+variable and the causal order of the hidden variables, is the one `gin` can identify.
+`andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its own
+weights and non-Gaussian noise, the model of Shimizu (2012) with the weights and the noise of its
+simulation, and returns each group's weights with the graph: the data for
+`multi_group_direct_lingam`.
 
 `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
 Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
@@ -1481,6 +1489,8 @@ one over the sum of the parents' absolute values, and at least 0.1.
    ContextSeries
    sample_regime_series
    RegimeSeries
+   sample_groups
+   GroupedDataset
    interventions.hard
    interventions.soft
    interventions.HardIntervention
@@ -1492,6 +1502,7 @@ one over the sum of the parents' absolute values, and at least 0.1.
    missingness.draw
    missingness.Mechanism
    missingness.Missingness
+   measurement.sample_measurement_model
    measurement.noisy_children
    measurement.NoisyChildren
    measurement.Measurements
