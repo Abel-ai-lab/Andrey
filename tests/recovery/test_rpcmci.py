@@ -2,7 +2,8 @@
 
 The ground-truth cases are toy models of Saggioro et al. (2020, Table 1): two variables, each
 autocorrelated at lag 1, whose lagged link changes sign, direction, or lag between two regimes of
-70 to 100 steps in turn, here over 1,000 steps (the paper's 3,000) with 10 starts (its 50).
+70 to 100 steps in turn, here over 1,000 steps (the paper's 3,000) with 10 starts (its 50), drawn
+with :func:`andrey.data.sample_regime_series`.
 """
 
 from __future__ import annotations
@@ -14,8 +15,7 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.api._marks import directed_marks
-from andrey.core import GraphStructure, TemporalStructure
+import andrey.data as data
 from andrey.metrics import temporal_scores
 
 N_STEPS = 1000
@@ -39,31 +39,9 @@ MODELS = {
 }
 
 
-def simulate(model: str, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """The series of ``MODELS[model]`` and the regime of each step."""
-    rng = np.random.default_rng(seed)
-    path: list[int] = []
-    while len(path) < N_STEPS:
-        path += [len(path) % 2 if not path else 1 - path[-1]] * int(rng.integers(70, 101))
-    regimes = np.array(path[:N_STEPS])
-    x = rng.standard_normal((N_STEPS, 2))
-    for t in range(N_STEPS):
-        for (j, i, lag), c in MODELS[model][regimes[t]].items():
-            if t >= lag:
-                x[t, j] += c * x[t - lag, i]
-    return x, regimes
-
-
-def truth(links: dict) -> TemporalStructure:
-    """The lag graphs ``1 .. TAU_MAX`` of one regime's links."""
-    graphs = []
-    for lag in range(1, TAU_MAX + 1):
-        effects = np.zeros((2, 2))  # [effect, cause]
-        for j, i, k in links:
-            effects[j, i] = k == lag
-        marks = directed_marks(effects, allow_self_loops=True)
-        graphs.append(GraphStructure.from_numpy(marks, kind="digraph", allow_self_loops=True))
-    return TemporalStructure.from_lag_graphs(graphs, lags=range(1, TAU_MAX + 1))
+def simulate(model: str, seed: int) -> data.RegimeSeries:
+    """The series of ``MODELS[model]``, the regime of each step, and each regime's graph."""
+    return data.sample_regime_series(links=MODELS[model], n=N_STEPS, seed=seed)
 
 
 def fit(x: np.ndarray, regimes: np.ndarray, n_starts: int = 10):
@@ -82,19 +60,20 @@ def fit(x: np.ndarray, regimes: np.ndarray, n_starts: int = 10):
 def test_recovers_the_regimes_and_their_graphs(model):
     """The regime of at least 9 steps in 10 and, for each regime, a lag-resolved SHD of at most 1
     against the true graph (the empty graph's is 3)."""
-    x, regimes = simulate(model, 1000)
-    out = fit(x, regimes)
+    series = simulate(model, 1000)
+    regimes = series.regimes
+    out = fit(series.data, regimes)
     matched = [np.array(p)[out.regimes] for p in itertools.permutations(range(2))]
     best = max(range(2), key=lambda m: (matched[m] == regimes).mean())
     accuracy = (matched[best] == regimes)[TAU_MAX:].mean()
     assert accuracy >= 0.9, accuracy
     for k, true_k in enumerate(list(itertools.permutations(range(2)))[best]):
-        scores = temporal_scores(out.outputs[k], truth(MODELS[model][true_k]))
+        scores = temporal_scores(out.outputs[k], series.graphs[true_k])
         assert scores["lagged"]["shd"] <= 1, (model, k, scores["lagged"])
 
 
 def test_more_starts_never_raise_the_objective():
     """The returned start has the lowest objective, so ten starts include the first one's."""
-    x, regimes = simulate("sign", 1001)
-    one = fit(x, regimes, n_starts=1)
-    assert fit(x, regimes).metadata["objective"] <= one.metadata["objective"]
+    series = simulate("sign", 1001)
+    one = fit(series.data, series.regimes, n_starts=1)
+    assert fit(series.data, series.regimes).metadata["objective"] <= one.metadata["objective"]

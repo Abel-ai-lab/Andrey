@@ -248,9 +248,21 @@ def test_root_noise_draws_each_environment_and_records_its_parameters():
         noise=data.noise.skew_normal(),
         root_noise=data.noise.student_t(df=7),
     )
-    ds = scm.sample(n=[300, 300], seed=2, envs=[{}, {0: data.interventions.soft(shift=1.0)}])
-    assert ds.data.shape == (600, 6) and np.all(np.isfinite(ds.data))
-    assert np.array_equal(ds.data[:300], scm.sample(n=[300, 300], seed=2, envs=[{}, {}]).data[:300])
+    size = N // 10
+    kwargs = {"seed": 2, "scale": "raw", "shuffle": False}
+    ds = scm.sample(n=[size, size], envs=[{}, {}], **kwargs)
+    roots = np.setdiff1d(np.arange(6), ds.params.edges[:, 1])
+    assert 0 < roots.size < 6
+    first, second = ds.data[:size], ds.data[size:]
+    assert np.array_equal(
+        first, scm.sample(n=size, **kwargs).data
+    )  # environment 0 is the plain draw
+    t_cdf = stats.t(df=7, scale=np.sqrt(5 / 7)).cdf  # Student-t at unit variance
+    for root in roots:
+        for rows in (first, second):  # each environment's roots follow ``root_noise``
+            assert stats.kstest(rows[:, root], t_cdf).pvalue > ALPHA
+            assert stats.kstest(rows[:, root], _skew_normal_cdf(20.0)).pvalue < ALPHA
+        assert not np.array_equal(first[:, root], second[:, root])  # a stream per environment
     assert ds.provenance["config"]["root_noise"] == "student_t"
     assert ds.provenance["config"]["root_noise_params"] == {"df": 7.0}
 
