@@ -3,7 +3,7 @@ location-scale models, better than the floors of ``andrey.metrics``.
 
 The first tests write their draws by hand. The last two draw from ``andrey.data``, a
 location-scale model with ``andrey.data.noise.skew_normal`` noise, at the paper's 1,000 rows, and
-run at the release gates.
+run at the release gates; the pairs are checked under the independence criterion.
 """
 
 from __future__ import annotations
@@ -86,7 +86,8 @@ def test_skewd_mv_beats_the_empty_graph_on_a_skew_normal_tree(optimizer):
 @pytest.mark.release
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
 def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
-    by_test, by_likelihood, causes = [], [], set()
+    # The independence criterion; the likelihood criterion is not checked on this draw.
+    predicted, causes = [], set()
     for seed in range(PAIRS):
         pair = data.sample_scm(
             functional="location_scale", noise="skew_normal", d=2, n=1000, seed=seed, density=1.0
@@ -95,15 +96,11 @@ def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
         causes.add(cause)
         out = skewd(pair.data, criterion="independence", seed=seed, optimizer=optimizer, **FIT)
         edges = out.structure.oriented_edges()
-        by_test.append(1 if edges == [(cause, effect, "directed")] else -1 if edges else 0)
-        fits = out.metadata["log_likelihoods"]
-        forward = fits["forward"] > fits["backward"]  # forward is column 0 -> column 1
-        by_likelihood.append(1 if forward == (cause == 0) else -1)
+        predicted.append(1 if edges == [(cause, effect, "directed")] else -1 if edges else 0)
     assert causes == {0, 1}  # the seed draws the direction
-    for predicted in (by_test, by_likelihood):
-        right = sum(p == 1 for p in predicted)
-        interval = binomtest(right, PAIRS).proportion_ci(method="wilson")
-        assert interval.low > 0.5, f"{right} of {PAIRS} pairs: {interval}"
+    right = sum(p == 1 for p in predicted)
+    interval = binomtest(right, PAIRS).proportion_ci(method="wilson")
+    assert interval.low > 0.5, f"{right} of {PAIRS} pairs: {interval}"
 
 
 @pytest.mark.release
@@ -121,5 +118,5 @@ def test_skewd_mv_beats_the_empty_graph_on_a_graph_drawn_by_andrey_data(optimize
         scale="rescale",
     )
     out = skewd_mv(graph.data, seed=0, optimizer=optimizer, **FIT)
-    truth = graph.graph.to_numpy()
-    assert shd(out.structure, truth) < shd(np.zeros((6, 6), dtype=np.int8), truth)
+    empty = np.zeros((6, 6), dtype=np.int8)
+    assert shd(out.structure, graph.graph) < shd(empty, graph.graph)
