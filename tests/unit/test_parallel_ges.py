@@ -15,6 +15,7 @@ import pytest
 from threadpoolctl import threadpool_limits
 
 from andrey.core import _bitset
+from andrey.core.knowledge import Constraints
 from andrey.core.score import BICScore
 from andrey.core.score_delta import DeltaBICScore
 from andrey.search import _parallel as par
@@ -456,6 +457,65 @@ def test_forward_scan_refreshes_a_reach_map_before_the_first_graph():
     scan.reach[(0, 0)] = 0b1001
     scan._refresh(np.zeros((4, 4), dtype=np.int8))
     assert scan.reach == {(0, 0): 0b1001}
+
+
+def _whole_graph_touched(before: np.ndarray | None, after: np.ndarray) -> np.ndarray:
+    """The nodes with a changed mark and their undirected neighbors in ``after``, from whole-graph
+    comparisons; every node without ``before``."""
+    if before is None:
+        return np.ones(after.shape[0], dtype=bool)
+    diff = before != after
+    changed = diff.any(axis=0) | diff.any(axis=1)
+    lines = (after == ops.TAIL) & (after.T == ops.TAIL)
+    return changed | lines[changed].any(axis=0)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {},
+        {"max_parents": 2},
+        {"forbidden": True},
+        {"one_edge": True, "all_pairs": True},
+        {"sources": (0, 5)},
+    ],
+    ids=["plain", "max_parents", "forbidden", "one_edge", "sources"],
+)
+def test_forward_scan_masks_equal_a_whole_graph_read_on_every_refresh(monkeypatch, options):
+    """On every refresh of whole fits past 64 nodes, the marked targets and the kept successor,
+    adjacency, and undirected-neighbor masks equal those read from the whole graph."""
+    d = 70
+    x = _gaussian_sem(3, 600, d, 0.06)
+    if options.pop("forbidden", False):
+        rng = np.random.default_rng(3)
+        forbidden = rng.random((d, d)) < 0.2
+        np.fill_diagonal(forbidden, False)
+        options["constraints"] = Constraints(
+            forbidden, np.zeros((d, d), dtype=bool), np.full(d, -1)
+        )
+    real_touched, real_refresh = pg._touched, pg._ForwardScan._refresh
+    marked = []
+
+    def touched(before, after):
+        out = real_touched(before, after)
+        assert np.array_equal(out, _whole_graph_touched(before, after))
+        if before is not None:
+            marked.append(int(out.sum()))
+        return out
+
+    def refresh(self, adj):
+        real_refresh(self, adj)
+        tails = adj == ops.TAIL
+        assert self.succ == _bitset.row_masks(tails)
+        assert self.adjacent == _bitset.row_masks(adj != ops.NULL)
+        assert self.lines == _bitset.row_masks(tails & tails.T)
+
+    monkeypatch.setattr(pg, "_touched", touched)
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", refresh)
+    with threadpool_limits(limits=1):
+        adj, _ = ges(x, workers=1, **options)
+    assert (adj.to_numpy() != ops.NULL).sum() > 2 * d  # the fit made many moves
+    assert len(marked) > d and max(marked) < d  # each refresh after the first marks some targets
 
 
 def _check_groups(scan: pg._ForwardScan, engine: DeltaBICScore) -> int:
