@@ -38,6 +38,11 @@ names its pull request.
   between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
   It returns a `RegimeSeries`: the series, the regime of each time step, and one
   `TemporalStructure` per regime, the truth that `andrey.rpcmci` estimates. ([#1466])
+- `andrey.data` draws the model `gin` learns. `andrey.data.sample_measurement_model` samples hidden
+  variables that cause one another, each observed through indicators of its own and no other,
+  with the weights and the noise of the simulations of Xie et al. (2020), and returns the graph
+  `gin` can identify: the indicators of each hidden variable and the hidden variables' causal
+  order. Before, no draw gave a hidden variable a pure indicator. ([#1470])
 
 ### Changed
 
@@ -3732,3 +3737,4 @@ First alpha release.
 [#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
 [#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
 [#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
+[#1470]: https://github.com/Abel-ai-lab/Andrey/pull/1470
