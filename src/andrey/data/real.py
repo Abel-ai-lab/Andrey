@@ -19,6 +19,7 @@ from the seed.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import gzip
 import hashlib
@@ -26,6 +27,7 @@ import io
 import numbers
 import os
 import re
+import time
 import urllib.request
 import uuid
 import zipfile
@@ -679,6 +681,25 @@ def fetch(url: str) -> bytes:
         return response.read()
 
 
+def _replace(partial: Path, target: Path, sha256: str) -> None:
+    """Move ``partial`` onto ``target``, or keep ``target`` if it matches ``sha256``.
+
+    Windows refuses the move while another process has ``target`` open or is moving a file there.
+    After each refusal, ``target`` is kept if it matches ``sha256``; otherwise, the move is retried
+    for about 1.5 seconds.
+    """
+    for wait in (0.01, 0.03, 0.1, 0.3, 1.0):
+        try:
+            partial.replace(target)
+            return
+        except PermissionError:
+            with contextlib.suppress(OSError):  # missing, or refused while the other load moves it
+                if hashlib.sha256(target.read_bytes()).hexdigest() == sha256:
+                    return
+            time.sleep(wait)
+    partial.replace(target)
+
+
 def _download(remote: Remote, target: Path, cached: bool) -> bytes:
     """Try each source in order; keep and return the first bytes with the recorded SHA-256."""
     tried = []
@@ -697,7 +718,7 @@ def _download(remote: Remote, target: Path, cached: bool) -> bytes:
         partial = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
         try:
             partial.write_bytes(raw)
-            partial.replace(target)
+            _replace(partial, target, remote.sha256)
         finally:
             partial.unlink(missing_ok=True)
         return raw
