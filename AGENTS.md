@@ -75,7 +75,7 @@ docstrings, and pages. The review cuts unneeded sentences first and rewords seco
 
 - `andrey.data` generates data; text uses "generated data" and "a generated dataset", never any form
   of "draw". "Sample" applies only to `sample_*` functions and to sampling a value or noise from a
-  distribution. "Draw" is reserved for pictures (`andrey.viz.draw`).
+  distribution. Pictures are plots (`andrey.viz.plot`), and "draw" is not used.
 - Resampling keeps its standard terms: permutations, bootstrap samples, random subsets, and sampling
   with or without replacement.
 - "Seed" means only the random-number seed (the `seed` parameter and `ANDREY_SEED`), so text says

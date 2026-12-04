@@ -10,7 +10,7 @@ meta:
 
 This page states the problem that Andrey's {{ method_count }} solve, what data can and cannot
 settle about it, and what the graph a method returns claims. It assumes you know probability and
-regression, not causal graphs. [Graph types](graph-types.md) draws each kind of graph, and
+regression, not causal graphs. [Graph types](graph-types.md) shows each kind of graph, and
 [Getting started](getting-started.md) runs the methods on real data.
 
 ## The data and the model
@@ -129,7 +129,7 @@ $G$ that holds under the method's assumptions:
   given lags (below).
 - **Undirected skeleton.** $X_i - X_j$: the two are adjacent, with no claim about direction.
 
-[Graph types](graph-types.md#which-methods-return-each-type) draws each kind and lists the methods
+[Graph types](graph-types.md#which-methods-return-each-type) shows each kind and lists the methods
 whose graph reads differently, such as ICP's, whose only edges point into its target.
 
 Each claim rests on assumptions that can fail. Faithfulness fails when effects nearly cancel, and

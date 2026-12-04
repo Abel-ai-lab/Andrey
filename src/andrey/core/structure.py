@@ -1509,7 +1509,7 @@ class GraphStructure(Structure):
         return lines
 
     def _dot_edges(self) -> Iterator[tuple[int, int, dict[str, str]]]:
-        """Yield each edge as Graphviz draws it, ``(from, to, attributes)``, as ``to_dot`` says."""
+        """Yield each edge as Graphviz shows it, ``(from, to, attributes)``, as ``to_dot`` says."""
         for i, j, mark_i, mark_j in self._iter_edges():
             if i == j or (mark_i, mark_j) == (TAIL, ARROW):
                 yield i, j, {}

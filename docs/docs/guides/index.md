@@ -17,7 +17,7 @@ Practical guides for using Andrey.
 - [Handling missing values](missing-values.md): which `missing` value fits your data and the reason
   for its gaps, which methods take it, and what each handling assumes.
 - [Graph types](graph-types.md): what a DAG, a CPDAG, a PAG, and a temporal graph each claim, with
-  diagrams, which methods return each, and a legend of the marks in a drawing.
+  diagrams, which methods return each, and a legend of the marks in a plot.
 - [Graph representation](graph-representation.md): how Andrey stores a graph, how to read and
   convert it, how other packages' matrices differ, and how to hand it to DoWhy.
 - [Column order and machines](column-order.md): what each method keeps when you reorder the columns

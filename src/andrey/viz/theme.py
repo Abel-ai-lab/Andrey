@@ -1,8 +1,8 @@
 """Design tokens for ``andrey.viz`` -- the package-native cobalt palette.
 
-Concrete colors per theme; a :class:`Palette` is selected at draw time. The rationale is in
+Concrete colors per theme; a :class:`Palette` is selected at plot time. The rationale is in
 ``DESIGN.md``. The governing idea: a graphite backbone for resolved
-(directed) edges, with color reserved for uncertainty; marks are drawn by shape, so color is a
+(directed) edges, with color reserved for uncertainty; marks are shapes, so color is a
 redundant, colorblind-safe channel.
 """
 
@@ -13,33 +13,33 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Palette:
-    """The colors ``andrey.viz`` draws with, for one theme.
+    """The colors ``andrey.viz`` plots with, for one theme.
 
     ``andrey.viz.LIGHT`` and ``andrey.viz.DARK`` are the built-in palettes. To match a page with
-    its own colors, build a ``Palette`` and pass it to :func:`~andrey.viz.draw` as ``palette=``.
+    its own colors, build a ``Palette`` and pass it to :func:`~andrey.viz.plot` as ``palette=``.
     Every color is a CSS color string, such as ``"#3b5bdb"``. Each parameter is also a read-only
     attribute of the same name.
 
     Parameters
     ----------
     paper : str
-        The background: the canvas of :func:`~andrey.viz.draw` (unless ``background=False``) and
+        The background: the canvas of :func:`~andrey.viz.plot` (unless ``background=False``) and
         of a styled chart. Latent nodes are filled with it, so they read as hollow.
     surface : str
         The fill of an observed node and of a circle endpoint mark.
     surface_2 : str
-        A second panel color for a page around the figures. :func:`~andrey.viz.draw` and
+        A second panel color for a page around the figures. :func:`~andrey.viz.plot` and
         :mod:`andrey.viz.mpl` do not use it.
     ink : str
         The ring and inside label of an observed node, and a chart's text, titles, and axis labels.
     muted : str
-        The dashed ring and inside label of a latent node, every label drawn below its node, and a
+        The dashed ring and inside label of a latent node, every label placed below its node, and a
         chart's tick labels.
     line : str
-        A chart's axis lines and grid lines. :func:`~andrey.viz.draw` does not use it.
+        A chart's axis lines and grid lines. :func:`~andrey.viz.plot` does not use it.
     accent : str
         The ring and mark of each endpoint named in the ``highlight`` of
-        :func:`~andrey.viz.draw`.
+        :func:`~andrey.viz.plot`.
     edge_directed : str
         Directed edges (``->``), including both edges of a 2-cycle and self-loops. A neutral gray,
         so edges with an uncertain orientation stand out.
@@ -58,7 +58,7 @@ class Palette:
     amber_text : str
         The amber of a word set in it on ``paper``, such as the website's "fast": dark enough on
         the light ground to read as display type (3:1 or more), the bright amber on the dark one.
-        :func:`~andrey.viz.draw` and :mod:`andrey.viz.mpl` do not use it; a palette built without
+        :func:`~andrey.viz.plot` and :mod:`andrey.viz.mpl` do not use it; a palette built without
         it takes the light theme's.
     """
 

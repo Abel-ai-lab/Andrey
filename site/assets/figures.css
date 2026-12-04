@@ -50,7 +50,7 @@ div.literal-block-wrapper > div.code-block-caption::before {
     40px 0 0 var(--andrey-categorical-3);
 }
 
-/* The bar of a window with no title: the three buttons, drawn at the same places. */
+/* The bar of a window with no title: the three buttons, shown at the same places. */
 div[class*="highlight-"].window::before {
   content: "";
   display: block;

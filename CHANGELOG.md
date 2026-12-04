@@ -50,6 +50,11 @@ names its pull request.
   manifest records a digest of each dataset to distinguish changed data from changed fits. All
   dataset ids, baselines, and datasets are unchanged. ([#1527])
 
+### Deprecated
+
+- `andrey.viz.draw` is renamed `andrey.viz.plot`; `draw` still works with an
+  `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0. ([#1530])
+
 ### Fixed
 
 - In a draw from `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no longer
@@ -3901,3 +3906,4 @@ First alpha release.
 [#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
 [#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
+[#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530

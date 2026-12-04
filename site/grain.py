@@ -2,7 +2,7 @@
 
 A cobalt-to-amber gradient printed as frosted glass: random specks whose density follows the tone,
 over a darker gradient, with light grain. Darker bands (``Band``) can sit behind text so white type
-stays readable. The generator is seeded, so the same call draws the same pixels on every build.
+stays readable. The generator is seeded, so the same call renders the same pixels on every build.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ COBALT = andrey.viz.LIGHT.ramp[3]
 COBALT_LIGHT = andrey.viz.LIGHT.ramp[2]
 AMBER = andrey.viz.LIGHT.categorical[1]
 SEED = 7
-SCALE = 2  # drawn at twice the size, then downsampled, for clean speck edges
+SCALE = 2  # rendered at twice the size, then downsampled, for clean speck edges
 
 
 class Band(NamedTuple):
@@ -69,7 +69,7 @@ def stipple(width: int, height: int, bands: tuple[Band, ...] = ()) -> Image.Imag
 def speck_tile(color: str, density: float, size: int = 256, seed: int = SEED) -> bytes:
     """A repeating tile of ``color`` specks on transparency, as a two-color PNG.
 
-    The homepage lays these over CSS gradients and fades them with masks, which draws the cards'
+    The homepage lays these over CSS gradients and fades them with masks, which renders the cards'
     stipple at any width for a few kilobytes.
     """
     rng = np.random.default_rng(seed)
@@ -103,7 +103,7 @@ def hero_tiles() -> tuple[tuple[str, bytes], ...]:
 
 
 def ground_tokens() -> dict[str, str]:
-    """The ground's tones as CSS custom properties, the same in both themes: the page's CSS draws
+    """The ground's tones as CSS custom properties, the same in both themes: the page's CSS renders
     the hero with these and names no color itself."""
     return {
         "--andrey-ground-navy": NAVY,

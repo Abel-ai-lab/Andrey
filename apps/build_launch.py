@@ -4,7 +4,7 @@ check them for drift.
 The images live in the repository, under ``.github/readme/``, so each commit's README shows its own.
 PyPI cannot follow the relative paths; the package build rewrites them to the release tag
 (``pyproject.toml``, ``[tool.hatch.metadata.hooks.fancy-pypi-readme]``). The banner does not
-depend on the benchmark numbers, so only ``--banner`` redraws it.
+depend on the benchmark numbers, so only ``--banner`` re-renders it.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def readme_cards() -> dict[str, str]:
 
 
 def write_banner():
-    """Draw the README's header banner, with the docs group's renderer."""
+    """Render the README's header banner, with the docs group's renderer."""
     spec = importlib.util.spec_from_file_location("andrey_cards", ROOT / "site" / "cards.py")
     cards = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cards)

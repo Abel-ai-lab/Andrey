@@ -66,7 +66,7 @@
   .graph-explorer [data-example][hidden] { display: block !important; }
   .graph-example, .graph-figure { break-inside: avoid; }
 }
-/* The legend of draw's marks: one small drawing per mark, in a grid of captioned cells. */
+/* The legend of plot's marks: one small plot per mark, in a grid of captioned cells. */
 .graph-legend {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
