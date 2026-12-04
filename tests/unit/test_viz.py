@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 import sys
 import xml.dom.minidom as minidom
@@ -61,6 +62,7 @@ def test_draw_warns_that_it_is_plot_and_returns_the_same_svg() -> None:
         svg = viz.draw(g, dark=True, targets=["b"], engine="builtin")
     assert svg == viz.plot(g, dark=True, targets=["b"], engine="builtin")
     assert isinstance(svg, viz.SVG)
+    assert inspect.signature(viz.draw) == inspect.signature(viz.plot)
 
 
 def test_two_cycle_plots_as_two_curved_edges() -> None:

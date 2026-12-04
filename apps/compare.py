@@ -87,7 +87,7 @@ STATUSES = {
 }
 METRICS = {"shd": "SHD", "skeleton_f1": "Skeleton F1", "arrow_f1": "Arrow F1"}
 
-# Drawing units: a panel renders near this width, so these sizes are close to screen pixels.
+# Plot units: a panel renders near this width, so these sizes are close to screen pixels.
 # The left pad fits the widest first-column name; the last column holds a short one.
 WIDTH, HEIGHT = 460, 345
 PAD_LEFT, PAD_RIGHT, PAD_TOP, PAD_BOTTOM = 48, 28, 22, 44
@@ -338,7 +338,7 @@ def categorical_css():
 
 
 def panel_svg(graph, positions, palette, *, label, truth=None, ground=None, size=None, font=FONT):
-    """Draw ``graph`` over fixed node positions; with ``truth``, color each edge by its status.
+    """Plot ``graph`` over fixed node positions; with ``truth``, color each edge by its status.
 
     ``ground`` paints a background and outlines labels in the same color; ``size`` sets the SVG's
     width and height attributes, which an ``<img>`` needs; ``font`` is the label size.
@@ -417,7 +417,7 @@ def count_text(tally):
 
 
 def estimate_panel(package, method, estimate, truth, positions):
-    """One estimate: its drawing, its three numbers, and its differences in words."""
+    """One estimate: its plot, its three numbers, and its differences in words."""
     statuses = edge_statuses(estimate, truth)
     tally = count_text(counts(statuses))
     svg = panel_svg(
@@ -447,7 +447,7 @@ def estimate_panel(package, method, estimate, truth, positions):
 
 
 def truth_panel(truth, positions):
-    """The reference drawing, in the neutral edge color only."""
+    """The reference plot, in the neutral edge color only."""
     marks = truth.to_numpy()
     edges = int(np.count_nonzero(np.triu(marks | marks.T)))
     undirected = int(np.count_nonzero(np.triu((marks == TAIL) & (marks.T == TAIL))))
@@ -456,7 +456,7 @@ def truth_panel(truth, positions):
         '<figure class="panel truth" data-package="truth">'
         "<figcaption><h2>True graph</h2><span>CPDAG</span></figcaption>"
         f"{panel_svg(truth, positions, PAGE_PALETTE, label=label)}"
-        "<p>The truth is drawn as its CPDAG, the graph the data can identify. Edges without "
+        "<p>The truth is shown as its CPDAG, the graph the data can identify. Edges without "
         "arrowheads are undirected.</p></figure>"
     )
 
@@ -551,7 +551,7 @@ def compare_page(heading=True):
     intro = (
         "<h1>Compare on one dataset</h1>"
         "<p>Andrey and causal-learn each learn a graph from the same simulated crop data. Each "
-        "estimate is drawn beside the true graph, with every edge colored by how it compares with "
+        "estimate is shown beside the true graph, with every edge colored by how it compares with "
         "the truth.</p>"
     )
     body = (

@@ -429,15 +429,40 @@ def plot(
     )
 
 
-def draw(structure: GraphStructure, **kwargs) -> SVG:
-    """Return ``plot(structure, **kwargs)``, warning that ``draw`` is deprecated.
+def draw(
+    structure: GraphStructure,
+    *,
+    dark: bool = False,
+    palette: Palette | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    background: bool = True,
+    positions: Mapping[int, tuple[float, float]] | None = None,
+    engine: str = "auto",
+    engine_options: Mapping[str, object] | None = None,
+    highlight: Iterable[tuple[int, int]] = (),
+    targets: Iterable[int | str] = (),
+) -> SVG:
+    """Return ``plot`` of the same arguments, warning that ``draw`` is deprecated.
 
     ``draw`` is the former name of :func:`plot`. It warns with a
-    :class:`~andrey.DeprecatedArgumentWarning` and is removed in the next release.
+    :class:`~andrey.DeprecatedArgumentWarning` and is removed in 0.23.0.
     """
     warn_once(
-        "andrey.viz.draw is deprecated and is removed in the next release; call andrey.viz.plot "
-        "with the same arguments",
+        "andrey.viz.draw was renamed in 0.22.0 and is removed in 0.23.0; call andrey.viz.plot with "
+        "the same arguments",
         DeprecatedArgumentWarning,
     )
-    return plot(structure, **kwargs)
+    return plot(
+        structure,
+        dark=dark,
+        palette=palette,
+        width=width,
+        height=height,
+        background=background,
+        positions=positions,
+        engine=engine,
+        engine_options=engine_options,
+        highlight=highlight,
+        targets=targets,
+    )

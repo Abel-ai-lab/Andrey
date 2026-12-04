@@ -686,7 +686,7 @@ DESCRIPTION = "Andrey: accelerated, accurate, agentic causal discovery."
 # and "agents" alongside the product name.
 SEARCH_TITLE = "Andrey: fast causal discovery in Python, built for AI agents"
 
-# Graph colors resolve through the page's tokens, so the drawing follows the light or dark theme.
+# Graph colors resolve through the page's tokens, so the plot follows the light or dark theme.
 TOKEN_PALETTE = andrey.viz.Palette(
     **{
         field.name: (
@@ -1582,7 +1582,7 @@ def first_clause(summary: str) -> str:
 
 
 # ---- the example, the wordmark, and the page --------------------------------------------------
-def drawing(
+def themed_plot(
     structure,
     label: str,
     positions: dict | None = None,
@@ -1649,12 +1649,12 @@ def run_example() -> tuple[str, str, str]:
     code, printed, namespace = run_script("example.py")
     structure = namespace["out"].structure
     label = "The graph PC recovers from the Sachs data"
-    return code, printed, drawing(structure, label, parts_layout(structure), size=(360, 260))
+    return code, printed, themed_plot(structure, label, parts_layout(structure), size=(360, 260))
 
 
-# The three graphs site/interface.py draws from one table, in the order the page shows them: each
+# The three graphs site/interface.py learns from one table, in the order the page shows them: each
 # method's name, the kind of graph it returns, and what that kind says about the sprinkler network.
-# The methods answer differently only on season-rain and season-sprinkler, and the drawings' edge
+# The methods answer differently only on season-rain and season-sprinkler, and the plots' edge
 # colors (undirected, circle, directed) carry the difference.
 INTERFACE_CAPTIONS = {
     "direct_lingam": (
@@ -1673,7 +1673,7 @@ INTERFACE_CAPTIONS = {
         "Circles on both ends: either direction, or a hidden common cause, fits the data.",
     ),
 }
-# The two drawings of VARMA-LiNGAM's graph over the lawn's days, after the three.
+# The two plots of VARMA-LiNGAM's graph over the lawn's days, after the three.
 TEMPORAL_CAPTIONS = (
     (
         "Graph over time",
@@ -1733,7 +1733,7 @@ DAY_SPOTS = {"rain": (0, 0.45), "wet": (1, 0.45), "sprinkler": (1, 0)}
 
 
 def two_days(temporal) -> tuple[GraphStructure, dict[int, tuple[float, float]]]:
-    """A graph over time with lags 0 and 1 drawn as two days side by side, each variable once a
+    """A graph over time with lags 0 and 1 plotted as two days side by side, each variable once a
     day (``DAY_SPOTS``): the same-day edges within each day and the lag-1 edges from the first day
     into the second."""
     if max(temporal.lags) > 1:
@@ -1768,10 +1768,10 @@ def run_interface() -> tuple[str, str, str]:
     graphs = namespace["graphs"]
     if graphs.keys() != INTERFACE_CAPTIONS.keys():
         raise ValueError(f"caption every method site/interface.py runs: {sorted(graphs)}")
-    # The page shows the loop; the line that keeps each graph for the drawings is the build's.
+    # The page shows the loop; the line that keeps each graph for the plots is the build's.
     loop = source[source.index("for learn in") : source.index("\n\n", source.index("for learn in"))]
     shown = "\n".join(line for line in loop.splitlines() if "graphs[" not in line)
-    # One layout for all three, from the DAG, so the drawings differ only in their edge marks.
+    # One layout for all three, from the DAG, so the plots differ only in their edge marks.
     positions = andrey.viz.layout(graphs["direct_lingam"])
     for key, (name, kind, _) in INTERFACE_CAPTIONS.items():
         if graphs[key].kind != kind.lower():
@@ -1784,7 +1784,7 @@ def run_interface() -> tuple[str, str, str]:
     # The collapsed graph in one row, its variables in the days' order.
     p = len(over_time.labels)
     rows = {i: (i / max(1, p - 1), 0.5) for i in range(p)}
-    drawn = [
+    plots = [
         (
             graphs[key],
             f"The {kind} {name} returns",
@@ -1804,9 +1804,9 @@ def run_interface() -> tuple[str, str, str]:
         )
     ]
     figures = "".join(
-        f'<figure class="interface-figure">{drawing(structure, label, where, size=(300, 210))}'
+        f'<figure class="interface-figure">{themed_plot(structure, label, where, size=(300, 210))}'
         f"<figcaption>{caption}</figcaption></figure>"
-        for structure, label, where, caption in drawn
+        for structure, label, where, caption in plots
     )
     return shown, printed, figures
 
@@ -1908,7 +1908,7 @@ def agent_demo(frames: list[tuple[str, list[str], int]], figure: str) -> str:
 
 
 # Icons from Feather (MIT, https://github.com/feathericons/feather), and the robot from Lucide (ISC,
-# https://github.com/lucide-icons/lucide), drawn at one size and stroke.
+# https://github.com/lucide-icons/lucide), rendered at one size and stroke.
 ICON = {
     "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     "bot": (
@@ -2029,7 +2029,7 @@ AGENT_PROMPT = (
 
 
 # Coding agents, and open models that drive them, as the pill shows them: each one's mono mark
-# from Lobe Icons (site/agents/, MIT), drawn in the text's color. GLM's is Z.ai's.
+# from Lobe Icons (site/agents/, MIT), rendered in the text's color. GLM's is Z.ai's.
 AGENTS = {
     "claude": "Claude Code",
     "codex": "Codex",

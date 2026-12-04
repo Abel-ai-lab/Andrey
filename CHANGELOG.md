@@ -53,7 +53,7 @@ names its pull request.
 ### Deprecated
 
 - `andrey.viz.draw` is renamed `andrey.viz.plot`; `draw` still works with an
-  `andrey.DeprecatedArgumentWarning` and is removed in the next release. ([#1530])
+  `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0. ([#1530])
 
 ### Fixed
 

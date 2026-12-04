@@ -118,7 +118,7 @@ html[data-theme="dark"] {
 }
 
 /* One focus ring for the keyboard: a 2px accent outline just outside the element, as the
-   documentation tree, the phone's menu, and the footer draw their own. pydata's thicker rings
+   documentation tree, the phone's menu, and the footer have their own. pydata's thicker rings
    and its box-shadow rings on links, buttons, and icons give way to it. */
 :focus-visible,
 html .nav-link:focus-visible,
@@ -1808,7 +1808,7 @@ html :is(div.highlight, .andrey-home) button.copybtn.o-tooltip--left::after {
   border: 1px solid var(--andrey-line);
 }
 
-/* A notebook's drawn output in the dark theme: the figures are drawn in the light palette, so
+/* A notebook's figures in the dark theme: they are plotted in the light palette, so
    they sit on the light paper, framed as a code block is, in place of the theme's ink panel. */
 html[data-theme="dark"] .bd-content div.cell_output .text_html:not(:has(table.dataframe)),
 html[data-theme="dark"] .bd-content div.cell_output .widget-subarea,
@@ -1927,7 +1927,7 @@ html[data-theme="dark"] .bd-content div.cell_output img {
 }
 
 /* The cards lie flat: sphinx-design's shadow goes, except on the release covers and tiles, which
-   draw their own. */
+   have their own. */
 html .bd-content .sd-card.sd-shadow-sm:not(.release-cover, .release-tile) {
   box-shadow: none !important;
 }

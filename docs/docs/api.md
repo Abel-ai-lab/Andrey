@@ -1830,8 +1830,8 @@ experiment set: each is a square, and a cross marks the middle of each edge into
 intervention cuts those edges, and a soft one keeps them; the marks are the same.
 `to_graphviz(structure, targets=["x"])` writes the squares in DOT. [How to read a causal
 graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark. `draw`, the former name
-of `plot`, still works in this release with an `andrey.DeprecatedArgumentWarning`; see the [upgrade
-guide](guides/upgrading.md).
+of `plot`, still works in 0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0;
+see the [upgrade guide](guides/upgrading.md).
 
 ```{eval-rst}
 .. currentmodule:: andrey.viz

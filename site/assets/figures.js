@@ -23,7 +23,7 @@
       const loop = copy.offsetLeft;
       if (loop > 0) offset = ((offset % loop) + loop) % loop;
     };
-    const draw = () => { track.style.transform = "translateX(" + -offset + "px)"; };
+    const render = () => { track.style.transform = "translateX(" + -offset + "px)"; };
     const frame = (time) => {
       const step = last === null ? 0 : Math.min(time - last, 64);
       if (drag) {
@@ -37,7 +37,7 @@
       }
       last = time;
       wrap();
-      draw();
+      render();
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -56,7 +56,7 @@
       offset = drag.from - (event.clientX - drag.x);
       drag.trail = [...drag.trail.filter(([t]) => event.timeStamp - t < 100), [event.timeStamp, offset]];
       wrap();
-      draw();
+      render();
     });
     const release = (event) => {
       if (!drag) return;
@@ -76,7 +76,7 @@
       glide = 0;
       offset += sideways * (event.deltaMode === 1 ? 16 : 1); // lines, in Firefox
       wrap();
-      draw();
+      render();
     }, { passive: false });
   }
   // A panel shown again restarts its bars instead of showing them done.

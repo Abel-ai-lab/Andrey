@@ -1,11 +1,11 @@
 # Andrey design
 
-Every visual Andrey makes uses one palette: a drawn graph, a chart, a figure in the docs, and the
+Every visual Andrey makes uses one palette: a plotted graph, a chart, a figure in the docs, and the
 website itself. The colors are the `Palette` objects `andrey.viz.LIGHT` and `andrey.viz.DARK` in
 [`src/andrey/viz/theme.py`](src/andrey/viz/theme.py), and
 [`docs/palette_css.py`](docs/palette_css.py) writes the website's CSS variables from the same
 objects, so a figure and the page around it match. Change a color in `theme.py`; never type a hex
-value into CSS or a figure. Drawn art (a post's banner art in `site/brand/art-*.jpg`, a release
+value into CSS or a figure. Art (a post's banner art in `site/brand/art-*.jpg`, a release
 card's cover in `docs/_static/release-cards/`) is stored after `brand_tones` in `site/cards.py`
 recolors it to the same palette, and a site test fails on art stored in other blues or ambers.
 
@@ -18,7 +18,7 @@ one letter with two strokes, the right one amber and a step ahead.
 
 ### Node and edge
 
-The brand uses the two parts of a causal graph as plain marks, never as drawn graphs:
+The brand uses the two parts of a causal graph as plain marks, never as graphs:
 
 - **Node, a dot**, marks one thing to notice: the dot before a release's version on a link preview,
   above the version on a release card's cover, and on Release cards in the navbar for a release
@@ -28,15 +28,16 @@ The brand uses the two parts of a causal graph as plain marks, never as drawn gr
   in each artwork, and the hairline under a heading in the documentation footer.
 - **Amber is the one accent.** A composition (a cover, a card, a link preview, a page's header)
   holds one amber node or one amber edge; the rest is ink, cobalt, and navy.
-- **No drawn graph in a brand mark.** A wordmark, an icon, or a marker never shows nodes joined by
+- **No graph in a brand mark.** A wordmark, an icon, or a marker never shows nodes joined by
   arrows, a network, or a molecule; graphs belong to figures and to the art.
 
 ### Wordmark and icon
 
-- The wordmark is "Andrey" in Unbounded SemiBold, drawn as outlines in [`site/brand/`](site/brand/)
-  by [`site/wordmark.py`](site/wordmark.py). It uses light or dark ink with the A's right stroke in
-  amber. The A stays one letter, with a joined apex and an intact crossbar; a split, gapped, or
-  crossbar-less A resembles another company's mark. The word is never retyped in a font.
+- The wordmark is "Andrey" in Unbounded SemiBold, rendered as outlines in
+  [`site/brand/`](site/brand/) by [`site/wordmark.py`](site/wordmark.py). It uses light or dark ink
+  with the A's right stroke in amber. The A stays one letter, with a joined apex and an intact
+  crossbar; a split, gapped, or crossbar-less A resembles another company's mark. The word is never
+  retyped in a font.
 - The icon (`site/brand/favicon.svg`) is that A alone; its ink follows the browser's light or dark
   bar.
 - Over art (a link preview, the README banner) the wordmark is white and keeps its amber stroke
@@ -97,7 +98,7 @@ release or a post without art is the white wordmark and its line on navy, with n
 
 ## Figures
 
-A figure is a drawn graph, a chart, or a diagram in the docs.
+A figure is a plotted graph, a chart, or a diagram in the docs.
 
 ### Principles
 

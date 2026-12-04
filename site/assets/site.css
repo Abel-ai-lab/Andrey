@@ -195,7 +195,7 @@
    screen's width or 60% of its height, whichever is more, standing on the screen's foot, so the
    lanes rise from below. It is held to the right: flush with the screen's edge where it is
    narrower, cropped 80% from the left where it is wider, as a cover is. Its top and left edges
-   fade into the same ground. The sweep is drawn in its frame (.cover-frame), so it stays on the
+   fade into the same ground. The sweep is rendered in its frame (.cover-frame), so it stays on the
    streak. */
 .andrey-home .run-art .cover-frame {
   --frame-w: max(86cqw, 150cqh);
@@ -1782,7 +1782,7 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
 
 /* The art in a frame of its own proportions, 1600 by 640, sized and placed as object-fit: cover
    with object-position 80% 50% would place it: wide enough to fill the band, its overflow cropped
-   80% from the left and evenly top and bottom. A sweep drawn in the art's frame stays on its
+   80% from the left and evenly top and bottom. A sweep rendered in the art's frame stays on its
    streak at every width, and moves with it. */
 .andrey-home .cover-frame {
   --frame-w: max(100cqw, 100cqh * 2.5);
@@ -2288,7 +2288,7 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
   overflow-wrap: anywhere;
 }
 
-/* A code block in a window: the window draws the frame. */
+/* A code block in a window: the window renders the frame. */
 .andrey-home .window pre {
   border: 0;
   border-radius: 0;

@@ -108,7 +108,7 @@ TOKEN_PALETTE = dataclasses.replace(
 )
 
 
-def drawing(graph, **options):
+def themed_plot(graph, **options):
     """Render an SVG whose colors follow the active host palette."""
     return str(andrey.viz.plot(graph, palette=TOKEN_PALETTE, **options))
 
@@ -118,8 +118,8 @@ def estimate_and_truth(estimate, truth):
     positions = andrey.viz.layout(truth)
     return (
         '<div class="graph-columns">'
-        f"<div><h4>Andrey</h4>{drawing(estimate, positions=positions)}</div>"
-        f"<div><h4>Known truth</h4>{drawing(truth, positions=positions)}</div></div>"
+        f"<div><h4>Andrey</h4>{themed_plot(estimate, positions=positions)}</div>"
+        f"<div><h4>Known truth</h4>{themed_plot(truth, positions=positions)}</div></div>"
     )
 
 
@@ -184,7 +184,7 @@ def meek_inputs():
 
 
 def meek_frames():
-    """Record each rule firing from the orientation engine as one drawn frame."""
+    """Record each rule firing from the orientation engine as one rendered frame."""
     frames = []
     for name, initial in meek_inputs().items():
         positions = MEEK_INPUTS[name][3]
@@ -198,7 +198,7 @@ def meek_frames():
             steps.append((title, RULES[step["rule"]], step["after"], (head, tail)))
         for title, note, marks, changed in steps:
             graph = GraphStructure.from_numpy(marks, kind="cpdag")
-            svg = drawing(graph, positions=positions, highlight=[changed] if changed else [])
+            svg = themed_plot(graph, positions=positions, highlight=[changed] if changed else [])
             frames.append(dict(replay=name, title=title, note=note, marks=marks, svg=svg))
     return frames
 
@@ -264,21 +264,21 @@ MATRIX_EXAMPLE = dict(d=40, n=2000, seed=1, density=2.0, scale="standardize")
 class Replay:
     """Collect player frames and the distinct graph states they show."""
 
-    def __init__(self, draw=None):
-        self.draw, self.layers, self.frames, self.index = draw, [], [], {}
+    def __init__(self, render=None):
+        self.render, self.layers, self.frames, self.index = render, [], [], {}
 
     def layer(self, marks, ring=()):
         key = (marks.tobytes(), tuple(ring))
         if key not in self.index:
             self.index[key] = len(self.layers)
             layer = dict(marks="".join(map(str, marks.ravel().tolist())))
-            if self.draw:
-                layer["svg"] = self.draw(marks, ring)
+            if self.render:
+                layer["svg"] = self.render(marks, ring)
             self.layers.append(layer)
         return self.index[key]
 
     def add(self, lines, note, marks, *, ghost=None, ring=(), focus=(), context=(), variables=()):
-        """``ghost`` is the start-of-depth graph; the player draws its marked edges faintly."""
+        """``ghost`` is the start-of-depth graph; the player shows its marked edges faintly."""
         if ghost is not None and np.array_equal(ghost, marks):
             ghost = None
         self.frames.append(
@@ -318,9 +318,9 @@ def counts(marks):
 
 
 def state_svg(marks, labels, positions, ring=()):
-    """Draw one state with each node circle tagged so the player can ring the tested nodes."""
+    """Plot one state with each node circle tagged so the player can ring the tested nodes."""
     graph = GraphStructure.from_numpy(marks, kind="cpdag", labels=labels)
-    svg = ET.fromstring(drawing(graph, positions=positions, background=False, highlight=ring))
+    svg = ET.fromstring(themed_plot(graph, positions=positions, background=False, highlight=ring))
     nodes = [c for c in svg.iter(f"{{{SVG_NS}}}circle") if c.get("r") == "13.00"]
     for k, node in enumerate(nodes[-len(labels) :]):
         node.set("data-node", str(k))
@@ -587,16 +587,16 @@ function mount(root,data){
     for(let j=0;j<n;j++){const c=el('span','c');matrix.append(c);cells.push(c)}
   }
   scrub.max=frames.length-1;
-  let index=reduce?frames.length-1:0,timer=null,drawn=null,ghostDrawn=null;
+  let index=reduce?frames.length-1:0,timer=null,shown=null,ghostShown=null;
   function paintGraph(frame){
     if(!graph)return;
     const [ghost,now,leaving]=graph.children;
-    if(frame.ghost!==ghostDrawn){ghost.innerHTML=frame.ghost===null?'':layers[frame.ghost].svg;
-      ghostDrawn=frame.ghost}
-    if(frame.now!==drawn){
-      if(!reduce&&drawn!==null){leaving.innerHTML=now.innerHTML;leaving.classList.remove('fade');
+    if(frame.ghost!==ghostShown){ghost.innerHTML=frame.ghost===null?'':layers[frame.ghost].svg;
+      ghostShown=frame.ghost}
+    if(frame.now!==shown){
+      if(!reduce&&shown!==null){leaving.innerHTML=now.innerHTML;leaving.classList.remove('fade');
         void leaving.offsetWidth;leaving.classList.add('fade')}
-      now.innerHTML=layers[frame.now].svg;drawn=frame.now;
+      now.innerHTML=layers[frame.now].svg;shown=frame.now;
     }
     now.querySelectorAll('[data-node]').forEach(node=>{const k=+node.dataset.node;
       node.classList.toggle('focus',frame.focus.includes(k));
@@ -823,7 +823,7 @@ def dsep_document(heading=True):
         "or one of its descendants is conditioned on.</p>"
     )
     body = (
-        (intro if heading else "") + f'<div class="graph">{drawing(graph)}</div>'
+        (intro if heading else "") + f'<div class="graph">{themed_plot(graph)}</div>'
         f'<label>From <select id="x">{options}</select></label>'
         f'<label>To <select id="y">{options}</select></label>'
         '<fieldset class="given"><legend>Condition on</legend>'
