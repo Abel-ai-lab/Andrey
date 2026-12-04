@@ -67,6 +67,20 @@ paths. A package name is code only inside code: `import andrey`, the `andrey` co
 `pip install andrey-core`, `numpy>=2`. Everywhere else every package, Andrey included, is a plain
 name: Andrey, NumPy, lingam, pcalg. Respect `.markdownlint.yaml`.
 
+### Terms
+
+Code and text use the field's standard terms and do not coin names for existing concepts. A second
+model reviews text before it goes public: issues, pull requests, commit messages, CHANGELOG entries,
+docstrings, and pages. The review cuts unneeded sentences first and rewords second.
+
+- `andrey.data` generates data; text uses "generated data" and "a generated dataset", never any form
+  of "draw". "Sample" applies only to `sample_*` functions and to sampling a value or noise from a
+  distribution. "Draw" is reserved for pictures (`andrey.viz.draw`).
+- Resampling keeps its standard terms: permutations, bootstrap samples, random subsets, and sampling
+  with or without replacement.
+- "Seed" means only the random-number seed (the `seed` parameter and `ANDREY_SEED`), so text says
+  "on 20 datasets", not "on 20 seeds". A repetition is a "run".
+
 ## Workflow
 
 One issue -> one PR, each checked by CI. A PR targets its release's branch, `release/<x.y.z>`; the
