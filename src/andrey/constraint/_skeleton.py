@@ -286,7 +286,7 @@ def _canonical_route(test: CITest) -> Callable[..., np.ndarray] | None:
     scalar calls.
     """
     if canonical_capable(test) or isinstance(test, GaussianDeletion) or type(test) is DGTest:
-        return test._canonical_pvalues  # ty: ignore[unresolved-attribute]  # gated by the type
+        return test._canonical_pvalues  # ty: ignore[missing-attribute]  # gated by the type
     return None
 
 
@@ -298,7 +298,7 @@ def _stacked_route(test: CITest) -> Callable[..., np.ndarray] | None:
     if canonical is not None:
         return canonical
     if is_rcot(test) or is_kci(test):
-        return test._canonical_pvalues  # ty: ignore[unresolved-attribute]  # gated by the type
+        return test._canonical_pvalues  # ty: ignore[missing-attribute]  # gated by the type
     return None
 
 
@@ -509,7 +509,7 @@ def marginal_removals(
     test's p-value for the pair. With ``trace`` given, every adjacent pair's test is recorded, in
     row-major order.
     """
-    pmat = test.marginal_pvalues()  # ty: ignore[unresolved-attribute]  # gated by prescreen_capable
+    pmat = test.marginal_pvalues()  # ty: ignore[missing-attribute]  # gated by prescreen_capable
     if trace is not None:
         for x, y in zip(*np.nonzero(adjacent_upper)):
             record_tests(trace, 0, int(x), int(y), [()], [pmat[x, y]], alpha)
@@ -690,7 +690,7 @@ def first_order_removals(
         _stacked_first_order(canonical, queries)
         if canonical is not None
         else (
-            (x, y, c, test.first_order_pvalues(x, y, c))  # ty: ignore[unresolved-attribute]
+            (x, y, c, test.first_order_pvalues(x, y, c))  # ty: ignore[missing-attribute]
             for x, y, c in queries
         )
     )
@@ -1174,7 +1174,7 @@ def first_separating_subset(
 
     groups = (map(kept, same) for _, same in groupby(subsets, key=lambda b: len(b[0]) + b[1]))
     for rows in _runs(groups, first, CHUNK):
-        pvalues = test.separating_prefix(  # ty: ignore[unresolved-attribute]  # gated by the type
+        pvalues = test.separating_prefix(  # ty: ignore[missing-attribute]  # gated by the type
             x, y, np.sort(labels[rows], axis=1), alpha
         )
         if pvalues and pvalues[-1] > alpha:

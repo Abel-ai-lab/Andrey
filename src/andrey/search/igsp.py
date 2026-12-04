@@ -150,7 +150,7 @@ def igsp_search(
         found, value = _run(start, test, rules, depth, rng, know)
         if best is None or value < best_value:
             best, best_value = found, value
-    return best, best_value  # ty: ignore[invalid-return-type]  # n_starts >= 1
+    return best, best_value  # ty: ignore[invalid-explicit-return]  # n_starts >= 1
 
 
 def _memoized(independent: Independent) -> Callable[[int, int, int], bool]:

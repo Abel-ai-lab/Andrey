@@ -17,10 +17,10 @@ import pandas as pd
 import pytest
 
 import andrey
-from andrey.cli import main
 from andrey.constraint.cdnod import cdnod as cdnod_engine
 from andrey.resample import build_job
 from andrey.spec import REGISTRY, get_spec
+from tests.recovery.helpers.cases import run_cli as _run
 
 N = 900
 #: Each row's environment: observational rows, then rows that set x1, then rows that set x2.
@@ -522,12 +522,6 @@ def test_bootstrap_draws_within_each_domain_given_apart(form):
 
 
 # --- the command line ---------------------------------------------------------------------------
-
-
-def _run(argv, capsys):
-    code = main(argv)
-    out, err = capsys.readouterr()
-    return code, out, err
 
 
 @pytest.fixture

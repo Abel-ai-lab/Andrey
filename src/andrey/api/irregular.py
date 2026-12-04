@@ -151,14 +151,14 @@ def anm(
         The two variables, one per column: column 0 is ``x`` and column 1 is ``y``. Coerced to
         ``float64``. A DataFrame's column names become the structure's ``labels``.
     alpha : float or None, default=None
-        ``None`` chooses the direction with the larger p-value, or with the smaller test statistic
-        when the p-values are equal. A significance level such as ``0.05`` draws an edge only when
-        exactly one p-value exceeds it. ``None`` favors naming the true direction on more of the
-        pairs the model identifies; it gives up an edge on every pair of unrelated variables, and a
-        direction no better than a coin flip on a pair no direction of which can be identified, such
-        as a linear-Gaussian one. A level favors no edge on such pairs and fewer wrong directions;
-        it gives up many true directions, more with few rows, where both directions pass the test.
-        See Notes.
+        A significance level, or ``None`` to choose the direction with the larger p-value. On equal
+        p-values, ``None`` chooses the direction with the smaller test statistic. A significance
+        level such as ``0.05`` draws an edge only when exactly one p-value exceeds it. ``None``
+        favors naming the true direction on more of the pairs the model identifies; it gives up an
+        edge on every pair of unrelated variables, and a direction no better than a coin flip on a
+        pair no direction of which can be identified, such as a linear-Gaussian one. A level favors
+        no edge on such pairs and fewer wrong directions; it gives up many true directions, more
+        with few rows, where both directions pass the test. See Notes.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -310,14 +310,15 @@ def pnl(
         The two variables, one per column: column 0 is ``x`` and column 1 is ``y``. Coerced to
         ``float64``. A DataFrame's column names become the structure's ``labels``.
     alpha : float or None, default=None
-        ``None`` chooses the direction with the larger p-value, or with the smaller test statistic
-        when the p-values are equal. A significance level such as ``0.05`` draws an edge only when
-        exactly one p-value exceeds it. ``None`` favors naming the true direction on more of the
-        pairs the model identifies; it gives up an edge on every pair of unrelated variables, and a
-        direction no better than a coin flip on a pair no direction of which can be identified, such
-        as a linear-Gaussian one. A level favors no edge on such pairs and fewer wrong directions;
-        it gives up many true directions: with few rows both directions pass the test, and with
-        many rows both fail it, the true one included. See Notes.
+        A significance level, or ``None`` to choose the direction with the larger p-value. On equal
+        p-values, ``None`` chooses the direction with the smaller test statistic. A significance
+        level such as ``0.05`` draws an edge only when exactly one p-value exceeds it. ``None``
+        favors naming the true direction on more of the pairs the model identifies; it gives up an
+        edge on every pair of unrelated variables, and a direction no better than a coin flip on a
+        pair no direction of which can be identified, such as a linear-Gaussian one. A level favors
+        no edge on such pairs and fewer wrong directions; it gives up many true directions: with few
+        rows both directions pass the test, and with many rows both fail it, the true one included.
+        See Notes.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -480,16 +481,17 @@ def loci(
         The two variables, one per column: column 0 is ``x`` and column 1 is ``y``. Coerced to
         ``float64``. A DataFrame's column names become the structure's ``labels``.
     alpha : float or None, default=None
-        Under ``criterion="independence"``: ``None`` chooses the direction with the larger p-value,
-        breaking p-value ties by the smaller test statistic; a significance level such as ``0.05``
-        draws an edge only when exactly one p-value exceeds it. Must be ``None`` under
-        ``criterion="likelihood"``. Under ``criterion="independence"``, ``None`` favors naming the
-        true direction on more of the pairs the model identifies; it gives up an edge on every pair
-        of unrelated variables, and a direction no better than a coin flip on a pair no direction
-        of which can be identified, such as a linear-Gaussian one. A level favors no edge on such
-        pairs and fewer wrong directions; it gives up many true directions, more with few rows,
-        where both directions pass the test. See Notes.
+        Under ``criterion="independence"``, a significance level or ``None``. ``None`` chooses the
+        direction with the larger p-value, breaking p-value ties by the smaller test statistic; a
+        significance level such as ``0.05`` draws an edge only when exactly one p-value exceeds it.
+        Must be ``None`` under ``criterion="likelihood"``. Under ``criterion="independence"``,
+        ``None`` favors naming the true direction on more of the pairs the model identifies; it
+        gives up an edge on every pair of unrelated variables, and a direction no better than a coin
+        flip on a pair no direction of which can be identified, such as a linear-Gaussian one. A
+        level favors no edge on such pairs and fewer wrong directions; it gives up many true
+        directions, more with few rows, where both directions pass the test. See Notes.
     criterion : {"independence", "likelihood"}, default="independence"
+        How the direction is chosen: by an independence test or by the likelihood.
         ``"independence"`` tests whether each direction's scaled residual is independent of its
         proposed cause; ``"likelihood"`` chooses the direction whose model has the larger
         likelihood. See Notes. ``"independence"`` favors any noise distribution; it gives up time
@@ -680,27 +682,29 @@ def cpcm(
         The two variables, one per column: column 0 is ``x`` and column 1 is ``y``. Coerced to
         ``float64``. A DataFrame's column names become the structure's ``labels``.
     alpha : float or None, default=None
-        ``None`` chooses the direction with the larger p-value, breaking p-value ties by the smaller
-        test statistic (the paper's forced estimate). A significance level such as ``0.05`` gives no
-        edge when the two columns test independent at that level, and otherwise draws an edge only
-        when exactly one direction's p-value exceeds it (the paper's conservative estimate).
-        ``None`` favors a direction for every pair; it gives up the sign that a pair fits both ways
-        or neither. A level favors that sign; it gives up the pairs it leaves undecided. On Pareto
-        pairs with few rows the conservative estimate is not supported. See Notes.
+        A significance level, or ``None`` to choose the direction with the larger p-value. ``None``
+        breaks p-value ties by the smaller test statistic (the paper's forced estimate). A
+        significance level such as ``0.05`` gives no edge when the two columns test independent at
+        that level, and otherwise draws an edge only when exactly one direction's p-value exceeds it
+        (the paper's conservative estimate). ``None`` favors a direction for every pair; it gives up
+        the sign that a pair fits both ways or neither. A level favors that sign; it gives up the
+        pairs it leaves undecided. On Pareto pairs with few rows the conservative estimate is not
+        supported. See Notes.
     family : str or list of str, default="gaussian"
-        The family of each variable given the other, one name for both columns or a list of two
-        names, one per column: ``"gaussian"`` (mean and scale change with the cause),
-        ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale 1,
-        values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape), ``"gamma_fixed_shape"``
-        (the mean alone), ``"gumbel"`` (location and scale), ``"gumbel_fixed_scale"`` (the location
-        alone), or ``"negative_binomial"`` (the mean, one size for all rows). See **Families.** in
-        Notes. ``"gaussian"`` favors effects whose spread changes with the cause;
-        ``"gaussian_fixed_scale"``, an additive-noise family that models the mean alone, gives up
-        such effects.
+        The family of each variable given the other: one name, or a list of two, one per column. One
+        name applies to both columns. The names are ``"gaussian"`` (mean and scale change with the
+        cause), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale
+        1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
+        ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
+        size for all rows). See **Families.** in Notes. ``"gaussian"`` favors effects whose spread
+        changes with the cause; ``"gaussian_fixed_scale"``, an additive-noise family that models the
+        mean alone, gives up such effects.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of the count families,
-        ``"poisson"`` and ``"negative_binomial"``; the other families draw nothing.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of the count families, ``"poisson"`` and
+        ``"negative_binomial"``; the other families draw nothing.
 
     Returns
     -------
@@ -816,10 +820,14 @@ def cpcm(
     **Limitations.** On its paper's pairs the forced direction was right as often as with its
     authors' code and more often than a coin flip, except on Pareto pairs whose effect follows none
     of the families the support rule can pick, where both were right less often than a coin flip.
-    The family must be chosen, as the paper's support rule is not offered; on location-scale and
-    multiplicative pairs pass ``"gaussian"`` (see ``family``). The
-    `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ has the
-    numbers.
+    With the ``"negative_binomial"`` family, the fit uses a single size for all rows; on pairs whose
+    size varies with the cause, as in the paper's own negative binomial simulation, and with
+    ``"gaussian"`` given for the cause, the forced direction was wrong on most pairs, as it was with
+    its authors' code. The family must be chosen, as the paper's support rule is not offered; on
+    location-scale and multiplicative pairs pass ``"gaussian"`` (see ``family``). The
+    `0.19.0 <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ and
+    `0.21.0 <https://andrey.abel.ai/docs/benchmarks/0.21.0.html#cpcm-negative-binomial>`__ release
+    cards have the numbers.
 
     References
     ----------
@@ -845,6 +853,8 @@ def cpcm(
     >>> out = cpcm(np.column_stack([x, y]), family=family, seed=0)
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
+
+    :func:`~andrey.data.sample_cpcm` draws a pair under each family along with its true direction.
     """
     from andrey.fcm.cpcm import Residuals, pair_tests, resolve_families
 
@@ -904,38 +914,40 @@ def skewd(
         The two variables, one per column: column 0 is ``x`` and column 1 is ``y``. Coerced to
         ``float64``. A DataFrame's column names become the structure's ``labels``.
     alpha : float or None, default=None
-        Under ``criterion="independence"``: ``None`` chooses the direction with the larger p-value,
-        breaking p-value ties by the smaller test statistic; a significance level such as ``0.05``
-        draws an edge only when exactly one p-value exceeds it. ``None`` favors naming the true
-        direction on more of the pairs the model identifies; it gives up an edge on every pair of
-        unrelated variables, and a direction no better than a coin flip on pairs no direction of
-        which can be identified, such as linear-Gaussian ones. A level draws no edge on such pairs;
-        it gives up many true directions on the pairs the model identifies. Must be ``None`` under
-        ``criterion="likelihood"``, the default.
+        Under ``criterion="independence"``, a significance level or ``None``. ``None`` chooses the
+        direction with the larger p-value, breaking p-value ties by the smaller test statistic; a
+        significance level such as ``0.05`` draws an edge only when exactly one p-value exceeds it.
+        ``None`` favors naming the true direction on more of the pairs the model identifies; it
+        gives up an edge on every pair of unrelated variables, and a direction no better than a coin
+        flip on pairs no direction of which can be identified, such as linear-Gaussian ones. A level
+        draws no edge on such pairs; it gives up many true directions on the pairs the model
+        identifies. Must be ``None`` under ``criterion="likelihood"``, the default.
     criterion : {"likelihood", "independence"}, default="likelihood"
-        ``"likelihood"`` chooses the direction whose model has the larger likelihood (SkewD-LL);
-        ``"independence"`` tests whether each direction's scaled residual is independent of its
-        proposed cause (SkewD-IT). See Notes. ``"likelihood"`` favors accuracy on location-scale
-        pairs; it gives up a p-value and accuracy on pairs whose marginals are not Gaussian, as it
-        assumes Gaussian marginals of the standardized variables. ``"independence"`` favors
-        robustness across established pair benchmarks [1]_ and gives a p-value, which ``alpha`` can
-        test at a level; it gives up accuracy on Gaussian location-scale pairs.
+        How the direction is chosen: by the likelihood or by an independence test. ``"likelihood"``
+        chooses the direction whose model has the larger likelihood (SkewD-LL); ``"independence"``
+        tests whether each direction's scaled residual is independent of its proposed cause
+        (SkewD-IT). See Notes. ``"likelihood"`` favors accuracy on location-scale pairs; it gives up
+        a p-value and accuracy on pairs whose marginals are not Gaussian, as it assumes Gaussian
+        marginals of the standardized variables. ``"independence"`` favors robustness across
+        established pair benchmarks [1]_ and gives a p-value, which ``alpha`` can test at a level;
+        it gives up accuracy on Gaussian location-scale pairs.
     tuning_iter : int, default=60
-        The penalty settings, at least 1, that the Bayesian optimization scores by
-        cross-validation in each direction; the first two thirds, rounded up, are Latin hypercube
-        points. See Notes.
+        Number of penalty settings scored by cross-validation, at least 1. The Bayesian optimization
+        scores them in each direction; the first two thirds, rounded up, are Latin hypercube points.
+        See Notes.
     max_iter : int, default=5000
-        The most iterations, at least 1, of the expectation conditional maximization that refines
-        each direction's fit.
+        The most iterations, at least 1, of the expectation conditional maximization. That
+        maximization refines each direction's fit.
     optimizer : {"cmaes", "lbfgs"}, default="cmaes"
-        The optimizer of each search of the penalized likelihood, in the cross-validation and from
-        the final starts: ``"cmaes"`` is CMA-ES [4]_, the paper's heuristic; ``"lbfgs"`` is L-BFGS-B
-        [5]_ with the analytic gradient, from the same starts within the same bounds. See Notes.
-        ``"cmaes"`` favors the paper's optimizer; it gives up time. ``"lbfgs"`` favors time; it
-        gives up the paper's optimizer.
+        The optimizer of each search of the penalized likelihood. It runs in the cross-validation
+        and from the final starts: ``"cmaes"`` is CMA-ES [4]_, the paper's heuristic; ``"lbfgs"`` is
+        L-BFGS-B [5]_ with the analytic gradient, from the same starts within the same bounds. See
+        Notes. ``"cmaes"`` favors the paper's optimizer; it gives up time. ``"lbfgs"`` favors time;
+        it gives up the paper's optimizer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed of the random draws of the optimization.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed of the random draws of the optimization.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -1076,6 +1088,10 @@ def skewd(
     >>> out = skewd(data, tuning_iter=2, max_iter=50, seed=0)
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
+
+    :func:`~andrey.data.sample_scm` draws a pair of this kind along with its true direction when
+    called with ``functional="location_scale"``, ``noise="skew_normal"``, and
+    ``root_noise="gaussian"``.
     """
     if criterion == "likelihood" and alpha is not None:
         raise ValueError(
@@ -1177,28 +1193,28 @@ def rcd(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names become
         the structure's ``labels``.
     max_depth : int, default=2
-        The maximum conditioning-set size of an ancestor test, at least ``1``: the most variables
-        regressed out together when testing whether one variable is an ancestor of another. Larger
-        values find more ancestors and take longer. The default ``2`` is the setting of Maeda and
-        Shimizu's experiments [1]_, who advise a small value when there are fewer rows than
-        variables.
+        The maximum conditioning-set size of an ancestor test, at least ``1``. It is the most
+        variables regressed out together when testing whether one variable is an ancestor of
+        another. Larger values find more ancestors and take longer. The default ``2`` is the setting
+        of Maeda and Shimizu's experiments [1]_, who advise a small value when there are fewer rows
+        than variables.
     cor_alpha : float, default=0.01
         Significance level of the Pearson correlation tests, in ``(0, 1)``.
     alpha : float, default=0.01
-        Significance level of the HSIC independence tests, in ``(0, 1)``, which decide the
+        Significance level of the HSIC independence tests, in ``(0, 1)``. These tests decide the
         ancestors and so the returned edges. The default is the level of the method's published
         experiments [1]_, as are those of ``cor_alpha`` and ``shapiro_alpha``.
     shapiro_alpha : float, default=0.01
-        Significance level of the Shapiro-Wilk tests that decide whether a residual is
-        non-Gaussian, in ``(0, 1)``.
+        Significance level of the Shapiro-Wilk tests, in ``(0, 1)``. These tests decide whether a
+        residual is non-Gaussian.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The ancestor search runs as
-        without knowledge. The parent sets it leads to then drop each forbidden parent, an edge
-        into an earlier tier and a pair outside ``allowed`` included, and gain each required one,
-        and the weights are fitted on those parents. A pair forbidden in both directions is never
-        marked ``<->``; a pair forbidden in one direction can be, since ``<->`` claims a hidden
-        common cause, not an edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        ancestor search runs as without knowledge. The parent sets it leads to then drop each
+        forbidden parent, an edge into an earlier tier and a pair outside ``allowed`` included, and
+        gain each required one, and the weights are fitted on those parents. A pair forbidden in
+        both directions is never marked ``<->``; a pair forbidden in one direction can be, since
+        ``<->`` claims a hidden common cause, not an edge.
 
     Returns
     -------
@@ -1304,19 +1320,19 @@ def bottom_up_parce_lingam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names become
         the structure's ``labels``.
     alpha : float, default=0.05
-        Significance level of the independence test that accepts a sink, Bonferroni-corrected
-        across the remaining variables, in ``(0, 1)``. The default is the level of the method's
-        published experiments [1]_.
+        Significance level of the independence test that accepts a sink, in ``(0, 1)``. It is
+        Bonferroni-corrected across the remaining variables. The default is the level of the
+        method's published experiments [1]_.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is taken as a sink only
-        when no remaining variable belongs to a later tier or is the effect of one of its required
-        edges, so the order keeps the tiers and the required edges, and each regression drops the
-        parents the knowledge forbids, an edge into an earlier tier and a pair outside ``allowed``
-        included, and keeps the required ones unpenalized. In the unordered block, a pair
-        forbidden in both directions is not adjacent, an ``o-o`` pair forbidden in one direction
-        gets an arrowhead at the cause, as in :func:`~andrey.fci`, and a required edge is directed
-        (see Notes).
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is taken as a sink only when no remaining variable belongs to a later tier or is
+        the effect of one of its required edges, so the order keeps the tiers and the required
+        edges, and each regression drops the parents the knowledge forbids, an edge into an earlier
+        tier and a pair outside ``allowed`` included, and keeps the required ones unpenalized. In
+        the unordered block, a pair forbidden in both directions is not adjacent, an ``o-o`` pair
+        forbidden in one direction gets an arrowhead at the cause, as in :func:`~andrey.fci`, and a
+        required edge is directed (see Notes).
 
     Returns
     -------

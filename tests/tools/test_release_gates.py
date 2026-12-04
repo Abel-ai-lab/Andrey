@@ -11,7 +11,6 @@ import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -171,20 +170,14 @@ def test_the_quality_gate_runs_on_pull_requests_into_main():
     assert set(triggers) == {"pull_request", "workflow_dispatch", "workflow_call"}
 
 
-@pytest.mark.parametrize(
-    ("event", "base", "marks"),
-    [
-        ("pull_request", "release/0.19.0", "not release"),
-        ("pull_request", "lcd", "not release"),
-        ("pull_request", "main", ""),  # the release pull request runs every test
-        ("push", "", ""),
-        ("workflow_dispatch", "", ""),
-    ],
-)
-def test_only_pull_requests_outside_main_deselect_the_release_tests(event, base, marks):
-    condition = _workflow("ci.yml")["env"]["TEST_MARKS"]
-    github = SimpleNamespace(event_name=event, base_ref=base)
-    assert _evaluate(condition, [], github=github) == marks
+def test_no_ci_run_selects_the_release_tests():
+    """The release gates run the ``release`` tests; every pytest step of CI deselects them."""
+    workflow = _workflow("ci.yml")
+    assert workflow["env"]["TEST_MARKS"] == "not release"
+    steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+    runs = [" ".join(step.get("run", "").split()) for step in steps]
+    testing = [run for run in runs if "-m pytest tests" in run and "--collect-only" not in run]
+    assert testing and all('-m "$TEST_MARKS"' in run for run in testing), testing
 
 
 def test_the_publish_gate_runs_unless_the_lookup_found_a_run():
@@ -342,7 +335,7 @@ def test_a_change_the_gate_does_not_read_keeps_its_result(gate_reuse, paths):
         "qa/README.md",  # a Markdown file is unread only at the top level
         "benchmarks/published/0.9.0/summary.json",  # reference parity reads the summaries
         "benchmarks/README.md",
-        "tests/unit/test_release_gates.py",
+        "tests/tools/test_release_gates.py",
         "scripts/gate_reuse.py",
         "pyproject.toml",
         "uv.lock",

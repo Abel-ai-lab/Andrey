@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import warnings
+
 import pytest
+
+import andrey
 
 
 def tuebingen_archive(meta: str | None = None) -> bytes:
@@ -123,3 +127,31 @@ def offline_datasets_module(tmp_path_factory):
     """Dataset downloads served from fixtures/ for a whole module, its module fixtures included."""
     with pytest.MonkeyPatch.context() as monkeypatch:
         yield serve_datasets_offline(monkeypatch, tmp_path_factory.mktemp("cache"))
+
+
+@pytest.fixture
+def quiet_fits():
+    """Fits without the warnings a small or short one gives: experimental method, data type, sample
+    size, search limit."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
+        warnings.simplefilter("ignore", andrey.DataTypeWarning)
+        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
+        warnings.simplefilter("ignore", andrey.SearchLimitWarning)
+        yield
+
+
+@pytest.fixture
+def pools(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The worker count of each skeleton pool created during the test."""
+    from andrey.constraint import _parallel_skeleton
+
+    created: list[int] = []
+    real = _parallel_skeleton.ProcessPoolExecutor
+
+    def spy(*args, **kwargs):
+        created.append(kwargs["max_workers"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(_parallel_skeleton, "ProcessPoolExecutor", spy)
+    return created

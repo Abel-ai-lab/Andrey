@@ -11,7 +11,7 @@ import reprlib
 from typing import Any, Literal, get_args
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict
 
 from andrey.core.ci import CONTINUOUS_INDEP_TESTS, DISCRETE_INDEP_TESTS, MIXED_INDEP_TESTS
 from andrey.core.ci_missing import EM, EM_SUPPORTED
@@ -74,10 +74,7 @@ class InputSpec(Spec):
 
     name: str
     kind: InputKind
-    doc: str
     required: bool = True
-    # Former names, accepted for one release after a rename.
-    aliases: tuple[str, ...] = ()
 
     @property
     def flag(self) -> str:
@@ -101,7 +98,6 @@ class ParamSpec(Spec):
     name: str
     type: ParamType
     default: Any  # JSON-safe default; ``None`` allowed when ``nullable``
-    doc: str
     choices: tuple[str, ...] | None = None  # the supported values, when enumerable
     nullable: bool = False  # accepts ``None`` (for example, seed, criterion, labels)
     # Bounds of an int or float value; an exclusive bound is itself out of range.
@@ -109,24 +105,8 @@ class ParamSpec(Spec):
     maximum: float | None = None
     exclusive_minimum: bool = False
     exclusive_maximum: bool = False
-    # Former names, accepted for one release after a rename.
-    aliases: tuple[str, ...] = ()
-    # Former values, accepted for one release: (old value, current value) pairs.
-    choice_aliases: tuple[tuple[str, str], ...] = ()
     # The package-wide concept this parameter implements (andrey.spec.concepts), if any.
     concept: str | None = None
-
-    @model_validator(mode="after")
-    def _check_aliases(self) -> ParamSpec:
-        if self.name in self.aliases:
-            raise ValueError(f"{self.name}: a parameter is not its own alias")
-        if self.type == "str_or_list" and self.choice_aliases:
-            # A former value is mapped for one string; nothing maps the items of a list.
-            raise ValueError(f"{self.name}: a str_or_list parameter takes no choice aliases")
-        for old, new in self.choice_aliases:
-            if not self.choices or new not in self.choices or old in self.choices:
-                raise ValueError(f"{self.name}: choice alias {old!r} -> {new!r} is not a rename")
-        return self
 
     @property
     def flag(self) -> str:
@@ -264,7 +244,6 @@ class OutputSpec(Spec):
     regimes: bool = False  # returns a RegimeOutput: a regime per time step, a StructureOutput each
     # Every key a fit's metadata can hold; a fit holds a subset (some keys depend on the settings).
     metadata: tuple[str, ...] = ()
-    doc: str = ""
 
 
 class MethodSpec(Spec):
@@ -285,10 +264,6 @@ class MethodSpec(Spec):
     tie_break: bool = False  # follows andrey.config.tie_break (tie_ranks; collider_order)
     order_note: str = ""  # the column-order guide's note: what still follows the column order
     params: tuple[ParamSpec, ...] = ()
-    # Former arguments the method no longer has, ignored with a DeprecatedArgumentWarning for one
-    # release.
-    dropped_args: tuple[str, ...] = ()
-    references: tuple[str, ...] = ()
     # The parts of andrey.Knowledge the method honors beyond the edge parts every method with
     # knowledge honors, and the parts it honors experimentally (ExperimentalWarning on use).
     knowledge_extra: tuple[KnowledgePart, ...] = ()

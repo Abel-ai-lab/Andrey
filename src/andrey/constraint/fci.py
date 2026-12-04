@@ -41,6 +41,7 @@ from andrey.core.ci_missing import (
     TestwiseDeletion,
     counts_its_tests,
     keeps_no_untested_sets,
+    mark_environment,
     running_flags,
 )
 from andrey.core.orient import separating_set
@@ -72,6 +73,7 @@ def fci(
     seed: int | None = None,
     degrees_of_freedom: str = "mean",
     _ambiguous: set[tuple[int, int, int]] | None = None,
+    _index: tuple[int, bool] | None = None,
 ) -> GraphStructure:
     """Discover a PAG from ``data`` with the FCI algorithm and the ``indep_test`` CI test.
 
@@ -108,7 +110,13 @@ def fci(
     ``ANDREY_SEED``. ``degrees_of_freedom`` reaches a categorical ``indep_test``
     (:class:`~andrey.core.ci.ChiSquare`). Returns the PAG as a ``GraphStructure`` of kind ``"pag"``
     (circle marks and all). The private ``_ambiguous`` sink receives the triples no orientation rule
-    reads as a collider or a non-collider, keyed ``(a, b, c)`` with ``a < c``.
+    reads as a collider or a non-collider, keyed ``(a, b, c)`` with ``a < c``. The private
+    ``_index`` pair ``(column, confounded)`` makes ``column`` of ``data`` the environment index of
+    Joint Causal Inference, as :func:`~andrey.constraint.fci_jci.fci_jci` passes it: a test that
+    deletes rows per test treats it as an environment indicator
+    (:func:`~andrey.core.ci_missing.mark_environment`), its edges get the JCI marks before each
+    collider pass (:func:`mark_index`, with ``confounded``), and the rules leave out R5-R7, since
+    JCI assumes no selection bias. The returned PAG still holds the index.
     """
     X = np.asarray(data, dtype=np.float64)
     workers = backend.worker_count(workers)
@@ -118,6 +126,8 @@ def fci(
     test = make_indep_test(
         indep_test, X, categorical=categorical, seed=seed, degrees_of_freedom=degrees_of_freedom
     )
+    if _index is not None:
+        mark_environment(test, _index[0])
     allowed, keep, apart = knowledge_masks(constraints)
     undecided: set[tuple[int, int]] = set()
     skeleton, sepsets, _ = adjacency_search(
@@ -135,7 +145,11 @@ def fci(
     shielded, kept = shield_undecided(skeleton, undecided)
     marks = circle_pag(shielded)
     knowledge_marks(marks, constraints)
+    if _index is not None:
+        mark_index(marks, *_index)
     orient_colliders(marks, sepsets, undecided_sides(marks, kept) | flagged_sides(marks))
+    # Its knowledge check runs before the marks of an index: no mark at the index is an arrowhead,
+    # so the index cannot lie on a cycle the check reads.
     marks = possible_dsep_step(
         marks,
         X,
@@ -154,6 +168,8 @@ def fci(
     )
     if kept is not None:
         marks[kept] = NULL
+    if _index is not None:
+        mark_index(marks, *_index)
     adjacency = marks != NULL
     flagged = running_flags(adjacency, latent=True)
     ambiguous = unseparated_triples(adjacency, sepsets, constraints, undecided)
@@ -173,10 +189,22 @@ def fci(
         ambiguous,
         max_depth=max_depth,
         in_column_order=in_column_order,
+        selection_bias=_index is None,
         flagged=flagged,
     )
 
     return GraphStructure.from_numpy(marks, kind="pag")
+
+
+def mark_index(marks: np.ndarray, index: int, confounded: bool) -> None:
+    """Set the JCI marks on every edge of node ``index``, in place.
+
+    Each edge gets an arrowhead at its other node, and, unless ``confounded``, a tail at ``index``.
+    """
+    neighbors = np.flatnonzero(marks[index] != NULL)
+    marks[neighbors, index] = ARROW
+    if not confounded:
+        marks[index, neighbors] = TAIL
 
 
 # ---- mark-matrix helpers ------------------------------------------------------------------------
@@ -443,18 +471,14 @@ def _exists_possible_parent_path(
     previous: Mapping[int, set[int]], node: int, x: int, reach: Callable[[int], int]
 ) -> bool:
     """The possible-d-sep reachability check over the ``previous`` predecessor sets, with the
-    semidirected paths of :func:`_semidirected_reach`."""
-    if node == x:
-        return True
+    semidirected paths of :func:`_semidirected_reach`.
+
+    ``node`` is the end of a queued pair of :func:`_possible_dsep`, so it is not ``x``, and its
+    predecessors are neighbors of it that ended earlier pairs, so none is ``x`` or ``node``."""
     preds = previous.get(node)
     if preds is None:
         return False
-    for r in preds:
-        if r == node or r == x:
-            continue
-        if reach(r) & (1 << x | 1 << node):
-            return True
-    return False
+    return any(reach(r) & (1 << x | 1 << node) for r in preds)
 
 
 def _possible_dsep(
@@ -1668,9 +1692,8 @@ def _rule_r9(
 
 
 def _is_possible_child(marks: np.ndarray, parent: int, child: int) -> bool:
-    """True when ``parent`` may be a parent of ``child`` (adjacent, no arrowhead at ``parent``)."""
-    if parent == child or not _adjacent(marks, parent, child):
-        return False
+    """True when ``parent`` may be a parent of its neighbor ``child`` (no arrowhead at
+    ``parent``)."""
     return bool(marks[parent, child] != ARROW)
 
 

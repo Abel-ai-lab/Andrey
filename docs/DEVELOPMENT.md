@@ -245,7 +245,8 @@ them.
 
 Every card sets `ai` and `ai_tools` as a post does ("The blog"). Its last paragraph opens with one
 fixed sentence on its numbers, "Every number we measured for this card comes from a recorded run of
-the benchmark harness; no AI tool wrote or estimated any of them.", and continues with the post's
+the benchmark harness; no AI tool wrote or estimated any of them." (from 0.21.0, "a recorded run of
+the benchmark harness or of the release checks"), and continues with the post's
 sentence for its value, with "card" for "post" and "We" for "The author".
 
 [`docs/benchmarks.md`](docs/benchmarks.md), the Release cards page, leads with the latest release as
@@ -258,7 +259,8 @@ Release cards, then links the page (`NAV_NEWEST` in `conf.py`). To add a release
    version, title, methods sentence, facts, release date, and links).
 2. Fill the latest block with the new release, and link the post after the card's button once the
    post is out. The published site is built from release tags, so no reader sees a card early.
-3. Add the new card to the toctree, newest first.
+3. Add the new card to the toctree, newest first, as its version alone (`0.21.0`), so the sidebar
+   lists every release the same way.
 4. Store the cover's art as `_static/release-cards/<release>.jpg`, an 864 x 1119 JPEG made with
    `release_art` in `site/cards.py`, and add a `release-art-<release>` rule (dots as dashes) to
    `_static/benchmarks.css`. The card's cover and the Release cards page's featured cover take both
@@ -298,7 +300,7 @@ Release cards, then links the page (`NAV_NEWEST` in `conf.py`). To add a release
 
 A release that measures nothing new, such as 0.16.0, has a card with no summary: the card describes
 what the release adds and says which earlier numbers still hold, its title is the version alone
-(`0.16.0 release card`, and `0.16.0` in the toctree), its TL;DR has no numbers, and it skips step 6.
+(`0.16.0 release card`), its TL;DR has no numbers, and it skips step 6.
 A feature post it updates carries its version (see "The blog"), so the navbar's dot on Release cards
 dates its week from that post; with no such post, from the newest post with a version. The latest
 block links each post the release updates after the card's button.

@@ -2,8 +2,8 @@
 :func:`andrey.inter_iamb`, and :func:`andrey.mmpc`.
 
 :func:`markov_blanket` runs IAMB or Inter-IAMB for one target and :func:`parents_children` the
-forward and backward phases of MMPC. :func:`blanket_graph` and :func:`mmpc_sets` run them for
-every variable. Keeping a pair when each lies in the other's set (the AND rule) gives the moral
+forward and backward phases of MMPC. :func:`blanket_graph` and :func:`local_structure` run them
+for every variable. Keeping a pair when each lies in the other's set (the AND rule) gives the moral
 graph and the skeleton that :func:`andrey.calm`, :func:`andrey.mmhc`, and :func:`andrey.rsmax2`
 search within. Each takes any :class:`~andrey.core.ci.CITest`, and background knowledge as
 :class:`~andrey.core.knowledge.Constraints`: each end of a required edge is a member of the other's
@@ -554,7 +554,7 @@ def parents_children(
     candidate, as it cannot be adjacent.
 
     This is MMPC without its symmetry check, which keeps ``x`` in ``target``'s set only when
-    ``target`` is in ``x``'s; :func:`local_structure` applies it to :func:`mmpc_sets`.
+    ``target`` is in ``x``'s; :meth:`LocalSearch.parents_children` applies it.
 
     With ``sepsets``, each candidate either phase drops is set in it, in place, to a set that
     separated it, taken at the first size at which a set did: in the forward phase the set with
@@ -665,23 +665,6 @@ def _separating(
 
     scan_conditioning_sets(test, target, x, among, size, alpha, set(), skip_within, visit=visit)
     return best[0][0] if best else None
-
-
-def mmpc_sets(
-    test: CITest,
-    d: int,
-    alpha: float,
-    ranks: Sequence[int],
-    max_depth: int | None = None,
-    constraints: Constraints | None = None,
-) -> np.ndarray:
-    """Every variable's parents and children before the symmetry check: ``[i, j]`` when ``j`` is
-    in ``i``'s set (:func:`parents_children`, with ``constraints``), a boolean ``(d, d)``
-    matrix."""
-    raw = np.zeros((d, d), dtype=bool)
-    for i in range(d):
-        raw[i, parents_children(test, i, d, alpha, ranks, max_depth, constraints)] = True
-    return raw
 
 
 def reach(sets: np.ndarray) -> np.ndarray:
@@ -977,8 +960,8 @@ class LocalSearch:
     (:func:`~andrey.core.ties.tie_ranks`); ``alpha``, ``max_depth``, and ``constraints`` are as
     for :func:`markov_blanket` and :func:`parents_children`. ``levels`` holds each column's number
     of categories, ``0`` for a column the test reads as continuous, or is ``None`` when it reads
-    none as categories, and ``n`` is the number of rows: what :func:`table_size` and a learner's
-    sparse-table rule read. A run, and the spouses :meth:`local` finds, are kept for the life of
+    none as categories, and ``n`` is the number of rows: what a learner's sparse-table rule
+    reads. A run, and the spouses :meth:`local` finds, are kept for the life of
     the object, so the symmetry check, the spouse step, and a caller that asks for a target again
     read them without a test. A test with BLAS calls gives the same bits on every host inside
     :meth:`pinned`.
@@ -1313,30 +1296,3 @@ def local_set(
     found = pc if mb is None else mb
     assert found is not None  # every learner learns one of the two
     return found
-
-
-def table_size(
-    levels: np.ndarray | Sequence[int], x: int, y: int, cond: Sequence[int], *, df: bool = False
-) -> int | None:
-    """The cells of the contingency table that a categorical test of ``x`` and ``y`` given
-    ``cond`` counts, or with ``df`` its degrees of freedom; ``None`` when a column is continuous.
-
-    ``levels`` holds each column's number of categories, ``0`` for a continuous column
-    (:attr:`LocalSearch.levels`). The cells are the product of the levels of ``x``, ``y``, and
-    ``cond``; the degrees of freedom are ``(levels[x] - 1) * (levels[y] - 1)`` times the product of
-    the levels of ``cond``, as for a table without structural zeros [1]_. A sparse-table rule
-    compares the rows of the data with this size; the authors of MMPC ran a test only when the
-    data held at least five rows on average per cell [1]_. ``iamb``, ``inter_iamb``, and ``mmpc``
-    run every test whatever its size.
-
-    References
-    ----------
-    .. [1] Tsamardinos, I., Brown, L. E., and Aliferis, C. F. (2006). The max-min hill-climbing
-       Bayesian network structure learning algorithm. Machine Learning 65(1), 31-78.
-    """
-    if any(levels[c] == 0 for c in (x, y, *cond)):
-        return None
-    rest = math.prod(int(levels[c]) for c in cond)
-    if df:
-        return (int(levels[x]) - 1) * (int(levels[y]) - 1) * rest
-    return int(levels[x]) * int(levels[y]) * rest

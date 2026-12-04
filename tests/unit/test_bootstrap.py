@@ -908,7 +908,7 @@ def test_the_workers_follow_the_configured_count_and_never_nest(
     limits = []
     monkeypatch.setattr("threadpoolctl.threadpool_limits", lambda **kw: limits.append(kw))
     monkeypatch.setattr(resample, "_JOB", None)
-    monkeypatch.setattr(resample, "_BLAS", None)
+    monkeypatch.setattr("andrey.search._parallel._BLAS", None)
     monkeypatch.setenv("ANDREY_N_JOBS", "4")
     monkeypatch.setattr(backend, "_pool_workers", 1)  # restored after the test
     assert andrey.config.n_jobs == 4

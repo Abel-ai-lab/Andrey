@@ -41,6 +41,7 @@ from andrey.core.ci import (
     make_indep_test,
 )
 from andrey.core.ci_kernel import KCI, RCoT
+from tests.recovery.helpers.cases import dense_case as _case
 
 ALPHA = 0.2
 
@@ -84,20 +85,6 @@ class _PerPairKCI(KCI):
 
 
 TESTS = [(FisherZ, _PerPairFisherZ), (StudentT, _PerPairStudentT)]
-
-
-def _case(seed: int, d: int = 12, n: int = 300, p: float = 0.6):
-    """A dense random adjacency over a sample with a few linear dependencies."""
-    rng = np.random.default_rng(seed)
-    X = rng.standard_normal((n, d))
-    X[:, 1] += 0.8 * X[:, 0]
-    X[:, 2] += 0.7 * X[:, 1]
-    X[:, 3] += 0.6 * X[:, 0] + 0.5 * X[:, 2]
-    upper = np.triu(rng.random((d, d)) < p, 1)
-    adj = upper | upper.T
-    neighbors = [np.flatnonzero(adj[i]) for i in range(d)]
-    pairs = [(x, y) for x in range(d) for y in range(x + 1, d) if adj[x, y]]
-    return X, pairs, neighbors
 
 
 def _scan(test, pairs, neighbors, size, record_pvalues=True):
@@ -313,29 +300,6 @@ def test_rcot_stacks_match_the_per_pair_scan(monkeypatch: pytest.MonkeyPatch, ca
     assert sum(rows) == sum(pair_queries(neighbors, x, y, size) for x, y in pairs)
 
 
-def test_a_failing_rcot_stack_raises_the_per_pair_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    X, pairs, neighbors = _case(0, d=8, n=500)
-    failing = pairs[len(pairs) // 2]
-    call = RCoT.__call__
-
-    def raising(test, x, y, condition_set=()):
-        if (min(x, y), max(x, y)) == failing:
-            raise FloatingPointError(f"query {x}, {y}, {tuple(condition_set)}")
-        return call(test, x, y, condition_set)
-
-    monkeypatch.setattr(RCoT, "__call__", raising)
-    errors, traces = [], []
-    for test in (RCoT(X), _PerPairRCoT(X)):
-        trace: list[dict] = []
-        with pytest.raises(FloatingPointError) as raised:
-            scan_pairs(test, pairs, neighbors, 2, ALPHA, trace)
-        errors.append(str(raised.value))
-        traces.append(trace)
-    assert errors[0] == errors[1]
-    assert traces[0] == traces[1]
-    assert traces[0], "the failing query must come after other pairs' tests"
-
-
 def test_only_a_kci_test_of_the_exact_type_stacks() -> None:
     X, _, _ = _case(0, d=4, n=100)
     assert _skeleton._stacked_route(KCI(X)) is not None
@@ -372,19 +336,26 @@ def test_kci_stacks_match_the_per_pair_scan(
     assert sum(rows) == sum(pair_queries(neighbors, x, y, size) for x, y in pairs)
 
 
-def test_a_failing_kci_stack_raises_the_per_pair_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    X, pairs, neighbors = _case(0, d=7, n=120)
+@pytest.mark.parametrize(
+    ("stacked", "per_pair", "d", "n"),
+    [(RCoT, _PerPairRCoT, 8, 500), (KCI, _PerPairKCI, 7, 120)],
+    ids=["rcot", "kci"],
+)
+def test_a_failing_stack_raises_the_per_pair_error(
+    stacked: type, per_pair: type, d: int, n: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    X, pairs, neighbors = _case(0, d=d, n=n)
     failing = pairs[len(pairs) // 2]
-    call = KCI.__call__
+    call = stacked.__call__
 
     def raising(test, x, y, condition_set=()):
         if (min(x, y), max(x, y)) == failing:
             raise FloatingPointError(f"query {x}, {y}, {tuple(condition_set)}")
         return call(test, x, y, condition_set)
 
-    monkeypatch.setattr(KCI, "__call__", raising)
+    monkeypatch.setattr(stacked, "__call__", raising)
     errors, traces = [], []
-    for test in (KCI(X), _PerPairKCI(X)):
+    for test in (stacked(X), per_pair(X)):
         trace: list[dict] = []
         with pytest.raises(FloatingPointError) as raised:
             scan_pairs(test, pairs, neighbors, 2, ALPHA, trace)

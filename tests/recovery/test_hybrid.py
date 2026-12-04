@@ -20,17 +20,10 @@ from andrey.core.score import BICScore
 from andrey.metrics import markov_equivalent, shd, to_cpdag
 from andrey.search.hybrid import candidate_graph
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
+from tests.recovery.helpers.cases import er_sample
 from tests.recovery.helpers.moves import class_gain, grid
 from tests.recovery.helpers.oracle import DSeparation
 from tests.recovery.helpers.project import found_dag
-
-
-def _er_sample(d: int, seed: int, n: int = 2000):
-    """A standardized linear-Gaussian sample on an Erdos-Renyi DAG of average degree 2."""
-    return data.sample_scm(
-        graph="erdos_renyi", d=d, n=n, seed=seed, density=2.0, scale="standardize"
-    )
 
 
 def _adjacent(out: andrey.StructureOutput) -> set[frozenset[int]]:
@@ -48,8 +41,7 @@ def _edges(out: andrey.StructureOutput, order: np.ndarray | None = None) -> set[
 
 def test_mmhc_stops_at_a_local_optimum_on_gauss_5v():
     """MMHC returns a DAG that no legal move within its MMPC candidate pairs improves beyond the
-    rounding grid, at a score no lower than exact search's optimum. The graph and score match the
-    recorded output."""
+    rounding grid, at a score no lower than exact search's optimum."""
     x = datagen.generate("gauss_5v")
     out = andrey.mmhc(x)
     assert out.structure.kind == "cpdag"
@@ -61,7 +53,6 @@ def test_mmhc_stops_at_a_local_optimum_on_gauss_5v():
     exact = found_dag(andrey.exact_search(x)).to_numpy() == TAIL  # exact[u, v]: u -> v
     optimum = sum(score.score(v, np.flatnonzero(exact[:, v]).tolist()) for v in range(x.shape[1]))
     assert out.metadata["score"] >= optimum - 1e-6
-    assert_recorded_output(out, "MMHC", case="gauss_5v")
 
 
 def test_mmhc_finds_no_edges_between_independent_columns():
@@ -72,7 +63,7 @@ def test_mmhc_finds_no_edges_between_independent_columns():
 @pytest.mark.parametrize("seed", range(4))
 def test_mmhc_recovers_sparse_graphs(seed):
     """On 20 variables with 2,000 rows, MMHC makes at most half the empty graph's errors."""
-    sample = _er_sample(20, seed)
+    sample = er_sample(20, seed)
     out = andrey.mmhc(sample.data)
     assert shd(out.structure, to_cpdag(sample.graph)) <= 10
 
@@ -91,7 +82,7 @@ def oracle_test():
 @pytest.mark.parametrize("seed", range(3))
 def test_mmhc_searches_only_the_true_skeleton_under_an_oracle(seed, oracle_test):
     """With exact tests, every edge MMHC returns is a true adjacency."""
-    sample = _er_sample(15, seed)
+    sample = er_sample(15, seed)
     oracle_test["oracle"] = DSeparation(sample.graph)
     out = andrey.mmhc(sample.data, indep_test="dsep")
     true = {frozenset((i, j)) for i, j, _ in sample.graph.oriented_edges(index=True)}
@@ -100,7 +91,7 @@ def test_mmhc_searches_only_the_true_skeleton_under_an_oracle(seed, oracle_test)
 
 @pytest.mark.parametrize("seed", range(5))
 def test_mmhc_relabels_under_a_column_shuffle(seed):
-    sample = _er_sample(20, 0)
+    sample = er_sample(20, 0)
     order = np.random.default_rng(seed).permutation(20)
     base = andrey.mmhc(sample.data)
     moved = andrey.mmhc(sample.data[:, order])
@@ -112,14 +103,14 @@ PHASES = [(r, m) for r in ("mmpc", "iamb", "inter_iamb", "pc") for m in ("hc", "
 
 
 def test_mmhc_is_rsmax2_with_mmpc_and_hill_climbing():
-    x = _er_sample(20, 1).data
+    x = er_sample(20, 1).data
     mmhc, rsmax2 = andrey.mmhc(x), andrey.rsmax2(x, restrict="mmpc", maximize="hc")
     assert _edges(mmhc) == _edges(rsmax2)
     assert mmhc.metadata["score"] == rsmax2.metadata["score"]
 
 
 def test_rsmax2_defaults_to_the_iamb_restrict_and_tabu_search():
-    x = _er_sample(20, 1).data
+    x = er_sample(20, 1).data
     default, named = andrey.rsmax2(x), andrey.rsmax2(x, restrict="iamb", maximize="tabu")
     assert _edges(default) == _edges(named)
     assert default.metadata["score"] == named.metadata["score"]
@@ -129,14 +120,12 @@ def test_rsmax2_reaches_the_score_optimum_on_gauss_5v():
     x = datagen.generate("gauss_5v")
     out = andrey.rsmax2(x, restrict="pc", maximize="tabu")
     assert markov_equivalent(out.structure, andrey.exact_search(x).structure)
-    assert_recorded_output(out, "RSMAX2", case="gauss_5v")
 
 
 @pytest.mark.parametrize(("restrict", "maximize"), PHASES)
 def test_rsmax2_joins_only_candidate_pairs_and_recovers_sparse_graphs(restrict, maximize):
-    from andrey.search.hybrid import candidate_graph
 
-    sample = _er_sample(20, 0)
+    sample = er_sample(20, 0)
     out = andrey.rsmax2(sample.data, restrict=restrict, maximize=maximize)
     candidates = candidate_graph(sample.data, restrict, alpha=0.05, indep_test="fisherz")
     assert all(candidates[i, j] for i, j in map(tuple, _adjacent(out)))
@@ -145,14 +134,14 @@ def test_rsmax2_joins_only_candidate_pairs_and_recovers_sparse_graphs(restrict, 
 
 @pytest.mark.parametrize("restrict", ["mmpc", "iamb", "inter_iamb", "pc"])
 def test_tabu_never_scores_worse_than_hill_climbing_on_the_same_candidates(restrict):
-    x = _er_sample(20, 1).data
+    x = er_sample(20, 1).data
     tabu = andrey.rsmax2(x, restrict=restrict, maximize="tabu").metadata["score"]
     assert tabu <= andrey.rsmax2(x, restrict=restrict, maximize="hc").metadata["score"]
 
 
 def test_rsmax2_a_larger_max_tabu_never_scores_worse():
     """A larger ``max_tabu`` follows the same tabu path further, keeping the best."""
-    x = _er_sample(20, 4).data
+    x = er_sample(20, 4).data
     by_max_tabu = [
         andrey.rsmax2(x, maximize="tabu", max_tabu=k).metadata["score"] for k in range(1, 11)
     ]
@@ -162,9 +151,8 @@ def test_rsmax2_a_larger_max_tabu_never_scores_worse():
 
 @pytest.mark.parametrize("seed", range(3))
 def test_each_restrict_phase_finds_the_true_skeleton_under_an_oracle(seed, oracle_test):
-    from andrey.search.hybrid import candidate_graph
 
-    sample = _er_sample(15, seed)
+    sample = er_sample(15, seed)
     oracle = oracle_test["oracle"] = DSeparation(sample.graph)
     for restrict in ("mmpc", "iamb", "inter_iamb", "pc"):
         got = candidate_graph(sample.data, restrict, alpha=0.5, indep_test="dsep")
@@ -276,7 +264,7 @@ def test_the_restrict_phase_reads_knowledge_under_mmpc_and_pc_only(restrict):
 @pytest.mark.parametrize("seed", range(5))
 @pytest.mark.parametrize("restrict", ["iamb", "pc"])
 def test_rsmax2_relabels_under_a_column_shuffle(seed, restrict):
-    x = _er_sample(20, 1).data
+    x = er_sample(20, 1).data
     order = np.random.default_rng(seed).permutation(20)
     base = andrey.rsmax2(x, restrict=restrict, maximize="tabu")
     moved = andrey.rsmax2(x[:, order], restrict=restrict, maximize="tabu")
@@ -286,7 +274,7 @@ def test_rsmax2_relabels_under_a_column_shuffle(seed, restrict):
 def test_rsmax2_with_pc_gives_the_same_graph_on_more_workers():
     from andrey.core import backend
 
-    x = _er_sample(20, 1).data
+    x = er_sample(20, 1).data
     first = andrey.rsmax2(x, restrict="pc")
     with backend.config(n_jobs=3):
         again = andrey.rsmax2(x, restrict="pc")
@@ -302,7 +290,7 @@ def test_rsmax2_with_pc_gives_the_same_graph_on_more_workers():
 )
 def test_rsmax2_rejects_settings_it_does_not_take(setting, error):
     with pytest.raises(error):
-        andrey.rsmax2(_er_sample(5, 0, n=200).data, **setting)
+        andrey.rsmax2(er_sample(5, 0, n=200).data, **setting)
 
 
 def test_categorical_data_with_the_chi_square_test_and_bdeu():

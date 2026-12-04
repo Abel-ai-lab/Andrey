@@ -23,6 +23,8 @@ docstring states that setting in a **When to use.** paragraph, and where it stop
 **Check.** `tests/unit/test_spec_registry.py` fails when a docstring lacks either paragraph. The
 recovery tests (`tests/recovery/`), the quality gate (`qa/quality_gate.py`), and the benchmark
 campaigns draw their data from the claimed setting; review, not a test, checks that they do.
+`tests/unit/test_data_covers_methods.py` fails when a supported method has no call in `andrey.data`
+that draws its input.
 
 **Exceptions.** A benchmark row measured outside the claim carries `"claim": "out"` in its
 published summary: its release card reports it, and no gate judges it.
@@ -177,6 +179,7 @@ environments, since continuous integration runs only some of them.
 
 | Release | Outputs against the release before | Quality gate | Reference comparisons | Harness tests |
 |---|---|---|---|---|
+| 0.21.0 | 57 methods, 2,703 outputs, none changed | 164 checks, 0 failed | 3,220 rows, 0 failed | 1,653 passed, 0 failed, 1 skipped |
 | 0.20.0 | 57 methods, 2,703 outputs, 417 changed (185 PC and FCI outputs under the majority collider rule, 147 of them graphs; 184 p-values and statistics of PCMCI, PCMCI+, LPCMCI, J-PCMCI+, and Regime-PCMCI; 36 LGES graphs under ConservativeInsert; 12 CALM graphs with no weight threshold) | 164 checks, 0 failed | 3,220 rows, 0 failed | 1,650 passed, 0 failed, 1 skipped |
 | 0.19.0 | 50 methods, 2,107 outputs, none changed; 5 methods new (DAS, CPCM, CPCM-graph, SkewD, SkewD-MV), and target lists on IAMB, Inter-IAMB, and MMPC | 152 checks, 0 failed | 3,138 rows, 0 failed | 1,584 passed, 0 failed, 1 skipped |
 | 0.18.0 | 49 methods, 1,963 outputs, 124 changed (6 GIN graphs, a renumbering of latents; 118 p-values and statistics of ANM, PNL, LOCI, PCMCI+, and J-PCMCI+); 1 method new | 146 checks, 0 failed | 3,031 rows, 0 failed | 1,570 passed, 0 failed, 1 skipped |

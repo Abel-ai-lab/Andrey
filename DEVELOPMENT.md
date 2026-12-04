@@ -9,7 +9,9 @@ a fork to a pull request, [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) the websi
 
 - `src/andrey/`: the library and its public API.
 - `tests/`: correctness checks; the release pull request runs all of them, and other pull
-  requests all but the `release`-marked ones.
+  requests all but the `release`-marked ones. `tests/tools/` holds the tests of the repository's
+  own tools: the check of changes to tests, the identity check, the release gates' workflows, and the
+  notebook check; they run on Linux.
 - `qa/`: the pre-release quality gate, the identity check, baseline capture, and calibration.
 - `benchmarks/`: comparisons with other packages and older Andrey builds.
 - `examples/`: the notebooks.
@@ -23,9 +25,12 @@ Each public method (`andrey.pc`, `andrey.ges`, ...) is a facade in `src/andrey/a
 typed [`MethodSpec`](src/andrey/spec/registry.py) per name in `andrey.api.__all__`.
 `src/andrey/spec/generate.py` builds every agent interface from the registry: the JSON tool schema
 (`--help --json`), the agent skill (`andrey --skill`), and the flags of `andrey run`, `list`,
-`config`, and `calibrate`. Every `ANDREY_*` variable is described once, in
+`config`, and `calibrate`. The text of each argument is its entry in the facade's docstring, which
+`andrey run <method> --help`, `--help --json`, `--doc`, and the API reference all read; the registry
+holds none. The `references` of `--help --json` are the docstring's References section, each entry
+as `Surname Year`. Every `ANDREY_*` variable is described once, in
 [`src/andrey/spec/environment.py`](src/andrey/spec/environment.py), and reaches the same surfaces.
-Edit the spec, not the surfaces.
+Edit the spec and the docstring, not the surfaces.
 
 | File | Role |
 |---|---|
@@ -35,6 +40,7 @@ Edit the spec, not the surfaces.
 | `src/andrey/spec/environment.py` | Every `ANDREY_*` variable, and the precedence rules (`PRECEDENCE`). |
 | `src/andrey/core/env.py` | One parser per `ANDREY_*` variable, used by the package, `andrey config`, and `andrey run`. |
 | `src/andrey/spec/generate.py` | `to_json_schema` / `help_schema` / `render_skill`; `SCHEMA_VERSION`, the exit codes, and each command's invocation. |
+| `src/andrey/spec/docstrings.py` | Reads each argument's docstring entry and the `Returns` section, takes an entry's first sentence, and renders reST as plain text for the CLI and the schema. |
 | `src/andrey/cli.py` | The `andrey` console script (Typer): `list`, `config`, `calibrate`, `run`, `bootstrap`, and `markov-check`; `run` and `bootstrap` validate `<method>` and its `key=value` overrides (and `--config`) against the registry. |
 | `src/andrey/resample.py` | `andrey.bootstrap` and `BootstrapOutput`: the refits on resamples, the counts of each edge by endpoint marks, and the averaged graph, a valid graph of the method's kind. |
 | `src/andrey/markov.py` | `andrey.markov_check` and `MarkovCheckOutput`: the independences a DAG or CPDAG implies, tested against the data. |
@@ -118,7 +124,12 @@ registry. Every facade docstring has, in order:
 - **Summary**: one imperative line naming what it learns and the graph kind ("Learn a CPDAG ...").
 - **Extended summary**: a sentence or two on the method, where it helps.
 - **Parameters**: every argument with its type or shape and, for enums, the `{"a", "b"}` choices,
-  named as in the signature (the drift guard checks them).
+  named as in the signature (the drift guard checks them). An entry's first sentence says what the
+  argument is in at most 96 characters once rendered as plain text, with no citation and no
+  abbreviation that ends in a period; `andrey run <method> --help` prints it as the argument's
+  summary. `src/andrey/spec/docstrings.py` reads the entries and renders them, and
+  `tests/unit/test_docstrings.py` checks the rule on every method, `bootstrap`, and
+  `markov_check`.
 - **Returns**: `StructureOutput` (`multi_group_direct_lingam`, one per group; `rpcmci`, a
   `RegimeOutput` with one per regime), naming the wrapped kind (`cpdag`, `dag`, `pag`, temporal)
   and the contents of `.metadata`, and of `.ordering` and `.weighted_adjacency` when the method
@@ -224,17 +235,18 @@ through, and a change that moves a stage boundary moves its call with it.
 ### Change a parameter or default
 
 Change the facade **and** its `ParamSpec` in the same commit; the signature-agreement test fails
-when they differ. A new enumerated value goes in `ParamSpec.choices`, so the schema, the CLI's
-`key=value` coercion, and `andrey run <method> --help` all learn it at once. A parameter that
+when they differ. The parameter's text is its docstring entry alone: `andrey run <method> --help`
+prints its first sentence, and `--help --json` gives it whole. A new enumerated value goes in
+`ParamSpec.choices`, so the schema, the CLI's `key=value` coercion, and
+`andrey run <method> --help` all learn it at once. A parameter that
 implements a concept changes in `src/andrey/spec/concepts.py`: bringing a method to the template
-deletes its deviation, and `tests/unit/test_concepts.py` fails until it does. A parameter or a
-choice renamed after a release keeps its former name in `ParamSpec.aliases` or
-`ParamSpec.choice_aliases` for one release, and a data input in `InputSpec.aliases`, which
-`method_spec` maps with a `DeprecatedArgumentWarning`; the deviation's `aliases` lists the names
-that shipped. A parameter
-removed after a release goes in `MethodSpec.dropped_args` for one release: the wrapper drops it
-with the same warning. Bounds go in the `ParamSpec`, which the wrapper checks; a facade checks only
-what depends on the data or on another parameter.
+deletes its deviation, and `tests/unit/test_concepts.py` fails until it does. A parameter, a
+choice, or a data input renamed or removed after a release gets a row in `REMOVED`
+(`src/andrey/core/removed.py`): a call that passes the former name fails as an unknown argument or
+value does, and the error gives the current name and the release that changed it. The upgrade
+guide's tables and the CHANGELOG table of that release list the same row, which
+`tests/unit/test_concepts.py` checks. Bounds go in the `ParamSpec`, which the wrapper checks; a
+facade checks only what depends on the data or on another parameter.
 
 A method that draws random numbers takes `seed` (`concept_param("seed")`), which makes its spec
 `seeded` and `stochastic`, and the wrapper resolves it and records `metadata["seed"]`. A search
@@ -302,10 +314,9 @@ reaching a code path no other test reaches, on the smallest input that reaches i
 - Pull-request CI stays fast. A test that is release evidence rather than a correctness check (a
   large-input repeat, a campaign-style recovery cell, anything over about 30 seconds on a CI
   runner) carries `@pytest.mark.release`, on the test or, through `release_cases`
-  (`tests/release.py`), on single cases of a parametrized test. CI deselects it with
-  `-m "not release"` on a pull request into a release or topic branch; the release pull request
-  into `main`, a push to `main`, and a manual run of `ci.yml` run the whole suite, marked tests
-  included. Every method keeps an unmarked recovery test, so a broken
+  (`tests/release.py`), on single cases of a parametrized test. No CI run takes it
+  (`-m "not release"`); the release gates run the whole suite, marked tests included, on a compute
+  node before each release. Every method keeps an unmarked recovery test, so a broken
   method still fails on its pull request: a method's only recovery test stays unmarked however long
   it takes.
 
@@ -414,6 +425,11 @@ them):
   "Reproduce" table ("The release cards" in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) adds a
   card);
 - an example notebook in `examples/` that calls it;
+- a row in `DRAWS` in `tests/unit/test_data_covers_methods.py`: the `andrey.data` call that draws
+  the method's input at a small size and the arguments the facade takes from it. The test fails for
+  any supported method without a row, so `andrey.data` draws the input for every supported method.
+  A method whose input no simulator draws requires a simulator first, in the setting of its paper,
+  with the truth the method can identify;
 - the entries from steps 2 and 4.
 
 ## Releases, labels, and the changelog
@@ -427,12 +443,10 @@ any other branch, or from a release branch whose `pyproject.toml` version is not
 fails one that changes anything under `src/` or whose `main` is not at `<x.y.z>`. The release pull
 request runs the quality gate (`qa/README.md`), also required, once for the whole release.
 
-Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the
-check of changes to tests ([AI tools](#ai-tools)), the unit tests, the cheap recovery checks, and
-the fast consistency tests; on a pull request into a
-release or topic branch it deselects the heavy accuracy checks with `-m "not release"`. The release
-pull request into `main` runs every test, the `release`-marked ones included, and so do CI's other
-triggers: a push to `main`, a manual run, and the tag's site deploy.
+Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
+of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
+the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
+release"`), on any trigger; they run with the whole suite at each release's freeze, outside CI.
 
 At each release's freeze the test suite also runs, outside CI, on the oldest versions
 `pyproject.toml` allows: Python 3.11 with every direct dependency at its declared floor. It must
@@ -583,6 +597,10 @@ from the Typer app. A change keeps this contract:
 - `--help` selects introspection and `--json` the representation: method help reads no data or
   configuration file and never runs the method, while `andrey run hc --json` still runs HC and needs
   data. `andrey --help --json` returns every method contract.
+- `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of the command's function:
+  `andrey run <method> --doc` the method's, and `andrey bootstrap [<method>] --doc` that of
+  `andrey.bootstrap`. A method's help, the help of `bootstrap` and `markov-check`, `--help --json`,
+  and `--doc` read the docstrings; under `python -OO` they exit 2 with `missing_docstrings`.
 - Structured help, configuration reports, and run results carry `schema_version: "2"`
   (`SCHEMA_VERSION`), versioned apart from a saved graph's `format_version`; changes within a
   version are additive, and consumers check it first. Help and configuration reports carry

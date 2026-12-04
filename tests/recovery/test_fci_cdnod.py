@@ -16,17 +16,6 @@ from andrey.core.orient import meek, pdag2dag
 from andrey.core.ties import tie_ranks
 from andrey.data.interventions import soft
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
-
-
-def test_fci_recovery():
-    out = andrey.fci(datagen.generate("gauss_5v"))
-    assert_recorded_output(out, "FCI", case="gauss_5v")
-
-
-def test_cdnod_recovery():
-    out = andrey.cdnod(datagen.generate("gauss_5v"), datagen.domain_index("gauss_5v"))
-    assert_recorded_output(out, "CDNOD", case="gauss_5v")
 
 
 def _domain_shift_chain() -> tuple[np.ndarray, np.ndarray]:
@@ -604,7 +593,6 @@ def test_cdnod_rejects_an_index_with_the_right_size_and_the_wrong_shape():
 
 def _latent_confounded_sample(seed: int, d: int) -> np.ndarray:
     """An observed sample from a random DAG with one hidden confounder."""
-    from andrey import data
 
     return data.sample_scm(
         graph="erdos_renyi", d=d, n=1200, seed=seed, density=2.0, latents=1, scale="raw"

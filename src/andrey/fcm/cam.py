@@ -162,7 +162,7 @@ def _positive_semidefinite(A: np.ndarray) -> np.ndarray:
     return A
 
 
-def boosting_counts(X: np.ndarray, *, n_iter: int = N_ITER, step: float = STEP) -> np.ndarray:
+def boosting_counts(X: np.ndarray, *, step: float = STEP) -> np.ndarray:
     """Count how often componentwise L2 boosting picks each variable to fit each other one.
 
     For response ``j`` the fit starts at the mean of ``x_j``. Each iteration fits every other
@@ -175,7 +175,7 @@ def boosting_counts(X: np.ndarray, *, n_iter: int = N_ITER, step: float = STEP) 
     Returns
     -------
     np.ndarray
-        ``(d, d)`` integers; ``counts[i, j]`` is the number of the ``n_iter`` iterations for
+        ``(d, d)`` integers; ``counts[i, j]`` is the number of the :data:`N_ITER` iterations for
         response ``j`` that picked variable ``i``.
     """
     n, d = X.shape
@@ -194,7 +194,7 @@ def boosting_counts(X: np.ndarray, *, n_iter: int = N_ITER, step: float = STEP) 
         y = X[:, j]
         fit = np.full(n, y.mean())
         u = y - fit
-        for _ in range(n_iter):
+        for _ in range(N_ITER):
             b = (transpose @ u).reshape(d, m)
             drop = np.einsum("ik,ikl,il->i", b, explained, b)
             drop[j] = -np.inf
@@ -206,19 +206,17 @@ def boosting_counts(X: np.ndarray, *, n_iter: int = N_ITER, step: float = STEP) 
     return counts
 
 
-def neighbors(
-    counts: np.ndarray, *, min_picks: int = MIN_PICKS, max_neighbors: int = MAX_NEIGHBORS
-) -> np.ndarray:
+def neighbors(counts: np.ndarray) -> np.ndarray:
     """The possible parents from the boosting counts: ``out[i, j]`` when ``i`` may cause ``j``.
 
-    A variable is a possible parent when it was picked at least ``min_picks`` times. When more
-    than ``max_neighbors`` qualify, those picked more often than the ``max_neighbors + 1``-th most
-    picked stay, so a tie at that place keeps fewer, never a choice by column order.
+    A variable is a possible parent when it was picked at least :data:`MIN_PICKS` times. When more
+    than :data:`MAX_NEIGHBORS` qualify, those picked more often than the ``MAX_NEIGHBORS + 1``-th
+    most picked stay, so a tie at that place keeps fewer, never a choice by column order.
     """
-    out = counts >= min_picks
+    out = counts >= MIN_PICKS
     for j in range(counts.shape[1]):
-        if out[:, j].sum() > max_neighbors:
-            cut = np.sort(counts[:, j])[::-1][max_neighbors]
+        if out[:, j].sum() > MAX_NEIGHBORS:
+            cut = np.sort(counts[:, j])[::-1][MAX_NEIGHBORS]
             out[:, j] = counts[:, j] > cut
     return out
 

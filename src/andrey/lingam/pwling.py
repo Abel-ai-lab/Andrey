@@ -48,15 +48,6 @@ _MAX_ROWS = 500_000
 MIN_PRUNE_WORK = 100_000
 
 
-def compute_residual(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Least-squares residual of ``a`` regressed on ``b``: ``a - (cov(a, b) / var(b)) * b``.
-
-    Covariance and variance share ``ddof=0``, so the residual is uncorrelated with ``b`` in the
-    sample, as the order search assumes.
-    """
-    return a - (np.cov(a, b, ddof=0)[0, 1] / np.var(b)) * b
-
-
 def score_candidates(X: np.ndarray, U: list[int]) -> np.ndarray:
     """Score how plausibly exogenous each column in ``U`` of ``X`` is (higher = more exogenous).
 
@@ -458,10 +449,13 @@ def center_columns(X: np.ndarray) -> None:
 
 
 def residualize(X: np.ndarray, remaining: list[int], m: int) -> None:
-    """Replace each column ``remaining`` of ``X`` by its :func:`compute_residual` on column ``m``.
+    """Replace each column ``a`` in ``remaining`` of ``X`` by its least-squares residual on column
+    ``m``, ``b``: ``a - (cov(a, b) / var(b)) * b``.
 
-    In place. The variance of column ``m`` is taken once, and each covariance runs the operations
-    of ``np.cov`` for ``ddof=0``, so every column has the bits :func:`compute_residual` gives.
+    Covariance and variance share ``ddof=0``, so the residual is uncorrelated with ``b`` in the
+    sample, as the order search assumes. In place. The variance of column ``m`` is taken once, and
+    each covariance runs the operations of ``np.cov`` for ``ddof=0``, so every column has the bits
+    of ``a - (np.cov(a, b, ddof=0)[0, 1] / np.var(b)) * b``.
     """
     if not remaining:
         return

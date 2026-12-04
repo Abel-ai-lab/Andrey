@@ -1,10 +1,8 @@
-"""CALM checks a fixed case, ground truth, its recorded output, background knowledge, and
-same-seed determinism.
+"""CALM checks a fixed case, ground truth, background knowledge, and same-seed determinism.
 
 The tree fixture has a CPDAG that can be checked by hand. The ground-truth case is a random
 linear-Gaussian SEM whose Markov equivalence class CALM must return, and whose DAG it returns with
-the tiers of a causal order. The recorded output holds only the graph: the weights come from a
-torch optimizer.
+the tiers of a causal order.
 """
 
 from __future__ import annotations
@@ -16,7 +14,6 @@ import pytest
 import andrey
 from andrey.metrics import markov_equivalent, to_cpdag
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 
 def _random_sem(d: int, n: int, p: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
@@ -68,10 +65,6 @@ def test_calm_recovers_the_class_of_a_tree(tree_fit) -> None:
         (1, 3, "undirected"),
         (1, 4, "undirected"),
     ]
-
-
-def test_calm_matches_the_recorded_output(tree_fit) -> None:
-    assert_recorded_output(tree_fit, "CALM", case="gauss_tree_5v")
 
 
 # ---- ground truth --------------------------------------------------------------------------------

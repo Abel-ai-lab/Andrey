@@ -19,33 +19,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from andrey.constraint._skeleton import (
-    check_collider_rule,
-    flagged_triples,
-    unseparated_triples,
-    vote_triples,
-)
-from andrey.constraint.fci import (
-    circle_pag,
-    fci,
-    fci_orient,
-    flagged_sides,
-    knowledge_marks,
-    orient_colliders,
-    possible_dsep_step,
-    shield_undecided,
-    undecided_sides,
-    validate_possible_dsep,
-)
-from andrey.constraint.pc import adjacency_search, knowledge_masks
-from andrey.core import ARROW, NULL, TAIL, GraphStructure, backend
-from andrey.core.ci import make_indep_test
-from andrey.core.ci_missing import (
-    counts_its_tests,
-    keeps_no_untested_sets,
-    mark_environment,
-    running_flags,
-)
+from andrey.constraint._skeleton import check_collider_rule
+from andrey.constraint.fci import fci, validate_possible_dsep
+from andrey.core import NULL, GraphStructure
+from andrey.core.ci_missing import counts_its_tests, keeps_no_untested_sets
 from andrey.core.structure import EDGE_TYPES
 
 if TYPE_CHECKING:
@@ -102,116 +79,37 @@ def fci_jci(
     context = context.reshape(-1, 1)
     check_collider_rule(collider_rule)
     validate_possible_dsep(possible_dsep)
-    if np.ptp(context) == 0:
-        # One domain: no change to detect, and a constant has no correlation to test.
-        pag = fci(
-            X,
-            alpha=alpha,
-            indep_test=indep_test,
-            degrees_of_freedom=degrees_of_freedom,
-            collider_rule=collider_rule,
-            categorical=categorical,
-            possible_dsep=possible_dsep,
-            max_depth=max_depth,
-            constraints=constraints,
-            in_column_order=in_column_order,
-            workers=workers,
-            seed=seed,
-            _ambiguous=_ambiguous,
-        )
-        return pag, []
-
     d = X.shape[1]
-    augmented = np.concatenate([X, context], axis=1)
-    mask = None if categorical is None else np.append(np.asarray(categorical, bool), True)
-    padded = None if constraints is None else constraints.padded(d + 1)
-    test = mark_environment(
-        make_indep_test(
-            indep_test,
-            augmented,
-            categorical=mask,
-            seed=seed,
-            degrees_of_freedom=degrees_of_freedom,
-        ),
-        d,
-    )
-    allowed, keep, apart = knowledge_masks(padded)
-    workers = backend.worker_count(workers)
-    undecided: set[tuple[int, int]] = set()
-    skeleton, sepsets, _ = adjacency_search(
-        test,
-        d + 1,
-        alpha,
-        support=allowed,
-        keep=keep,
-        apart=apart,
-        max_depth=max_depth,
-        workers=workers,
-        undecided=undecided,
-    )
-
-    shielded, kept = shield_undecided(skeleton, undecided)
-    marks = circle_pag(shielded)
-    knowledge_marks(marks, padded)
-    mark_index(marks, d, confounded_index)
-    orient_colliders(marks, sepsets, undecided_sides(marks, kept) | flagged_sides(marks))
-    # Its knowledge check runs before the index marks: no mark at the index is an arrowhead, so
-    # the index cannot lie on a cycle the check reads.
-    marks = possible_dsep_step(
-        marks,
-        augmented,
-        test,
-        alpha,
-        sepsets,
-        possible_dsep=possible_dsep,
+    index = None
+    # With one domain there is no change to detect, and a constant has no correlation to test.
+    if np.ptp(context) != 0:
+        X = np.concatenate([X, context], axis=1)
+        if categorical is not None:
+            categorical = np.append(np.asarray(categorical, bool), True)
+        if constraints is not None:
+            constraints = constraints.padded(d + 1)
+        index = (d, confounded_index)
+    pag = fci(
+        X,
+        alpha=alpha,
         indep_test=indep_test,
         degrees_of_freedom=degrees_of_freedom,
-        categorical=mask,
-        seed=seed,
+        collider_rule=collider_rule,
+        categorical=categorical,
+        possible_dsep=possible_dsep,
         max_depth=max_depth,
-        constraints=padded,
-        keep=kept,
-        workers=workers,
-    )
-    if kept is not None:
-        marks[kept] = NULL
-    mark_index(marks, d, confounded_index)
-    adjacency = marks != NULL
-    flagged = running_flags(adjacency, latent=True)
-    ambiguous = unseparated_triples(adjacency, sepsets, padded, undecided)
-    if collider_rule != "sepsets":
-        ambiguous |= vote_triples(
-            marks, test, alpha, sepsets, collider_rule, max_depth=max_depth, skip=ambiguous
-        )
-    ambiguous |= flagged_triples(adjacency, flagged)
-    if _ambiguous is not None:
-        _ambiguous.update(ambiguous)
-    orient_colliders(marks, sepsets, ambiguous)
-    fci_orient(
-        marks,
-        test,
-        alpha,
-        sepsets,
-        ambiguous,
-        max_depth=max_depth,
+        constraints=constraints,
         in_column_order=in_column_order,
-        selection_bias=False,
-        flagged=flagged,
+        workers=workers,
+        seed=seed,
+        _ambiguous=_ambiguous,
+        _index=index,
     )
-
+    if index is None:
+        return pag, []
+    marks = pag.to_numpy()
     index_edges = [
         (int(j), EDGE_TYPES[(int(marks[d, j]), int(marks[j, d]))][0])
         for j in np.flatnonzero(marks[d, :d] != NULL)
     ]
     return GraphStructure.from_numpy(marks[:d, :d].copy(), kind="pag"), index_edges
-
-
-def mark_index(marks: np.ndarray, index: int, confounded: bool) -> None:
-    """Set the JCI marks on every edge of node ``index``, in place.
-
-    Each edge gets an arrowhead at its other node, and, unless ``confounded``, a tail at ``index``.
-    """
-    neighbors = np.flatnonzero(marks[index] != NULL)
-    marks[neighbors, index] = ARROW
-    if not confounded:
-        marks[index, neighbors] = TAIL

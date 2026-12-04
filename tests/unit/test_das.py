@@ -10,6 +10,7 @@ import pytest
 import andrey
 from andrey.fcm.das import MIN_PARENTS, screen
 from andrey.fcm.score_matching import leaf_order
+from tests.recovery.helpers.cases import sine_chain as _chain
 
 N = 400
 
@@ -26,14 +27,6 @@ def _edges(out: andrey.StructureOutput) -> set[tuple[int, int]]:
 
 def _named(out: andrey.StructureOutput) -> set[tuple[str, str]]:
     return {(str(i), str(j)) for i, j, _ in out.structure.oriented_edges()}
-
-
-def _chain(seed: int = 0) -> np.ndarray:
-    """``x0 -> x1 -> x2`` with ``x1 = sin(2 x0)`` and ``x2 = x1**2``, each plus Gaussian noise."""
-    rng = np.random.default_rng(seed)
-    x0 = rng.standard_normal(N)
-    x1 = np.sin(2 * x0) + 0.5 * rng.standard_normal(N)
-    return np.column_stack([x0, x1, x1**2 + 0.5 * rng.standard_normal(N)])
 
 
 def _star(seed: int = 3, n: int = 500) -> np.ndarray:

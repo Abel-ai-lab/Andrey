@@ -4,11 +4,11 @@ The cases follow the identifiability results of Peters, Buhlmann and Meinshausen
 4.3, on a linear Gaussian SEM over ``a, b, y, c, d`` with ``a -> b``, ``a -> y``, ``b -> y``,
 ``y -> c``, and ``d`` alone, the target ``y``: a single do- or noise intervention on every other
 variable (Theorem 2 i and ii) and noise interventions on every other variable at once (Theorem 2
-iii) each give the parents ``a`` and ``b``. A target without parents, and observational data split
-in two, give no parent. An intervention on the target leaves no set invariant, unless ``targets``
-names it, which leaves its rows out. The changes are strong and every environment has 500 or more
-rows, so every other set is rejected; the true parents' set is accepted with probability at least
-``1 - alpha``, so each case is pinned to its seed.
+iii) each give the parents ``a`` and ``b``. A target without parents gives no parent. An
+intervention on the target leaves no set invariant, unless ``targets`` names it, which leaves its
+rows out. The changes are strong and every environment has 500 or more rows, so every other set is
+rejected; the true parents' set is accepted with probability at least ``1 - alpha``, so each case is
+pinned to its seed.
 """
 
 from __future__ import annotations
@@ -18,8 +18,6 @@ import pandas as pd
 import pytest
 
 import andrey
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 COLUMNS = ["a", "b", "y", "c", "d"]
 #: ``WEIGHTS[j][i]`` is the weight of ``COLUMNS[i] -> COLUMNS[j]``, in causal order.
@@ -102,11 +100,3 @@ def test_an_intervention_on_the_target_is_left_out_when_targets_name_it():
     out = fit(data, env, targets={0: [], 1: ["y"], 2: ["a"], 3: None})
     assert out.metadata["environments_left_out"] == [1]
     assert out.metadata["parents"] == PARENTS
-
-
-def test_icp_keeps_the_recorded_output():
-    """The observational case ``gauss_5v`` split in two blocks: x3 keeps no parent, and the record
-    pins the accepted sets and the p-values."""
-    target = int(datagen.column_of("gauss_5v")[3])
-    out = fit(datagen.generate("gauss_5v"), datagen.domain_index("gauss_5v"), target=target)
-    assert_recorded_output(out, "ICP", case="gauss_5v")

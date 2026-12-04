@@ -30,6 +30,7 @@ import andrey.core.ci_gpdc
 import andrey.core.ci_kernel
 import andrey.core.ci_missing
 import andrey.core.ci_regression
+import andrey.data.cpcm
 import andrey.data.discrete
 import andrey.data.interventions
 import andrey.data.measurement
@@ -71,7 +72,12 @@ PUBLIC_MODULES = (
     (andrey.data.mixed, "data."),
     (andrey.data.scm, "data."),
     (andrey.data.contexts, "data."),
+    (andrey.data.cpcm, "data."),
+    (andrey.data.regimes, "data."),
+    (andrey.data.groups, "data."),
+    (andrey.data.panel, "data."),
     (andrey.data.interventions, "data.interventions."),
+    (andrey.data.latent, "data.latent."),
     (andrey.data.missingness, "data.missingness."),
     (andrey.data.measurement, "data.measurement."),
     (andrey.metrics, "metrics."),
@@ -231,6 +237,12 @@ def test_every_page_has_one_short_description_equal_to_its_preview(html):
         elif not unescape(described[0]).strip() or described == project:
             problems.append(f"{name}: its description is empty or only the project's name")
     assert not problems, "\n".join(problems)
+
+
+def test_no_page_shows_a_check_result_still_to_fill(html):
+    """A ``{{check: gate | field}}`` on a release page stands for a gate result; none is built."""
+    left = [str(page.relative_to(html)) for page, text in _pages(html) if "{{check:" in text]
+    assert not left, f"unfilled {{{{check: ...}}}} on: {', '.join(left)}"
 
 
 def _is_blog_collection(text: str) -> bool:

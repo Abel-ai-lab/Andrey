@@ -8,21 +8,19 @@ claims it ran.
 from __future__ import annotations
 
 import dataclasses
-import json
 import os
-import time
-import warnings
 
 import numpy as np
 import pandas as pd
 import pytest
 
 import andrey
-from andrey.cli import main
 from andrey.constraint import _parallel_targets as tg
 from andrey.constraint.blanket import local_search
 from andrey.core.ci import SingularCorrelationError
+from andrey.search import _parallel as par
 from andrey.search import calibrate as cal
+from tests.recovery.helpers.cases import once as _once
 
 VARIABLE = cal.METHODS["blanket"].variable
 SHARED_SCAN = "ANDREY_SHARED_SCAN_MIN_WORK"
@@ -59,13 +57,6 @@ def pools(monkeypatch):
         lambda s, a, targets, w: asked.append(len(targets)) or pooled(s, a, targets, w),
     )
     return started, asked
-
-
-def _once(fn, repeats):
-    """One timed run of ``fn``, standing in for the calibrator's median of several."""
-    t0 = time.perf_counter()
-    fn()
-    return time.perf_counter() - t0
 
 
 def _data(d: int = D, n: int = 500, seed: int = 0) -> np.ndarray:
@@ -252,52 +243,19 @@ def test_an_initialized_worker_holds_the_callers_setting_not_a_stale_one(value, 
     search = local_search(_data(), alpha=0.1, indep_test="fisherz")
     corr, _ = search.test.to_seed()
     monkeypatch.setattr(tg, "_WORKER_SEARCH", None)
-    monkeypatch.setattr(tg, "_WORKER_BLAS", None)
+    monkeypatch.setattr(par, "_BLAS", None)
     monkeypatch.setenv(SHARED_SCAN, "stale")
     try:
         tg._init_worker(value, *tg._seed(search, corr))
         assert os.environ.get(SHARED_SCAN) == (None if value is None else str(value))
     finally:
-        if tg._WORKER_BLAS is not None:
-            tg._WORKER_BLAS.restore_original_limits()
+        if par._BLAS is not None:
+            par._BLAS.restore_original_limits()
 
 
-# --- the warning ----------------------------------------------------------------------------------
-
-
-def _fit_warnings(workers: int = 2):
-    with warnings.catch_warnings(record=True) as caught, andrey.config(n_jobs=workers):
-        warnings.simplefilter("always")
-        andrey.iamb(_data(), alpha=0.1)
-        andrey.iamb(_data(), alpha=0.1)
-    return [w for w in caught if w.category is andrey.PerformanceWarning]
-
-
-def test_the_default_cutoff_warns_once_naming_the_setting_and_command(monkeypatch):
-    monkeypatch.setattr(tg, "MIN_POOL_BLANKET_WORK", 10 * PAIRS)  # the fit reaches a tenth of it
-    [warning] = _fit_warnings()  # two fits, one warning
-    assert f"{VARIABLE}={10 * PAIRS}" in str(warning.message)
-    assert "`andrey calibrate`" in str(warning.message)
-    assert warning.filename == __file__
-
-
-@pytest.mark.parametrize("factor, warns", [(10, True), (20, False)])
-def test_the_default_cutoff_warns_once_a_fit_reaches_a_tenth_of_it(factor, warns, monkeypatch):
-    monkeypatch.setattr(tg, "MIN_POOL_BLANKET_WORK", factor * PAIRS)
-    assert bool(_fit_warnings()) is warns
-
-
-@pytest.mark.parametrize("value", [0, PAIRS, 10 * PAIRS])
-def test_an_explicit_cutoff_never_warns(value, monkeypatch):
-    """Any set value counts, including one equal to the built-in default (the last)."""
-    monkeypatch.setattr(tg, "MIN_POOL_BLANKET_WORK", 10 * PAIRS)
-    monkeypatch.setenv(VARIABLE, str(value))
-    assert not _fit_warnings()
-
-
-def test_a_serial_fit_never_warns(monkeypatch):
-    monkeypatch.setattr(tg, "MIN_POOL_BLANKET_WORK", 10 * PAIRS)
-    assert not _fit_warnings(workers=1)
+# --- a bad cutoff ---------------------------------------------------------------------------------
+#
+# The first-use warning of this gate is checked with every gate's in test_parallel_cutoffs.py.
 
 
 def test_a_bad_cutoff_is_rejected_when_a_fit_reads_it(monkeypatch):
@@ -307,14 +265,6 @@ def test_a_bad_cutoff_is_rejected_when_a_fit_reads_it(monkeypatch):
 
 
 # --- the calibrator -------------------------------------------------------------------------------
-
-
-def test_the_blanket_calibrator_reads_the_built_in_cutoff(monkeypatch):
-    method = cal.METHODS["blanket"]
-    assert method.variable == "ANDREY_BLANKET_PARALLEL_MIN_WORK" and method.at_cutoff
-    assert method.default() == tg.MIN_POOL_BLANKET_WORK
-    monkeypatch.setattr(tg, "MIN_POOL_BLANKET_WORK", 123)
-    assert method.default() == 123
 
 
 def test_the_blanket_timers_fit_serially_and_use_the_pool_only_in_the_pooled_arm(
@@ -342,15 +292,3 @@ def test_the_blanket_calibrator_times_each_learner_and_takes_the_widest(pools, m
     assert c.method == "blanket" and c.cutoff > 0 and c.start_s is not None
     assert all(c.work(d) == d * (d - 1) for d, _, _ in c.timings)
     assert 6 <= min(d for d, _, _ in c.timings) and max(d for d, _, _ in c.timings) <= 12
-
-
-def test_calibrate_command_measures_the_blanket_cutoff_in_pairs(capsys, monkeypatch):
-    def fake(workers, methods):
-        timings, works = ((100, 0.1, 0.2), (200, 0.5, 0.2)), ((100, 9_900), (200, 39_800))
-        return {m: cal.Crossover(100, 200, timings, works, m) for m in methods}
-
-    monkeypatch.setattr(cal, "calibrate", fake)
-    assert main(["calibrate", "--workers", "4", "--method", "blanket", "--json"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["settings"] == {"ANDREY_N_JOBS": "4", VARIABLE: "20000"}
-    assert report["methods"]["blanket"]["pool_faster_at"] == {"d": 200, "work": 39_800}

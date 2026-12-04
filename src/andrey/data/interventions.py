@@ -16,16 +16,40 @@ one dataset:
 ((900, 8), {0: [], 1: [3], 2: [5]})
 
 A variable is named by its column in the returned data, after the column shuffle.
+
+A method that reads the environments cannot tell the true DAG from every other DAG, so its result
+is scored against the graph it can identify, computed from the drawn dataset:
+:func:`essential_graph` for :func:`~andrey.gies`, :func:`~andrey.igsp`, :func:`~andrey.ut_igsp`,
+and :func:`~andrey.gnies`, :func:`domain_cpdag` for :func:`~andrey.cdnod`, and :func:`domain_pag`
+for :func:`~andrey.fci_jci`.
+
+>>> from andrey.data.interventions import essential_graph
+>>> essential_graph(ds).kind
+'cpdag'
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-__all__ = ["HardIntervention", "SoftIntervention", "hard", "soft"]
+if TYPE_CHECKING:
+    from andrey.core.structure import GraphStructure
+
+    from .dataset import CausalDataset
+
+__all__ = [
+    "HardIntervention",
+    "SoftIntervention",
+    "hard",
+    "soft",
+    "essential_graph",
+    "domain_cpdag",
+    "domain_pag",
+]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -314,3 +338,336 @@ def record(envs: Sequence[Environment]) -> list[dict]:
         }
         for spec, rows in envs
     ]
+
+
+def _target_rows(dataset: CausalDataset, name: str, *, latents: bool = False) -> np.ndarray:
+    """Return the boolean ``(environments, columns)`` matrix of the dataset's targets.
+
+    Raise unless ``dataset`` was drawn with ``envs``, without hidden variables unless ``latents``,
+    and every column has an environment that leaves it alone.
+    """
+    from andrey.core.structure import LATENT
+
+    targets = dataset.targets
+    if targets is None:
+        raise ValueError(f"{name} takes a dataset drawn with envs=, and this one has no targets")
+    types = dataset.graph.node_types
+    if not latents and types is not None and bool(np.any(types == LATENT)):
+        raise ValueError(
+            f"{name} takes a dataset without hidden variables; domain_pag gives the truth with them"
+        )
+    rows = np.zeros((len(targets), dataset.data.shape[1]), dtype=bool)
+    for row, columns in zip(rows, targets.values(), strict=True):
+        row[columns] = True
+    everywhere = np.flatnonzero(rows.all(axis=0))
+    if everywhere.size:
+        raise ValueError(
+            f"{name} needs, for every column, an environment without an intervention on it; "
+            f"every environment intervenes on column(s) {everywhere.tolist()}"
+        )
+    return rows
+
+
+def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> GraphStructure:
+    """Return the interventional essential graph of a dataset drawn with ``envs``.
+
+    The environments cannot tell the true DAG from every other DAG. The DAGs they leave are an
+    interventional Markov equivalence class, and its essential graph is their union: an edge is
+    directed when every DAG of the class directs it that way, and undirected otherwise. Every DAG
+    of a class has the skeleton and the v-structures of the true DAG, and ``family`` names what
+    else its DAGs share.
+
+    Parameters
+    ----------
+    dataset : CausalDataset
+        A dataset drawn with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
+        each environment's intervened columns. Every column needs an environment that leaves it
+        alone, and one environment without interventions is enough for that.
+    family : {"environments", "singletons"}, default="environments"
+        Which class the graph stands for. ``"environments"`` is the class of the family of the
+        environments' target sets (Hauser and Buhlmann 2012, Theorem 10): its DAGs direct alike
+        every edge with exactly one end among some environment's targets. An edge between two
+        variables intervened on in the same environments gets no direction from them.
+        ``"singletons"`` is the class of the set of all targets (Gamella et al. 2022,
+        Definition 2): its DAGs give every target the same parents, so they direct alike every edge
+        with a target at an end, also one between two targets of the same environment. It is the
+        ``"environments"`` class of the family that intervenes on each target alone, and never
+        larger than that of the dataset's own family (Gamella et al. 2022, Proposition 3).
+
+    Returns
+    -------
+    GraphStructure
+        The essential graph, of kind ``"cpdag"``, over the dataset's columns by position:
+        ``->`` where every DAG of the class agrees, ``--`` elsewhere.
+
+    Raises
+    ------
+    ValueError
+        If the dataset was drawn without ``envs``, has hidden variables, or has a column that
+        every environment intervenes on; or if ``family`` is not one of its choices.
+
+    Notes
+    -----
+    **When to use.** Score :func:`~andrey.gies`, :func:`~andrey.igsp`, and
+    :func:`~andrey.ut_igsp` against ``family="environments"``, and :func:`~andrey.gnies` against
+    ``family="singletons"``; each returns the essential graph of its class, also of kind
+    ``"cpdag"``.
+
+    The ``"environments"`` class is that of hard interventions under any family that leaves every
+    column alone in some environment, with or without an environment free of interventions (Hauser
+    and Buhlmann 2012, Definition 6), the data :func:`~andrey.gies` reads. With an environment
+    free of interventions it is also the class of soft interventions (Yang et al. 2018, Corollary
+    3.12), the data :func:`~andrey.igsp` and :func:`~andrey.ut_igsp` (Squires et al. 2020) read:
+    both need that environment. Soft interventions without it identify less: each environment
+    then stands in for the missing one, and a pair of environments directs only the edges with
+    exactly one end in the union of the pair's targets (Yang et al. 2018, Theorem 3.14), a class
+    this function does not compute.
+
+    The ``"singletons"`` class is that of a linear Gaussian model whose environments change the
+    noise variances of the targets, such as ``soft(noise_scale=...)``, with or without an
+    environment free of interventions; its target set is every variable whose noise variance
+    differs between two environments (Gamella et al. 2022, Section 3). The data identify this
+    class, and no smaller one, under the paper's two further assumptions (its Theorem 1): between
+    any two environments the variances that change do so by different factors, and the model is
+    what the paper calls truthful. Two targets whose noise is scaled by the same factor in one
+    environment break the first: ``envs=[{}, {0: soft(noise_scale=2), 1: soft(noise_scale=2)}]``
+    can leave an edge between columns 0 and 1 without a direction in the data, where this graph
+    directs it.
+
+    The graph is a function of the true DAG and the targets alone. It assumes that every
+    intervention changes the distribution of its target given its parents: one that does not,
+    such as a hard intervention that draws a variable without parents from the distribution it
+    already had, directs nothing in the data.
+
+    References
+    ----------
+    Hauser, A., and Buhlmann, P. (2012). Characterization and greedy learning of interventional
+    Markov equivalence classes of directed acyclic graphs. JMLR 13, 2409-2464.
+
+    Yang, K. D., Katcoff, A., and Uhler, C. (2018). Characterizing and learning equivalence
+    classes of causal DAGs under interventions. ICML, PMLR 80, 5537-5546.
+
+    Squires, C., Wang, Y., and Uhler, C. (2020). Permutation-based causal structure learning with
+    unknown intervention targets. UAI, PMLR 124, 1039-1048.
+
+    Gamella, J. L., Taeb, A., Heinze-Deml, C., and Buhlmann, P. (2022). Characterization and
+    greedy learning of Gaussian structural causal models under unknown interventions.
+    arXiv:2211.14897.
+
+    Examples
+    --------
+    >>> import andrey.data as data
+    >>> from andrey.data.interventions import essential_graph, soft
+    >>> scm = data.SCM(graph=data.graphs.FixedDAG(nodes=("a", "b", "c"),
+    ...                                           arcs=(("a", "b"), ("b", "c"))),
+    ...                functional=data.functional.linear(), noise=data.noise.gaussian())
+    >>> ds = scm.sample(n=[100, 100], seed=0, envs=[{}, {0: soft(shift=1.0)}], shuffle=False)
+    >>> essential_graph(ds).oriented_edges()
+    [(0, 1, 'directed'), (1, 2, 'directed')]
+    """
+    from andrey.core.structure import GraphStructure
+    from andrey.search.gies import cut_pairs, replace_unprotected
+    from andrey.search.gnies import singleton_cut
+
+    if family not in ("environments", "singletons"):
+        raise ValueError(f"family must be 'environments' or 'singletons', got {family!r}")
+    rows = _target_rows(dataset, "essential_graph")
+    if family == "environments":
+        cut = cut_pairs(rows)
+    else:
+        cut = singleton_cut(np.flatnonzero(rows.any(axis=0)).tolist(), rows.shape[1])
+    marks = replace_unprotected(np.array(dataset.graph.to_numpy(), dtype=np.int8), cut)
+    return GraphStructure.from_numpy(marks, kind="cpdag")
+
+
+def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
+    """Return the graph the environment index identifies in a dataset drawn with ``envs``.
+
+    The environment index joins the true DAG as one more node, a cause of every changed variable,
+    the union of the dataset's targets, and of nothing else. The result holds what every DAG
+    Markov equivalent to that graph, with the index a cause of its neighbors, agrees on: the
+    v-structures, the index's own edges, and the edges Meek's rules direct from them, with the
+    index then left out. The index directs every edge between a changed variable and one that is
+    not, and an edge between two changed variables only through a v-structure or Meek's rules.
+
+    Parameters
+    ----------
+    dataset : CausalDataset
+        A dataset drawn with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
+        each environment's intervened columns. Every column needs an environment that leaves it
+        alone, and one environment without interventions is enough for that.
+
+    Returns
+    -------
+    GraphStructure
+        A partially directed graph over the dataset's columns by position, tagged ``"cpdag"`` as
+        :func:`~andrey.cdnod` tags its result: ``->`` where every such DAG agrees, ``--``
+        elsewhere. It can direct edges that the CPDAG of the true DAG leaves undirected.
+
+    Raises
+    ------
+    ValueError
+        If the dataset was drawn without ``envs``, has hidden variables, or has a column that
+        every environment intervenes on.
+
+    Notes
+    -----
+    **When to use.** Score :func:`~andrey.cdnod` against it; the changed variables are the truth of
+    its ``metadata["changing_variables"]``. CD-NOD directs the index's edges, the unshielded
+    triples at the index, and the edges Meek's rules give (Huang et al. 2020, Algorithm 2), which
+    is this graph when every test is right. Its ``dependence_threshold`` step (Huang et al. 2020,
+    Algorithm 3) can direct more edges between changed variables, which this graph leaves
+    undirected. With hidden variables, use :func:`domain_pag`.
+
+    The graph equals ``essential_graph`` of one environment without interventions and one that
+    intervenes on every changed variable (Yang et al. 2018, Theorem 3.9). It assumes that every
+    intervention changes the distribution of its target given its parents, and that the test sees
+    the change: the default test of :func:`~andrey.cdnod` sees a change of the mean that follows
+    the index's values. The changed variables are read from the targets alone, which is why every
+    column needs an environment that leaves it alone: whether a column that every environment
+    intervenes on changes depends on the interventions, which the targets do not record.
+
+    References
+    ----------
+    Huang, B., Zhang, K., Zhang, J., Ramsey, J., Sanchez-Romero, R., Glymour, C., and Scholkopf,
+    B. (2020). Causal discovery from heterogeneous/nonstationary data. JMLR 21(89), 1-53.
+
+    Yang, K. D., Katcoff, A., and Uhler, C. (2018). Characterizing and learning equivalence
+    classes of causal DAGs under interventions. ICML, PMLR 80, 5537-5546.
+
+    Examples
+    --------
+    >>> import andrey.data as data
+    >>> from andrey.data.interventions import domain_cpdag, soft
+    >>> scm = data.SCM(graph=data.graphs.FixedDAG(nodes=("a", "b", "c"),
+    ...                                           arcs=(("a", "b"), ("b", "c"))),
+    ...                functional=data.functional.linear(), noise=data.noise.gaussian())
+    >>> ds = scm.sample(n=[100, 100], seed=0, envs=[{}, {1: soft(shift=1.0)}], shuffle=False)
+    >>> domain_cpdag(ds).oriented_edges()
+    [(0, 1, 'directed'), (1, 2, 'directed')]
+    """
+    from andrey.core.orient import dag2cpdag, meek
+    from andrey.core.structure import ARROW, TAIL, GraphStructure
+
+    changed = np.flatnonzero(_target_rows(dataset, "domain_cpdag").any(axis=0))
+    d = dataset.data.shape[1]
+    augmented = np.zeros((d + 1, d + 1), dtype=np.int8)
+    augmented[:d, :d] = dataset.graph.to_numpy()
+    augmented[d, changed], augmented[changed, d] = TAIL, ARROW
+    cpdag = dag2cpdag(augmented)
+    cpdag[d, changed], cpdag[changed, d] = TAIL, ARROW
+    marks = np.ascontiguousarray(meek(cpdag)[:d, :d])
+    return GraphStructure.from_numpy(marks, kind="cpdag")
+
+
+def domain_pag(
+    dataset: CausalDataset,
+    *,
+    confounded_index: bool = True,
+    index: bool = False,
+    max_nodes: int = 500,
+) -> GraphStructure:
+    """Return the PAG the environment index identifies in a dataset drawn with ``envs``.
+
+    The environment index joins the true DAG, hidden variables included, as one more observed
+    node, a cause of every changed variable, the union of the dataset's targets, and of nothing
+    else. The result is the PAG that FCI with the index as a context variable returns when every
+    test is answered by d-separation in that graph: the adjacencies of its maximal ancestral
+    graph over the observed nodes, the marks ``confounded_index`` sets on the index's edges, the
+    unshielded colliders, and the orientation rules without those for selection bias.
+
+    Parameters
+    ----------
+    dataset : CausalDataset
+        A dataset drawn with ``envs=``, whose ``graph`` is the true DAG, with or without hidden
+        variables, and whose ``targets`` give each environment's intervened columns. Every column
+        needs an environment that leaves it alone, and one environment without interventions is
+        enough for that.
+    confounded_index : bool, default=True
+        The assumption on the index, as for :func:`~andrey.fci_jci`. ``True`` only assumes that no
+        variable causes the index (Mooij et al. 2020, JCI Assumption 1): each of its edges gets an
+        arrowhead at the variable. ``False`` also assumes that no hidden variable causes both the
+        index and a variable (JCI Assumptions 1 to 3): each of its edges also gets a tail at the
+        index, which can direct more edges. Both hold in a dataset drawn with ``envs``, so
+        ``False`` favors more directed marks and gives up nothing here; pass the value the fit
+        ran with.
+    index : bool, default=False
+        Whether the result keeps the index, as its last node. Its edges are the truth of
+        ``metadata["index_edges"]`` of :func:`~andrey.fci_jci`: ``index -> x`` is ``"directed"``,
+        ``index o-> x`` ``"partially_directed"``, and ``index <-> x`` ``"bidirected"``.
+    max_nodes : int, default=500
+        The most columns the dataset may have, as for :func:`andrey.data.latent.marginal`. The
+        work and the memory grow with the square of the number of columns, so a larger dataset
+        raises unless a larger value is given.
+
+    Returns
+    -------
+    GraphStructure
+        The PAG, of kind ``"pag"``, over the dataset's columns by position, then the index when
+        ``index`` is ``True``.
+
+    Raises
+    ------
+    ValueError
+        If the dataset was drawn without ``envs``, has a column that every environment
+        intervenes on, or has more than ``max_nodes`` columns.
+
+    Notes
+    -----
+    **When to use.** Score :func:`~andrey.fci_jci` against it, with the ``confounded_index`` of
+    the fit: the method returns a PAG over the data variables and lists the index's edges in its
+    metadata (Mooij et al. 2020). Without hidden variables :func:`~andrey.cdnod` and
+    :func:`domain_cpdag` say more. It assumes that every intervention changes the distribution of
+    its target given its parents, and that the test sees the change.
+
+    The steps are those of :func:`andrey.data.latent.marginal` for the PAG of a graph with hidden
+    variables, with the marks of the index set before the colliders, as FCI-JCI sets them.
+
+    References
+    ----------
+    Mooij, J. M., Magliacane, S., and Claassen, T. (2020). Joint causal inference from multiple
+    contexts. JMLR 21(99), 1-108.
+
+    Examples
+    --------
+    >>> import andrey.data as data
+    >>> from andrey.data.interventions import domain_pag, soft
+    >>> scm = data.SCM(graph=data.graphs.FixedDAG(nodes=("a", "b", "c"),
+    ...                                           arcs=(("a", "b"), ("b", "c"))),
+    ...                functional=data.functional.linear(), noise=data.noise.gaussian())
+    >>> ds = scm.sample(n=[100, 100], seed=0, envs=[{}, {0: soft(shift=1.0)}], shuffle=False)
+    >>> domain_pag(ds).oriented_edges()
+    [(0, 1, 'directed'), (1, 2, 'directed')]
+    >>> domain_pag(ds, index=True).oriented_edges()
+    [(0, 1, 'directed'), (3, 0, 'partially_directed'), (1, 2, 'directed')]
+    """
+    import networkx as nx
+
+    from andrey.constraint.fci import circle_pag, fci_orient, mark_index, orient_colliders
+    from andrey.core.structure import GraphStructure
+
+    from .latent import (
+        DSepOracle,
+        _AncestorSepsets,
+        _ancestral_adjacency,
+        _observed_dag,
+        observed_ancestors,
+    )
+
+    changed = np.flatnonzero(_target_rows(dataset, "domain_pag", latents=True).any(axis=0))
+    graph = dataset.graph
+    n_obs, dag, _ = _observed_dag(graph, max_nodes)
+    # The index takes position ``n_obs``, after the observed nodes; the hidden ones move up by one.
+    dag = nx.relabel_nodes(dag, {j: j + 1 for j in range(n_obs, graph.n_nodes)})
+    dag.add_node(n_obs)
+    dag.add_edges_from((n_obs, int(j)) for j in changed)
+    observed = range(n_obs + 1)
+    support = _ancestral_adjacency(dag, observed, ())
+    sepsets = _AncestorSepsets(support, observed, observed_ancestors(dag, observed), set())
+    marks = circle_pag(support)
+    mark_index(marks, n_obs, confounded_index)
+    orient_colliders(marks, sepsets)
+    fci_orient(marks, DSepOracle(dag, observed, ()), 0.5, sepsets, selection_bias=False)
+    if not index:
+        marks = marks[:n_obs, :n_obs]
+    return GraphStructure.from_numpy(np.ascontiguousarray(marks, dtype=np.int8), kind="pag")
