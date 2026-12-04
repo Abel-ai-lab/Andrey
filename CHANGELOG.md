@@ -21,6 +21,19 @@ names its pull request.
   `andrey.bootstrap` when it refits `fci_jci`, can return a different PAG on the same data; `fci`,
   `gfci`, `boss_fci`, and `grasp_fci` do not change. ([#1508])
 
+### Fixed
+
+- In a draw from `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no longer
+  depend on the row where it starts, so environment 0 equals the draw without `envs` bit for bit.
+  The model without interventions was evaluated over the rows of every environment at once, and
+  BLAS rounds a row by its place in the matrix, so an environment that started at a row that is not
+  a multiple of the BLAS row block differed in the last bits; on macOS, Apple's Accelerate splits
+  the rows differently, so environment 0 differed from the draw without `envs`. Draws with such an
+  environment change under every `scale`, by about 1e-15 relative with the functionals' default
+  settings, among them the GIES data of 100 variables in the identity corpus, on which GIES returns
+  the same graphs. A functional that magnifies small differences, such as `random_features` with
+  `length_scale=0.01`, can change by more. ([#1507])
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
@@ -3836,4 +3849,5 @@ First alpha release.
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
 [#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
 [#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
+[#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
 [#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
