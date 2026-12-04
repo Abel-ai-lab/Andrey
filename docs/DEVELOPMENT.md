@@ -49,7 +49,7 @@ The homepage is a template, [`site/homepage.html`](../site/homepage.html), on py
 only its navbar. `conf.py` fills it with `homepage_context` from [`site/build.py`](../site/build.py):
 the hero's art, the sections' claims and tiles, the figures, and the tables.
 `site/assets/site.css` styles it, scoped to `.andrey-home` so the theme's styles and the page's
-never meet. `site/assets/figures.css` and `figures.js` draw the timing comparison and the
+never meet. `site/assets/figures.css` and `figures.js` render the timing comparison and the
 speed charts, which the posts and the release cards share.
 
 The hero is one screen: the headline, "Accelerated, accurate, agentic causal discovery.", the
@@ -74,8 +74,8 @@ screen as Accelerated's title appears, until the speed panel rises over the art.
 - Agentic: an agent's run of the command line, and the contract it reads first.
 - All-in-one: Andrey beside causal-learn, Tetrad, pcalg, and bnlearn (`comparison_table()`), then
   the families by the kinds of data their methods read (`families_table()`), then every kind of
-  causal graph drawn, and one link to the comparison page; then "From data to graph" on its own art
-  (`example_cover()`, `EXAMPLE_ART`): the Sachs example's code, output, and graph.
+  causal graph plotted, and one link to the comparison page; then "From data to graph" on its own
+  art (`example_cover()`, `EXAMPLE_ART`): the Sachs example's code, output, and graph.
 
 Both figures show the method `featured_methods()` picks in each family: the supported method
 compared with the most packages (`compared_packages()`, any setting, research code in
@@ -113,7 +113,7 @@ The page moves with the scroll, never under reduced motion: the stylesheet drive
 view timelines where the browser has them, and only opacity and transforms move; elsewhere the page
 is still but for the tiles, which `tiles.js` brings in. Every cover's art has one amber line
 (`SWEPT`), and a short trace of light runs along it while the art is on the screen (`tiles.js`):
-`streak()` in `site/build.py` traces the line from the art's warm pixels, and the trace is drawn in
+`streak()` in `site/build.py` traces the line from the art's warm pixels, and the trace lies in
 the art's own frame (`.cover-frame`), so it stays on the line at every width. The hero's art keeps
 nearly its own size (86% of the screen's width or 60% of its height, whichever is more); a section's
 cover band grows with the screen's width, to 90% of its height, so a wide screen shows its art's
@@ -127,7 +127,7 @@ sRGB with no embedded profile, and site tests check their tones, their sizes, an
 color is `--andrey-ground-art` (`cards.ground_tokens()`), the ground the CSS lays around them.
 
 The navbar on every page is a frosted glass pill (`docs/_static/andrey.css`), as is the search
-dialog. In Chromium the pill is Liquid Glass: `glass.js` draws a lens map for the pill's size into
+dialog. In Chromium the pill is Liquid Glass: `glass.js` renders a lens map for the pill's size into
 the SVG filter in `_templates/site-logo.html` and sets `data-glass`; other browsers keep the frosted
 pill, and reduced transparency gets the solid paper. A dot on Release cards marks a new release
 for a week: `_templates/site-nav.html` gives it the newest release's version and its post's date
@@ -158,7 +158,7 @@ uv run --group docs sphinx-build -b html docs docs/_build/html \
 The page is then marked "not for release" and `noindex`; the fixture carries
 `"placeholder": true`, which the build refuses without `andrey_placeholder`. The examples on the page
 are [`site/example.py`](../site/example.py) and [`site/interface.py`](../site/interface.py), run at
-build time: the page shows what they print and draws the graphs they return.
+build time: the page shows what they print and plots the graphs they return.
 
 ## The methods catalog
 
@@ -240,7 +240,7 @@ Each release has a release card, `docs/benchmarks/<release>.md`: its benchmarks,
 or promotes, their known limits, and how to rerun the measurements, from the summary it links,
 `benchmarks/published/<label>/summary.json`. Like a post, a released card's text and its summary
 never change; new measurements go into the next release's card. A card's figures are finished HTML
-files in `docs/benchmarks/<release>/`, included with `{raw} html`, so later code never redraws
+files in `docs/benchmarks/<release>/`, included with `{raw} html`, so later code never re-renders
 them.
 
 Every card sets `ai` and `ai_tools` as a post does ("The blog"). Its last paragraph opens with one
@@ -342,9 +342,9 @@ demos, which are standalone pages, inline the same file. It styles the release c
 figure tabs (`race-sizes`), the comparison's method switch, the PC replay's examples, the
 d-separation explorer's conditioning set, and the graph guide's edges.
 
-Thumbnails come from each page's own output: a demo draws its own; a notebook's is its first figure,
-or its dataset's true graph (`NOTEBOOK_DATA` in `conf.py`). They are drawn in the light palette in
-both themes.
+Thumbnails come from each page's own output: a demo renders its own; a notebook's is its first
+figure, or its dataset's true graph (`NOTEBOOK_DATA` in `conf.py`). They are rendered in the light
+palette in both themes.
 
 ## Notebooks
 
@@ -383,7 +383,7 @@ On a remote machine, keep the server on `127.0.0.1` and forward the port:
 
 [`discovery.py`](discovery.py) writes what search and AI answer engines read. Each page's head
 carries its Twitter card fields, its preview image's text alternative, and one JSON-LD graph: the
-organization (Abel's logomark, `site/brand/abel-symbol-night.svg`, drawn as
+organization (Abel's logomark, `site/brand/abel-symbol-night.svg`, rendered as
 `_static/abel-symbol.png`), the website, the software, the page, a `BlogPosting` for a post, and the
 breadcrumbs, which pass through Docs or Blog. Every page, a post or a release card too, is about one
 software node, `#software`, at the current release, with its PyPI download address, Andrey's icon as

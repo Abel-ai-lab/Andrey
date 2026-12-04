@@ -1827,13 +1827,15 @@ matrix whose directed edges form a cycle reads as a `digraph`. Wrap a matrix of 
 ## Visualization
 
 `andrey.viz` renders a `GraphStructure` to a self-contained SVG on the package palette; for a
-temporal result, draw one lag's graph or its `summary_graph()`. Graphviz places
+temporal result, plot one lag's graph or its `summary_graph()`. Graphviz places
 the nodes when pygraphviz, the `viz` extra, is installed, and a built-in layout otherwise. Latent
-variables are hollow, dashed circles. `draw(structure, targets=["x"])` marks the variables an
+variables are hollow, dashed circles. `plot(structure, targets=["x"])` marks the variables an
 experiment set: each is a square, and a cross marks the middle of each edge into it. A hard
 intervention cuts those edges, and a soft one keeps them; the marks are the same.
-`to_graphviz(structure, targets=["x"])` draws the squares. [How to read a causal
-graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark.
+`to_graphviz(structure, targets=["x"])` writes the squares in DOT. [How to read a causal
+graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark. `draw`, the former name
+of `plot`, still works in 0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0;
+see the [upgrade guide](guides/upgrading.md).
 
 ```{eval-rst}
 .. currentmodule:: andrey.viz
@@ -1842,12 +1844,13 @@ graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark.
    :toctree: api
    :nosignatures:
 
-   draw
+   plot
    layout
    to_graphviz
    classify_edge
    SVG
    Palette
+   draw
 ```
 
 `andrey.viz.LIGHT` and `andrey.viz.DARK` are the built-in {py:class}`~andrey.viz.Palette`

@@ -65,6 +65,8 @@ names its pull request.
 
 ### Deprecated
 
+- `andrey.viz.draw` is renamed `andrey.viz.plot`; `draw` still works with an
+  `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0. ([#1530])
 - `andrey.data.missingness.draw` is renamed to `missingness.generate`, and `soft(weights="redraw")`
   is renamed to `soft(weights="new")`. The old name and value still work in this release with an
   `andrey.DeprecatedArgumentWarning`, and they will be removed in 0.23.0. ([#1531])
@@ -3920,4 +3922,5 @@ First alpha release.
 [#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
 [#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
+[#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531

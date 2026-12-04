@@ -1,6 +1,6 @@
 ---
 name: graph-types
-description: DAG, CPDAG, PAG, and temporal graphs - diagrams, meaning, and the drawing legend.
+description: DAG, CPDAG, PAG, and temporal graphs - diagrams, meaning, and the legend of the marks.
 meta:
   type: guide
 ---
@@ -109,7 +109,7 @@ or that a learned graph is causally correct.
 ## Directed cycles: the kind matters
 
 Andrey's `kind="digraph"` allows directed cycles and self-loops. The same endpoint pair `(2, 2)`
-has different meanings in `pag` and `digraph`, and the renderer draws them differently:
+has different meanings in `pag` and `digraph`, and they are plotted differently:
 
 ```{raw} html
 :file: ../../_static/graph-types-feedback.html
@@ -221,23 +221,23 @@ both p-values and test statistics in `metadata`.
 
 ## How to read a causal graph
 
-Draw any `GraphStructure`, including a temporal lag or summary, with `andrey.viz.draw`:
+Plot any `GraphStructure`, including a temporal lag or summary, with `andrey.viz.plot`:
 
 ```python
 from pathlib import Path
-from andrey.viz import draw
+from andrey.viz import plot
 
-Path("graph.svg").write_text(draw(pag), encoding="utf-8")
+Path("graph.svg").write_text(plot(pag), encoding="utf-8")
 ```
 
-We use the same marks for every graph kind. Each mark is a shape, so you can read drawings in
+We use the same marks for every graph kind. Each mark is a shape, so you can read plots in
 print and without color. Edge colors only repeat what the marks say.
 
 ```{raw} html
 :file: ../../_static/graph-types-legend.html
 ```
 
-`draw(structure, targets=["Y"])` draws each intervention target as a square and puts a cross in
+`plot(structure, targets=["Y"])` plots each intervention target as a square and puts a cross in
 the middle of each edge with an arrowhead into it. A hard intervention cuts the edges into its
 targets, and a soft one keeps them; both get the same marks, so a cross does not mean the edge was
 removed. If any label is longer than two characters, every label sits below its node.

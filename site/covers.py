@@ -1,5 +1,6 @@
-"""Each art's description in a sentence fragment, and the alt text derived from it. Kept apart from
-``cards.py``, which draws with Pillow, so pages that only name an art need no image library."""
+"""Each art's description in a sentence fragment, and the alt text derived from it. Kept apart
+from ``cards.py``, which renders with Pillow, so pages that only name an art need no image
+library."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ COVERS = {
     "pair": "portraits of Andrey Markov and Andrey Kolmogorov, side by side",
     "lanes": "lanes rising into the sky, one amber streak far ahead",
     "iceberg": "an iceberg whose two peaks join into one faint mass under the waterline",
-    "contour": "two summits drawn in contour lines, one dotted trail ending on each",
+    "contour": "two summits in contour lines, one dotted trail ending on each",
     "hourglass": "an hourglass whose sand falls one way only",
     "agentic": "an orrery whose rings carry a graph, one amber arm steering it",
     "start": "a cloud of data points gathering into a small graph, one arrow amber",
@@ -33,4 +34,4 @@ def cover_alt(kind: str) -> str:
     """The cover's alt text: its art, in a sentence."""
     if kind not in COVERS:
         raise ValueError(f"unknown cover {kind!r}; expected one of {sorted(COVERS)}")
-    return f"Cover: {COVERS[kind]}, drawn in navy lines"
+    return f"Cover: {COVERS[kind]}, in navy lines"

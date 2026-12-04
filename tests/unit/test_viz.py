@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 import sys
 import xml.dom.minidom as minidom
@@ -9,6 +10,7 @@ import xml.dom.minidom as minidom
 import numpy as np
 import pytest
 
+import andrey
 import andrey.viz as viz
 from andrey.core.structure import ARROW, CIRCLE, LATENT, TAIL, GraphStructure, TemporalStructure
 from andrey.viz import classify_edge
@@ -47,29 +49,38 @@ def test_double_arrow_is_kind_relative() -> None:
         ("digraph", {(0, 1): (ARROW, ARROW), (2, 0): (TAIL, ARROW)}, 3),
     ],
 )
-def test_draw_emits_valid_svg(kind: str, pairs: dict, n: int) -> None:
-    svg = viz.draw(_from(pairs, n, kind))
+def test_plot_emits_valid_svg(kind: str, pairs: dict, n: int) -> None:
+    svg = viz.plot(_from(pairs, n, kind))
     minidom.parseString(svg)  # raises on malformed XML
     assert svg.startswith("<svg") and svg.endswith("</svg>")
     assert "polygon" in svg  # at least one arrowhead
 
 
-def test_two_cycle_draws_two_curved_edges() -> None:
+def test_draw_warns_that_it_is_plot_and_returns_the_same_svg() -> None:
+    g = _from({(0, 1): (CIRCLE, ARROW), (1, 2): (ARROW, ARROW)}, 3, "pag", labels=["a", "b", "c"])
+    with pytest.warns(andrey.DeprecatedArgumentWarning, match=r"andrey\.viz\.plot"):
+        svg = viz.draw(g, dark=True, targets=["b"], engine="builtin")
+    assert svg == viz.plot(g, dark=True, targets=["b"], engine="builtin")
+    assert isinstance(svg, viz.SVG)
+    assert inspect.signature(viz.draw) == inspect.signature(viz.plot)
+
+
+def test_two_cycle_plots_as_two_curved_edges() -> None:
     # A digraph 2-cycle (ARROW/ARROW) renders as two <path> arcs, not one double-headed line.
     dig = _from({(0, 1): (ARROW, ARROW)}, 2, "digraph")
-    assert viz.draw(dig).count("<path") == 2
+    assert viz.plot(dig).count("<path") == 2
     # The same pair under a PAG is one straight bidirected edge (a <line>, no <path>).
     pag = _from({(0, 1): (ARROW, ARROW)}, 2, "pag")
-    assert "<path" not in viz.draw(pag)
-    assert viz.draw(pag).count("<line") == 1
+    assert "<path" not in viz.plot(pag)
+    assert viz.plot(pag).count("<line") == 1
 
 
-def test_a_mag_draws_as_a_pag_with_the_same_marks() -> None:
+def test_a_mag_plots_as_a_pag_with_the_same_marks() -> None:
     pairs = {(0, 1): (TAIL, ARROW), (1, 2): (ARROW, ARROW), (2, 3): (TAIL, TAIL)}
     mag, pag = _from(pairs, 4, "mag"), _from(pairs, 4, "pag")
-    svg = viz.draw(mag)  # Graphviz places the nodes when pygraphviz is installed
+    svg = viz.plot(mag)  # Graphviz places the nodes when pygraphviz is installed
     minidom.parseString(svg)
-    assert svg == viz.draw(pag)
+    assert svg == viz.plot(pag)
     assert classify_edge(ARROW, ARROW, "mag") == "bidirected"
     if viz._graphviz.available():
         assert viz.to_graphviz(mag).to_string() == viz.to_graphviz(pag).to_string()
@@ -82,7 +93,7 @@ def test_latent_node_is_hollow_dashed() -> None:
         "pag",
         node_types=np.array([LATENT, 0], np.int8),
     )
-    assert "stroke-dasharray" in viz.draw(pag)
+    assert "stroke-dasharray" in viz.plot(pag)
 
 
 def test_mpl_palette_data_needs_no_matplotlib() -> None:
@@ -117,11 +128,11 @@ def _arrow_apex_x(svg: str) -> float:
 
 
 def test_arrowhead_sits_at_the_downstream_child() -> None:
-    # Layering places the child downstream (right) and the arrowhead is drawn at the child. If the
+    # Layering places the child downstream (right) and the arrowhead is plotted at the child. If the
     # orientation branch were inverted, the true child would land upstream and the apex on the LEFT.
     w = 400
-    a = viz.draw(_from({(0, 1): (TAIL, ARROW)}, 2, "dag"), width=w)  # arrow at node 1 (child)
-    b = viz.draw(_from({(0, 1): (ARROW, TAIL)}, 2, "dag"), width=w)  # arrow at node 0 (child)
+    a = viz.plot(_from({(0, 1): (TAIL, ARROW)}, 2, "dag"), width=w)  # arrow at node 1 (child)
+    b = viz.plot(_from({(0, 1): (ARROW, TAIL)}, 2, "dag"), width=w)  # arrow at node 0 (child)
     assert _arrow_apex_x(a) > w / 2
     assert _arrow_apex_x(b) > w / 2
     assert a != b  # orientation is reflected in the output
@@ -133,16 +144,16 @@ def test_self_loop_renders_a_path() -> None:
     m[0, 1] = TAIL
     m[1, 0] = ARROW  # plus 0 -> 1 so the layout is not a lone node
     s = GraphStructure.from_numpy(m, kind="digraph", allow_self_loops=True)
-    svg = viz.draw(s)
+    svg = viz.plot(s)
     minidom.parseString(svg)
     assert "<path" in svg  # the loop arc
 
 
 def test_empty_and_single_node() -> None:
     empty = GraphStructure.from_numpy(np.zeros((0, 0), np.int8), kind="dag")
-    assert viz.draw(empty).startswith("<svg")
+    assert viz.plot(empty).startswith("<svg")
     single = GraphStructure.from_numpy(np.zeros((1, 1), np.int8), kind="dag", labels=["A"])
-    svg = viz.draw(single, width=200, height=200)
+    svg = viz.plot(single, width=200, height=200)
     minidom.parseString(svg)
     cx = float(re.search(r'<circle cx="([\d.]+)"', svg).group(1))
     assert abs(cx - 100) < 1  # a lone node is centered (width / 2), not at the top
@@ -150,7 +161,7 @@ def test_empty_and_single_node() -> None:
 
 def test_labels_are_escaped() -> None:
     s = _from({(0, 1): (TAIL, ARROW)}, 2, "dag", labels=["<x>", "A&B"])
-    svg = viz.draw(s)
+    svg = viz.plot(s)
     assert "&lt;x&gt;" in svg and "A&amp;B" in svg
 
 
@@ -160,7 +171,7 @@ def test_labels_are_escaped() -> None:
 def test_short_labels_stay_inside_nodes_on_vertical_edges(labels, marks, dark) -> None:
     structure = _from({(0, 1): marks}, 2, "pag", labels=labels)
     vertical = {0: (0.5, 0.0), 1: (0.5, 1.0)}
-    document = minidom.parseString(viz.draw(structure, dark=dark, positions=vertical))
+    document = minidom.parseString(viz.plot(structure, dark=dark, positions=vertical))
     centers = {
         (float(node.getAttribute("cx")), float(node.getAttribute("cy")))
         for node in document.getElementsByTagName("circle")
@@ -180,7 +191,7 @@ def test_short_labels_stay_inside_nodes_on_vertical_edges(labels, marks, dark) -
 def test_any_long_label_places_all_labels_below_nodes(labels, dark) -> None:
     pairs = {(i, i + 1): (TAIL, ARROW) for i in range(len(labels) - 1)}
     structure = _from(pairs, len(labels), "dag", labels=labels)
-    document = minidom.parseString(viz.draw(structure, dark=dark))
+    document = minidom.parseString(viz.plot(structure, dark=dark))
     nodes = document.getElementsByTagName("circle")
     texts = document.getElementsByTagName("text")
     palette = viz.DARK if dark else viz.LIGHT
@@ -198,7 +209,7 @@ def test_any_long_label_places_all_labels_below_nodes(labels, dark) -> None:
 @pytest.mark.parametrize("n,baseline", [(100, "central"), (101, "")])
 def test_numeric_labels_use_one_placement_for_the_figure(n, baseline) -> None:
     pairs = {(i, i + 1): (TAIL, ARROW) for i in range(n - 1)}
-    document = minidom.parseString(viz.draw(_from(pairs, n, "dag")))
+    document = minidom.parseString(viz.plot(_from(pairs, n, "dag")))
     texts = document.getElementsByTagName("text")
     assert {text.firstChild.data for text in texts} == {str(i) for i in range(n)}
     assert {text.getAttribute("dominant-baseline") for text in texts} == {baseline}
@@ -206,12 +217,12 @@ def test_numeric_labels_use_one_placement_for_the_figure(n, baseline) -> None:
 
 def test_transparent_background() -> None:
     s = _from({(0, 1): (TAIL, ARROW)}, 2, "dag")
-    assert "<rect" in viz.draw(s)  # opaque paper by default
-    assert "<rect" not in viz.draw(s, background=False)
+    assert "<rect" in viz.plot(s)  # opaque paper by default
+    assert "<rect" not in viz.plot(s, background=False)
 
 
 def test_custom_dimensions() -> None:
-    svg = viz.draw(_from({(0, 1): (TAIL, ARROW)}, 2, "dag"), width=300, height=200)
+    svg = viz.plot(_from({(0, 1): (TAIL, ARROW)}, 2, "dag"), width=300, height=200)
     assert 'viewBox="0 0 300 200"' in svg
 
 
@@ -219,14 +230,14 @@ def test_large_chain_keeps_nodes_clear() -> None:
     # A 30-node chain must not collapse: with a fixed canvas nodes would pack ~20px apart while
     # they are 26px wide. Auto-sizing keeps adjacent centers >= the node diameter apart.
     pairs = {(i, i + 1): (TAIL, ARROW) for i in range(29)}
-    svg = viz.draw(_from(pairs, 30, "dag"))
+    svg = viz.plot(_from(pairs, 30, "dag"))
     xs = sorted(float(x) for x in re.findall(r'<circle cx="([\d.]+)"', svg))
     gaps = [b - a for a, b in zip(xs, xs[1:])]
     assert gaps and min(gaps) >= 2 * 13  # NODE_R = 13 -> diameter 26
 
 
 def _strokes(document) -> list[list[tuple[float, float]]]:
-    """Sample every drawn edge stroke (lines and quadratic arcs) as a polyline."""
+    """Sample every plotted edge stroke (lines and quadratic arcs) as a polyline."""
     strokes = []
     for line in document.getElementsByTagName("line"):
         x1, y1, x2, y2 = (float(line.getAttribute(k)) for k in ("x1", "y1", "x2", "y2"))
@@ -284,7 +295,7 @@ def _crossed_nodes(svg: str) -> int:
 
 def test_edges_bend_around_nodes_they_would_cross() -> None:
     # 1 -> 3 <- 2 with 0 -- 1, 0 -- 2, 0 -- 3: the layering stacks 0, 1, 2 in one column, so a
-    # straight 0 -- 2 edge would run through node 1 and draw a false 1 -- 2 adjacency.
+    # straight 0 -- 2 edge would run through node 1 and show a false 1 -- 2 adjacency.
     shield = _from(
         {
             (1, 3): (TAIL, ARROW),
@@ -296,24 +307,24 @@ def test_edges_bend_around_nodes_they_would_cross() -> None:
         4,
         "cpdag",
     )
-    svg = viz.draw(shield)
+    svg = viz.plot(shield)
     assert "<path" in svg
     assert _crossed_nodes(svg) == 0
 
 
 @pytest.mark.parametrize("seed", range(6))
 @pytest.mark.parametrize("d", [8, 20])
-def test_random_dags_draw_no_edge_through_a_node(seed: int, d: int) -> None:
+def test_random_dags_plot_no_edge_through_a_node(seed: int, d: int) -> None:
     rng = np.random.default_rng(seed)
     pairs = {
         (i, j): (TAIL, ARROW) for i in range(d) for j in range(i + 1, d) if rng.random() < 3 / d
     }
-    assert _crossed_nodes(viz.draw(_from(pairs, d, "dag"))) == 0
+    assert _crossed_nodes(viz.plot(_from(pairs, d, "dag"))) == 0
 
 
 def test_straight_edges_stay_straight() -> None:
     chain = _from({(0, 1): (TAIL, ARROW), (1, 2): (TAIL, ARROW)}, 3, "dag")
-    assert "<path" not in viz.draw(chain)
+    assert "<path" not in viz.plot(chain)
 
 
 @pytest.mark.parametrize(
@@ -324,12 +335,12 @@ def test_straight_edges_stay_straight() -> None:
     ],
 )
 def test_layout_is_the_default_placement(structure) -> None:
-    assert viz.draw(structure, positions=viz.layout(structure)) == viz.draw(structure)
+    assert viz.plot(structure, positions=viz.layout(structure)) == viz.plot(structure)
 
 
 def test_given_positions_never_overlap_nodes() -> None:
     crowded = {k: (0.5 + 0.02 * k, 0.5) for k in range(6)}  # 2% of the width apart
-    centers = _centers(minidom.parseString(viz.draw(_from({}, 6, "dag"), positions=crowded)))
+    centers = _centers(minidom.parseString(viz.plot(_from({}, 6, "dag"), positions=crowded)))
     assert min(abs(a[0] - b[0]) for a, b in zip(centers, centers[1:])) >= 52 - 0.1
 
 
@@ -337,21 +348,21 @@ def test_positions_keep_nodes_in_place_across_structures() -> None:
     before = _from({(0, 1): (TAIL, TAIL), (1, 2): (TAIL, TAIL)}, 3, "cpdag")
     after = _from({(0, 1): (TAIL, ARROW), (1, 2): (TAIL, ARROW)}, 3, "cpdag")
     fixed = {0: (0.0, 0.0), 1: (0.5, 1.0), 2: (1.0, 0.0)}
-    placed = [_centers(minidom.parseString(viz.draw(s, positions=fixed))) for s in (before, after)]
+    placed = [_centers(minidom.parseString(viz.plot(s, positions=fixed))) for s in (before, after)]
     assert placed[0] == placed[1]
-    assert placed[0] != _centers(minidom.parseString(viz.draw(after)))
+    assert placed[0] != _centers(minidom.parseString(viz.plot(after)))
 
 
 @pytest.mark.parametrize("positions", [{0: (0, 0)}, {0: (0, 0), 1: (1.5, 0)}])
 def test_positions_must_place_every_node_in_the_unit_square(positions) -> None:
     with pytest.raises(ValueError, match="unit square"):
-        viz.draw(_from({(0, 1): (TAIL, ARROW)}, 2, "dag"), positions=positions)
+        viz.plot(_from({(0, 1): (TAIL, ARROW)}, 2, "dag"), positions=positions)
 
 
 @pytest.mark.parametrize("marks", [(TAIL, ARROW), (CIRCLE, CIRCLE), (TAIL, TAIL)])
 def test_highlight_lights_the_named_endpoints_half_of_the_edge(marks) -> None:
     s = _from({(0, 1): marks}, 2, "pag")
-    document = minidom.parseString(viz.draw(s, highlight=[(1, 0)]))
+    document = minidom.parseString(viz.plot(s, highlight=[(1, 0)]))
     (glow,) = [e for e in document.getElementsByTagName("line") if e.getAttribute("class")]
     assert glow.getAttribute("class") == "highlight"
     assert glow.getAttribute("stroke") == viz.LIGHT.accent
@@ -363,24 +374,24 @@ def test_highlight_lights_the_named_endpoints_half_of_the_edge(marks) -> None:
     assert np.hypot(*np.subtract(end, near)) < np.hypot(*np.subtract(end, far))
     assert np.allclose(middle, np.add(near, far) / 2, atol=1.0)
     assert not [c for c in document.getElementsByTagName("circle") if c.getAttribute("class")]
-    assert "highlight" not in viz.draw(s)
+    assert "highlight" not in viz.plot(s)
 
 
 def test_highlight_needs_an_edge_between_two_nodes() -> None:
     with pytest.raises(ValueError, match="no endpoint"):
-        viz.draw(_from({(0, 1): (TAIL, ARROW)}, 3, "dag"), highlight=[(0, 2)])
+        viz.plot(_from({(0, 1): (TAIL, ARROW)}, 3, "dag"), highlight=[(0, 2)])
     m = np.zeros((2, 2), np.int8)
     m[0, 0], m[0, 1], m[1, 0] = ARROW, TAIL, ARROW
     looped = GraphStructure.from_numpy(m, kind="digraph", allow_self_loops=True)
     with pytest.raises(ValueError, match="no endpoint"):
-        viz.draw(looped, highlight=[(0, 0)])
+        viz.plot(looped, highlight=[(0, 0)])
 
 
 def test_two_cycle_arcs_bend_around_nodes_between_them() -> None:
     # 0 <-> 2 with node 1 just below their midpoint, where the default lower arc would pass.
     cycle = _from({(0, 2): (ARROW, ARROW), (0, 1): (TAIL, ARROW)}, 3, "digraph")
     line = {0: (0.0, 0.5), 1: (0.5, 0.62), 2: (1.0, 0.5)}
-    svg = viz.draw(cycle, positions=line)
+    svg = viz.plot(cycle, positions=line)
     assert svg.count("<path") == 2
     assert _crossed_nodes(svg) == 0
 
@@ -450,18 +461,18 @@ def test_to_graphviz_keeps_every_endpoint_mark() -> None:
     assert graph.get_node("0").attr["label"] == "0"
 
 
-def test_to_graphviz_draws_a_self_loop_as_one_directed_edge() -> None:
+def test_to_graphviz_writes_a_self_loop_as_one_directed_edge() -> None:
     pytest.importorskip("pygraphviz")
     m = np.zeros((2, 2), np.int8)
     m[0, 0], m[0, 1], m[1, 0] = ARROW, TAIL, ARROW
     looped = GraphStructure.from_numpy(m, kind="digraph", allow_self_loops=True)
     loop = viz.to_graphviz(looped).get_edge("0", "0")
     assert loop.attr.get("dir") in (None, "")
-    # As in draw, a target's loop takes no bar.
+    # As in plot, a target's loop takes no bar.
     marked = viz.to_graphviz(looped, targets=[0])
     assert marked.get_edge("0", "0").attr.get("arrowhead") in (None, "")
     assert sorted(marked.nodes()) == ["0", "1"]
-    assert "intervention" not in viz.draw(looped, targets=[0], engine="builtin")
+    assert "intervention" not in viz.plot(looped, targets=[0], engine="builtin")
 
 
 def test_without_pygraphviz_the_default_is_the_builtin_layout(monkeypatch) -> None:
@@ -486,10 +497,10 @@ def test_long_labels_stay_apart_and_inside_the_canvas(engine) -> None:
     if engine == "dot":
         pytest.importorskip("pygraphviz")
     labels = ["HYPOVOLEMIA", "LVEDVOLUME", "STROKEVOLUME", "ERRLOWOUTPUT"]
-    svg = viz.draw(_chain(4, labels=labels), engine=engine)
+    svg = viz.plot(_chain(4, labels=labels), engine=engine)
     width = float(re.search(r'viewBox="0 0 ([\d.]+) ', svg).group(1))
     xs = sorted(float(x) for x in re.findall(r'<circle cx="([\d.]+)"', svg))
-    half = [len(label) * 7.0 / 2 for label in labels]  # the drawing's widest label character
+    half = [len(label) * 7.0 / 2 for label in labels]  # the plot's widest label character
     assert xs[0] - max(half) >= 0 and xs[-1] + max(half) <= width
     assert all(b - a >= 2 * max(half) for a, b in zip(xs, xs[1:]))
 
@@ -498,7 +509,7 @@ def test_a_canvas_narrower_than_its_labels_is_widened_not_mirrored() -> None:
     # A long label needs more side margin than a 100-pixel canvas has.
     row = {0: (0.0, 0.5), 1: (1.0, 0.5)}
     graph = _chain(2, labels=["a_very_long_variable_name", "b"])
-    document = minidom.parseString(viz.draw(graph, positions=row, width=100))
+    document = minidom.parseString(viz.plot(graph, positions=row, width=100))
     width = float(document.documentElement.getAttribute("viewBox").split()[2])
     (x0, _), (x1, _) = _centers(document)
     assert width > 100
@@ -508,7 +519,7 @@ def test_a_canvas_narrower_than_its_labels_is_widened_not_mirrored() -> None:
 def test_a_fixed_canvas_keeps_the_layout_proportions() -> None:
     row = {0: (0.0, 0.5), 1: (1.0, 0.5)}
     centers = _centers(
-        minidom.parseString(viz.draw(_chain(2), positions=row, width=300, height=300))
+        minidom.parseString(viz.plot(_chain(2), positions=row, width=300, height=300))
     )
     assert {y for _, y in centers} == {150.0}  # centered, not stretched
 
@@ -522,8 +533,8 @@ def test_classify_edge_rejects_unknown_input(marks, kind, message):
         classify_edge(*marks, kind)
 
 
-@pytest.mark.parametrize("render", [viz.draw, viz.layout])
-def test_a_temporal_structure_is_drawn_one_graph_at_a_time(render):
+@pytest.mark.parametrize("render", [viz.plot, viz.layout])
+def test_a_temporal_structure_is_plotted_one_graph_at_a_time(render):
     empty = GraphStructure.from_numpy(np.zeros((2, 2), int))
     temporal = TemporalStructure.from_lag_graphs([empty, empty])
     with pytest.raises(TypeError, match=r"lag\(k\).*summary_graph\(\)"):
@@ -551,7 +562,7 @@ def test_an_intervened_node_is_a_square_with_a_cross_on_each_edge_into_it() -> N
         labels=["x", "y", "z", "w"],
     )
     positions = {0: (0.0, 0.0), 1: (0.5, 0.5), 2: (1.0, 0.5), 3: (0.0, 1.0)}
-    svg = viz.draw(g, targets=["y"], positions=positions, engine="builtin")
+    svg = viz.plot(g, targets=["y"], positions=positions, engine="builtin")
     minidom.parseString(svg)
     assert svg.count('class="intervened"') == 1
     cuts = _intervention_cuts(svg)
@@ -571,30 +582,30 @@ def test_an_intervened_node_is_a_square_with_a_cross_on_each_edge_into_it() -> N
 
 def test_a_target_no_arrowhead_points_into_is_a_square_alone() -> None:
     g = _from({(0, 1): (TAIL, ARROW)}, 2, "dag", labels=["x", "y"])
-    svg = viz.draw(g, targets=[0], engine="builtin")
+    svg = viz.plot(g, targets=[0], engine="builtin")
     minidom.parseString(svg)
     assert svg.count('class="intervened"') == 1 and "intervention" not in svg
     pytest.importorskip("pygraphviz")
     assert sorted(viz.to_graphviz(g, targets=["x"]).nodes()) == ["0", "1"]
 
 
-def test_without_targets_the_drawing_is_unchanged() -> None:
+def test_without_targets_the_plot_is_unchanged() -> None:
     g = _from({(0, 1): (TAIL, ARROW), (1, 2): (TAIL, TAIL)}, 3, "cpdag", labels=["a", "b", "c"])
-    plain = viz.draw(g, engine="builtin")
-    assert viz.draw(g, targets=(), engine="builtin") == plain
+    plain = viz.plot(g, engine="builtin")
+    assert viz.plot(g, targets=(), engine="builtin") == plain
     assert "intervention" not in plain and "intervened" not in plain
     # Marking one node leaves the others' circles as they were.
     assert (
-        viz.draw(g, targets=["c"], engine="builtin").count("<circle") == plain.count("<circle") - 1
+        viz.plot(g, targets=["c"], engine="builtin").count("<circle") == plain.count("<circle") - 1
     )
 
 
 def test_a_latent_target_keeps_its_dashed_ring() -> None:
     g = _from({(0, 1): (TAIL, ARROW)}, 2, "dag", node_types=np.array([0, LATENT]))
-    assert re.search(r'<rect class="intervened"[^>]*stroke-dasharray', viz.draw(g, targets=[1]))
+    assert re.search(r'<rect class="intervened"[^>]*stroke-dasharray', viz.plot(g, targets=[1]))
 
 
-@pytest.mark.parametrize("render", [viz.draw, viz.to_graphviz])
+@pytest.mark.parametrize("render", [viz.plot, viz.to_graphviz])
 @pytest.mark.parametrize("target", ["q", 2, -1, True])
 def test_targets_must_name_a_variable(render, target) -> None:
     if render is viz.to_graphviz:
@@ -614,7 +625,7 @@ _MARK_PAIRS = {
 
 @pytest.mark.parametrize("kind", list(_MARK_PAIRS))
 @pytest.mark.parametrize("seed", range(4))
-def test_to_graphviz_and_draw_mark_the_same_targets(kind, seed) -> None:
+def test_to_graphviz_and_plot_mark_the_same_targets(kind, seed) -> None:
     pytest.importorskip("pygraphviz")
     rng = np.random.default_rng(seed)
     choices = _MARK_PAIRS[kind]
@@ -626,7 +637,7 @@ def test_to_graphviz_and_draw_mark_the_same_targets(kind, seed) -> None:
     g = _from(pairs, 8, kind, labels=[f"v{k}" for k in range(8)])
     targets = sorted(rng.choice(8, size=3, replace=False).tolist())
     graph = viz.to_graphviz(g, targets=[f"v{k}" for k in targets])
-    svg = viz.draw(g, targets=targets, engine="builtin")
+    svg = viz.plot(g, targets=targets, engine="builtin")
     squares = sorted(int(v) for v in graph.nodes() if v.attr["shape"] == "square")
     assert squares == targets and svg.count('class="intervened"') == len(targets)
     # Graphviz marks only an edge's ends, so the DOT edges are those of the unmarked graph.
@@ -636,7 +647,7 @@ def test_to_graphviz_and_draw_mark_the_same_targets(kind, seed) -> None:
     ]
     assert viz.to_graphviz(g, targets=()).to_string() == plain.to_string()
     assert "square" not in plain.to_string()
-    # draw crosses each edge, other than a self-loop, with an arrowhead into a target.
+    # plot crosses each edge, other than a self-loop, with an arrowhead into a target.
     into = 0
     for a, b in plain.edges():
         attr = plain.get_edge(a, b).attr

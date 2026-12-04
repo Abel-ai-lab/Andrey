@@ -1,6 +1,6 @@
 // The navbar's Liquid Glass, in Chromium only: Safari and Firefox accept a url() backdrop-filter
-// and paint nothing, so they keep the frosted pill. The lens map is drawn once for the pill's size,
-// and again only when that size changes.
+// and paint nothing, so they keep the frosted pill. The lens map is rendered once for the pill's
+// size, and again only when that size changes.
 //
 // The map shifts the backdrop toward the pill's middle in a band along its rounded edge, most at
 // the edge and easing to none inside, as a thick pane's rim bends light. Red carries the sideways
@@ -13,12 +13,12 @@
   if (!pill || !map || !chromium || matchMedia("(prefers-reduced-transparency: reduce)").matches) return;
 
   const canvas = document.createElement("canvas");
-  let drawn = "";
-  const draw = () => {
+  let rendered = "";
+  const render = () => {
     const width = Math.round(pill.offsetWidth);
     const height = Math.round(pill.offsetHeight);
-    if (!width || !height || drawn === `${width}x${height}`) return;
-    drawn = `${width}x${height}`;
+    if (!width || !height || rendered === `${width}x${height}`) return;
+    rendered = `${width}x${height}`;
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d");
@@ -53,6 +53,6 @@
     map.setAttribute("height", height);
     root.dataset.glass = "liquid";
   };
-  draw();
-  new ResizeObserver(draw).observe(pill);
+  render();
+  new ResizeObserver(render).observe(pill);
 })();

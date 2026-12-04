@@ -52,7 +52,7 @@ html[data-theme="dark"] .wf { --wf-shade: var(--andrey-paper); }
 .wf-lane.andrey .wf-who { color: var(--andrey-accent); }
 .wf-lane.others .wf-who { color: var(--andrey-muted); font-weight: 500; }
 .wf-track { position: relative; height: 84px; }
-/* Each lane draws on a fixed 560 x 84 canvas, scaled to its track, so a scene keeps one
+/* Each lane is laid out on a fixed 560 x 84 canvas, scaled to its track, so a scene keeps one
    composition, and both lanes stay aligned, at any width. */
 .wf-canvas {
   position: absolute;

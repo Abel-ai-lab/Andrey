@@ -128,7 +128,7 @@ are not supported in the alpha.
 ### What do the optional extras add?
 
 - `torch`: the PyTorch backend for GPUs, and CALM.
-- `viz`: Matplotlib chart styling (`andrey.viz.mpl`), and Graphviz layouts for drawn graphs.
+- `viz`: Matplotlib chart styling (`andrey.viz.mpl`), and Graphviz layouts for plotted graphs.
 - `all`: both.
 
 ### How large a problem can it handle?

@@ -11,9 +11,23 @@ meta:
 Andrey is in alpha, so a release may rename an argument or change a default. A call that passes a
 former name fails as it does for any unknown argument, and the error gives the current name and the
 release that renamed it. The [changelog](../changelog.md) lists each release's renamed arguments,
-changed defaults, and changed outputs under **Breaking**.
+changed defaults, and changed outputs under **Breaking**. A former name that still works for one
+release warns with an `andrey.DeprecatedArgumentWarning` instead, and the changelog lists it under
+**Deprecated**.
 
 ## From 0.21 to 0.22
+
+### `andrey.viz.draw` is now `andrey.viz.plot`
+
+Replace `andrey.viz.draw` with `andrey.viz.plot`; the arguments and the SVG are unchanged. `draw`
+still works in 0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0.
+
+```python
+# 0.21
+svg = andrey.viz.draw(out.structure)
+# 0.22
+svg = andrey.viz.plot(out.structure)
+```
 
 ### Renames in `andrey.data`
 

@@ -58,7 +58,7 @@ MATH_UNICODE = set(
     "µℝℕℤℚℂ𝔼"  # the micro sign (looks like μ) and blackboard-bold sets
 )
 # The public surface the reference must cover, module by module, each with the prefix its
-# autosummary pages carry (`andrey.viz.draw.html` -> `viz.draw`).
+# autosummary pages carry (`andrey.viz.plot.html` -> `viz.plot`).
 PUBLIC_MODULES = (
     (andrey, ""),
     (andrey.core.ci, "core.ci."),

@@ -210,7 +210,7 @@ html_favicon = "../site/brand/favicon.svg"
 # Served from the site root as they are: the link-preview card.
 html_extra_path = ["_generated/extra", "_extra"]
 html_css_files = ["andrey-tokens.css", "andrey.css", "segmented.css", "graph-guides.css"]
-# The navbar's Liquid Glass, where the browser draws it (andrey.css has the frosted pill), the dot
+# The navbar's Liquid Glass, where the browser renders it (andrey.css has the frosted pill), the dot
 # on Release cards until the reader has seen the latest release, and the outline's mark on the
 # section being read.
 html_js_files = [
@@ -224,7 +224,7 @@ SITE_URL = "https://andrey.abel.ai/"
 ABEL_URL = "https://abel.ai/"
 ABEL_GITHUB = "https://github.com/Abel-ai-lab"
 # Abel's logomark in Night Teal, for light backgrounds, from Abel's brand kit: the structured
-# data's organization logo, drawn at the build as a PNG wide enough for search results.
+# data's organization logo, rendered at the build as a PNG wide enough for search results.
 BRAND = ROOT / "site" / "brand"
 ABEL_SYMBOL = BRAND / "abel-symbol-night.svg"
 ABEL_LOGO = "_static/abel-symbol.png"
@@ -449,7 +449,7 @@ def _write_tokens(app) -> None:  # noqa: ANN001 -- Sphinx passes its application
     blocks = [
         palette_block(':root, html[data-theme="light"]', andrey.viz.LIGHT),
         palette_block('html[data-theme="dark"]', andrey.viz.DARK),
-        # Gallery thumbnails are drawn in the light palette in both themes, on its paper.
+        # Gallery thumbnails are rendered in the light palette in both themes, on its paper.
         f":root {{\n  --andrey-light-paper: {andrey.viz.LIGHT.paper};\n}}",
         # The stipple ground's tones (site/grain.py), the same in both themes.
         ":root {\n"
@@ -747,7 +747,7 @@ def _site_content(app, config) -> None:  # noqa: ANN001 -- Sphinx passes its app
         avif = GENERATED / "static" / jpeg.relative_to(BRAND).with_suffix(".avif")
         if not avif.exists() or avif.stat().st_mtime < jpeg.stat().st_mtime:
             _write_bytes(avif, _avif(jpeg))
-    # The homepage hero draws the cards' stipple from CSS gradients and these repeating tiles.
+    # The homepage hero renders the cards' stipple from CSS gradients and these repeating tiles.
     for name, tile in cards.grain.hero_tiles():
         _write_bytes(GENERATED / "static" / name, tile)
     # A release cover or tile that names neither art nor the default (_static/benchmarks.css).
@@ -766,7 +766,7 @@ def _site_content(app, config) -> None:  # noqa: ANN001 -- Sphinx passes its app
     _write(GENERATED / "comparison.md", site.comparison_page())
 
 
-# Link previews (Open Graph, Twitter card), drawn by site/cards.py. The homepage and non-post
+# Link previews (Open Graph, Twitter card), rendered by site/cards.py. The homepage and non-post
 # pages use the repository's social preview; each post uses its banner.
 HOME_PREVIEW = "assets/preview/home.jpg"
 # Search results show about this many characters of a description.
@@ -1756,7 +1756,7 @@ INTERACTIVE = {
     ),
 }
 THUMBS = GENERATED / "thumbs"
-# The data behind a notebook whose run shows no figure: the gallery draws its true graph instead.
+# The data behind a notebook whose run shows no figure: the gallery plots its true graph instead.
 NOTEBOOK_DATA = {
     # The first size and seed the speed notebook times.
     "speed_on_your_machine": lambda: benchmarks.scm("linear_gauss_er", 10).sample(

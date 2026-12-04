@@ -1,4 +1,4 @@
-"""Link previews, the README banner, release and post art, and the brand kit, drawn at build time.
+"""Link previews, the README banner, release and post art, and brand kit, rendered at build time.
 
 The homepage and non-post pages share the repository's social preview (``social_jpeg``), which
 GitHub also shows. Each post's link preview is its banner (``preview_jpeg``).
@@ -44,7 +44,7 @@ def _view_box(path: Path) -> tuple[float, float, float, float]:
 
 
 def _scaled_width(path: Path, height: float) -> float:
-    """How wide the SVG at ``path`` is when drawn ``height`` tall."""
+    """How wide the SVG at ``path`` is when rendered ``height`` tall."""
     _, _, width, box_height = _view_box(path)
     return height * width / box_height
 
@@ -105,15 +105,15 @@ def _title(
     """``lines`` in white, each centered on ``x0`` (or starting at it, when ``left``) at its middle
     in ``middles``; each word in ``accents`` in amber."""
     space = _width(" ", size, "SemiBold")
-    drawing = []
+    texts = []
     for line, y in zip(lines, middles, strict=True):
         words = line.split(" ")
         widths = [_width(word, size, "SemiBold") for word in words]
         x = x0 if left else x0 - (sum(widths) + space * (len(words) - 1)) / 2
         for word, width in zip(words, widths, strict=True):
-            drawing.append(_text(word, x, y, size, grain.AMBER if word in accents else "#ffffff"))
+            texts.append(_text(word, x, y, size, grain.AMBER if word in accents else "#ffffff"))
             x += width + space
-    return "".join(drawing)
+    return "".join(texts)
 
 
 def _render(svg: str) -> Image.Image:
@@ -278,29 +278,29 @@ def ground_tokens() -> dict[str, str]:
 
 
 def brand_tones(image: Image.Image, match_ground: bool = True) -> Image.Image:
-    """``image`` in the brand's tones, its drawing unchanged.
+    """``image`` in the brand's tones, its artwork unchanged.
 
     With ``match_ground``, lightness moves to the stipple ground's: the image's 10th, 50th, and
     90th percentiles map to the ground's, and its brightest highlights stay bright. Without it (a
     release card's art, dark where its text sits), lightness stays.
 
     A cool pixel takes the blue of its lightness along navy, the palette's ramp, and white. A warm
-    pixel takes amber at the lightness it was drawn with. Warmth is how far red exceeds blue,
+    pixel takes amber at its original lightness. Warmth is how far red exceeds blue,
     against the image's own blue ground, so a soft haze of amber stays dim; pale, colorless pixels
     (white dots and trails) stay cool."""
     pixels = np.asarray(image.convert("RGB"), float)
-    drawn = pixels @ LUMA
-    knots = np.percentile(drawn, [10, 50, 90, 99.5])
+    luma = pixels @ LUMA
+    knots = np.percentile(luma, [10, 50, 90, 99.5])
     top = max(knots[3], knots[2] + 1)
     target = [0, *_ground_lightness(), max(top, 200), 255]
-    light = np.interp(drawn, [0, *knots[:3], top, 255], target) if match_ground else drawn
+    light = np.interp(luma, [0, *knots[:3], top, 255], target) if match_ground else luma
     cool = _cool(light)
     amber = _rgb(grain.AMBER)
     amber_light = amber @ LUMA
-    above = np.clip((drawn - amber_light) / (255 - amber_light), 0, 1)[..., None]
+    above = np.clip((luma - amber_light) / (255 - amber_light), 0, 1)[..., None]
     warm = np.where(
-        (drawn <= amber_light)[..., None],
-        amber * (drawn / amber_light)[..., None],
+        (luma <= amber_light)[..., None],
+        amber * (luma / amber_light)[..., None],
         amber * (1 - above) + 255 * above,
     )
     red_minus_blue = pixels[..., 0] - pixels[..., 2]
@@ -308,7 +308,7 @@ def brand_tones(image: Image.Image, match_ground: bool = True) -> Image.Image:
     warmest = max(np.percentile(red_minus_blue, 99.7), ground + 60)
     warmth = np.clip((red_minus_blue - ground) / (warmest - ground), 0, 1) ** 2.2
     colorfulness = (pixels.max(-1) - pixels.min(-1)) / np.maximum(pixels.max(-1), 1)
-    warmth *= 1 - np.clip((drawn - 185) / 45, 0, 1) * (colorfulness < 0.25)
+    warmth *= 1 - np.clip((luma - 185) / 45, 0, 1) * (colorfulness < 0.25)
     out = cool * (1 - warmth[..., None]) + warm * warmth[..., None]
     return Image.fromarray(out.clip(0, 255).astype(np.uint8))
 
@@ -316,7 +316,7 @@ def brand_tones(image: Image.Image, match_ground: bool = True) -> Image.Image:
 # A release card's cover art, 8.5 x 11 at three times the cover's 288 px width: the art in the
 # brand's tones, with a soft navy shade where the card's text sits, the masthead and title across
 # the top and the version at the bottom left. A release without art takes the default cover, the
-# stipple ground with the wordmark in the title's place, drawn in CSS (``release-default`` in
+# stipple ground with the wordmark in the title's place, rendered in CSS (``release-default`` in
 # ``docs/_static/benchmarks.css``); 0.1.0's tile, which names neither, shows the stipple ground
 # under the same shade (``release_ground_jpeg``).
 RELEASE_W, RELEASE_H = 864, 1119
@@ -470,7 +470,7 @@ def thumb_jpeg(kind: str) -> bytes:
 
 # ---- the brand kit -----------------------------------------------------------------------------
 # Brand kit downloads (`docs/docs/brand.md`): SVG and PNG wordmarks and icons for light and dark
-# grounds, a square avatar, a social preview, and a zip of all files. Each is drawn from the
+# grounds, a square avatar, a social preview, and a zip of all files. Each is rendered from the
 # brand's own files (`site/wordmark.py`), keeping the kit consistent with the site.
 KIT_WORDMARK_H = 256  # the wordmark PNGs' height
 KIT_ICON = 512  # the icon PNGs' side
