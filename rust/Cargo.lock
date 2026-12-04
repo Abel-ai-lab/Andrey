@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "andrey"
-version = "0.22.0"
+version = "0.21.0"
 
 [[package]]
 name = "andrey-py"
-version = "0.22.0"
+version = "0.21.0"
 dependencies = [
  "andrey",
  "pyo3",

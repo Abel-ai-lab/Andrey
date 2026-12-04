@@ -73,10 +73,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x86_64, runner: ubuntu-24.04, target: x86_64, manylinux: "2_28" }
-          - { name: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64, manylinux: "2_28" }
-          - { name: macos-arm64, runner: macos-latest, target: aarch64, manylinux: "off" }
-          - { name: windows-x86_64, runner: windows-latest, target: x86_64, manylinux: "off" }
+          - { name: linux-x86_64, runner: ubuntu-24.04, manylinux: "2_28" }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm, manylinux: "2_28" }
+          - { name: macos-arm64, runner: macos-latest, manylinux: "off" }
+          - { name: windows-x86_64, runner: windows-latest, manylinux: "off" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -84,14 +84,16 @@ jobs:
         with:
           name: dist-pure
           path: pure/
+      # maturin runs directly: the repository's allowed actions do not include maturin-action.
       - name: Build the platform wheel
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          maturin-version: "1.16.0"
-          target: ${{ matrix.target }}
-          manylinux: ${{ matrix.manylinux }}
-          args: --release --out built
-          sccache: "true"
+        run: |
+          rustc --version
+          if [ "${{ matrix.manylinux }}" = off ]; then
+            uvx --python 3.12 maturin@1.16.0 build --release --out built
+          else
+            uvx --python 3.12 --from "maturin[zig]==1.16.0" maturin build --release --out built \
+              --zig --compatibility manylinux_${{ matrix.manylinux }}
+          fi
       - name: Metadata of the pure wheel, fused multiply-adds, size
         run: |
           uv run --no-project --python 3.12 python rust/pilot/graft.py built/*.whl pure/*.whl dist
