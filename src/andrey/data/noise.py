@@ -63,7 +63,10 @@ class Noise:
     def draw_scales(self, d: int, rng: np.random.Generator) -> np.ndarray:
         """Per-node noise standard deviations, shape ``(d,)``."""
         if self.variance_range is not None:
-            return np.sqrt(rng.uniform(*self.variance_range, size=d))
+            # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's
+            # arm64 macOS build of ``rng.uniform`` rounds the two as one, changing the last bits.
+            lo, hi = self.variance_range
+            return np.sqrt(lo + (hi - lo) * rng.random(d))
         if self.heteroscedastic:
             return rng.uniform(0.5, 2.0, size=d)
         return np.ones(d, dtype=np.float64)
@@ -94,7 +97,8 @@ class Uniform(Noise):
     name: str = "uniform"
 
     def _standard(self, shape, rng):
-        return rng.uniform(-np.sqrt(3.0), np.sqrt(3.0), size=shape)  # unit variance
+        bound = np.sqrt(3.0)  # unit variance; not ``rng.uniform``: see :meth:`Noise.draw_scales`
+        return -bound + 2.0 * bound * rng.random(shape)
 
 
 @dataclass(frozen=True, kw_only=True)

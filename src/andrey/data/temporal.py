@@ -56,7 +56,10 @@ def draw_lag_stack(
     for k in range(n_lags):
         mask = rng.random((d, d)) < density
         np.fill_diagonal(mask, True)  # every node keeps its own lagged (self-AR) term
-        vals = rng.uniform(lo, hi, size=(d, d)) * rng.choice(np.array([-1.0, 1.0]), size=(d, d))
+        # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's arm64
+        # macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
+        magnitude = lo + (hi - lo) * rng.random((d, d))
+        vals = magnitude * rng.choice(np.array([-1.0, 1.0]), size=(d, d))
         stack[k] = mask * vals
     return stack
 

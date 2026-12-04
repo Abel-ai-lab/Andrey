@@ -123,10 +123,14 @@ MODELS: dict[str, DomainShift | MultiGroup | Measurement | CamUV2021] = {
     "camuv2021": CamUV2021(),
 }
 
+# Uniform values come as ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine;
+# NumPy's arm64 macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
+_SQRT3 = np.sqrt(3.0)
+
 #: Noise draws with variance 1.
 _NOISE = {
     "gaussian": lambda rng, n: rng.standard_normal(n),
-    "uniform": lambda rng, n: rng.uniform(-np.sqrt(3.0), np.sqrt(3.0), n),
+    "uniform": lambda rng, n: -_SQRT3 + 2.0 * _SQRT3 * rng.random(n),
 }
 
 # Andrey's endpoint marks: the mark at node i on the edge i-j is marks[i, j].
@@ -235,7 +239,8 @@ def _er_dag(d: int, density: float, rng: np.random.Generator):
 
 def _weights(m: int, rng: np.random.Generator) -> np.ndarray:
     """``m`` weights, uniform in magnitude on :data:`WEIGHT_RANGE`, each with a random sign."""
-    return rng.uniform(*WEIGHT_RANGE, m) * rng.choice([-1.0, 1.0], m)
+    lo, hi = WEIGHT_RANGE
+    return (lo + (hi - lo) * rng.random(m)) * rng.choice([-1.0, 1.0], m)
 
 
 def _linear(parents, children, order, weights, n, draw, rng, offset=None) -> np.ndarray:
@@ -274,7 +279,8 @@ def _domain_shift_draw(spec: DomainShift, d, n, density, draw, rng):
     weights = _weights(len(parents), rng)
     shifted = rng.choice(d, max(1, round(d * spec.shifted_per_variable)), replace=False)
     offset = np.zeros((n, d))
-    offset[:, shifted] = np.outer(level, rng.uniform(*spec.shift, len(shifted)))
+    lo, hi = spec.shift
+    offset[:, shifted] = np.outer(level, lo + (hi - lo) * rng.random(len(shifted)))
     x = _linear(parents, children, order, weights, n, draw, rng, offset)
     return x, _marks(d, parents, children), shifted
 
@@ -371,11 +377,14 @@ def _camuv2021(spec: CamUV2021, d, n, density, rng):
     for v in range(p):
         order += [v, *(y for y in range(p + spec.common_causes, d) if parents[y] == [v])]
     values = np.zeros((n, d))
+    (c_lo, c_hi), (a_lo, a_hi), (b_lo, b_hi) = spec.noise_center, spec.shift, spec.offset
     for v in order:
-        center = rng.uniform(*spec.noise_center)
-        h = rng.uniform(center - spec.noise_half_width, center + spec.noise_half_width, n)
+        center = c_lo + (c_hi - c_lo) * rng.random()
+        lo, hi = center - spec.noise_half_width, center + spec.noise_half_width
+        h = lo + (hi - lo) * rng.random(n)
         for j in parents[v]:
-            a, b = rng.uniform(*spec.shift), rng.uniform(*spec.offset)
+            a = a_lo + (a_hi - a_lo) * rng.random()
+            b = b_lo + (b_hi - b_lo) * rng.random()
             h = h + (values[:, j] + a) ** rng.choice(spec.powers) + b
         values[:, v] = h / h.std()
     marks = np.zeros((d, d), dtype=np.int8)

@@ -213,7 +213,10 @@ def draw(cell: Cell, seed: int, cell_id: int | None = None) -> Draw:
     for row in chosen:
         env = {}
         for j in (int(j) for j in row):
-            v = rng.uniform(*cell.variance)
+            # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's
+            # arm64 macOS build of ``rng.uniform`` rounds the two as one, changing the last bits.
+            lo, hi = cell.variance
+            v = lo + (hi - lo) * rng.random()
             if cell.intervention == "hard":
                 env[j] = hard(0.0, sd=float(np.sqrt(v)))
             elif cell.intervention == "shift":
