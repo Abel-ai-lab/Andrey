@@ -25,7 +25,8 @@ def _standard(noise, n=N, seed=0):
 
 
 def _pair(functional, noise=None, n=4000, seed=0, **kwargs):
-    """A two-variable dataset with its one edge, unshuffled and raw: ``(dataset, parent, child)``."""
+    """A two-variable dataset with its one edge, unshuffled and raw: ``(dataset, parent,
+    child)``."""
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=2, avg_degree=1),
         functional=functional,
@@ -289,8 +290,8 @@ def test_root_noise_rejects_what_it_cannot_generate(build, match):
         build()
 
 
-#: Three entries, ``[0, 0]``, ``[17, 3]``, and ``[39, 5]``, of ``sample_scm`` data generated before the
-#: skew-normal family and ``root_noise`` joined, by ``(noise, functional, scale)`` at
+#: Three entries, ``[0, 0]``, ``[17, 3]``, and ``[39, 5]``, of ``sample_scm`` data generated before
+#: the skew-normal family and ``root_noise`` joined, by ``(noise, functional, scale)`` at
 #: ``d=6, n=40, seed=11``.
 RECORDED_VALUES = {
     ("gaussian", "linear", "standardize"): [

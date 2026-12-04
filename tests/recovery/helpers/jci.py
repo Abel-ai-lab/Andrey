@@ -1,9 +1,9 @@
 """Models pooled from two domains, for the Joint Causal Inference checks.
 
 Nodes ``0..d-1`` of a model are the data variables, ``d`` is the domain index, and the hidden
-variables follow. :func:`random_dag` generates a model, :func:`sample_pooled` its linear-Gaussian data,
-and :func:`oracle_fit` runs FCI-JCI over its data variables and index with d-separation in place of
-the tests.
+variables follow. :func:`random_dag` generates a model, :func:`sample_pooled` its linear-Gaussian
+data, and :func:`oracle_fit` runs FCI-JCI over its data variables and index with d-separation in
+place of the tests.
 """
 
 from __future__ import annotations

@@ -1,11 +1,11 @@
 """Conditionally parametric causal models: each variable's law given its parents is in one family.
 
-:func:`sample_cpcm` generates a DAG whose roots are standard Gaussian and whose other variables follow
-one parametric family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative binomial)
-with parameters that are smooth functions of the parents: the conditionally parametric causal model
-of Bodik and Chavez-Demoulin (2025), which :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph` fit.
-The values are raw, so positive and count variables keep their support. ``parameters`` returns
-the parameters each value was sampled with.
+:func:`sample_cpcm` generates a DAG whose roots are standard Gaussian and whose other variables
+follow one parametric family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative
+binomial) with parameters that are smooth functions of the parents: the conditionally parametric
+causal model of Bodik and Chavez-Demoulin (2025), which :func:`~andrey.cpcm` and
+:func:`~andrey.cpcm_graph` fit. The values are raw, so positive and count variables keep their
+support. ``parameters`` returns the parameters each value was sampled with.
 
 As in :mod:`andrey.data.scm`, the graph, the coefficients, and the data each come from their own
 independent random stream, so a change to one leaves the others' random numbers unchanged.
@@ -37,7 +37,8 @@ __all__ = ["sample_cpcm"]
 # from spline coefficients uniform on (-2, 2).
 _THETA_RANGE = (0.5, 5.0)
 _COEFFICIENT_RANGE = (-2.0, 2.0)
-# The least rate of the exponential graphs of the same paper's Section 6.4, as its code generates them.
+# The least rate of the exponential graphs of the same paper's Section 6.4, as its code generates
+# them.
 _LEAST_RATE = 0.1
 _PARAMETERS = ("spline", "inverse_sum")
 _ROOT = "gaussian_fixed_scale"
@@ -171,7 +172,9 @@ def sample_cpcm(
     parameter: str = "spline",
     shuffle: bool = True,
 ) -> CausalDataset:
-    """Generate data from a conditionally parametric causal model: each effect given its causes is in a family.
+    """Generate data from a conditionally parametric causal model.
+
+    Each effect given its causes is in a family.
 
     Parameters
     ----------
@@ -189,7 +192,8 @@ def sample_cpcm(
         Mean total degree (``2 * |E| / d``) of the graph. ``None`` takes ``min(2, d - 1)``: the
         one edge of a pair, and ``d`` edges on more variables, the number the random graphs of
         Bodik and Chavez-Demoulin (2025, Section 6.4) have on average. A ``graph`` that cannot
-        generate graphs with that degree on ``d`` nodes, as ``"scale_free"`` on a pair, needs ``density``.
+        generate graphs with that degree on ``d`` nodes, as ``"scale_free"`` on a pair, needs
+        ``density``.
     constant : float or None, default=None
         The value of the parameter a family holds constant, positive. It is the standard
         deviation of ``"gaussian_fixed_scale"``, where ``None`` takes 1, the scale of
@@ -203,9 +207,10 @@ def sample_cpcm(
         is the rate of the paper's graphs (Section 6.4): one over the sum of the parents' absolute
         values, and at least 0.1.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the independent random stream for column shuffling, and relabel the
-        true graph and the parameters to match, as for :func:`~andrey.data.sample_scm`.
-        ``provenance["column_order"][j]`` is the index column ``j`` has with ``shuffle=False``.
+        Shuffle the columns with a permutation from the independent random stream for column
+        shuffling, and relabel the true graph and the parameters to match, as for
+        :func:`~andrey.data.sample_scm`. ``provenance["column_order"][j]`` is the index column ``j``
+        has with ``shuffle=False``.
 
     Returns
     -------
@@ -224,9 +229,9 @@ def sample_cpcm(
     ------
     ValueError
         If ``family`` or ``graph`` names none, ``d`` is less than 2, ``density`` is outside what
-        the graph model supports, ``constant`` is missing for a family that needs it, given for one that
-        has none, or not positive, ``parameter`` names none or is ``"inverse_sum"`` under a family
-        other than ``"exponential"``, or the terciles of a parent both equal its least or its
+        the graph model supports, ``constant`` is missing for a family that needs it, given for one
+        that has none, or not positive, ``parameter`` names none or is ``"inverse_sum"`` under a
+        family other than ``"exponential"``, or the terciles of a parent both equal its least or its
         greatest value, so that it has no spline basis.
     OverflowError
         If a value is not finite or is outside the family's support, as a Gamma value that
@@ -241,8 +246,8 @@ def sample_cpcm(
     a positive or count variable off its support; these values are raw.
 
     A root is standard Gaussian. A variable with parents ``x_1, ..., x_p`` is the quantile function
-    of its family at a uniformly sampled value (Bodik and Chavez-Demoulin, 2025, Definition 2), with the
-    parameter function of the paper's Appendix B.2,
+    of its family at a uniformly sampled value (Bodik and Chavez-Demoulin, 2025, Definition 2), with
+    the parameter function of the paper's Appendix B.2,
     ``theta = 0.5 + 4.5 * (tanh(sum_k b(x_k) @ u_k) + 1) / 2``, between 0.5 and 5. ``b`` is the
     natural cubic spline basis with three degrees of freedom of
     ``andrey.data.cpcm.natural_spline_basis``, and each of the three coefficients ``u_k`` of

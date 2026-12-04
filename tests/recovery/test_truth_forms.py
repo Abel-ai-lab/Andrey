@@ -127,7 +127,8 @@ def test_the_method_is_closer_to_its_truth_than_the_empty_graph(fit):
 
 
 def _screened(seed: int, generate) -> data.CausalDataset:
-    """The first of 20 datasets generated for ``seed`` whose observational rows pass the faithfulness screen.
+    """The first of 20 datasets generated for ``seed`` whose observational rows pass the
+    faithfulness screen.
 
     Attempt ``a`` generates data with the seed ``1000 * seed + a``. The screen is
     :class:`~andrey.data.qa.FaithfulnessScreen` with its defaults, on the rows of environment 0:
@@ -250,8 +251,8 @@ def test_cdnod_under_d_separation_returns_the_domain_cpdag(monkeypatch):
 
 @pytest.mark.parametrize("confounded_index", [True, False])
 def test_fci_jci_under_d_separation_returns_the_domain_pag(confounded_index, monkeypatch):
-    """On the 8-variable datasets with one hidden variable and on the datasets adapted from the paper's
-    setting, exactly, the index's edges included."""
+    """On the 8-variable datasets with one hidden variable and on the datasets adapted from the
+    paper's setting, exactly, the index's edges included."""
     datasets = [_domains(seed, latents=1) for seed in SEEDS]
     for ds in (*datasets, *_paper_datasets(_shifted_context)):
         found = _oracle_fci_jci(ds, monkeypatch, confounded_index)
@@ -291,12 +292,12 @@ def skeleton_counts(found: GraphStructure, truth: GraphStructure) -> tuple[int, 
 
 @pytest.mark.release
 def test_cdnod_recovers_the_skeleton_as_in_its_paper(record_property):
-    """With the kernel test the paper uses, the F1 score of the skeleton over 20 generated datasets is at
-    least 0.85; Figure 8 of the paper shows about 0.88 at 1,500 rows.
+    """With the kernel test the paper uses, the F1 score of the skeleton over 20 generated datasets
+    is at least 0.85; Figure 8 of the paper shows about 0.88 at 1,500 rows.
 
     The detection of the changing variables is recorded, not held to a bar: the authors' code
-    does not reach the paper's Table 2 on these generated datasets either, as it misses most changes of the
-    noise variance alone.
+    does not reach the paper's Table 2 on these generated datasets either, as it misses most changes
+    of the noise variance alone.
     """
     hits = extras = misses = found_total = empty_total = 0
     detected = {True: 0, False: 0}

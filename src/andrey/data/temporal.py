@@ -1,15 +1,15 @@
 """Temporal (VAR / VARMA) data generation and ``TemporalStructure`` truth.
 
-Unlike the sparse static DGP, the true temporal graph holds **dense** ``(n_lags, d, d)`` lag weight matrices
-(Andrey's ``TemporalStructure``) and the instantaneous reduced form needs a dense ``(I - B0)^-1``.
-So temporal generation is for a moderate number of variables -- capped at :data:`MAX_TEMPORAL_D` rather than
-scaling to the tens of thousands the static generators reach.
+Unlike the sparse static DGP, the true temporal graph holds **dense** ``(n_lags, d, d)`` lag weight
+matrices (Andrey's ``TemporalStructure``) and the instantaneous reduced form needs a dense ``(I -
+B0)^-1``. So temporal generation is for a moderate number of variables -- capped at
+:data:`MAX_TEMPORAL_D` rather than scaling to the tens of thousands the static generators reach.
 
 The process is ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t (+ sum_q M_q e_{t-q})``: instantaneous
 lower-triangular LiNGAM mixing ``B0`` (the generated DAG), autoregressive matrices ``A_k``, and for
-VARMA moving-average coefficient matrices ``M_q``. Lag matrices are scaled so the reduced-form spectral
-radius is below one (stationary); with stated autodependencies they are kept as sampled, and
-matrices that are not stationary are generated again. A burn-in period is discarded.
+VARMA moving-average coefficient matrices ``M_q``. Lag matrices are scaled so the reduced-form
+spectral radius is below one (stationary); with stated autodependencies they are kept as sampled,
+and matrices that are not stationary are generated again. A burn-in period is discarded.
 """
 
 from __future__ import annotations
@@ -27,12 +27,12 @@ _MAX_STATIONARY_ATTEMPTS = 1000  # maximum attempts to generate stationary lag c
 
 
 def check_size(d: int) -> None:
-    """Reject a time-series model specification whose node count exceeds the node limit for the dense lag matrices."""
+    """Reject a temporal specification with more nodes than the dense lag matrices allow."""
     if d > MAX_TEMPORAL_D:
         raise ValueError(
             f"temporal generation is for a moderate number of variables (dense (n_lags, d, d) lag "
-            f"weight matrices and a dense (I-B0)^-1); d={d} exceeds MAX_TEMPORAL_D={MAX_TEMPORAL_D}. "
-            "Use the static generators for large sparse graphs."
+            f"weight matrices and a dense (I-B0)^-1); d={d} exceeds "
+            f"MAX_TEMPORAL_D={MAX_TEMPORAL_D}. Use the static generators for large sparse graphs."
         )
 
 
@@ -47,7 +47,7 @@ def build_b0(draw: DAGDraw, weights: np.ndarray) -> np.ndarray:
 def sample_lag_stack(
     d: int, n_lags: int, density: float, weight_range: tuple[float, float], rng: np.random.Generator
 ) -> np.ndarray:
-    """Generate ``n_lags`` dense random lag matrices ``(n_lags, d, d)``, each with a nonzero diagonal.
+    """Generate ``n_lags`` dense random lag matrices ``(n_lags, d, d)`` with nonzero diagonals.
 
     The diagonal (a node's own lagged value) is always present so every series has memory rather
     than reducing to white noise; off-diagonal entries appear with probability ``density``.
@@ -70,7 +70,7 @@ def sample_autocorrelated_stack(
     autocorrelation: tuple[float, float],
     rng: np.random.Generator,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Generate stationary lag coefficient matrices with stated autodependencies; return them and ``(I-B0)^-1``.
+    """Generate stationary lag matrices with stated autodependencies; return them and ``(I-B0)^-1``.
 
     Every series depends on its own value one step back, with a coefficient uniform on
     ``autocorrelation``, and on no earlier value of its own. ``round(density * d * (d - 1))``
@@ -83,8 +83,8 @@ def sample_autocorrelated_stack(
     Raises
     ------
     ValueError
-        If there are fewer free ordered pairs than lagged links, or none of the generated processes is
-        stationary.
+        If there are fewer free ordered pairs than lagged links, or none of the generated processes
+        is stationary.
 
     References
     ----------
@@ -118,11 +118,11 @@ def sample_autocorrelated_stack(
 
 
 def stabilize(b0: np.ndarray, a_stack: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Scale the lag coefficient matrices for a stationary reduced-form VAR; return ``(a_stack, (I-B0)^-1)``.
+    """Scale the lag matrices to a stationary reduced-form VAR; return ``(a_stack, (I-B0)^-1)``.
 
     Scaling lag ``k`` (1-based) by ``s**k`` maps every companion eigenvalue ``λ`` to ``sλ``, so a
-    single geometric rescaling sets the reduced-form spectral radius to the target (exact for any lag
-    order, unlike a uniform scale which only converges as ``s**(1/p)``).
+    single geometric rescaling sets the reduced-form spectral radius to the target (exact for any
+    lag order, unlike a uniform scale which only converges as ``s**(1/p)``).
     """
     ib_inv = np.linalg.inv(np.eye(b0.shape[0]) - b0)
     rho = _spectral_radius(ib_inv, a_stack)
@@ -185,7 +185,7 @@ def build_truth(
 
 
 def relabel_truth(truth: TemporalStructure, order: np.ndarray) -> TemporalStructure:
-    """Return ``truth`` with node ``order[j]`` as node ``j`` in every lag graph and lag weight matrix."""
+    """Return ``truth`` with node ``order[j]`` as node ``j`` in every lag graph and lag matrix."""
     index = np.ix_(order, order)
     graphs = [
         GraphStructure.from_numpy(

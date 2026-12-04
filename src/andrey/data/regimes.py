@@ -1,9 +1,10 @@
 """A time series whose lagged causal links switch between regimes, and its truth.
 
-:func:`sample_regime_series` generates data from the linear model of Saggioro et al. (2020), Eq. 19: every time
-step belongs to one regime, and the step's value is the weighted sum of lagged values over that
-regime's links plus standard normal noise. The regimes take turns, each for a random number of
-steps. The truth is the regime of each time step and one lagged graph per regime, the two things
+:func:`sample_regime_series` generates data from the linear model of Saggioro et al. (2020), Eq. 19:
+every time step belongs to one regime, and the step's value is the weighted sum of lagged values
+over that regime's links plus standard normal noise. The regimes take turns, each for a random
+number of steps. The truth is the regime of each time step and one lagged graph per regime, the two
+things
 :func:`~andrey.rpcmci` returns.
 
 References
@@ -145,8 +146,8 @@ def sample_regime_series(
 
     Notes
     -----
-    **When to use.** This generates the data :func:`~andrey.rpcmci` (Regime-PCMCI) takes, with the truth
-    it estimates: one series whose lagged links, linear in the variables, change between a few
+    **When to use.** This generates the data :func:`~andrey.rpcmci` (Regime-PCMCI) takes, with the
+    truth it estimates: one series whose lagged links, linear in the variables, change between a few
     regimes that each last many time steps. The method finds the regimes only up to their order, so
     its regimes agree with ``regimes`` only under the best relabeling. In the paper's
     models of two variables [1]_, the regimes differ in the direction, the lag, the sign, or the

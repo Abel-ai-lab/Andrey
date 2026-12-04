@@ -1054,8 +1054,8 @@ def gies(
 
     Notes
     -----
-    **When to use.** GIES suits independent rows sampled from the observational distribution and from
-    the distributions of known interventions, with each row's environment in ``env`` and the
+    **When to use.** GIES suits independent rows sampled from the observational distribution and
+    from the distributions of known interventions, with each row's environment in ``env`` and the
     variables set in each environment in ``targets``; the rows are not identically distributed
     [1]_. It needs the targets of every environment. It makes the assumptions of
     :func:`~andrey.ges`, no unmeasured common causes and, with the default BIC score on continuous
@@ -2304,13 +2304,13 @@ def hc(
     keeps the best score: hill climbing with random restarts, which changes many edges at each
     restart [1]_ [4]_. No change breaks the knowledge, ``max_parents``, the rule of the mixed-data
     scores, or acyclicity: a random change that would close a cycle changes nothing, and at most
-    ``3 * n_perturbations`` random changes are tried. The next climb most often undoes a single change, so
-    ``n_perturbations`` defaults to the number of variables.
+    ``3 * n_perturbations`` random changes are tried. The next climb most often undoes a single
+    change, so ``n_perturbations`` defaults to the number of variables.
 
     On simulated linear-Gaussian data with 100 variables at mean degree 4 and 1,000 rows, at the
     defaults, 8 starts lowered the mean errors (SHD) over 20 datasets from 161.6 to 93.5 and took a
-    median of 5.3 times as long as one start. On categorical data generated from the ALARM network with
-    1,000 rows, under BDeu, they lowered them from 29.6 to 16.9.
+    median of 5.3 times as long as one start. On categorical data generated from the ALARM network
+    with 1,000 rows, under BDeu, they lowered them from 29.6 to 16.9.
 
     **Several environments.** With ``env``, the environment index joins the data as a last variable
     that no move gives a parent: the background knowledge Joint Causal Inference gives a context
@@ -2684,14 +2684,14 @@ def tabu(
     DAG so far after ``n_perturbations`` random edge additions, removals, or reversals, and the fit
     keeps the best score: tabu search with the random restarts of hill climbing, which change many
     edges at each restart [5]_ [6]_. No change breaks the knowledge, ``max_parents``, the rule of
-    the mixed-data scores, or acyclicity: a random change that would close a cycle changes nothing, and at
-    most ``3 * n_perturbations`` random changes are tried. The next search most often undoes a single change,
-    so ``n_perturbations`` defaults to the number of variables.
+    the mixed-data scores, or acyclicity: a random change that would close a cycle changes nothing,
+    and at most ``3 * n_perturbations`` random changes are tried. The next search most often undoes
+    a single change, so ``n_perturbations`` defaults to the number of variables.
 
     On simulated linear-Gaussian data with 100 variables at mean degree 4 and 1,000 rows, at the
     defaults, 8 starts lowered the mean errors (SHD) over 20 datasets from 136.1 to 75.6 and took a
-    median of 4.8 times as long as one start. On categorical data generated from the ALARM network with
-    1,000 rows, under BDeu, they lowered them from 23.8 to 13.0.
+    median of 4.8 times as long as one start. On categorical data generated from the ALARM network
+    with 1,000 rows, under BDeu, they lowered them from 23.8 to 13.0.
 
     **Several environments.** With ``env``, the environment index joins the data as a last variable
     that no move gives a parent: the background knowledge Joint Causal Inference gives a context
@@ -3226,8 +3226,8 @@ def calm(
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
         unset. Seed for the optimizer's torch random number generator. Repeated calls return the
-        same graph on one machine with the same torch version. The random numbers go to the columns in order
-        of each column's rank, as in :func:`~andrey.hc` (the
+        same graph on one machine with the same torch version. The random numbers go to the columns
+        in order of each column's rank, as in :func:`~andrey.hc` (the
         :doc:`column-order guide </docs/guides/column-order>`). ``metadata["seed"]`` records the
         seed used.
     missing : {"em"} or None, default=None

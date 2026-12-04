@@ -381,7 +381,8 @@ UNIT_CASES = {
     "icp": "gauss_5v",
 }
 UNIT_ROWS = 1000
-#: Two random choices of units: variable ``j`` of every case is multiplied by ``2**k[j]``, an exact product.
+#: Two random choices of units: variable ``j`` of every case is multiplied by ``2**k[j]``, an exact
+#: product.
 UNIT_EXPONENTS = [np.random.default_rng(seed).integers(-20, 21, size=16) for seed in (9, 22)]
 
 
@@ -974,7 +975,8 @@ def test_the_stochastic_tests_give_other_p_values_for_another_seed():
     data = inputs("pc", codes=False)[0].to_numpy()
     queries = [(0, 2, ()), (0, 1, ()), (0, 2, (1,)), (1, 2, (0,))]
     for name in STOCHASTIC:
-        # The least-squares regressions of GCM use no random numbers; its folds use them under boosting.
+        # The least-squares regressions of GCM use no random numbers; its folds use them under
+        # boosting.
         options = {} if name == "gcm" else FAST_SETTINGS.get(name, {})
         p_values = {
             seed: [ci.make_indep_test(name, data, seed=seed, **options)(*q) for q in queries]

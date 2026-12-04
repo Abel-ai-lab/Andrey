@@ -796,17 +796,17 @@ def cpcm(
     the floor are held at the floor itself, outside the fit and its Laplace determinant; the rows of
     one cause value share their scale and are held together. Likewise, under a count family the mean
     of a cause value whose counts are all 0 is 0, and those rows leave the fit, their residual a
-    uniform random value. The size of ``"negative_binomial"`` has an upper bound of ``exp(5)`` times the
-    column's largest count, kept between ``exp(12)`` and ``exp(20)``; a size at that bound is read
-    as the Poisson limit, whose variance is then within 1 part in 148 for counts up to ``exp(15)``,
-    about 3.3 million, and less close above. The fit first uses one size for all rows and keeps it
-    if it ends at the bound. Otherwise the logarithm of the size is a spline of the cause, defined
-    so that every row's size stays below the bound. If that fit ends away from a maximum, or comes
-    within a factor of 2 of the bound on some row, where the bound rather than the counts sets the
-    size, as near the Poisson limit, the fit keeps one size for all rows. A fit that ends away from
-    a maximum, or at a point where the coefficients are not determined to working precision, raises
-    ``ValueError``. The fit uses no random numbers except a count family's uniforms, which follow
-    ``seed`` and the column's values.
+    uniform random value. The size of ``"negative_binomial"`` has an upper bound of ``exp(5)`` times
+    the column's largest count, kept between ``exp(12)`` and ``exp(20)``; a size at that bound is
+    read as the Poisson limit, whose variance is then within 1 part in 148 for counts up to
+    ``exp(15)``, about 3.3 million, and less close above. The fit first uses one size for all rows
+    and keeps it if it ends at the bound. Otherwise the logarithm of the size is a spline of the
+    cause, defined so that every row's size stays below the bound. If that fit ends away from a
+    maximum, or comes within a factor of 2 of the bound on some row, where the bound rather than the
+    counts sets the size, as near the Poisson limit, the fit keeps one size for all rows. A fit that
+    ends away from a maximum, or at a point where the coefficients are not determined to working
+    precision, raises ``ValueError``. The fit uses no random numbers except a count family's
+    uniforms, which follow ``seed`` and the column's values.
 
     **Units.** A column in other units stays in the Gaussian, Gumbel, exponential, and gamma
     families, so under them the result is the same in any units, to rounding. The Gaussian and
@@ -858,7 +858,8 @@ def cpcm(
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
 
-    :func:`~andrey.data.sample_cpcm` generates a pair under each family along with its true direction.
+    :func:`~andrey.data.sample_cpcm` generates a pair under each family along with its true
+    direction.
     """
     from andrey.fcm.cpcm import Residuals, pair_tests, resolve_families
 

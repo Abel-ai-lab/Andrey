@@ -399,7 +399,8 @@ def _profile(marks: np.ndarray) -> list[tuple[int, int, int]]:
 
 
 def test_skewd_mv_lists_the_class_of_pc_with_separating_sets(monkeypatch):
-    # On this generated dataset pc's default vote orients arrowheads that the separating sets do not.
+    # On this generated dataset pc's default vote orients arrowheads that the separating sets do
+    # not.
     x = sample_scm(d=10, n=100, seed=9, density=4.0, scale="raw").data
     vote = andrey.pc(x, indep_test="fisherz").structure.to_numpy()
     separating = andrey.pc(x, indep_test="fisherz", collider_rule="sepsets").structure.to_numpy()

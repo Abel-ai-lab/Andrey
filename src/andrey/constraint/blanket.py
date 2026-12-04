@@ -1199,8 +1199,8 @@ def local_search(
 ) -> LocalSearch:
     """A :class:`LocalSearch` over the ``indep_test`` test of ``X``.
 
-    ``categorical`` marks the categorical columns for a mixed-data test; ``seed`` fixes the random numbers
-    of a stochastic test (``None`` uses ``ANDREY_SEED``); ``degrees_of_freedom`` reaches a
+    ``categorical`` marks the categorical columns for a mixed-data test; ``seed`` fixes the random
+    numbers of a stochastic test (``None`` uses ``ANDREY_SEED``); ``degrees_of_freedom`` reaches a
     categorical test (:class:`~andrey.core.ci.ChiSquare`); ``alpha``, ``max_depth``, and
     ``constraints`` are as :class:`LocalSearch` takes them. A column the test reads as categories
     (:func:`~andrey.core.ties.tie_mask`) has as many levels as distinct observed values.

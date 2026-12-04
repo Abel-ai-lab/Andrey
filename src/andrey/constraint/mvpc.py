@@ -77,12 +77,12 @@ class PermutationCorrection:
     test's answer for that conditioning set. ``rows`` counts the rows each PermC query reads, no
     more than deletion reads for that query, and the queries PermC answers ``p = 1``.
 
-    The random subset is selected using a generator seeded by ``seed`` and by the fingerprints of the queried
-    columns, a digest of where each one's values are missing: a p-value then depends on neither the
-    order of the queries, nor the number of workers, nor the order of the columns, and, as the
-    regressions have an intercept, not on a column's units or origin. The regressions run with BLAS
-    pinned to one thread (``pin_blas``), so a p-value has the same bits whatever the host's thread
-    count.
+    The random subset is selected using a generator seeded by ``seed`` and by the fingerprints of
+    the queried columns, a digest of where each one's values are missing: a p-value then depends on
+    neither the order of the queries, nor the number of workers, nor the order of the columns, and,
+    as the regressions have an intercept, not on a column's units or origin. The regressions run
+    with BLAS pinned to one thread (``pin_blas``), so a p-value has the same bits whatever the
+    host's thread count.
     """
 
     pin_blas = True

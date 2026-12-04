@@ -174,9 +174,9 @@ def test_cdnod_with_a_mixed_test_finds_a_shift_in_one_domain_of_three():
         ]
 
 
-# A random network: 10 variables, 10 edges, half of them categorical, 5000 rows. On this dataset every
-# fit below finds the true CPDAG (SHD 0); the margin allows for a change in tie-breaking without
-# hiding a broken build, which scores near the empty graph's 10.
+# A random network: 10 variables, 10 edges, half of them categorical, 5000 rows. On this dataset
+# every fit below finds the true CPDAG (SHD 0); the margin allows for a change in tie-breaking
+# without hiding a broken build, which scores near the empty graph's 10.
 _RANDOM = {"d": 10, "n": 5000, "seed": 4}
 _MARGIN = 2
 

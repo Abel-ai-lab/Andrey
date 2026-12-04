@@ -1,7 +1,7 @@
 """Missing values in ``andrey.data``: the masks of ``andrey.data.missingness`` and ``missing=``.
 
-The checks on how a mask depends on the data generate it over independent standard normal columns, so
-an indicator that depends on a column it does not record shows as an association with that
+The checks on how a mask depends on the data generate it over independent standard normal columns,
+so an indicator that depends on a column it does not record shows as an association with that
 column. They use fixed seeds, large samples, and a level of ``1e-3`` split over the columns tested.
 """
 

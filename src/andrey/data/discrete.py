@@ -70,8 +70,8 @@ def sample_discrete(
         Root seed.
     model_seed : int or None, default=None
         The seed of the model: the graph, the categories, the tables, the column order, and the
-        tables ``soft()`` samples anew. ``seed`` then generates only the rows. Data generated with one
-        ``model_seed`` and different seeds are datasets of one network. ``None`` takes ``seed``,
+        tables ``soft()`` samples anew. ``seed`` then generates only the rows. Data generated with
+        one ``model_seed`` and different seeds are datasets of one network. ``None`` takes ``seed``,
         as ``model_seed=seed`` does.
     density : float, default=2.0
         Mean total degree (``2 * |E| / d``) of the graph.
@@ -79,13 +79,14 @@ def sample_discrete(
         The least and the most categories a node has; each node's count is sampled uniformly
         between them, both included. The least is at least 2.
     concentration : float, default=1.0
-        Concentration of the symmetric Dirichlet each table row is sampled from. ``1.0`` samples rows
-        uniformly over the probability simplex; a smaller value samples more peaked rows, so the
-        variables depend on their parents more strongly.
+        Concentration of the symmetric Dirichlet each table row is sampled from. ``1.0`` samples
+        rows uniformly over the probability simplex; a smaller value samples more peaked rows, so
+        the variables depend on their parents more strongly.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the independent random stream for column shuffling, and relabel the
-        true graph and the categories to match, as for :func:`~andrey.data.sample_scm`.
-        ``provenance["column_order"][j]`` is the index column ``j`` has with ``shuffle=False``.
+        Shuffle the columns with a permutation from the independent random stream for column
+        shuffling, and relabel the true graph and the categories to match, as for
+        :func:`~andrey.data.sample_scm`. ``provenance["column_order"][j]`` is the index column ``j``
+        has with ``shuffle=False``.
     envs : sequence of mappings of int to intervention or int, or None, default=None
         One mapping per environment, ``{column: intervention}``, as for
         :meth:`SCM.sample <andrey.data.SCM.sample>`; ``{}`` is an environment without

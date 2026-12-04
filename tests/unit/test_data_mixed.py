@@ -2,8 +2,8 @@
 its interventions on both kinds of column.
 
 The checks that compare one dataset with another are exact: environment 0 with the rows of a
-dataset generated without ``envs`` uses the same noise, so a column an intervention does not reach is equal in
-the two.
+dataset generated without ``envs`` uses the same noise, so a column an intervention does not reach
+is equal in the two.
 """
 
 from __future__ import annotations
@@ -168,7 +168,9 @@ def test_soft_scales_and_regenerates_the_effects_of_both_kinds_of_parent():
         )[0]
         for seed in (1, 2)
     ]
-    assert np.allclose(fitted_coefficients[0][1:], fitted_coefficients[1][1:], atol=0.1)  # the model's new effects
+    assert np.allclose(
+        fitted_coefficients[0][1:], fitted_coefficients[1][1:], atol=0.1
+    )  # the model's new effects
     assert not np.allclose(fitted_coefficients[0][1:], plain[1:], atol=0.1)
 
 

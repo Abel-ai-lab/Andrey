@@ -663,8 +663,8 @@ def pcmci(
     graph, has no p-value (``NaN``), and is listed in ``metadata["undecided_pairs"]``, and no test
     conditions on a lagged parent without a tested result. A test conditions only on the candidates,
     strongest first, that leave enough rows for the test, so its rows do not mix variables no row
-    observes together. A link in the result that an untested conditioning set might have separated, one a test
-    left a candidate out of or one with an end an undecided link joins, is listed in
+    observes together. A link in the result that an untested conditioning set might have separated,
+    one a test left a candidate out of or one with an end an undecided link joins, is listed in
     ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
     the link is false. A continuous column constant on a test's rows raises ``ValueError``. The
     categorical, mixed-data, and nonlinear tests delete rows the same way. Test-wise deletion is
@@ -1029,8 +1029,8 @@ def pcmciplus(
     graph, has no p-value (``NaN``), and is listed in ``metadata["undecided_pairs"]``, and no test
     conditions on a lagged parent without a tested result. A test conditions only on the candidates,
     strongest first, that leave enough rows for the test, so its rows do not mix variables no row
-    observes together. A link in the result that an untested conditioning set might have separated, one a test
-    left a candidate out of or one with an end an undecided link joins, is listed in
+    observes together. A link in the result that an untested conditioning set might have separated,
+    one a test left a candidate out of or one with an end an undecided link joins, is listed in
     ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
     the link is false; under ``possibly_separable="ambiguous"``, no collider vote reads a triple
     with a flagged side. A continuous column constant on a test's rows raises ``ValueError``. The
@@ -1342,8 +1342,8 @@ def jpcmciplus(
     >>> [variable for variable, _ in out.metadata["index_edges"]]
     [0]
 
-    :func:`~andrey.data.sample_context_series` generates datasets of this kind along with the true links
-    between the system variables.
+    :func:`~andrey.data.sample_context_series` generates datasets of this kind along with the true
+    links between the system variables.
     """
     from andrey.temporal.jpcmciplus import jpcmciplus as _native
     from andrey.temporal.pcmci import design_column_name
@@ -1631,8 +1631,8 @@ def lpcmci(
     decide, as one between variables never observed together, is undecided: it is left out of the
     graph, has no p-value (``NaN``), and is listed in ``metadata["undecided_pairs"]``; no rule reads
     a triple with an undecided side, and no test conditions on a node whose link to either end of
-    the tested pair is undecided. A link in the result that an untested conditioning set might have separated,
-    one with an end an undecided link joins included, is listed in
+    the tested pair is undecided. A link in the result that an untested conditioning set might have
+    separated, one with an end an undecided link joins included, is listed in
     ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
     the link is false. A continuous column constant on a test's rows raises ``ValueError``. The
     categorical, mixed-data, and nonlinear tests delete rows the same way. Test-wise deletion is
@@ -2189,8 +2189,8 @@ def rpcmci(
     switch_threshold : float, default=0.5
         The weight above which a time step joins a regime's PCMCI step and model fit, in ``(0, 1)``.
         Step ``t`` joins regime ``k`` when ``gamma_k(t) > switch_threshold``, with the weight
-        rounded to 9 decimals. The first weights are sampled in ``[0, 1)``, so ``1`` would leave every
-        regime empty.
+        rounded to 9 decimals. The first weights are sampled in ``[0, 1)``, so ``1`` would leave
+        every regime empty.
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``1`` to ``tau_max`` are tested.
     pc1_alpha : float, default=0.2
@@ -2289,11 +2289,11 @@ def rpcmci(
     differ only in the strength of a link. The number of regimes and the largest number of switches
     must be given.
 
-    A start samples its regime weights uniformly in ``[0, 1)`` and repeats two steps [1]_. First, for
-    each regime ``k``, PCMCI runs on the steps ``t`` with ``gamma_k(t) > switch_threshold``: each
-    test reads those steps as the time of its effect and the lagged values of every earlier step.
-    Each variable is regressed by least squares, with an intercept, on its MCI parents in the regime
-    over the same steps, and the fit predicts every step from ``tau_max`` on. Second, with
+    A start samples its regime weights uniformly in ``[0, 1)`` and repeats two steps [1]_. First,
+    for each regime ``k``, PCMCI runs on the steps ``t`` with ``gamma_k(t) > switch_threshold``:
+    each test reads those steps as the time of its effect and the lagged values of every earlier
+    step. Each variable is regressed by least squares, with an intercept, on its MCI parents in the
+    regime over the same steps, and the fit predicts every step from ``tau_max`` on. Second, with
     ``c_k(t)`` the squared residuals of regime ``k`` at step ``t`` summed over the variables, each
     residual divided by the variable's standard deviation over the regime's steps, the weights
     become the solution of the linear program that minimizes ``sum_k sum_t gamma_k(t) c_k(t)`` over
@@ -2365,8 +2365,8 @@ def rpcmci(
     >>> out.n_regimes, out.regimes.shape
     (2, (600,))
 
-    :func:`~andrey.data.sample_regime_series` generates a series of this kind along with the true graph
-    for each regime.
+    :func:`~andrey.data.sample_regime_series` generates a series of this kind along with the true
+    graph for each regime.
     """
     from andrey.temporal.pcmci import design_column_name, design_test
     from andrey.temporal.rpcmci import rpcmci as _native
@@ -2605,7 +2605,7 @@ def possibly_separable_links(
     labels: tuple[str, ...] | None,
     constraints: LaggedConstraints | None = None,
 ) -> dict:
-    """Return ``{"possibly_separable": ...}``, the links in the result a set not tested might separate.
+    """Return ``{"possibly_separable": ...}``: the result's links a set not tested might separate.
 
     ``output_adjacency[lag, i, j]`` marks the links in the result, and the flagged ones are those of
     :func:`~andrey.temporal.pcmci.flagged_links`, excluding links required by ``constraints``. Links
@@ -2615,7 +2615,11 @@ def possibly_separable_links(
 
     required = None if constraints is None else constraints.required
     flagged = _link_pairs(flagged_links(rows, output_adjacency, undecided, required))
-    return {"possibly_separable": _named_links(flagged, output_adjacency.shape[1], labels)} if flagged else {}
+    return (
+        {"possibly_separable": _named_links(flagged, output_adjacency.shape[1], labels)}
+        if flagged
+        else {}
+    )
 
 
 def _link_pairs(links: np.ndarray) -> set[tuple[int, int]]:

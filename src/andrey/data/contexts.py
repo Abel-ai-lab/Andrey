@@ -1,10 +1,11 @@
 """Time series from several datasets with shared contexts, and their true links.
 
-:func:`sample_context_series` generates the linear model that Gunther, Ninad, and Runge (2023) describe:
-each system variable depends on its own past, on other system variables at lag ``0`` or a positive
-lag, and on at most one context. A time context varies over time and is the same in every dataset; a
-space context is fixed within a dataset. Contexts are standard normal and have no parents. Each
-context drives exactly one system variable here, so no hidden context is a common cause of two.
+:func:`sample_context_series` generates the linear model that Gunther, Ninad, and Runge (2023)
+describe: each system variable depends on its own past, on other system variables at lag ``0`` or a
+positive lag, and on at most one context. A time context varies over time and is the same in every
+dataset; a space context is fixed within a dataset. Contexts are standard normal and have no
+parents. Each context drives exactly one system variable here, so no hidden context is a common
+cause of two.
 """
 
 from __future__ import annotations

@@ -83,7 +83,8 @@ def test_data_with_hidden_series_are_reproducible(functional):
 
 @pytest.mark.parametrize("shuffle", [False, True])
 def test_hiding_drops_columns_and_relabels_the_truth(shuffle):
-    """The observed columns and the truth are those of the full dataset, with the hidden series last."""
+    """The observed columns and the truth are those of the full dataset, with the hidden series
+    last."""
     full = data.sample_scm(**SETTING, shuffle=False)
     ds = data.sample_scm(**SETTING, shuffle=shuffle, latents=2)
     assert ds.data.shape == (300, 5) and ds.graph.n_nodes == 7

@@ -2,8 +2,8 @@
 
 The series ``x_t``, ``t = 0 .. T - 1``, is assumed to switch between ``K`` persistent regimes, each
 with its own lagged causal graph. A regime-assigning process ``Gamma``, a ``(K, T)`` matrix,
-weights the regimes at each step. Each start samples its first ``Gamma`` entry by entry, uniformly in
-``[0, 1)`` and not normalized, and alternates two steps up to ``max_iter`` times:
+weights the regimes at each step. Each start samples its first ``Gamma`` entry by entry, uniformly
+in ``[0, 1)`` and not normalized, and alternates two steps up to ``max_iter`` times:
 
 1. **Causal discovery and model estimation.** For each regime ``k``, PCMCI runs on the steps ``t``
    with ``gamma_k(t) > switch_threshold``, each weight rounded to :data:`~andrey.core.ties.KEY_DP`

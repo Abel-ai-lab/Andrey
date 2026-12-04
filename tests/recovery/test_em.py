@@ -50,7 +50,9 @@ def selected_collider(seed: int = 0, n: int = 1000, rate: float = 0.3) -> np.nda
     rng = np.random.default_rng(seed)
     x, y = rng.standard_normal(n), rng.standard_normal(n)
     X = np.column_stack([x, y, x + y + 0.5 * rng.standard_normal(n)])
-    mask = missingness.generate(X, missingness.mar(rate, form="quantile", parents={1: [2]}), seed=seed)
+    mask = missingness.generate(
+        X, missingness.mar(rate, form="quantile", parents={1: [2]}), seed=seed
+    )
     return np.where(mask.mask, np.nan, X)
 
 

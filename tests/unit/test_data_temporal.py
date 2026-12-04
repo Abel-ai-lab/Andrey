@@ -156,7 +156,8 @@ def test_shuffle_relabels_every_lag(functional):
 
 
 def _autocorrelated(seed: int, n: int = 60, **changes):
-    """A generated dataset with stated autodependencies: seven series, three contemporaneous and four lagged links."""
+    """A generated dataset with stated autodependencies: seven series, three contemporaneous and
+    four lagged links."""
     options = {
         "n_lags": 3,
         "lag_density": 4 / 42,

@@ -1,7 +1,7 @@
 """``sample_cpcm``: its conditional laws, its recorded parameters, and its spline basis.
 
-The distribution checks generate one large dataset per family with a fixed seed and compare each variable
-with its family at the recorded parameters, at a level of ``1e-3``.
+The distribution checks generate one large dataset per family with a fixed seed and compare each
+variable with its family at the recorded parameters, at a level of ``1e-3``.
 """
 
 from __future__ import annotations

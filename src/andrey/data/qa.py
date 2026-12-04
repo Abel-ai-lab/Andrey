@@ -1,8 +1,9 @@
 """Quality-assurance diagnostics and data-quality checks for a generated dataset.
 
 :func:`report` computes the sortability diagnostics into a :class:`~andrey.data.dataset.QAReport`
-(varsortability via the scalable direct-edge approximation so it runs at any ``d``; R^2-sortability only
-where it is defined and affordable -- ``n > d`` and small ``d``). :func:`faithfulness_margin` and
+(varsortability via the scalable direct-edge approximation so it runs at any ``d``; R^2-sortability
+only where it is defined and affordable -- ``n > d`` and small ``d``). :func:`faithfulness_margin`
+and
 :class:`FaithfulnessScreen` support rejecting near-unfaithful generated datasets.
 """
 
@@ -87,7 +88,7 @@ class FaithfulnessScreen:
     max_attempts: int = 20
 
     def accepts(self, margin: float) -> bool:
-        """Whether a generated dataset with faithfulness ``margin`` passes (``nan`` -> vacuously true)."""
+        """Whether a dataset with faithfulness ``margin`` passes (``nan`` -> vacuously true)."""
         return bool(np.isnan(margin) or margin >= self.min_abs_corr)
 
 

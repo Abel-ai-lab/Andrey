@@ -205,7 +205,8 @@ def test_fit_repeats(fitted, series):
 
 
 def test_nearby_seeds_share_no_start():
-    """Start 0 takes its random numbers from the seed itself, and no start of seed 0 repeats one of seed 1."""
+    """Start 0 takes its random numbers from the seed itself, and no start of seed 0 repeats one of
+    seed 1."""
     np.testing.assert_array_equal(
         start_generator(3, 0).uniform(size=8), np.random.default_rng(3).uniform(size=8)
     )

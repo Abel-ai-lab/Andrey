@@ -1731,9 +1731,9 @@ def test_the_full_graph_searches_are_refitted_on_workers_through_the_pool(
 
 
 def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypatch) -> None:
-    """Both generated datasets of LPCMCI's path dataset build a lattice at the constants as shipped, and the
-    lattice's answers are counted and hashed as the inversion's are: the fit equals the batched
-    one in bits and in queries."""
+    """Both generated datasets of LPCMCI's path dataset build a lattice at the constants as shipped,
+    and the lattice's answers are counted and hashed as the inversion's are: the fit equals the
+    batched one in bits and in queries."""
     (dataset,) = identity.PATH_DATASETS["LPCMCI"]
     assert identity.datasets("LPCMCI")[-1] == dataset
     builds: list[bool] = []

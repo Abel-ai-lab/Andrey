@@ -151,20 +151,20 @@ whose true separating set is never observed with their pair. In PCMCI, PCMCI+, a
 flagged when a test omitted a candidate for lack of rows, or when it shares an end with an undecided
 link whose other node no test conditions on; a Markov-blanket search flags every edge of its target
 when it leaves an undecided candidate out. The flag says what the data could not check, not that the
-edge is false: in the smallest merged cohorts, every edge in the result is flagged, since another cohort's
-variable could have separated it. A flagged edge may be absent, and so may the triple it forms. With
-`possibly_separable="ambiguous"`, PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches' CPDAG, and
-PCMCI+ read a triple with a flagged side as neither a collider nor a non-collider, as for a triple
-whose ends are undecided, when an untested conditioning set of that side lies within the other nodes
-adjacent to or undecided with one end, since a set that separates a pair lies within the parents of
-one end. FCI and FCI-JCI, which allow latent variables, so read every flagged side, since their
-separating sets can lie beyond the adjacencies, and PCMCI+ every flagged link. LPCMCI lists flagged
-links but does not read them. The default, `"orient"`, reads it as any other triple.
+edge is false: in the smallest merged cohorts, every edge in the result is flagged, since another
+cohort's variable could have separated it. A flagged edge may be absent, and so may the triple it
+forms. With `possibly_separable="ambiguous"`, PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches'
+CPDAG, and PCMCI+ read a triple with a flagged side as neither a collider nor a non-collider, as for
+a triple whose ends are undecided, when an untested conditioning set of that side lies within the
+other nodes adjacent to or undecided with one end, since a set that separates a pair lies within the
+parents of one end. FCI and FCI-JCI, which allow latent variables, so read every flagged side, since
+their separating sets can lie beyond the adjacencies, and PCMCI+ every flagged link. LPCMCI lists
+flagged links but does not read them. The default, `"orient"`, reads it as any other triple.
 
 On merged cohorts of three graph sizes, with about 29 to 76 true edges, that no row bridges (20
-seeds each, conditioning sets of up to 3), nearly every edge in the result is flagged. `"ambiguous"` took
-PC's false colliders per fit from 12.8-90.0 to at most 0.2 and the share of true arrowheads it found
-from 0.54-0.72 to 0, and PC's graph was then farther from the truth, counted by the structural
+seeds each, conditioning sets of up to 3), nearly every edge in the result is flagged. `"ambiguous"`
+took PC's false colliders per fit from 12.8-90.0 to at most 0.2 and the share of true arrowheads it
+found from 0.54-0.72 to 0, and PC's graph was then farther from the truth, counted by the structural
 Hamming distance, than the empty graph in all 6 settings. FCI's false colliders fell from 21.5-165.4
 to at most 0.1 and its errors rose by 0.5 to 4.4, still fewer than the empty graph's; its skeleton
 changes through the possible-d-separation step. On lagged series that no row bridges, PCMCI+'s
@@ -317,9 +317,10 @@ missing value. Each refusal leads with what you can do.
 ## Try it on data you control
 
 `andrey.data.missingness` removes values from simulated data for each of the reasons above and
-records which variables each missing value depends on, so you can assess a missing-data method before trusting it on your
-data. The [missing values notebook](../examples/missing_values) runs every handling on simulated
-data: values missing at random and not at random, FCI, categorical data, and a time series.
+records which variables each missing value depends on, so you can assess a missing-data method
+before trusting it on your data. The [missing values notebook](../examples/missing_values) runs
+every handling on simulated data: values missing at random and not at random, FCI, categorical data,
+and a time series.
 
 ## References
 

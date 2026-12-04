@@ -46,7 +46,8 @@ def test_confounder_is_dropped():
 
 # --- column order ------------------------------------------------------------------------------
 
-#: Replicates whose column orders the test generates; only the permutations are generated, not the data.
+#: Replicates whose column orders the test generates; only the permutations are generated, not the
+#: data.
 _REPLICATES = 500
 
 
@@ -66,8 +67,8 @@ _ORDERED = [
 
 @pytest.mark.parametrize("case_id", _ORDERED)
 def test_a_fixture_column_order_says_nothing_of_the_causal_order(case_id):
-    """Each case defines its variables in causal order; its columns come in a random order set by its
-    seed. Under a uniform order the rank correlation of column index and causal depth has mean 0
+    """Each case defines its variables in causal order; its columns come in a random order set by
+    its seed. Under a uniform order the rank correlation of column index and causal depth has mean 0
     and variance ``1 / (k - 1)`` on ``k`` columns, so over the replicates' orders its mean stays
     within four standard deviations of 0. The order the case defines, the positive control, is
     outside that bound."""

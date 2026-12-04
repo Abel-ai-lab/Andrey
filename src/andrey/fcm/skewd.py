@@ -389,9 +389,9 @@ def _identified(design: _Design) -> np.ndarray:
 @dataclass(frozen=True)
 class _Search:
     """One search: the design and effect with the rows it reads, the penalties, the start (in the
-    coordinates of ``frame`` when it is set), the bounds, the optimizer, and the stream CMA-ES samples
-    from (L-BFGS-B samples nothing). The rows are read when the search runs, so a list of searches
-    holds no copy of the data."""
+    coordinates of ``frame`` when it is set), the bounds, the optimizer, and the stream CMA-ES
+    samples from (L-BFGS-B samples nothing). The rows are read when the search runs, so a list of
+    searches holds no copy of the data."""
 
     design: _Design
     effect: np.ndarray
@@ -454,8 +454,8 @@ def _searches(
     optimizer: str,
 ) -> list[_Search]:
     """The searches by ``optimizer`` on ``rows`` from the least-squares start and ``starts``, each
-    with its own stream spawned from ``rng``, so the random numbers of a search do not depend on how many
-    generations the searches before it ran, nor on the order or the place they run in. Spawning
+    with its own stream spawned from ``rng``, so the random numbers of a search do not depend on how
+    many generations the searches before it ran, nor on the order or the place they run in. Spawning
     takes nothing from ``rng``, so the fit's other random numbers are the same for either optimizer.
 
     With several parents the searches read ``psi`` in the coordinates of :func:`_identified`: along
@@ -546,8 +546,9 @@ def torch_threads(device: str) -> contextlib.AbstractContextManager:
     return backend.one_torch_thread() if device == "cpu" else contextlib.nullcontext()
 
 
-#: Generations of each search's random numbers taken from its stream at once by :func:`_lockstep`: one
-#: sample of ``(k, POPULATION, dim)`` gives the numbers of ``k`` samples of ``(POPULATION, dim)``.
+#: Generations of each search's random numbers taken from its stream at once by :func:`_lockstep`:
+#: one sample of ``(k, POPULATION, dim)`` gives the numbers of ``k`` samples of ``(POPULATION,
+#: dim)``.
 GENERATION_BLOCK = 16
 
 #: Most elements in one ``(searches, rows, POPULATION)`` float64 tensor of a batched likelihood
@@ -563,10 +564,10 @@ def _lockstep(
     results in order; an L-BFGS-B search runs on its own.
 
     Searches with the same rows count, design widths, and coordinates form a group that advances
-    one generation at a time: each search keeps its own distribution, samples its candidates from its
-    own stream as :func:`_cma_es` does, and stops on its own rule; a group's candidates are scored
-    by one batched likelihood, and a stopped search leaves the group. A group of many rows is cut
-    into batches of at most :data:`GROUP_ELEMENTS` likelihood elements, which run one after the
+    one generation at a time: each search keeps its own distribution, samples its candidates from
+    its own stream as :func:`_cma_es` does, and stops on its own rule; a group's candidates are
+    scored by one batched likelihood, and a stopped search leaves the group. A group of many rows is
+    cut into batches of at most :data:`GROUP_ELEMENTS` likelihood elements, which run one after the
     other. ``spread`` (``map``, or a
     thread pool's) samples the searches' candidates. A search's arithmetic does not read the other
     searches, but the device rounds differently from NumPy, so its path can differ from

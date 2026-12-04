@@ -1573,8 +1573,9 @@ def skewd_mv(
     >>> out.structure.kind, out.metadata["candidates"]
     ('dag', 3)
 
-    :func:`~andrey.data.sample_scm` generates data of this kind along with their true DAG when called
-    with ``functional="location_scale"``, ``noise="skew_normal"``, and ``root_noise="uniform"``.
+    :func:`~andrey.data.sample_scm` generates data of this kind along with their true DAG when
+    called with ``functional="location_scale"``, ``noise="skew_normal"``, and
+    ``root_noise="uniform"``.
     """
     from andrey.api.constraint import pc
     from andrey.core import backend

@@ -100,9 +100,9 @@ def test_independent_autocorrelated_series_give_only_autodependencies():
 # The authors' run also caps the conditioning sets of the last removal phase at three, to limit
 # its runtime; ``lpcmci`` has no cap for that phase alone, and the fit here runs without one.
 # With ``max_p_global=3``, which caps that phase and the others, every count below is the same.
-# The measures are the figure's, pooled over the generated datasets: the share of true links found and of
-# absent links reported, and the edge marks of the links present in both graphs that agree, as a
-# share of the true links' marks (recall) and of the found links' marks (precision).
+# The measures are the figure's, pooled over the generated datasets: the share of true links found
+# and of absent links reported, and the edge marks of the links present in both graphs that agree,
+# as a share of the true links' marks (recall) and of the found links' marks (precision).
 # Each bar lies a little below (for the false positive rate, above) the value the figure shows
 # for LPCMCI with four preliminary iterations, given beside it.
 N_PAPER_DATASETS = 100
@@ -133,7 +133,8 @@ def _entries(links):
 
 @pytest.fixture(scope="module")
 def paper_setting():
-    """The true and the fitted links of every generated dataset in the paper's setting, as ``(group, link)``."""
+    """The true and the fitted links of every generated dataset in the paper's setting, as ``(group,
+    link)``."""
     scm = andrey.data.SCM(
         graph=andrey.data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),
         functional=andrey.data.functional.var(

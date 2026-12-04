@@ -1,12 +1,13 @@
-"""Latent-confounder handling: designate hidden nodes, drop them, keep latent nodes marked in the ground-truth graph.
+"""Latent confounders: designate hidden nodes, drop them, and keep them marked in the true graph.
 
-An SCM with latent variables generates data over the full node set, then hides a subset of nodes (dropping their columns
-from the data) while keeping them in the ground-truth graph flagged via ``node_types`` LATENT.
-Latents are chosen among nodes with at least two children -- common causes -- so hiding them
-actually induces confounding, directly or transitively (a leaf or single-child latent would
-induce no confounding upon marginalization). Observed nodes are re-indexed first so the data columns align 1:1 with
-the observed nodes in the ground-truth graph. :func:`marginal` gives the graph over the observed variables of such a
-ground-truth graph, and :func:`window_links` and :func:`window_pag` that of a time series with hidden series.
+An SCM with latent variables generates data over the full node set, then hides a subset of nodes
+(dropping their columns from the data) while keeping them in the ground-truth graph flagged via
+``node_types`` LATENT. Latents are chosen among nodes with at least two children -- common causes --
+so hiding them actually induces confounding, directly or transitively (a leaf or single-child latent
+would induce no confounding upon marginalization). Observed nodes are re-indexed first so the data
+columns align 1:1 with the observed nodes in the ground-truth graph. :func:`marginal` gives the
+graph over the observed variables of such a ground-truth graph, and :func:`window_links` and
+:func:`window_pag` that of a time series with hidden series.
 """
 
 from __future__ import annotations
@@ -112,16 +113,16 @@ def marginal(graph: GraphStructure, target: str = "mag", *, max_nodes: int = 500
 
     - ``target="mag"`` returns the **maximal ancestral graph**: a single representative where a
       hidden common cause becomes a bidirected edge (``a -> b`` when ``a`` is an ancestor of
-      ``b``, ``a <-> b`` when neither is). A MAG has one edge per pair, so it is represented without loss
-      through the sparse endpoint-mark matrix (a general ADMG, which could carry ``->`` *and* ``<->`` on one
-      pair, does not).
+      ``b``, ``a <-> b`` when neither is). A MAG has one edge per pair, so it is represented without
+      loss through the sparse endpoint-mark matrix (a general ADMG, which could carry ``->`` *and*
+      ``<->`` on one pair, does not).
     - ``target="pag"`` returns the **partial ancestral graph** -- the Markov-equivalence-class
-      representative FCI/GFCI recover, the identifiable ground truth for evaluating those methods. It is built from
-      the same skeleton and the true separating sets: unshielded colliders, then Zhang's complete
-      FCI orientation rules to a fixed point, with the R4 discriminating-path collider answered by a
-      d-separation **oracle** (:class:`DSepOracle`) on the true DAG -- exact in the population limit,
-      independent of any finite-sample search. No selection variables are present, so the PAG has no
-      undirected (TAIL-TAIL) edges.
+      representative FCI/GFCI recover, the identifiable ground truth for evaluating those methods.
+      It is built from the same skeleton and the true separating sets: unshielded colliders, then
+      Zhang's complete FCI orientation rules to a fixed point, with the R4 discriminating-path
+      collider answered by a d-separation **oracle** (:class:`DSepOracle`) on the true DAG -- exact
+      in the population limit, independent of any finite-sample search. No selection variables are
+      present, so the PAG has no undirected (TAIL-TAIL) edges.
 
     Parameters
     ----------
@@ -132,8 +133,8 @@ def marginal(graph: GraphStructure, target: str = "mag", *, max_nodes: int = 500
     target : {"mag", "pag"}, default="mag"
         Which marginal graph over observed variables to build.
     max_nodes : int, default=500
-        Upper limit on the number of observed nodes (the pairwise projection is quadratic); raises above it
-        with the count rather than running an intractable projection silently.
+        Upper limit on the number of observed nodes (the pairwise projection is quadratic); raises
+        above it with the count rather than running an intractable projection silently.
 
     Returns
     -------
@@ -332,13 +333,13 @@ class DSepOracle:
     """A ``CITest`` answering ``X _||_ Y | Z`` by d-separation in a ground-truth DAG.
 
     Returns ``1.0`` when the query is d-separated (a "p-value" above any alpha -> independent) and
-    ``0.0`` otherwise, so it can be substituted into the FCI orientation rules in place of a conditional independence test on data; alpha
-    is therefore irrelevant. Queries are memoized (FCI re-asks pairs constantly). Query index
-    ``k`` names the DAG node ``nodes[k]``, or ``k`` itself when ``nodes`` is ``None``, and every
-    query also conditions on the DAG nodes ``given``. A search that visits the variables in another
-    order than the data's builds its test again over the reordered columns, so registered by name
-    (:func:`~andrey.core.ci.register_indep_test`), the oracle constructor sets ``nodes`` from the
-    matrix it receives.
+    ``0.0`` otherwise, so it can be substituted into the FCI orientation rules in place of a
+    conditional independence test on data; alpha is therefore irrelevant. Queries are memoized (FCI
+    re-asks pairs constantly). Query index ``k`` names the DAG node ``nodes[k]``, or ``k`` itself
+    when ``nodes`` is ``None``, and every query also conditions on the DAG nodes ``given``. A search
+    that visits the variables in another order than the data's builds its test again over the
+    reordered columns, so registered by name (:func:`~andrey.core.ci.register_indep_test`), the
+    oracle constructor sets ``nodes`` from the matrix it receives.
 
     Notes
     -----
@@ -424,7 +425,7 @@ def pag_projection(
     anc_selection: Collection[int] = (),
     constraints: Constraints | None = None,
 ) -> GraphStructure:
-    """Build the true PAG over ``observed`` via MAG projection followed by FCI orientation: oracle skeleton, FCI rules.
+    """Build the true PAG over ``observed``: the MAG projection, then the FCI orientation rules.
 
     The skeleton and separating sets are :func:`mag_projection`'s; ``orient_colliders`` fixes the
     unshielded colliders and ``fci_orient`` runs Zhang's rules to a fixed point, its R4
@@ -545,9 +546,9 @@ def window_pag(
     -------
     TemporalStructure
         A ``temporal`` structure over the observed variables with lags ``0`` to ``tau_max``.
-        ``lag(0)`` is a ``pag`` of the contemporaneous links. ``lag(k)``, ``k >= 1``, is a ``digraph``
-        of the lagged links whose earlier end is a tail, the definite causes; a lagged link with a
-        circle or an arrowhead at its earlier end is in :func:`window_links` only.
+        ``lag(0)`` is a ``pag`` of the contemporaneous links. ``lag(k)``, ``k >= 1``, is a
+        ``digraph`` of the lagged links whose earlier end is a tail, the definite causes; a lagged
+        link with a circle or an arrowhead at its earlier end is in :func:`window_links` only.
 
     Raises
     ------

@@ -3,7 +3,8 @@
 Each benchmark is a family parametrized by node count ``d``, spanning the mechanism/topology/noise
 combinations the benchmark suite needs (linear-Gaussian, linear-non-Gaussian, additive-nonlinear,
 post-nonlinear, and a latent-confounded family). Build one with :func:`get` (or :func:`scm`) and
-generate data from it at each sample size and seed with :meth:`SCM.sample <andrey.data.SCM.sample>` in a loop.
+generate data from it at each sample size and seed with :meth:`SCM.sample <andrey.data.SCM.sample>`
+in a loop.
 """
 
 from __future__ import annotations

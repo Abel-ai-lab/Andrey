@@ -61,7 +61,8 @@ def test_cdnod_lists_the_variables_the_index_changes():
 
 def test_cdnod_finds_the_shifted_variables_in_its_claimed_setting():
     """Linear-Gaussian data on a random 10-variable DAG, from two environments of 1,000 rows, the
-    second shifting the mean of two variables: the changing variables are those two on most generated datasets.
+    second shifting the mean of two variables: the changing variables are those two on most
+    generated datasets.
     """
     exact = 0
     for seed in range(10):

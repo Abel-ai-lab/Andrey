@@ -3,9 +3,10 @@
 Each test is checked on fixed seeded inputs with one certain answer (a dependence Fisher-Z misses,
 an independence given the common cause, a dependence through shared noise), on closed forms its
 parts must reproduce, and on the ``CITest`` contract: argument order, determinism, and input
-validation. The permutation tests run with fewer permutations than their defaults to keep the suite fast;
-a permutation p-value ``(b + 1) / (B + 1)`` keeps its level at any number of permutations ``B``. Their
-rejection rates over many generated datasets are a measurement, made by ``qa/ci_calibration.py``.
+validation. The permutation tests run with fewer permutations than their defaults to keep the suite
+fast; a permutation p-value ``(b + 1) / (B + 1)`` keeps its level at any number of permutations
+``B``. Their rejection rates over many generated datasets are a measurement, made by
+``qa/ci_calibration.py``.
 """
 
 from __future__ import annotations
@@ -375,7 +376,8 @@ def test_cmiknn_local_shuffle_stays_near_in_z():
 
 
 class _EqualKeys:
-    """A generator whose values are all equal, so every row at the same distance has the same key."""
+    """A generator whose values are all equal, so every row at the same distance has the same
+    key."""
 
     @staticmethod
     def random(shape):
@@ -830,7 +832,8 @@ def test_seed_reproduces_the_pvalue(name, monkeypatch):
 @pytest.mark.parametrize("name", TESTS)
 def test_constant_column_is_independent(name, constant):
     """A constant column has no variation to depend on, nor do two. CMIknn's random tie-breaking
-    turns it into random ranks, so its p-value follows the null distribution rather than being exactly 1."""
+    turns it into random ranks, so its p-value follows the null distribution rather than being
+    exactly 1."""
     data = _common_cause(seed=3, n=100, n_cond=1)
     data[:, constant] = 0.1
     test = _build(name, data)

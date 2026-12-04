@@ -47,8 +47,9 @@ def test_reproducible_same_object():
 def test_config_rebuild_generates_nothing_eagerly():
     """Two independently constructed SCMs with identical specs + seed -> identical bytes.
 
-    Refutes a hidden construction-time RNG (generation at construction, which the same-object test cannot catch):
-    if the graph were generated at SCM construction, two separate constructions would diverge.
+    Refutes a hidden construction-time RNG (generation at construction, which the same-object test
+    cannot catch): if the graph were generated at SCM construction, two separate constructions would
+    diverge.
     """
     a = _scm(d=20).sample(n=150, seed=3, scale="raw")
     b = _scm(d=20).sample(n=150, seed=3, scale="raw")

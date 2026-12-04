@@ -424,9 +424,9 @@ def perturb(
     ``u -> v`` that ``forbidden[v, u]`` bars or gives a node more than ``max_parents`` parents, and
     no remove or reverse touches an edge that ``required[v, u]`` holds; a try whose add or reverse
     would close a cycle changes nothing. Nodes are indexed by their place in the order of ``ranks``
-    (:func:`tie_ranks`), so the random choices move with the columns. A try picks up to ``_TRIES`` uniform
-    candidates and lists the legal ones only when all of them fail, which keeps the pick uniform and
-    its cost independent of the number of nodes while most candidates are legal.
+    (:func:`tie_ranks`), so the random choices move with the columns. A try picks up to ``_TRIES``
+    uniform candidates and lists the legal ones only when all of them fail, which keeps the pick
+    uniform and its cost independent of the number of nodes while most candidates are legal.
     """
     d = len(adj_int)
     by_rank = np.argsort(ranks, kind="stable")  # place -> column
@@ -753,7 +753,8 @@ def hc(
     n_perturbations : int
         Random changes to the best DAG so far before each start after the first, at least ``1``.
     seed : int
-        Seed of the changes; start ``k`` takes its random numbers from :func:`~andrey.core.seeding.start_rng`.
+        Seed of the changes; start ``k`` takes its random numbers from
+        :func:`~andrey.core.seeding.start_rng`.
     sources : tuple of int
         Columns no other column may cause, such as an environment index: no move or change gives
         one a parent, and their edges are then directed out of them, with Meek's rules orienting

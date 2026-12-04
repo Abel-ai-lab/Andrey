@@ -84,7 +84,9 @@ def test_gate_rejects_the_empty_graph(method: str) -> None:
 def test_gate_rejects_a_broken_result(method: str) -> None:
     target = qg.CHECKS[method].target
     for dataset in qg.CHECKS[method].datasets:
-        result = qg.evaluate(method, dataset, fit=lambda generated: shifted_truth(generated, target))
+        result = qg.evaluate(
+            method, dataset, fit=lambda generated: shifted_truth(generated, target)
+        )
         assert not result.passed, f"{method} on {dataset} accepted SHD {result.shd}"
 
 
@@ -151,7 +153,8 @@ def test_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_model_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The gate generates data for CD-NOD's, MultiGroupDirectLiNGAM's, and GIN's regimes as the harness does."""
+    """The gate generates data for CD-NOD's, MultiGroupDirectLiNGAM's, and GIN's regimes as the
+    harness does."""
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
     for regime, (model, noise) in qd.MODEL_REGIMES.items():
@@ -172,7 +175,9 @@ def test_model_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPat
         )
         data, marks, kind, _ = bench.generate_one(key)
         generated = qd.model_datasets(regime, d, n)[3]
-        assert np.array_equal(generated.data, data) and np.array_equal(generated.truth.to_numpy(), marks)
+        assert np.array_equal(generated.data, data) and np.array_equal(
+            generated.truth.to_numpy(), marks
+        )
         assert generated.truth.kind == kind
 
 
@@ -194,8 +199,8 @@ def test_pairs_match_the_benchmark_drivers(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.mark.parametrize("cell", sorted(qg.WEAK_EDGE_CELLS))
 def test_weak_edge_cells_are_settings_of_the_ages_driver(cell: str) -> None:
-    """AGES's cells are settings of its benchmark driver at one of its sample sizes, each dataset with
-    its true DAG, which has weak edges."""
+    """AGES's cells are settings of its benchmark driver at one of its sample sizes, each dataset
+    with its true DAG, which has weak edges."""
     qs, qw, n = qg.WEAK_EDGE_CELLS[cell]
     assert (qs, qw) in qd.ages_cpu.CELLS and n in qd.ages_cpu.ROWS and qw > 0
     assert cell == f"ages_paper_qs{qs}_qw{qw}_n{n}"
@@ -207,8 +212,8 @@ def test_weak_edge_cells_are_settings_of_the_ages_driver(cell: str) -> None:
 
 @pytest.mark.parametrize("cell", sorted(qd.ORDER_CELLS))
 def test_order_cells_are_the_papers_simulation_at_the_drivers_size(cell: str) -> None:
-    """SCORE's and NoGAM's cells are regimes of their benchmark driver, with data generated with z-scored
-    columns, 1,000 rows, and ``d`` edges (``er1``) or ``4 d`` (``er4``)."""
+    """SCORE's and NoGAM's cells are regimes of their benchmark driver, with data generated with
+    z-scored columns, 1,000 rows, and ``d`` edges (``er1``) or ``4 d`` (``er4``)."""
     regime, d, density = qd.ORDER_CELLS[cell]
     assert regime in qd.stein_cpu.REGIMES
     assert regime.endswith("_standardized")
@@ -237,8 +242,8 @@ def test_time_series_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch
 
 
 def test_regime_series_are_the_agreement_harness_models_and_matched_by_their_best_regimes() -> None:
-    """Each cell generates data from one model of the agreement harness; a fit that names the regimes the other
-    way round, or in a different order, makes the errors of the right one."""
+    """Each cell generates data from one model of the agreement harness; a fit that names the
+    regimes the other way round, or in a different order, makes the errors of the right one."""
     for name, model in qg.REGIME_SERIES_MODELS.items():
         generated = qd.load_dataset(f"rpcmci_paper_{name}_n{qg.REGIME_SERIES_STEPS}")[3]
         series, path = qd.rpcmci_agreement.simulate(model, qg.REGIME_SERIES_STEPS, 3)
@@ -311,7 +316,8 @@ def _correlations(datasets, by_depth: bool = False) -> tuple[float, float]:
 
 
 def _regime_datasets(regime: str) -> list:
-    """The gate's datasets of ``regime`` at its smaller size, skipping a seed that hides too many."""
+    """The gate's datasets of ``regime`` at its smaller size, skipping a seed that hides too
+    many."""
     d = qg.sizes(regime)[0][0]
     out = []
     for seed in _ORDER_SEEDS:
@@ -332,9 +338,9 @@ def test_the_gates_columns_say_nothing_of_the_causal_order(cell, monkeypatch) ->
     set by the seed.
 
     The control: ASIA's unshuffled columns, which follow its file; for the regimes and pairs, the
-    same datasets sorted by causal depth, since a generated Erdos-Renyi graph already numbers its nodes at
-    random. Sachs is measured data in its file's order, a correlation of -0.08 with the depth of
-    its consensus network.
+    same datasets sorted by causal depth, since a generated Erdos-Renyi graph already numbers its
+    nodes at random. Sachs is measured data in its file's order, a correlation of -0.08 with the
+    depth of its consensus network.
     """
     monkeypatch.setattr(qd, "SEEDS", _ORDER_SEEDS)
     monkeypatch.setattr(qd, "ASIA_N", 5)

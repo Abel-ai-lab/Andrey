@@ -9,8 +9,8 @@ when given, else ``ANDREY_DATA_DIR``, else ``$XDG_CACHE_HOME/andrey`` (``~/.cach
 with its reference direction. ``asia``, ``child``, ``insurance``, ``alarm``, ``hepar2``, ``andes``,
 and ``diabetes`` are published Bayesian-network structures from the bnlearn repository; their data
 are simulated on the graph by a seeded linear-Gaussian model or, with ``discrete=True``, sampled
-from the networks' own conditional probability tables, and their columns come in a random order derived
-from the seed.
+from the networks' own conditional probability tables, and their columns come in a random order
+derived from the seed.
 
 >>> from andrey.data import list_datasets
 >>> list_datasets()
@@ -1087,8 +1087,8 @@ def load_dataset(
     states = None
     if values is None:
         n, seed = SIMULATED_ROWS if n is None else n, 0 if seed is None else seed
-        # ``columns[j]`` is the file's index of the variable in column ``j``: the SCM's permutation from
-        # the seed's column stream, the same permutation for both kinds of rows.
+        # ``columns[j]`` is the file's index of the variable in column ``j``: the SCM's permutation
+        # from the seed's column stream, the same permutation for both kinds of rows.
         root = np.random.SeedSequence(seed)
         if discrete:
             columns = column_order(root, len(contents.nodes), shuffle).tolist()

@@ -1,8 +1,8 @@
 """The simulation of the SCORE and NoGAM papers, at test size.
 
-Rolland et al. (2022, Section 4.1) and Montagna et al. (2023, Section 6) generate a nonlinear additive
-noise model ``x_j = f_j(parents) + e_j`` on an Erdos-Renyi graph: each ``f_j`` is one sample of a
-Gaussian process over the vector of ``j``'s parents, with the RBF kernel
+Rolland et al. (2022, Section 4.1) and Montagna et al. (2023, Section 6) generate a nonlinear
+additive noise model ``x_j = f_j(parents) + e_j`` on an Erdos-Renyi graph: each ``f_j`` is one
+sample of a Gaussian process over the vector of ``j``'s parents, with the RBF kernel
 ``exp(-||u - u'||^2 / 2)``, and each noise has a variance sampled uniformly from ``[0.4, 0.8]``.
 """
 

@@ -562,9 +562,10 @@ def rsmax2(
     data with 20 to 400 variables and 200 to 4,000 rows, the default ``ebic_gamma=1.0`` made fewer
     or as many errors (SHD) as the standard BIC on average in 63 of 65 settings of graph, variables,
     and rows, and more in two: 38.0 against 36.3 on the 46-variable ECOLI70 network with 1,000
-    simulated rows, where one of three generated datasets moved by 7, and 39.2 against 38.8 with 50 variables,
-    mean degree 4, ``scale="unitless"``, and 1,000 rows. With 200 variables and 2,000 rows it made
-    42 errors against 65 (200 true edges). ``restrict="mmpc"`` with ``maximize="hc"`` is
+    simulated rows, where one of three generated datasets moved by 7, and 39.2 against 38.8 with 50
+    variables, mean degree 4, ``scale="unitless"``, and 1,000 rows. With 200 variables and 2,000
+    rows it made 42 errors against 65 (200 true edges). ``restrict="mmpc"`` with ``maximize="hc"``
+    is
     :func:`~andrey.mmhc`'s search, whose numbers are given there.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: its score phase scores every

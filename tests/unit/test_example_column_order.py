@@ -1,9 +1,9 @@
 """The example notebooks' hand-built data list their columns in a random order set by the seed.
 
-Each hand-built example generates its data with a function of the seed that takes ``shuffle`` and names
-its true edges, cause first, in a constant; hidden causes are names with no column. The test runs
-only those definitions, not the notebook. Notebooks that generate data with ``andrey.data`` take its column
-shuffle, which ``test_data_scm.py`` checks.
+Each hand-built example generates its data with a function of the seed that takes ``shuffle`` and
+names its true edges, cause first, in a constant; hidden causes are names with no column. The test
+runs only those definitions, not the notebook. Notebooks that generate data with ``andrey.data``
+take its column shuffle, which ``test_data_scm.py`` checks.
 """
 
 from __future__ import annotations
@@ -60,7 +60,8 @@ def _definitions(notebook: str) -> dict:
         keep = [
             node
             for node in tree.body
-            if isinstance(node, ast.FunctionDef) or _assigns(node, set(HAND_BUILT[notebook].values()))
+            if isinstance(node, ast.FunctionDef)
+            or _assigns(node, set(HAND_BUILT[notebook].values()))
         ]
         exec(compile(ast.Module(body=keep, type_ignores=[]), notebook, "exec"), namespace)
     return namespace
@@ -89,7 +90,8 @@ def _frame(generated) -> pd.DataFrame:
 
 
 @pytest.mark.parametrize(
-    ("notebook", "builder"), [(nb, builder) for nb, builders in HAND_BUILT.items() for builder in builders]
+    ("notebook", "builder"),
+    [(nb, builder) for nb, builders in HAND_BUILT.items() for builder in builders],
 )
 def test_an_examples_column_order_says_nothing_of_the_causal_order(notebook, builder):
     """Across runs the mean rank correlation of column index and causal depth is near zero.

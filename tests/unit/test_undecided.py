@@ -1,11 +1,11 @@
 """Undecided pairs and possibly separable edges on merged cohorts.
 
 A pair that no test with rows could decide, as a pair never observed together, is left out of the
-graph and listed in ``metadata["undecided_pairs"]``; no orientation reads it. An edge in the result that a
-conditioning set not tested might have separated is listed in ``metadata["possibly_separable"]``;
-with ``possibly_separable="ambiguous"``, no rule reads a triple with such a side as a collider or a
-non-collider: in PC, one whose set not tested lies within the nodes adjacent to an end or undecided
-with it; in FCI, every one.
+graph and listed in ``metadata["undecided_pairs"]``; no orientation reads it. An edge in the result
+that a conditioning set not tested might have separated is listed in
+``metadata["possibly_separable"]``; with ``possibly_separable="ambiguous"``, no rule reads a triple
+with such a side as a collider or a non-collider: in PC, one whose set not tested lies within the
+nodes adjacent to an end or undecided with it; in FCI, every one.
 The hand cases are three variables ``X``, ``Y`` and a third, with weights 0.8, root noise 1 and
 child noise 0.6, merged from cohorts that each observe some of them.
 """
@@ -142,9 +142,7 @@ def test_a_hand_case_gives_its_decided_graph_undecided_pairs_and_flags(
     # flagged sides read as ambiguous; the graph and the lists stay.
     on = FITS[method](_hand(case, extra=extra), max_depth=3, **AMBIGUOUS)
     assert not _arrowheads(on)
-    assert _skeleton(on) == kept and on.metadata.get("not_tested") == out.metadata.get(
-        "not_tested"
-    )
+    assert _skeleton(on) == kept and on.metadata.get("not_tested") == out.metadata.get("not_tested")
 
 
 @pytest.mark.parametrize("method", list(FITS))

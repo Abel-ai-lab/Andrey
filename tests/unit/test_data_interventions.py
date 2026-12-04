@@ -1,8 +1,8 @@
 """Interventions in ``andrey.data``: ``SCM.do``, ``envs=`` pooling, and ``sample_discrete``.
 
 The checks that compare one dataset with another are exact: ``SCM.do(...).sample(n, seed)`` samples
-the noise ``sample(n, seed)`` samples, so a column an intervention does not reach is equal in the two.
-The checks on distributions use fixed seeds, large samples, and a level of ``1e-3`` split over
+the noise ``sample(n, seed)`` samples, so a column an intervention does not reach is equal in the
+two. The checks on distributions use fixed seeds, large samples, and a level of ``1e-3`` split over
 the columns tested.
 """
 
@@ -208,8 +208,8 @@ def test_new_weights_are_part_of_the_model():
 
 
 def test_a_noise_scale_range_multiplies_each_row_by_its_own_sampled_factor():
-    """The target's noise is its Gaussian noise times a value sampled from ``U[1, 3]`` per row: a scale mixture
-    with variance ``13 / 3``, not a Gaussian of that variance."""
+    """The target's noise is its Gaussian noise times a value sampled from ``U[1, 3]`` per row: a
+    scale mixture with variance ``13 / 3``, not a Gaussian of that variance."""
     scm = _scm(d=10)
     probe = scm.sample(n=10, seed=6, scale="raw")
     target = _with_parents_and_children(probe)
@@ -290,8 +290,9 @@ def test_an_environment_samples_its_own_noise():
 @pytest.mark.parametrize("sizes", [[7, 3], [5, 5, 5, 5], [200, 1, 33], [513, 64, 129, 2]])
 @pytest.mark.parametrize("functional", FUNCTIONALS)
 def test_an_environment_starting_at_any_row_is_its_own_dataset(functional, sizes):
-    """In raw units, environment 0 is the plain generated dataset and each environment's rows are those of a
-    dataset generated where every other environment has one row, wherever the environments start."""
+    """In raw units, environment 0 is the plain generated dataset and each environment's rows are
+    those of a dataset generated where every other environment has one row, wherever the
+    environments start."""
     scm = _scm(functional)
     kwargs = {"seed": 4, "envs": [{}, {}, {3: hard(1.0, sd=0.2)}, {}][: len(sizes)], "scale": "raw"}
     ds = scm.sample(n=sizes, **kwargs)

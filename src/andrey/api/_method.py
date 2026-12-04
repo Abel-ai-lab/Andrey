@@ -462,20 +462,22 @@ def withheld_reason(param: ParamSpec, value: Any, method: str) -> str | None:
 def uses_random_numbers(spec: MethodSpec, arguments: dict[str, Any]) -> bool:
     """Whether a fit of the seeded method ``spec`` with ``arguments`` uses random numbers.
 
-    A method that takes ``tuning_iter`` always does: its optimization uses random numbers in every fit regardless
-    of the test; so does a method returning regimes, since every start chooses its first assignment at random. A
-    method with an ``indep_test`` uses them only under a randomized test
-    (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`) or, when it takes ``n_starts``, for the starts
-    after the first, with ``n_starts`` above 1, unless it also takes a ``score_func``: then a search
-    visiting variable orders randomly precedes the tests (``boss_fci``, ``grasp_fci``), and it
-    always does. A method with ``n_perturbations`` uses them only for the random changes before a
+    A method that takes ``tuning_iter`` always does: its optimization uses random numbers in every
+    fit regardless of the test; so does a method returning regimes, since every start chooses its
+    first assignment at random. A method with an ``indep_test`` uses them only under a randomized
+    test (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`) or, when it takes ``n_starts``, for the
+    starts after the first, with ``n_starts`` above 1, unless it also takes a ``score_func``: then a
+    search visiting variable orders randomly precedes the tests (``boss_fci``, ``grasp_fci``), and
+    it always does. A method with ``n_perturbations`` uses them only for the random changes before a
     later start, with ``n_starts`` above 1; a method with a ``family`` uses them only for a count
     family (the randomized probability transform); every other seeded method always does. ``pc``'s
     ``missing="mvpc"`` uses them only on data with missing values, which this check does not read:
     ``pc`` records its seed itself when the correction ran.
     """
     if any(p.name == "tuning_iter" for p in spec.params) or spec.output.regimes:
-        return True  # an optimization's random numbers, or a regime search's random first assignments
+        return (
+            True  # an optimization's random numbers, or a regime search's random first assignments
+        )
     test = next((p for p in spec.params if p.name == "indep_test"), None)
     starts = next((p for p in spec.params if p.name == "n_starts"), None)
     order_search = starts is not None and any(p.name == "score_func" for p in spec.params)
@@ -744,9 +746,7 @@ def _not_tested_notice(metadata: dict) -> str:
             text += " No pair is undecided."
     if possibly := metadata.get("possibly_separable"):
         verb = "is" if len(possibly) == 1 else "are"
-        text += (
-            f" {POSSIBLY_SEPARABLE_CLAIM} {counted(possibly, noun='kept edge')} {verb} flagged."
-        )
+        text += f" {POSSIBLY_SEPARABLE_CLAIM} {counted(possibly, noun='kept edge')} {verb} flagged."
     return text
 
 

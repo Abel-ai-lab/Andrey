@@ -1,12 +1,13 @@
 """Functional forms for the structural equations (the ``f`` in ``X_j = f(pa_j, noise_j)``).
 
-A functional spec samples per-edge parameters and then evaluates the SCM in topological order over the
-sparse edge list -- no dense adjacency matrix. ``linear`` is the causally-sufficient default;
+A functional spec samples per-edge parameters and then evaluates the SCM in topological order over
+the sparse edge list -- no dense adjacency matrix. ``linear`` is the causally-sufficient default;
 ``additive_noise`` (ANM) and ``post_nonlinear`` (PNL) are the nonlinear identifiable families,
 ``nonmonotone`` an additive-noise family whose effects partial correlation does not see, and
 ``location_scale`` (LSNM) a family whose noise scale is a function of the parents, and
 ``random_features`` an additive-noise family whose functions are approximate Gaussian-process
-samples. All six share one loop that evaluates variables in topological order and differ only in the per-node structural equation.
+samples. All six share one loop that evaluates variables in topological order and differ only in the
+per-node structural equation.
 :meth:`Linear.sample_unitless` samples the weights and noise scales of ``scale="unitless"``.
 """
 
@@ -58,7 +59,7 @@ class Functional:
         return np.abs(weights) if self.positive else weights
 
     def sample_scale_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
-        """Per-edge weights of the noise scale; empty, with nothing sampled, unless a subclass has one."""
+        """Per-edge noise-scale weights; empty, sampling nothing, unless a subclass has any."""
         return np.empty(0)
 
     @property
@@ -91,15 +92,16 @@ class Functional:
         """Evaluate ``X`` (shape ``(n, d)``, columns ordered by node index) in topological order.
 
         Source nodes (no parents) equal their exogenous noise; every other node is evaluated by
-        :meth:`_node` once all its parents have been evaluated (guaranteed by the topological order).
+        :meth:`_node` once all its parents have been evaluated (guaranteed by the topological
+        order).
 
         Parameters
         ----------
         rescale : bool, default=False
             If ``True``, standardize each node's column to unit variance immediately after it is
-            computed (before its children use it) -- internal standardization. This stops variance from
-            accumulating down the causal order, so varsortability sits at ~0.5 by construction; the
-            recovered *structure* is unchanged (a per-column scaling of a DAG).
+            computed (before its children use it) -- internal standardization. This stops variance
+            from accumulating down the causal order, so varsortability sits at ~0.5 by construction;
+            the recovered *structure* is unchanged (a per-column scaling of a DAG).
         scale_weights : np.ndarray of shape (m,) or None, default=None
             The per-edge weights of the noise scale, from :meth:`sample_scale_weights`. When not
             empty, :meth:`_node` receives each child's ``(k, 2)`` block of location and scale
@@ -176,12 +178,12 @@ class Linear(Functional):
         """Sample edge weights and noise scales that give every node unit variance.
 
         Algorithm 1 of Herman et al. (2025). In topological order, a node with ``k`` parents
-        samples a point uniformly from the unit ``k``-ball: a direction ``a ~ N(0, I_k)`` and a radius
-        ``r = u ** (1 / k)`` with ``u ~ U(0, 1)``. Its weights start as ``r * a / ||a||`` and its
-        noise scale as ``sqrt(1 - r**2)``; both are then divided by the node's standard deviation
-        under the correlation matrix of its parents, so the node has variance 1 however its
-        parents are correlated. The values sampled for a node depend only on its number of parents. A node
-        without parents has noise scale 1. ``weight_range`` is not used.
+        samples a point uniformly from the unit ``k``-ball: a direction ``a ~ N(0, I_k)`` and a
+        radius ``r = u ** (1 / k)`` with ``u ~ U(0, 1)``. Its weights start as ``r * a / ||a||`` and
+        its noise scale as ``sqrt(1 - r**2)``; both are then divided by the node's standard
+        deviation under the correlation matrix of its parents, so the node has variance 1 however
+        its parents are correlated. The values sampled for a node depend only on its number of
+        parents. A node without parents has noise scale 1. ``weight_range`` is not used.
 
         Parameters
         ----------
@@ -344,10 +346,10 @@ class LocationScale(Functional):
     the parents, ``s(pa_c) = lo + (hi - lo) sigmoid(sum_p v_{p,c} X_p)`` with
     ``(lo, hi) = scale_range``, so it is strictly positive and bounded, and the conditional variance
     of a child given its parents changes with them (Immer et al. 2023, Definition 1). The scale
-    weights ``v`` are sampled independently of the location weights ``w``, from the same range, after
-    them in the weight stream, so the location weights are those of :class:`AdditiveNoise` on the
-    same seed; ``params.scale_weights`` records them. The default ``scale_range`` is the range of
-    the noise scale ``0.1 (4 pi - |x|) + 0.2`` over ``x ~ U[-4 pi, 4 pi]`` in the location-scale
+    weights ``v`` are sampled independently of the location weights ``w``, from the same range,
+    after them in the weight stream, so the location weights are those of :class:`AdditiveNoise` on
+    the same seed; ``params.scale_weights`` records them. The default ``scale_range`` is the range
+    of the noise scale ``0.1 (4 pi - |x|) + 0.2`` over ``x ~ U[-4 pi, 4 pi]`` in the location-scale
     benchmark of Immer et al. (2023, Supplementary Material E), a ratio of about 7.3.
     ``scale_range=(1.0, 1.0)`` gives a constant scale and the data of :class:`AdditiveNoise`.
 
@@ -415,9 +417,9 @@ class RandomFeatures(Functional):
     ``a_k ~ N(0, 1)``. Across samples, ``f`` has mean 0, variance 1 at every point, and that
     kernel as its covariance, and it approaches a Gaussian process as ``n_features`` grows. One
     function per parent, summed, is the additive model of the simulations of Buhlmann, Peters,
-    and Ernest (2014), which sample each function from a Gaussian process of bandwidth 1; the cost is
-    ``n * n_features`` per edge where an exact sample costs ``n**3``. Each function is bounded, so no
-    variance accumulates down the causal order.
+    and Ernest (2014), which sample each function from a Gaussian process of bandwidth 1; the cost
+    is ``n * n_features`` per edge where an exact sample costs ``n**3``. Each function is bounded,
+    so no variance accumulates down the causal order.
 
     ``params.weights`` has shape ``(m, 3, n_features)``: for each edge its frequencies, phases,
     and amplitudes. ``weight_range`` is not used. ``soft(weight_scale=...)`` multiplies the
@@ -492,7 +494,7 @@ class RandomFeatures(Functional):
 
 @dataclass(frozen=True, kw_only=True)
 class VAR(Functional):
-    """Vector-autoregressive temporal model: contemporaneous structural matrix ``B0`` plus lag matrices.
+    """Vector-autoregressive model: contemporaneous structural matrix ``B0`` plus lag matrices.
 
     ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t``. The generated DAG is the instantaneous ``B0``;
     ``n_lags`` autoregressive matrices ``A_k`` are sampled in one of two ways. By default every
@@ -520,8 +522,8 @@ class VAR(Functional):
         default matrices. With a range ``(low, high)``, ``-1 < low <= high < 1``, every series
         has that one autodependency, sampled uniformly, and every lagged link between two series
         sits at one lag, uniform on ``1..n_lags``, between a pair without a lag-0 link in the
-        same direction. Lag matrices that give a nonstationary model are generated again, so no coefficient is
-        rescaled.
+        same direction. Lag matrices that give a nonstationary model are generated again, so no
+        coefficient is rescaled.
 
     References
     ----------
@@ -613,9 +615,9 @@ def linear(weight_range: tuple[float, float] = (0.5, 2.0), *, positive: bool = F
     weight_range : tuple of float, default=(0.5, 2.0)
         Magnitude range of the edge weights, each sampled with a random sign.
     positive : bool, default=False
-        Make every weight positive: its magnitude, with the sign dropped. A generated dataset then has the
-        weights of the signed model on the same seed, in absolute value, and every other sampled value
-        unchanged. ``scale="unitless"`` samples its own weights and does not take it.
+        Make every weight positive: its magnitude, with the sign dropped. A generated dataset then
+        has the weights of the signed model on the same seed, in absolute value, and every other
+        sampled value unchanged. ``scale="unitless"`` samples its own weights and does not take it.
 
     Returns
     -------
@@ -703,7 +705,7 @@ def var(
     weight_range: tuple[float, float] = (0.5, 2.0),
     autocorrelation: tuple[float, float] | None = None,
 ) -> VAR:
-    """Build a vector-autoregressive VAR(``n_lags``) temporal spec (for a moderate number of variables).
+    """Build a VAR(``n_lags``) temporal spec, for a moderate number of variables.
 
     Parameters
     ----------
@@ -748,7 +750,7 @@ def var(
 
 
 def varma(n_lags: int = 1, ma_lags: int = 1) -> VARMA:
-    """Build a vector ARMA VARMA(``n_lags``, ``ma_lags``) temporal spec (for a moderate number of variables)."""
+    """Build a VARMA(``n_lags``, ``ma_lags``) temporal spec, for a moderate number of variables."""
     return VARMA(n_lags=n_lags, ma_lags=ma_lags)
 
 

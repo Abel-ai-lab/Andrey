@@ -57,8 +57,8 @@ class GPDC:
     n_null : int, default=1000
         Permutations for the null distribution of the distance correlation.
     seed : int or None, default=None
-        Seed for the null permutations and the tie-breaking. ``None`` uses ``ANDREY_SEED``, or ``0`` when
-        it is unset.
+        Seed for the null permutations and the tie-breaking. ``None`` uses ``ANDREY_SEED``, or ``0``
+        when it is unset.
 
     Raises
     ------
@@ -81,9 +81,9 @@ class GPDC:
     computed from the data, so a p-value does not depend on the column order. The
     statistic is their squared distance correlation, from the doubly centered matrices of their
     pairwise distances [3]_. After ranking, the null is the same statistic between the ranks and a
-    random permutation of them, computed ``n_null`` times [1]_. With ``b`` of the ``n_null`` null statistics at
-    least as large as the statistic, the p-value is ``(b + 1) / (n_null + 1)``: the observed
-    statistic counts as one more null statistic, so the p-value is never zero [4]_.
+    random permutation of them, computed ``n_null`` times [1]_. With ``b`` of the ``n_null`` null
+    statistics at least as large as the statistic, the p-value is ``(b + 1) / (n_null + 1)``: the
+    observed statistic counts as one more null statistic, so the p-value is never zero [4]_.
 
     **Limitations.** Measured in PC on simulated data from sparse random graphs (mean degree 2),
     each variable a weighted sum of ``z + sin(z)``, or of ``cos(z)``, over its parents plus Gaussian

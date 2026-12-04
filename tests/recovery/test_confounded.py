@@ -17,8 +17,8 @@ from tests.recovery.helpers import datagen
 
 # --- confounder recovery ----------------------------------------------------------------------
 #
-# Linear cases (2000 rows, uniform noise) serve RCD and BottomUpParceLiNGAM. Each test generates three
-# independent datasets of its case (replicates 0-2).
+# Linear cases (2000 rows, uniform noise) serve RCD and BottomUpParceLiNGAM. Each test generates
+# three independent datasets of its case (replicates 0-2).
 
 _REPLICATES = (0, 1, 2)
 _FORK = "confounded_fork_4v"

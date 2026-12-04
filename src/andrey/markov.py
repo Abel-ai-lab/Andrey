@@ -196,9 +196,9 @@ def markov_check(
         reads them from a DataFrame's ``category``, ``bool``, and text columns, and ``[]`` declares
         none.
     sample_fraction : float, default=0.5
-        The share of the rows each test reads, in ``(0, 1]``. Each test reads a random subset sampled
-        without replacement, so that the tests do not all read the same rows [1]_. ``1.0`` reads
-        every row in every test. See Notes. The same meaning as in :func:`~andrey.bootstrap`.
+        The share of the rows each test reads, in ``(0, 1]``. Each test reads a random subset
+        sampled without replacement, so that the tests do not all read the same rows [1]_. ``1.0``
+        reads every row in every test. See Notes. The same meaning as in :func:`~andrey.bootstrap`.
     seed : int or None, default=None
         The seed of the row subsets and of the randomized tests, a non-negative integer. ``None``
         uses ``ANDREY_SEED``, or 0 when it is unset, so a check repeats.
@@ -430,8 +430,8 @@ def _p_values(
 ) -> np.ndarray:
     """Return the p-value of each fact.
 
-    It comes from one test over all rows, or from a test over a random subset of the rows sampled for
-    the fact alone.
+    It comes from one test over all rows, or from a test over a random subset of the rows sampled
+    for the fact alone.
     """
     if sample_fraction == 1.0:
         test = make_indep_test(test_name, X, categorical=mask, seed=seed)

@@ -796,8 +796,8 @@ class Job:
     named: dict[str, str]  # row-aligned arguments that name a column of data, by keyword
     kwargs: dict[str, Any]
     seed: int
-    # "rows", "blocks", "units" (one resample shared by all arrays), "groups" (one each), or "steps" (one
-    # block resample shared by all arrays)
+    # "rows", "blocks", "units" (one resample shared by all arrays), "groups" (one each), or "steps"
+    # (one block resample shared by all arrays)
     unit: str
     block_length: int | None
     seeded: bool  # the method takes a seed, derived per resample
@@ -1014,13 +1014,13 @@ def bootstrap(
     """Refit a method on resamples of the rows; return each edge's frequency and an averaged graph.
 
     Each resample is a subsample, ``sample_fraction`` of the rows of ``data`` sampled without
-    replacement, or a bootstrap resample, as many rows sampled with replacement (``resampling``), and
-    ``method`` is fitted on it. The result counts, for every pair of variables, the fits that give
-    each endpoint-mark pair (``->``, ``<-``, ``--``, ``<->``, ``o->``, ...) and builds the averaged
-    graph: the vote of the fits, made a valid graph of the method's kind [1]_ [2]_ [3]_. A method
-    with a row-aligned input (``env``, or ``targets`` as a 0/1 matrix) resamples that input with the
-    rows, and a column that ``env`` or ``targets`` names travels with the rows of ``data``. When
-    ``env`` holds text labels, or the method takes ``targets`` (``gies``, ``gnies``, ``igsp``,
+    replacement, or a bootstrap resample, as many rows sampled with replacement (``resampling``),
+    and ``method`` is fitted on it. The result counts, for every pair of variables, the fits that
+    give each endpoint-mark pair (``->``, ``<-``, ``--``, ``<->``, ``o->``, ...) and builds the
+    averaged graph: the vote of the fits, made a valid graph of the method's kind [1]_ [2]_ [3]_. A
+    method with a row-aligned input (``env``, or ``targets`` as a 0/1 matrix) resamples that input
+    with the rows, and a column that ``env`` or ``targets`` names travels with the rows of ``data``.
+    When ``env`` holds text labels, or the method takes ``targets`` (``gies``, ``gnies``, ``igsp``,
     ``ut_igsp``, and ``icp``), a resample is taken within each environment of ``env``: of an
     environment's ``m`` rows, a subsample keeps ``round(sample_fraction * m)``, at least one, and a
     bootstrap resample samples ``m`` with replacement, so every resample keeps every environment. A
@@ -1063,9 +1063,10 @@ def bootstrap(
     resampling : {"subsample", "bootstrap"}, default="subsample"
         The resampling scheme. ``"subsample"`` samples ``round(sample_fraction * n_samples)``
         distinct rows, kept in their original order; for a time-series method it is one stretch of
-        consecutive rows at a random start [4]_ [5]_. ``"bootstrap"`` samples ``n_samples`` rows with
-        replacement; for a time-series method it samples blocks of ``block_length`` consecutive rows
-        (a moving block bootstrap). ``longitudinal_lingam``, whose rows are units, is none of these.
+        consecutive rows at a random start [4]_ [5]_. ``"bootstrap"`` samples ``n_samples`` rows
+        with replacement; for a time-series method it samples blocks of ``block_length`` consecutive
+        rows (a moving block bootstrap). ``longitudinal_lingam``, whose rows are units, is none of
+        these.
     sample_fraction : float, default=0.5
         The share of the rows in a subsample, in ``(0, 1]``. It must make
         ``round(sample_fraction * n_samples)`` at least 2; for ``longitudinal_lingam`` it is the

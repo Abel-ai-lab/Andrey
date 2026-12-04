@@ -78,8 +78,8 @@ def test_r2sortability_above_chance():
 
 
 def test_unitless_r2sortability_is_near_chance():
-    """On random graphs the unitless datasets are R^2-sortable near chance, where the raw (and so the
-    standardized) datasets of the same graphs are well above it.
+    """On random graphs the unitless datasets are R^2-sortable near chance, where the raw (and so
+    the standardized) datasets of the same graphs are well above it.
 
     Over 30 graphs the mean's standard error is about 0.03, so the 0.1 margin is three of them.
     """

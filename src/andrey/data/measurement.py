@@ -2,7 +2,8 @@
 
 :func:`sample_measurement_model` generates hidden variables that cause one another, each observed
 only through indicators of its own, the model :func:`~andrey.gin` learns [3]_; its docstring
-describes the generated data. The rest of this page is about measurement columns added to a generated dataset.
+describes the generated data. The rest of this page is about measurement columns added to a
+generated dataset.
 
 :func:`noisy_children` describes measurement columns, and ``measurements=`` on
 :meth:`~andrey.data.SCM.sample` and :func:`~andrey.data.sample_scm` adds them to the generated
@@ -20,10 +21,10 @@ data: each is a selected variable plus independent noise, the random measurement
 A measurement column has no position of its own. When the columns are shuffled, the
 measurement columns are shuffled with all the others, so ``measurements.parents`` is the only
 record of which columns they are; with ``shuffle=False`` they follow the other columns, in the
-order of the columns they measure. The other columns hold the values of the same dataset generated without
-measurements, and ``provenance["column_order"]`` matches them: a column has the same entry there
-in the two datasets, and a measurement column has an entry of ``n_obs`` or more, ``n_obs`` being
-the number of columns without measurements.
+order of the columns they measure. The other columns hold the values of the same dataset generated
+without measurements, and ``provenance["column_order"]`` matches them: a column has the same entry
+there in the two datasets, and a measurement column has an entry of ``n_obs`` or more, ``n_obs``
+being the number of columns without measurements.
 
 A measurement of column ``i`` is ``X_i + noise_scale * sd(X_i) * e`` with ``e`` of mean 0 and
 variance 1, independent of every variable and of the other measurement noises, and ``sd(X_i)`` the
@@ -98,13 +99,14 @@ def noisy_children(
     Parameters
     ----------
     columns : sequence of int or None, default=None
-        The measured columns, as columns of the dataset generated without measurements, after its column
-        shuffle. Shuffling the columns moves them again with the measurement
+        The measured columns, as columns of the dataset generated without measurements, after its
+        column shuffle. Shuffling the columns moves them again with the measurement
         columns, and ``measurements.parents`` names where each one is. ``None`` measures the
         ``share`` of the columns, or every column when ``share`` is ``None`` too.
     share : float or None, default=None
         The share of the columns to measure, in ``(0, 1]``, rounded to a whole number of at least
-        one column; the columns are chosen at random using the model's seed. Given without ``columns``.
+        one column; the columns are chosen at random using the model's seed. Given without
+        ``columns``.
     noise_scale : float, default=0.5
         The standard deviation of the measurement noise as a multiple of the standard deviation
         of the measured column, finite and positive. The default gives each measurement a
@@ -174,11 +176,11 @@ def append(
 ) -> CausalDataset:
     """Return ``ds`` with the measurement columns of ``spec`` among its columns.
 
-    The measured columns and the column order come from independent random streams for measurements of ``model`` and
-    the noise from that of ``root``, so no other random value depends on them. The measurement columns
-    are first placed after the columns of ``ds``; under ``shuffle`` one permutation then orders
-    all of them, and the graph, ``params``, ``targets``, and the record are relabeled by it. The
-    latent nodes stay last.
+    The measured columns and the column order come from independent random streams for measurements
+    of ``model`` and the noise from that of ``root``, so no other random value depends on them. The
+    measurement columns are first placed after the columns of ``ds``; under ``shuffle`` one
+    permutation then orders all of them, and the graph, ``params``, ``targets``, and the record are
+    relabeled by it. The latent nodes stay last.
     """
     n, n_obs = ds.data.shape
     measured = _measured(spec, n_obs, component_rng(model, MEASUREMENT, _CHOICE))
@@ -251,7 +253,11 @@ def append(
         params=params,
         measurements=record,
         targets=targets,
-        provenance={**ds.provenance, "column_order": model_index[columns].tolist(), "config": config},
+        provenance={
+            **ds.provenance,
+            "column_order": model_index[columns].tolist(),
+            "config": config,
+        },
     )
 
 

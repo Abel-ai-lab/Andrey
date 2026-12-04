@@ -653,8 +653,12 @@ def test_a_subsample_takes_the_rounded_share_of_distinct_rows_in_their_order(n, 
     for idx in resample_indices:
         assert len(idx) == round(fraction * n) and len(set(idx.tolist())) == len(idx)
         assert idx.min() >= 0 and idx.max() < n and np.all(np.diff(idx) > 0)
-    assert (len({tuple(idx) for idx in resample_indices}) == 1) == (fraction == 1)  # the resamples differ
-    assert all(np.array_equal(_resample_rows(job, b)[0], resample_indices[b]) for b in range(20))  # (seed, b) alone
+    assert (len({tuple(idx) for idx in resample_indices}) == 1) == (
+        fraction == 1
+    )  # the resamples differ
+    assert all(
+        np.array_equal(_resample_rows(job, b)[0], resample_indices[b]) for b in range(20)
+    )  # (seed, b) alone
 
 
 def test_a_bootstrap_resample_is_n_rows_sampled_with_replacement_using_the_seed():
@@ -751,7 +755,10 @@ def test_resampling_defaults_to_a_subsample_for_every_method():
         0.5,
     )
     bootstrapped = bootstrap("hc", data, n_resamples=2, resampling="bootstrap", sample_fraction=0.2)
-    assert bootstrapped.metadata["resampling"] == "bootstrap" and bootstrapped.metadata["sample_fraction"] is None
+    assert (
+        bootstrapped.metadata["resampling"] == "bootstrap"
+        and bootstrapped.metadata["sample_fraction"] is None
+    )
     assert (
         bootstrap("hc", data, n_resamples=2, sample_fraction=0.2).metadata["sample_fraction"] == 0.2
     )

@@ -1,7 +1,7 @@
 """Panel data: the same units measured at several time points, with effects that change over time.
 
-:func:`sample_panel` generates the model :func:`~andrey.longitudinal_lingam` fits [1]_: at every time
-point each variable is a linear function of the other variables at that time point and of the
+:func:`sample_panel` generates the model :func:`~andrey.longitudinal_lingam` fits [1]_: at every
+time point each variable is a linear function of the other variables at that time point and of the
 variables one time point earlier, plus non-Gaussian noise, and every time point has weights of its
 own. The returned :class:`Panel` holds the values and the true weights of every time point.
 
@@ -64,9 +64,9 @@ class Panel:
         in the units of ``data``, and ``graph.at(t, k)`` the graph of the nonzero ones. The
         first time point has no past, so its lag-1 block is ``NaN`` and its lag-1 graph empty.
     provenance : dict
-        Reproducibility metadata: the seed, the column order, the settings, and the package versions.
-        ``config["noise_family"]`` is the given family's name, ``None`` for the default noise.
-        ``config["noise"][j]`` holds the family of the noise of column ``j`` and its standard
+        Reproducibility metadata: the seed, the column order, the settings, and the package
+        versions. ``config["noise_family"]`` is the given family's name, ``None`` for the default
+        noise. ``config["noise"][j]`` holds the family of the noise of column ``j`` and its standard
         deviation as generated, ``scale``.
     """
 
@@ -112,11 +112,11 @@ def sample_panel(
     The model is the longitudinal linear non-Gaussian model of Kadowaki et al. [1]_, with the
     values of its simulation. At time point ``t`` each variable is a weighted sum of the
     variables before it in one causal order at ``t``, of every variable at ``t - 1``, and of its
-    own noise. Every pair of variables has a contemporaneous effect, with a weight uniform in magnitude
-    on ``[0.5, 1.5]`` and a random sign, and every lagged weight is uniform on ``[-0.5, 0.5]``.
-    Each time point samples its weights anew, so the effects change over time while the causal
-    order stays. At the first time point a hidden variable, uniform on ``[0, 1]``, enters every
-    variable with a weight uniform on ``[0, 1]``.
+    own noise. Every pair of variables has a contemporaneous effect, with a weight uniform in
+    magnitude on ``[0.5, 1.5]`` and a random sign, and every lagged weight is uniform on ``[-0.5,
+    0.5]``. Each time point samples its weights anew, so the effects change over time while the
+    causal order stays. At the first time point a hidden variable, uniform on ``[0, 1]``, enters
+    every variable with a weight uniform on ``[0, 1]``.
 
     Parameters
     ----------
@@ -131,9 +131,9 @@ def sample_panel(
         The seed of every random choice. The same arguments and seed give the same panel.
     noise : Noise or None, default=None
         The family of every variable's noise, from :mod:`andrey.data.noise`. ``None`` follows
-        the paper: each variable takes one of five non-Gaussian families at random and a variance uniform
-        on ``[1, 2]``, the same at every time point. The families are the Student t with 3 and
-        with 5 degrees of freedom, the Laplace, the uniform, and the exponential; the paper
+        the paper: each variable takes one of five non-Gaussian families at random and a variance
+        uniform on ``[1, 2]``, the same at every time point. The families are the Student t with 3
+        and with 5 degrees of freedom, the Laplace, the uniform, and the exponential; the paper
         samples from 18 densities [2]_, of which these five are single families. A given family
         applies to every variable with the scales it sets, a variance of 1 unless it says
         otherwise.
@@ -186,8 +186,8 @@ def sample_panel(
     paper does not bound it. With the paper's 2 and 3 variables the values stay small. With its
     5 variables they grow by orders of magnitude over its 50 time points, and with more
     variables at every time point, until the noise of a late time point is lost to rounding.
-    A generated dataset whose values pass ``1e8``, as some seeds do with 5 variables at 50 time points and
-    most do with 8 variables or more at 20, raises ``ValueError`` and names
+    A generated dataset whose values pass ``1e8``, as some seeds do with 5 variables at 50 time
+    points and most do with 8 variables or more at 20, raises ``ValueError`` and names
     ``lag_norm``, whose values below 1 make every step a contraction of the values as
     generated. A scaled time point keeps every link and every same-time weight. The same-time
     effects alone still grow with ``d``, so a panel of many tens of variables can raise with

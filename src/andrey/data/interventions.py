@@ -3,8 +3,8 @@
 :func:`hard` cuts a variable from its parents and sets it from outside; :func:`soft` changes its
 mechanism and keeps its parents. :meth:`~andrey.data.SCM.do` applies them to a model, and
 ``envs=`` on :meth:`~andrey.data.SCM.sample`, :func:`~andrey.data.sample_discrete`, and
-:func:`~andrey.data.sample_mixed` generates data for several environments, each with its own interventions, in
-one dataset:
+:func:`~andrey.data.sample_mixed` generates data for several environments, each with its own
+interventions, in one dataset:
 
 >>> import andrey.data as data
 >>> from andrey.data.interventions import hard, soft
@@ -150,22 +150,23 @@ def soft(
         parent's shifts. A variable without parents has no weights to change.
     noise_scale : float or (float, float), default=1.0
         Multiplies the variable's noise, so its noise standard deviation. A pair ``(low, high)``,
-        ``low < high``, multiplies the noise of each row by its own value sampled from ``U[low, high]``, so
-        the noise follows a new distribution, a scale mixture of the one it had (Peters et al.
-        2016, Appendix G).
+        ``low < high``, multiplies the noise of each row by its own value sampled from ``U[low,
+        high]``, so the noise follows a new distribution, a scale mixture of the one it had (Peters
+        et al. 2016, Appendix G).
     weights : {"keep", "new"}, default="keep"
         ``"new"`` samples the weight of each of the variable's parents anew, each on its own, from
         the functional's own weight distribution: magnitude ``U[weight_range]``, with a random sign,
         or positive when the functional samples positive weights. The new weights come from that
         ``weight_range``, not from a range of their own as in Peters et al. (2016, Appendix G).
-        Under the location-scale functional, the weights in the location and in the scale are sampled
-        anew, and in mixed data, each continuous parent's weight and categorical parent's shifts, as
+        Under the location-scale functional, the weights in the location and in the scale are
+        sampled anew, and in mixed data, each continuous parent's weight and categorical parent's
+        shifts, as
         :func:`~andrey.data.sample_mixed` samples them. A variable without parents has no weights to
-        sample anew. The new weights are part of the model: datasets generated with the same model seed have the
-        same ones. Each environment samples its own: the dataset generated under :meth:`~andrey.data.SCM.do` and
-        each environment of ``envs=`` get different new weights for the same intervention, and the
-        dataset's ``params`` holds the weights without interventions. ``"new"`` takes
-        ``weight_scale=1``.
+        sample anew. The new weights are part of the model: datasets generated with the same model
+        seed have the same ones. Each environment samples its own: the dataset generated under
+        :meth:`~andrey.data.SCM.do` and each environment of ``envs=`` get different new weights for
+        the same intervention, and the dataset's ``params`` holds the weights without interventions.
+        ``"new"`` takes ``weight_scale=1``.
 
     Returns
     -------
@@ -209,8 +210,8 @@ def soft(
         )
     if weights == "redraw":
         warn_each(
-            "soft(weights='redraw') is named weights='new' since 0.22.0, and 'redraw' is removed in "
-            "0.23.0",
+            "soft(weights='redraw') is named weights='new' since 0.22.0, and 'redraw' is removed "
+            "in 0.23.0",
             DeprecatedArgumentWarning,
         )
         weights = "new"
@@ -283,7 +284,7 @@ def environments(envs: Sequence[Mapping], n: int | Sequence[int]) -> list[Enviro
 def pooled_rows(
     envs: Sequence[Mapping] | None, n: int | Sequence[int]
 ) -> tuple[int, list[Environment] | None]:
-    """Return the rows of a generated dataset and its :func:`environments`, ``None`` without ``envs``.
+    """Return a generated dataset's rows and its :func:`environments`, ``None`` without ``envs``.
 
     Without ``envs``, ``n`` is one row count; with them, the rows are those of every environment.
     """
@@ -304,7 +305,7 @@ def check_columns(envs: Sequence[Environment], n_columns: int) -> None:
 def continuous_hard_values(
     intervention: HardIntervention, column: int, size: int, intervention_rng: np.random.Generator
 ) -> np.ndarray:
-    """Return the ``size`` values ``hard`` sets a continuous variable to, with ``intervention_rng`` for ``sd``.
+    """Return the ``size`` values ``hard`` sets a continuous variable to, from ``intervention_rng``.
 
     Raise when it has no value: a continuous variable takes one.
     """
@@ -352,14 +353,16 @@ def record(envs: Sequence[Environment]) -> list[dict]:
 def _target_rows(dataset: CausalDataset, name: str, *, latents: bool = False) -> np.ndarray:
     """Return the boolean ``(environments, columns)`` matrix of the dataset's targets.
 
-    Raise unless ``dataset`` was generated with ``envs``, without hidden variables unless ``latents``,
-    and every column has an environment that leaves it alone.
+    Raise unless ``dataset`` was generated with ``envs``, without hidden variables unless
+    ``latents``, and every column has an environment that leaves it alone.
     """
     from andrey.core.structure import LATENT
 
     targets = dataset.targets
     if targets is None:
-        raise ValueError(f"{name} takes a dataset generated with envs=, and this one has no targets")
+        raise ValueError(
+            f"{name} takes a dataset generated with envs=, and this one has no targets"
+        )
     types = dataset.graph.node_types
     if not latents and types is not None and bool(np.any(types == LATENT)):
         raise ValueError(
@@ -389,8 +392,8 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
     Parameters
     ----------
     dataset : CausalDataset
-        A dataset generated with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
-        each environment's intervened columns. Every column needs an environment that leaves it
+        A dataset generated with ``envs=``, whose ``graph`` is the true DAG and whose ``targets``
+        give each environment's intervened columns. Every column needs an environment that leaves it
         alone, and one environment without interventions is enough for that.
     family : {"environments", "singletons"}, default="environments"
         Which class the graph stands for. ``"environments"`` is the class of the family of the
@@ -502,8 +505,8 @@ def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
     Parameters
     ----------
     dataset : CausalDataset
-        A dataset generated with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
-        each environment's intervened columns. Every column needs an environment that leaves it
+        A dataset generated with ``envs=``, whose ``graph`` is the true DAG and whose ``targets``
+        give each environment's intervened columns. Every column needs an environment that leaves it
         alone, and one environment without interventions is enough for that.
 
     Returns

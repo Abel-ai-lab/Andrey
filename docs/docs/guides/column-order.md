@@ -138,14 +138,14 @@ export ANDREY_TIE_BREAK=position
 
 What it trades: ranking reads each column once per fit, so `position` saves little time next to the
 search itself. The exception is `fci`, `gfci`, and `fci_jci`, where the setting also orders the
-possible-d-separation step. On simulated graphs, an `fci` or `gfci` fit with the order-independent step
-took 0.99 to 1.05 times as long as one in column order at up to 200 variables and 0.78 to 1.42 times
-as long at 400 and 800. On some dense graphs from 400 variables, though, the order-independent step's
-visiting order needs more tests: one `gfci` dataset with 400 variables took 407 s, against 120 to
-336 s in column order over five column orders. `position` is not more or less accurate, since a tie
-is a choice the data cannot make. Scores are still compared at the same rounding, so with a fixed
-column order you get the same graph on every machine where the default does. But reordering the
-columns can change the graph, and the column order can leak into it;
+possible-d-separation step. On simulated graphs, an `fci` or `gfci` fit with the order-independent
+step took 0.99 to 1.05 times as long as one in column order at up to 200 variables and 0.78 to 1.42
+times as long at 400 and 800. On some dense graphs from 400 variables, though, the order-independent
+step's visiting order needs more tests: one `gfci` dataset with 400 variables took 407 s, against
+120 to 336 s in column order over five column orders. `position` is not more or less accurate, since
+a tie is a choice the data cannot make. Scores are still compared at the same rounding, so with a
+fixed column order you get the same graph on every machine where the default does. But reordering
+the columns can change the graph, and the column order can leak into it;
 `andrey.data.sortability.index_correlation` measures how much a dataset's column order reveals of
 its causal order.
 

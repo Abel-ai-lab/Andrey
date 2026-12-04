@@ -21,8 +21,8 @@ from andrey.data import sample_discrete, sample_mixed, sample_scm
 fci = importlib.import_module("andrey.constraint.fci")
 
 # Recorded PAGs of the fast mode. Row i holds ``to_numpy()``'s marks at node i: 0 none, 1 tail,
-# 2 arrowhead, 3 circle. On these generated datasets the order-free mode removes one more edge, the pair in
-# ``ORDER_FREE_REMOVES``.
+# 2 arrowhead, 3 circle. On these generated datasets the order-free mode removes one more edge, the
+# pair in ``ORDER_FREE_REMOVES``.
 RECORDED = {
     "fci": (
         {"d": 15, "n": 750, "density": 4.0, "seed": 3},
@@ -115,7 +115,9 @@ def test_the_lists_are_built_once_per_version_of_the_marks(monkeypatch, setting)
     fci._remove_in_node_order(marks, test, alpha, sepsets, None, None)
 
     removed = (np.count_nonzero(support) - np.count_nonzero(marks != NULL)) // 2
-    assert removed >= 2, "the search must remove edges on this generated dataset, so that a stale list would show"
+    assert removed >= 2, (
+        "the search must remove edges on this generated dataset, so that a stale list would show"
+    )
     np.testing.assert_array_equal(marks, reference)
     assert sepsets == reference_sepsets
     assert builds == {"lists": removed + 1, "reach": removed + 1}

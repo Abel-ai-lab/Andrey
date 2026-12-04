@@ -147,7 +147,9 @@ def test_a_pooled_step_removes_the_serial_pairs(
         pooled, test, 0.05, pooled_sepsets, by_rank, max_depth=max_depth, workers=3
     )
 
-    assert np.count_nonzero(serial) < np.count_nonzero(marks), "the search must remove edges on this generated dataset"
+    assert np.count_nonzero(serial) < np.count_nonzero(marks), (
+        "the search must remove edges on this generated dataset"
+    )
     np.testing.assert_array_equal(pooled, serial)
     assert list(pooled_sepsets.items()) == list(serial_sepsets.items())
     assert pools == [3]

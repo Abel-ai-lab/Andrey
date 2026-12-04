@@ -724,4 +724,6 @@ def test_random_queries_get_the_answers_of_the_test_that_reads_the_nodes_each_ti
         assert outcomes[0] == outcomes[1]
         raised += outcomes[0][0] == "error"
         answered += outcomes[0][0] != "error"
-    assert raised and answered  # the generated datasets reach the tests that raise and the ones that answer
+    assert (
+        raised and answered
+    )  # the generated datasets reach the tests that raise and the ones that answer

@@ -363,11 +363,11 @@ def iamb(
     tested, including sets skipped because no row can test them. A candidate no tested query
     separated stays in the target's set, but a pair no tested query could decide, as a variable
     never observed with the target, is undecided: it is left out of the set and the graph and listed
-    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, the CPDAG
-    takes a triple with a side it reads (see ``possibly_separable``) as neither a collider nor a
-    non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
+    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    the CPDAG takes a triple with a side it reads (see ``possibly_separable``) as neither a collider
+    nor a non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
     continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
@@ -653,11 +653,11 @@ def inter_iamb(
     tested, including sets skipped because no row can test them. A candidate no tested query
     separated stays in the target's set, but a pair no tested query could decide, as a variable
     never observed with the target, is undecided: it is left out of the set and the graph and listed
-    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, the CPDAG
-    takes a triple with a side it reads (see ``possibly_separable``) as neither a collider nor a
-    non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
+    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    the CPDAG takes a triple with a side it reads (see ``possibly_separable``) as neither a collider
+    nor a non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
     continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
@@ -938,11 +938,11 @@ def mmpc(
     tested, including sets skipped because no row can test them. A candidate no tested query
     separated stays in the target's set, but a pair no tested query could decide, as a variable
     never observed with the target, is undecided: it is left out of the set and the graph and listed
-    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, the CPDAG
-    takes a triple with a side it reads (see ``possibly_separable``) as neither a collider nor a
-    non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
+    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    the CPDAG takes a triple with a side it reads (see ``possibly_separable``) as neither a collider
+    nor a non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
     continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and

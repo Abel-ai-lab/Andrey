@@ -21,7 +21,8 @@ N_SEEDS = 150
 
 
 def _model(seed: int) -> tuple[data.SCM, int, np.random.Generator]:
-    """A linear Gaussian model on 3 to 5 columns, their number, and the random number generator used."""
+    """A linear Gaussian model on 3 to 5 columns, their number, and the random number generator
+    used."""
     rng = np.random.default_rng([seed, 21])
     d = int(rng.integers(3, 6))
     scm = data.SCM(
@@ -207,8 +208,8 @@ def test_a_truth_is_a_function_of_the_generated_dataset_and_follows_its_columns(
     again = scm.sample(n=[30, 20, 20], seed=3, envs=envs)
     order = np.asarray(ds.provenance["column_order"])
     assert not np.array_equal(order, np.arange(7))
-    # Column ``j`` of the shuffled dataset is column ``order[j]`` of the dataset in the model's order,
-    # where the same interventions fall on the columns ``order[target]``.
+    # Column ``j`` of the shuffled dataset is column ``order[j]`` of the dataset in the model's
+    # order, where the same interventions fall on the columns ``order[target]``.
     moved = [{int(order[j]): iv for j, iv in env.items()} for env in envs]
     plain = scm.sample(n=[30, 20, 20], seed=3, envs=moved, shuffle=False)
     assert np.array_equal(plain.graph.to_numpy()[np.ix_(order, order)], ds.graph.to_numpy())

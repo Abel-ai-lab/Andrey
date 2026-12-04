@@ -278,11 +278,14 @@ class RowCounts(Counter[int]):
         return [pair for pair in self.not_tested if pair not in self.largest]
 
     def possibly_separable(self, output_adjacency: np.ndarray) -> list[tuple[int, int]]:
-        """Pairs adjacent in boolean ``output_adjacency`` with both tested and untested queries: an untested
-        conditioning set might have separated them. Pairs outside ``output_adjacency`` are omitted."""
+        """Pairs adjacent in boolean ``output_adjacency`` with both tested and untested queries: an
+        untested conditioning set might have separated them. Pairs outside ``output_adjacency`` are
+        omitted."""
         d = len(output_adjacency)
         return [
-            (a, b) for a, b in self.not_tested if b < d and (a, b) in self.largest and output_adjacency[a, b]
+            (a, b)
+            for a, b in self.not_tested
+            if b < d and (a, b) in self.largest and output_adjacency[a, b]
         ]
 
     def separable_within(self, output_adjacency: np.ndarray) -> list[tuple[int, int]]:
@@ -301,8 +304,12 @@ class RowCounts(Counter[int]):
         kept = []
         for a, b in self.possibly_separable(output_adjacency):
             sets = self.untested_sets.get((a, b), {frozenset()})
-            near_a = (set(np.flatnonzero(output_adjacency[a]).tolist()) | undecided.get(a, set())) - {b}
-            near_b = (set(np.flatnonzero(output_adjacency[b]).tolist()) | undecided.get(b, set())) - {a}
+            near_a = (
+                set(np.flatnonzero(output_adjacency[a]).tolist()) | undecided.get(a, set())
+            ) - {b}
+            near_b = (
+                set(np.flatnonzero(output_adjacency[b]).tolist()) | undecided.get(b, set())
+            ) - {a}
             if any(s <= near_a or s <= near_b for s in sets):
                 kept.append((a, b))
         return kept
@@ -459,9 +466,9 @@ def rows_metadata(
     (:data:`NOT_TESTED`), including those the search skipped because no row can test them
     (:meth:`TestwiseDeletion.count_not_tested`). With ``name``, ``"undecided_pairs"``
     lists the pairs no tested query could decide, those of :meth:`RowCounts.untested`, as
-    ``[a, b]`` lists of ``name(column)`` by :func:`named_pairs`. With ``output_adjacency`` too, the boolean
-    adjacency of the graph returned, ``"possibly_separable"``, present when it is not empty, lists
-    the same way the adjacent pairs a conditioning set not tested might have separated
+    ``[a, b]`` lists of ``name(column)`` by :func:`named_pairs`. With ``output_adjacency`` too, the
+    boolean adjacency of the graph returned, ``"possibly_separable"``, present when it is not empty,
+    lists the same way the adjacent pairs a conditioning set not tested might have separated
     (:meth:`RowCounts.possibly_separable`).
     """
     skipped = counter.total_not_tested() if isinstance(counter, RowCounts) else 0

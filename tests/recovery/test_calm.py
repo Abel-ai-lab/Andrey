@@ -17,7 +17,8 @@ from tests.recovery.helpers import datagen
 
 
 def _random_sem(d: int, n: int, p: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """Generate ``(X, B)``: an ``(n, d)`` linear-Gaussian dataset and its true weight matrix ``B``."""
+    """Generate ``(X, B)``: an ``(n, d)`` linear-Gaussian dataset and its true weight matrix
+    ``B``."""
     rng = np.random.default_rng(seed)
     order = rng.permutation(d)
     B = np.zeros((d, d))
@@ -223,7 +224,8 @@ def test_calm_rejects_a_non_finite_loss() -> None:
 
 
 def test_calm_leaves_the_global_torch_generator_alone() -> None:
-    """CALM takes random numbers from its own seeded generator, so a caller's global torch stream is unchanged."""
+    """CALM takes random numbers from its own seeded generator, so a caller's global torch stream is
+    unchanged."""
     torch = pytest.importorskip("torch")
     X, _ = _random_sem(4, 300, 0.4, seed=1)
     torch.manual_seed(123)

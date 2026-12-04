@@ -1,14 +1,14 @@
 """CPCM recovers the direction of pairs and small graphs generated from each family's own model.
 
 Each pair has a Gaussian cause and an effect sampled from one family whose parameters are smooth
-functions of the cause; the direction is chosen at random per dataset, so a fixed answer scores one in two. The
-cause's column takes a Gaussian family with as many parameters as the effect's, as the paper
-advises. Twelve pairs per family with at least ten right put the 95% Wilson interval of the
+functions of the cause; the direction is chosen at random per dataset, so a fixed answer scores one
+in two. The cause's column takes a Gaussian family with as many parameters as the effect's, as the
+paper advises. Twelve pairs per family with at least ten right put the 95% Wilson interval of the
 accuracy above one half.
 
-The first tests write their data generators by hand. The last two generate data with ``andrey.data.sample_cpcm``, at
-the paper's 1,000 rows, and run at the release gates: pairs with the parameter function of the
-paper's Appendix B.2, and the exponential graphs of its Section 6.4.
+The first tests write their data generators by hand. The last two generate data with
+``andrey.data.sample_cpcm``, at the paper's 1,000 rows, and run at the release gates: pairs with the
+parameter function of the paper's Appendix B.2, and the exponential graphs of its Section 6.4.
 """
 
 from __future__ import annotations
@@ -174,7 +174,8 @@ def test_cpcm_graph_recovers_exponential_graphs_better_than_the_empty_graph():
     assert errors <= edges / 2
 
 
-#: The parameter each of these families holds constant, as the hand-written data generators above set it.
+#: The parameter each of these families holds constant, as the hand-written data generators above
+#: set it.
 CONSTANTS = {"gumbel_fixed_scale": 0.3, "gamma_fixed_shape": 3.0}
 
 

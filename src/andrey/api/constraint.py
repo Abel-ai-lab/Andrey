@@ -389,18 +389,18 @@ def pc(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
-    collider nor a non-collider to any rule. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a side it reads (see ``possibly_separable``) is neither a collider nor a non-collider to
-    any rule. On merged cohorts, pairs measured only in different cohorts are undecided, and an edge
-    whose separating set is never observed together with its pair is kept and flagged. A few rows
-    that observe every column decide such pairs on those rows alone, with little power, so they can
-    remove true edges between variables observed together. A continuous column constant on a test's
-    rows raises ``ValueError``. With missing values, the skeleton search runs in one process.
-    Test-wise deletion is valid when values are missing completely at random, which means that
-    whether a value is missing depends on no value in the data; the rows a test reads are then a
-    random sample of all rows, and otherwise they are a selected sample that more rows do not
+    collider nor a non-collider to any rule. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    a triple with a side it reads (see ``possibly_separable``) is neither a collider nor a
+    non-collider to any rule. On merged cohorts, pairs measured only in different cohorts are
+    undecided, and an edge whose separating set is never observed together with its pair is kept and
+    flagged. A few rows that observe every column decide such pairs on those rows alone, with little
+    power, so they can remove true edges between variables observed together. A continuous column
+    constant on a test's rows raises ``ValueError``. With missing values, the skeleton search runs
+    in one process. Test-wise deletion is valid when values are missing completely at random, which
+    means that whether a value is missing depends on no value in the data; the rows a test reads are
+    then a random sample of all rows, and otherwise they are a selected sample that more rows do not
     correct.
 
     **Missing-Value PC.** ``missing="mvpc"`` follows Algorithm 1 of Tu et al. [13]_. The test-wise
@@ -435,10 +435,10 @@ def pc(
     corrected ones for a pair the correction retests, and their Algorithm 1 orients the corrected
     skeleton with PC's rules. Each regression has an intercept, where their Eq. (2) has none and so
     assumes that every variable has mean 0: with the intercept, the regressions fit data whose means
-    are not 0, and a p-value does not change when a column is shifted. The permutations are seeded from
-    ``seed`` and from where the queried columns' values are missing, so a result depends on neither
-    the column order, nor a column's units or origin, nor the number of workers. On complete data,
-    ``"mvpc"`` gives the result of ``"testwise"``.
+    are not 0, and a p-value does not change when a column is shifted. The permutations are seeded
+    from ``seed`` and from where the queried columns' values are missing, so a result depends on
+    neither the column order, nor a column's units or origin, nor the number of workers. On complete
+    data, ``"mvpc"`` gives the result of ``"testwise"``.
 
     **Limitations.** On linear-Gaussian data it made fewer errors than the empty graph on sparse
     graphs of up to hundreds of variables. On larger sparse graphs its errors passed the empty
@@ -917,14 +917,14 @@ def fci(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
-    collider nor a non-collider to any rule. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a flagged side is neither a collider nor a non-collider to any rule. On merged cohorts,
-    pairs measured only in different cohorts are undecided, and an edge whose separating set is
-    never observed together with its pair is kept and flagged. A few rows that observe every column
-    decide such pairs on those rows alone, with little power, so they can remove true edges between
-    variables observed together. A continuous column constant on a test's rows raises
+    collider nor a non-collider to any rule. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    a triple with a flagged side is neither a collider nor a non-collider to any rule. On merged
+    cohorts, pairs measured only in different cohorts are undecided, and an edge whose separating
+    set is never observed together with its pair is kept and flagged. A few rows that observe every
+    column decide such pairs on those rows alone, with little power, so they can remove true edges
+    between variables observed together. A continuous column constant on a test's rows raises
     ``ValueError``. With missing values, the skeleton search runs in one process. Test-wise deletion
     is valid when values are missing completely at random, which means that whether a value is
     missing depends on no value in the data; the rows a test reads are then a random sample of all
@@ -1763,17 +1763,18 @@ def cdnod(
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
     collider nor a non-collider to any rule; a test whose ``env`` is constant on its rows, which
-    come from one environment, is not tested. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a side it reads (see ``possibly_separable``) is neither a collider nor a non-collider to
-    any rule. On merged cohorts, pairs measured only in different cohorts are undecided. A
-    continuous column constant on a test's rows raises ``ValueError``. ``env`` must be complete, and
-    ``dependence_threshold``, whose kernel measures read every row, raises ``ValueError`` on data
-    with missing values. With missing values, the skeleton search runs in one process. Test-wise
-    deletion is valid when values are missing completely at random, which means that whether a value
-    is missing depends on no value in the data; the rows a test reads are then a random sample of
-    all rows, and otherwise they are a selected sample that more rows do not correct.
+    come from one environment, is not tested. An edge in the result that an untested conditioning
+    set might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the
+    data could not check, not a finding that the edge is false; under
+    ``possibly_separable="ambiguous"``, a triple with a side it reads (see ``possibly_separable``)
+    is neither a collider nor a non-collider to any rule. On merged cohorts, pairs measured only in
+    different cohorts are undecided. A continuous column constant on a test's rows raises
+    ``ValueError``. ``env`` must be complete, and ``dependence_threshold``, whose kernel measures
+    read every row, raises ``ValueError`` on data with missing values. With missing values, the
+    skeleton search runs in one process. Test-wise deletion is valid when values are missing
+    completely at random, which means that whether a value is missing depends on no value in the
+    data; the rows a test reads are then a random sample of all rows, and otherwise they are a
+    selected sample that more rows do not correct.
 
     **Limitations.** On linear-Gaussian data whose means shift across domains it made fewer errors
     than the empty graph on sparse graphs, until its fits became too slow. Its partial-correlation
@@ -2162,16 +2163,16 @@ def fci_jci(
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
     collider nor a non-collider to any rule; a test whose ``env`` is constant on its rows, which
-    come from one environment, is not tested. An edge in the result that an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a flagged side is neither a collider nor a non-collider to any rule. On merged cohorts,
-    pairs measured only in different cohorts are undecided. A continuous column constant on a test's
-    rows raises ``ValueError``. With missing values, the skeleton search runs in one process.
-    Test-wise deletion is valid when values are missing completely at random, which means that
-    whether a value is missing depends on no value in the data; the rows a test reads are then a
-    random sample of all rows, and otherwise they are a selected sample that more rows do not
-    correct.
+    come from one environment, is not tested. An edge in the result that an untested conditioning
+    set might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the
+    data could not check, not a finding that the edge is false; under
+    ``possibly_separable="ambiguous"``, a triple with a flagged side is neither a collider nor a
+    non-collider to any rule. On merged cohorts, pairs measured only in different cohorts are
+    undecided. A continuous column constant on a test's rows raises ``ValueError``. With missing
+    values, the skeleton search runs in one process. Test-wise deletion is valid when values are
+    missing completely at random, which means that whether a value is missing depends on no value in
+    the data; the rows a test reads are then a random sample of all rows, and otherwise they are a
+    selected sample that more rows do not correct.
 
     **Limitations.** With hidden common causes and one context variable it made as many errors as
     its authors' code and fewer than the empty graph on every dataset. Its possible-d-separation

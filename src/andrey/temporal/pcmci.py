@@ -407,11 +407,12 @@ def flagged_links(
     undecided: np.ndarray | None,
     required: np.ndarray | None = None,
 ) -> np.ndarray:
-    """The links of ``output_adjacency[lag, i, j]`` a conditioning set not tested might have separated, as a
-    boolean array shaped as ``output_adjacency``, a lag-0 link at both ``[0, i, j]`` and ``[0, j, i]``.
+    """The links of ``output_adjacency[lag, i, j]`` a conditioning set not tested might have
+    separated, as a boolean array shaped as ``output_adjacency``, a lag-0 link at both ``[0, i, j]``
+    and ``[0, j, i]``.
 
-    A link in the result is flagged when a query of its ends, the design columns ``lag * n + i`` and ``j``,
-    was not tested in ``rows`` and another was
+    A link in the result is flagged when a query of its ends, the design columns ``lag * n + i`` and
+    ``j``, was not tested in ``rows`` and another was
     (:meth:`~andrey.core.ci_missing.RowCounts.possibly_separable`), or when an end shares its
     variable with an end of a link ``undecided[lag, i, j]`` marks: no test conditions on a node an
     undecided link joins, and a test of the link can shift that node next to its end. A link

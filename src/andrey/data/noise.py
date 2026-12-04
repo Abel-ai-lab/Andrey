@@ -1,8 +1,9 @@
 """Exogenous-noise families for structural causal models.
 
-A noise spec samples per-node scales and then a unit-variance innovation array; both from an explicit
-RNG so a dataset is reproducible from its seed. Gaussian is the causally-sufficient default;
-non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM identifiability,
+A noise spec samples per-node scales and then a unit-variance innovation array; both from an
+explicit RNG so a dataset is reproducible from its seed. Gaussian is the causally-sufficient
+default; non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM
+identifiability,
 :func:`student_t` and :func:`gaussian_mixture` add heavy tails and two modes, and
 :func:`skew_normal` a skewness set by one parameter. Every family is normalized to zero mean and
 unit variance so ``scales`` is the sole variance parameter.
@@ -28,8 +29,8 @@ def _refuse_former_names(cls: type, base: str) -> None:
     Raises
     ------
     TypeError
-        If ``cls`` defines one of the former names in :data:`_FORMER_NAMES`; the message gives the name
-        now. The check is removed in 0.23.0.
+        If ``cls`` defines one of the former names in :data:`_FORMER_NAMES`; the message gives the
+        name now. The check is removed in 0.23.0.
     """
     for former, now in _FORMER_NAMES[base].items():
         if former in vars(cls):
@@ -77,8 +78,8 @@ class Noise:
     heteroscedastic : bool, default=False
         If ``True``, sample per-node scales from ``U[0.5, 2.0]``; otherwise every scale is ``1.0``.
     variance_range : tuple of float or None, default=None
-        The bounds ``(lo, hi)`` of the per-node noise variances: each node's variance is sampled from
-        ``U[lo, hi]``, and its scale is the square root. Takes ``0 < lo <= hi`` and
+        The bounds ``(lo, hi)`` of the per-node noise variances: each node's variance is sampled
+        from ``U[lo, hi]``, and its scale is the square root. Takes ``0 < lo <= hi`` and
         ``heteroscedastic=False``.
 
     Raises

@@ -557,8 +557,8 @@ def compare_page(heading=True):
     body = (
         f"<main>{intro if heading else ''}"
         f'<p class="note">{n:,} samples of {d} variables from a linear-Gaussian model, '
-        f"standardized and rounded to six decimals, seed {SEED}, the columns in a random order derived "
-        "from the seed. causal-learn's graphs were "
+        f"standardized and rounded to six decimals, seed {SEED}, the columns in a random order "
+        "set by the seed. causal-learn's graphs were "
         "recorded with causal-learn "
         f"{escape(version)} on the same data.</p>"
         f'<div class="controls"><fieldset><legend>Method</legend>'

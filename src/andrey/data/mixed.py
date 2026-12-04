@@ -1,8 +1,8 @@
 """Mixed networks: categorical and continuous variables in a conditional linear Gaussian network.
 
-:func:`sample_mixed` generates a DAG and makes its first variables in causal order categorical, so no
-categorical variable has a continuous parent, as a conditional linear Gaussian network requires. A
-categorical variable has a conditional probability table, one Dirichlet-distributed row per
+:func:`sample_mixed` generates a DAG and makes its first variables in causal order categorical, so
+no categorical variable has a continuous parent, as a conditional linear Gaussian network requires.
+A categorical variable has a conditional probability table, one Dirichlet-distributed row per
 configuration of its parents, as in :func:`~andrey.data.sample_discrete`. A continuous variable is a
 linear function of its continuous parents, plus a shift for each categorical parent's category, plus
 standard Gaussian noise. The data are the input of the mixed-data tests and scores
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .dataset import CausalDataset, QAReport, SCMParams
-from .discrete import _parents_of, check_cpt_args, sample_categories, intervened_table
+from .discrete import _parents_of, check_cpt_args, intervened_table, sample_categories
 from .graphs import DAGDraw, dag_truth
 from .interventions import (
     HardIntervention,
@@ -65,7 +65,7 @@ def sample_mixed(
     shuffle: bool = True,
     envs: Sequence[Mapping[int, Intervention | float]] | None = None,
 ) -> CausalDataset:
-    """Generate data from a conditional linear Gaussian network of categorical and continuous variables.
+    """Generate data from a conditional linear Gaussian network of categorical and continuous nodes.
 
     Parameters
     ----------
@@ -81,8 +81,8 @@ def sample_mixed(
     model_seed : int or None, default=None
         The seed of the model: the graph, the categories, the tables, the weights and shifts, the
         column order, and the new tables, weights, and shifts of ``soft()``. ``seed`` then
-        generates only the rows. Data generated with one ``model_seed`` and different seeds are datasets of
-        one network. ``None`` takes ``seed``, as ``model_seed=seed`` does.
+        generates only the rows. Data generated with one ``model_seed`` and different seeds are
+        datasets of one network. ``None`` takes ``seed``, as ``model_seed=seed`` does.
     density : float, default=2.0
         Mean total degree (``2 * |E| / d``) of the graph.
     categorical_share : float, default=0.5
@@ -95,8 +95,9 @@ def sample_mixed(
         Concentration of the symmetric Dirichlet each table row is sampled from, as for
         :func:`~andrey.data.sample_discrete`.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the independent random stream for column shuffling, and relabel the
-        true graph, the categorical columns, and the parameters to match, as for
+        Shuffle the columns with a permutation from the independent random stream for column
+        shuffling, and relabel the true graph, the categorical columns, and the parameters to match,
+        as for
         :func:`~andrey.data.sample_scm`. ``provenance["column_order"][j]`` is the index column
         ``j`` has with ``shuffle=False``.
     envs : sequence of mappings of int to intervention or float, or None, default=None
@@ -108,9 +109,9 @@ def sample_mixed(
         column it acts as for :meth:`SCM.sample <andrey.data.SCM.sample>`: ``hard(value, sd=...)``
         sets its values, and ``soft`` changes its noise and the effects of its parents (see
         Notes). A number stands for ``hard(number)``. Every environment shares the graph and the
-        parameters, and generates its own rows; environment 0 with ``n`` rows has the rows of a dataset generated
-        without ``envs``. The rows come pooled, environment 0 first, with ``env`` and
-        ``targets`` set.
+        parameters, and generates its own rows; environment 0 with ``n`` rows has the rows of a
+        dataset generated without ``envs``. The rows come pooled, environment 0 first, with ``env``
+        and ``targets`` set.
 
     Returns
     -------
@@ -145,8 +146,9 @@ def sample_mixed(
 
     ``soft(shift=a, noise_scale=b, weight_scale=c)`` on a continuous variable multiplies each
     ``w_p`` and each ``s_c`` by ``c`` and replaces ``e`` with ``b * e + a``; a pair ``b`` multiplies
-    the noise of each row by its own sampled factor, as for :meth:`SCM.sample <andrey.data.SCM.sample>`.
-    ``soft(weights="new")`` samples each ``w_p`` and each ``s_c`` anew, as above.
+    the noise of each row by its own sampled factor, as for :meth:`SCM.sample
+    <andrey.data.SCM.sample>`. ``soft(weights="new")`` samples each ``w_p`` and each ``s_c`` anew,
+    as above.
 
     Examples
     --------
@@ -323,9 +325,10 @@ class _Network:
     ) -> _Network:
         """Return the network under ``environment``, for ``n`` rows.
 
-        ``environment`` names columns, ``order[j]`` being the node of column ``j``. ``intervention_rng`` samples
-        the random values of a ``hard`` intervention and the noise factors of a ``soft`` one, and
-        ``weights_rng`` the new tables, weights, and shifts of a ``soft`` intervention.
+        ``environment`` names columns, ``order[j]`` being the node of column ``j``.
+        ``intervention_rng`` samples the random values of a ``hard`` intervention and the noise
+        factors of a ``soft`` one, and ``weights_rng`` the new tables, weights, and shifts of a
+        ``soft`` intervention.
         """
         tables, weights, shifts = dict(self.tables), self.weights.copy(), dict(self.shifts)
         fixed: dict[int, np.ndarray] = {}
@@ -343,7 +346,9 @@ class _Network:
             check_continuous_soft(intervention, column)
             for e in np.flatnonzero(self.draw.children == c).tolist():
                 if intervention.weights == "new":
-                    weights[e], shift = _sample_effect(weights_rng, int(self.cards[self.draw.parents[e]]))
+                    weights[e], shift = _sample_effect(
+                        weights_rng, int(self.cards[self.draw.parents[e]])
+                    )
                     if shift is not None:
                         shifts[e] = shift
                 weights[e] *= intervention.weight_scale

@@ -323,9 +323,9 @@ assert 0.9 < adjacent[columns.index("erk"), columns.index("pka")] <= 0.95
 
 That drops the link between plc and pip3, in 54 of the 100 resamples, and the one between erk and
 pka, in 93. Treat the counts as a ranking of the links, not as probabilities.
-`resampling="bootstrap"` samples as many cells as the dataset contains, with replacement; a resample then repeats some
-cells, so PC's tests see more evidence than it holds and keep weak links more often than they do on
-the data.
+`resampling="bootstrap"` samples as many cells as the dataset contains, with replacement; a resample
+then repeats some cells, so PC's tests see more evidence than it holds and keep weak links more
+often than they do on the data.
 
 ### Checking a result against the data
 

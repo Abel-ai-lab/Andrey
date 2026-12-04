@@ -1,10 +1,10 @@
 """Causal-graph topology specs and sparse construction of the true DAG.
 
 A graph builder is a **lazy spec** (:class:`GraphSpec`): ``graphs.erdos_renyi(d, avg_degree)``
-returns a description, and the graph is generated only inside ``SCM.sample`` from an explicit RNG, so a
-dataset is reproducible from its recorded seed alone. The true graph is assembled straight into the
-sparse endpoint-mark matrix via :func:`dag_truth` -- never through a dense ``(d, d)`` matrix -- so generation
-scales to ``d`` in the tens of thousands.
+returns a description, and the graph is generated only inside ``SCM.sample`` from an explicit RNG,
+so a dataset is reproducible from its recorded seed alone. The true graph is assembled straight into
+the sparse endpoint-mark matrix via :func:`dag_truth` -- never through a dense ``(d, d)`` matrix --
+so generation scales to ``d`` in the tens of thousands.
 """
 
 from __future__ import annotations
@@ -53,27 +53,27 @@ class DAGDraw:
 
 @dataclass(frozen=True, kw_only=True)
 class GraphSpec:
-    """A deferred causal-graph specification; :meth:`materialize` generates a graph using a seeded RNG."""
+    """A deferred causal-graph specification; :meth:`materialize` generates the graph."""
 
     name: str
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Generate a DAG from ``rng``; return the true graph as a ``GraphStructure`` and a :class:`DAGDraw`."""
+        """Generate a DAG from ``rng``; return its ``GraphStructure`` and a :class:`DAGDraw`."""
         raise NotImplementedError
 
     @property
     def density(self) -> float:
         """The graph's specified density, as **mean total degree** (``2 * |E| / d``).
 
-        The one parameter common to every generator, whatever its native parameter is named. Nominal, because
-        the realized degree does not exist until the graph is generated: rounding and the generators'
-        parameter bounds move it.
+        The one parameter common to every generator, whatever its native parameter is named.
+        Nominal, because the realized degree does not exist until the graph is generated: rounding
+        and the generators' parameter bounds move it.
         """
         raise NotImplementedError
 
     @property
     def params(self) -> dict[str, Any]:
-        """The builder's own parameters — everything :data:`_GENERAL_FIELDS` does not already carry."""
+        """The builder's own parameters: everything :data:`_GENERAL_FIELDS` does not carry."""
         return {
             f.name: getattr(self, f.name) for f in fields(self) if f.name not in _GENERAL_FIELDS
         }
@@ -102,7 +102,7 @@ class ErdosRenyi(GraphSpec):
         return float(self.avg_degree)
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Generate an Erdos-Renyi DAG from ``rng``; return the true graph and a :class:`DAGDraw`."""
+        """Generate an Erdos-Renyi DAG from ``rng``; return its true graph and :class:`DAGDraw`."""
         r, c = _er_position_edges(self.d, self.avg_degree, rng)  # positions, r < c (topological)
         perm = rng.permutation(self.d)  # relabel so index order != causal order
         parents, children = perm[r], perm[c]
@@ -113,9 +113,9 @@ class ErdosRenyi(GraphSpec):
 def params_for_density(model: str, d: int, density: float) -> dict[str, Any]:
     """Translate a target mean degree into ``model``'s own parameters.
 
-    ``d`` and ``density`` are the two parameters common to every generator; this is where the second one
-    becomes whatever that generator actually takes. Rough by nature — a knob that moves in steps of
-    two cannot express an odd degree, so the result is the nearest density the topology supports.
+    ``d`` and ``density`` are the two parameters common to every generator; this is where the second
+    one becomes whatever that generator actually takes. Rough by nature — a knob that moves in steps
+    of two cannot express an odd degree, so the result is the nearest density the topology supports.
 
     Raises ``ValueError`` when the target is outside what the topology supports at all, rather than
     truncating to the nearest valid graph and recording a density that was never requested.
@@ -149,7 +149,7 @@ def erdos_renyi(d: int, avg_degree: float = 4.0) -> ErdosRenyi:
 
 @dataclass(frozen=True, kw_only=True)
 class ScaleFree(GraphSpec):
-    """Barabasi-Albert scale-free DAG: preferential attachment gives a heavy-tailed degree distribution with hubs.
+    """Barabasi-Albert scale-free DAG: preferential attachment gives heavy-tailed degrees.
 
     Parameters
     ----------
@@ -349,11 +349,11 @@ def _orient_undirected_as_dag(
 def dag_truth(
     parents: np.ndarray, children: np.ndarray, d: int, *, node_types: np.ndarray | None = None
 ) -> GraphStructure:
-    """Build a ``kind="dag"`` ground-truth graph straight into the symmetric sparse endpoint-mark matrix.
+    """Build a ``kind="dag"`` true graph straight into the symmetric sparse endpoint-mark matrix.
 
     Each directed edge ``p -> c`` sets a ``TAIL`` at ``p`` and an ``ARROW`` at ``c`` (the endpoint
-    convention: ``M[p, c] = TAIL``, ``M[c, p] = ARROW``). The CSR is constructed with vectorized operations -- no
-    dense ``(d, d)`` matrix -- so ``d`` in the tens of thousands stays cheap.
+    convention: ``M[p, c] = TAIL``, ``M[c, p] = ARROW``). The CSR is constructed with vectorized
+    operations -- no dense ``(d, d)`` matrix -- so ``d`` in the tens of thousands stays cheap.
 
     Parameters
     ----------
@@ -410,12 +410,12 @@ def csr_from_endpoints(
 def _er_position_edges(
     d: int, avg_degree: float, rng: np.random.Generator
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Sample ``round(avg_degree * d / 2)`` edges indexed by pairs in the upper triangle (``r < c``).
+    """Sample ``round(avg_degree * d / 2)`` edges as pairs in the upper triangle (``r < c``).
 
     No dense grid: samples unique linear indices into the ``C(d, 2)`` condensed upper triangle by
-    with-replacement sampling + removal of duplicate indices (never ``choice(replace=False)`` on the full population,
-    which is ``O(d^2)`` memory), then inverts each index to an ``(r, c)`` pair. ``r < c`` makes
-    position order a valid topological order before relabeling.
+    with-replacement sampling + removal of duplicate indices (never ``choice(replace=False)`` on the
+    full population, which is ``O(d^2)`` memory), then inverts each index to an ``(r, c)`` pair. ``r
+    < c`` makes position order a valid topological order before relabeling.
     """
     empty = np.empty(0, dtype=np.int64)
     if d < 2:

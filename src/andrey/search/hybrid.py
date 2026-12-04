@@ -137,10 +137,10 @@ def rsmax2(
     Returns the CPDAG, the total score of the DAG found (lower is better), and the candidate graph.
     ``constraints`` reach the restrict phase as :func:`candidate_graph` describes, for ``"mmpc"``
     and ``"pc"`` only, and the maximize phase whole, with the candidate graph as its allowed pairs
-    together with the pairs of the required edges (:func:`restricted`). ``seed`` fixes the random numbers of
-    a stochastic ``indep_test`` in the restrict phase (``None`` uses ``ANDREY_SEED``). ``max_depth``
-    caps the restrict phase's conditioning sets and ``max_parents`` each node's parents in the
-    maximize phase.
+    together with the pairs of the required edges (:func:`restricted`). ``seed`` fixes the random
+    numbers of a stochastic ``indep_test`` in the restrict phase (``None`` uses ``ANDREY_SEED``).
+    ``max_depth`` caps the restrict phase's conditioning sets and ``max_parents`` each node's
+    parents in the maximize phase.
     """
     candidates = candidate_graph(
         X,

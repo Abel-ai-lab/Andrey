@@ -1,10 +1,10 @@
 """SkewD and SkewD-MV recover the direction of data from their own model, skew-normal
 location-scale models, better than the floors of ``andrey.metrics``.
 
-The first tests write their data generators by hand. The last two generate data with ``andrey.data``: a
-location-scale model with ``andrey.data.noise.skew_normal`` noise and, as in the paper's
-simulations, Gaussian causes for the pairs and uniform source nodes for the graph, at the paper's
-1,000 rows. They run at the release gates.
+The first tests write their data generators by hand. The last two generate data with
+``andrey.data``: a location-scale model with ``andrey.data.noise.skew_normal`` noise and, as in the
+paper's simulations, Gaussian causes for the pairs and uniform source nodes for the graph, at the
+paper's 1,000 rows. They run at the release gates.
 """
 
 from __future__ import annotations

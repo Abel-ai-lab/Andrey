@@ -2,10 +2,10 @@
 
 Run ``uv run python -m qa.column_order``. The grid holds linear-Gaussian Erdos-Renyi and
 scale-free graphs with one hidden confounder and average degree 2: 6, 8, 10, and 12 total nodes,
-500, 1200, and 5000 rows, seeds 0-9. Generated datasets without a node that has two children are skipped.
-Each model is refit on three seeded column orders and mapped back; a relabeling counts as changed
-when any final endpoint mark differs from the fit in the original order. Fits use the default
-settings on numpy, with one worker and one BLAS thread.
+500, 1200, and 5000 rows, seeds 0-9. Generated datasets without a node that has two children are
+skipped. Each model is refit on three seeded column orders and mapped back; a relabeling counts as
+changed when any final endpoint mark differs from the fit in the original order. Fits use the
+default settings on numpy, with one worker and one BLAS thread.
 """
 
 import numpy as np

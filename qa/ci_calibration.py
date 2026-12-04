@@ -3,12 +3,12 @@ dependence.
 
 Run ``uv run python -m qa.ci_calibration``, or name the tests and rows:
 ``... ci_calibration kci rcot --rows 200``.
-Each generated dataset has columns ``x, y, z_1..z_k``: ``x = tanh(2 s) + e`` and ``y = s^2 + e'`` with ``s`` the
-scaled sum of the ``z``, so ``x`` is independent of ``y`` given ``z`` (with ``k = 0``, ``x`` and
-``y`` are independent noise). Adding one noise term to both makes them dependent. For each test,
-row count, and ``k``, the tool prints the share of seeded datasets rejected at ``alpha = 0.05``
-without the shared term (the level, near 0.05 for a calibrated test) and with it (the power), and
-the median seconds per query. It is a measurement with no passing threshold; the tests run at
+Each generated dataset has columns ``x, y, z_1..z_k``: ``x = tanh(2 s) + e`` and ``y = s^2 + e'``
+with ``s`` the scaled sum of the ``z``, so ``x`` is independent of ``y`` given ``z`` (with ``k =
+0``, ``x`` and ``y`` are independent noise). Adding one noise term to both makes them dependent. For
+each test, row count, and ``k``, the tool prints the share of seeded datasets rejected at ``alpha =
+0.05`` without the shared term (the level, near 0.05 for a calibrated test) and with it (the power),
+and the median seconds per query. It is a measurement with no passing threshold; the tests run at
 their default settings, serially, with one BLAS thread.
 """
 
@@ -37,8 +37,8 @@ POWER_DATASETS = 20
 
 
 def generate(seed: int, n: int, k: int, shared: float) -> np.ndarray:
-    """One generated dataset with columns ``x, y, z_1..z_k``; ``shared`` scales the noise ``x`` and ``y``
-    share."""
+    """One generated dataset with columns ``x, y, z_1..z_k``; ``shared`` scales the noise ``x`` and
+    ``y`` share."""
     rng = np.random.default_rng([seed, n, k])
     z = rng.standard_normal((n, k))
     s = z.sum(axis=1) / np.sqrt(k) if k else np.zeros(n)
@@ -48,7 +48,9 @@ def generate(seed: int, n: int, k: int, shared: float) -> np.ndarray:
     return np.column_stack([x, y, z])
 
 
-def rejection_rate(test: str, n: int, k: int, n_datasets: int, shared: float) -> tuple[float, float]:
+def rejection_rate(
+    test: str, n: int, k: int, n_datasets: int, shared: float
+) -> tuple[float, float]:
     """The share of ``n_datasets`` seeded datasets rejected at ``ALPHA``, and the median seconds."""
     rejected, seconds = 0, []
     for seed in range(n_datasets):

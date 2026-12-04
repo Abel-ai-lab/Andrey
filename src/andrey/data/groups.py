@@ -59,10 +59,10 @@ class GroupedDataset:
         ``weights[g, i, j]`` is the weight of the edge ``i -> j`` in group ``g``. It is in the
         units of ``groups[g]``, and ``0`` where the graph has no such edge.
     provenance : dict
-        Reproducibility metadata: the seed, the column order, the settings, and the package versions.
-        ``config["noise_family"]`` is the given family's name, ``None`` for the default noise.
-        ``config["noise"][g][j]`` holds the family of the noise of column ``j`` in group ``g``
-        and its standard deviation as generated, ``scale``.
+        Reproducibility metadata: the seed, the column order, the settings, and the package
+        versions. ``config["noise_family"]`` is the given family's name, ``None`` for the default
+        noise. ``config["noise"][g][j]`` holds the family of the noise of column ``j`` in group
+        ``g`` and its standard deviation as generated, ``scale``.
     """
 
     groups: tuple[np.ndarray, ...]
@@ -118,8 +118,8 @@ def sample_groups(
         its own, so its number of edges varies.
     noise : Noise or None, default=None
         The family of every variable's noise, from :mod:`andrey.data.noise`. ``None`` follows
-        the paper: each variable of each group takes one of five non-Gaussian families at random and a
-        variance uniform on ``[1, 3]``. The families are the Student t with 3 and with 5 degrees
+        the paper: each variable of each group takes one of five non-Gaussian families at random and
+        a variance uniform on ``[1, 3]``. The families are the Student t with 3 and with 5 degrees
         of freedom, the Laplace, the uniform, and the exponential; the paper samples from 18
         densities [2]_, of which these five are single families. A given family applies to
         every variable of every group with the scales it sets, a variance of 1 unless it says

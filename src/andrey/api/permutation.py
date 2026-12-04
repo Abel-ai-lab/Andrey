@@ -927,10 +927,11 @@ def igsp(
         names the test the fit used. See Notes.
     n_starts : int, default=10
         Number of searches, at least ``1``, each from a minimum-degree order of the variables. The
-        first breaks ties by each column's rank, and each later one breaks them at random and sets the order in
-        which it visits moves, from ``seed`` and its own index. Returns the best-scoring search, the
-        one that found the fewest edges, then the fewest contradicted ones; a later one replaces an
-        earlier one only when it is strictly better. See Notes for the choice of the default.
+        first breaks ties by each column's rank, and each later one breaks them at random and sets
+        the order in which it visits moves, from ``seed`` and its own index. Returns the
+        best-scoring search, the one that found the fewest edges, then the fewest contradicted ones;
+        a later one replaces an earlier one only when it is strictly better. See Notes for the
+        choice of the default.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
@@ -1259,10 +1260,10 @@ def ut_igsp(
         names the test the fit used. See Notes.
     n_starts : int, default=10
         Number of searches, at least ``1``, each from a minimum-degree order of the variables. The
-        first breaks ties by each column's rank, and each later one breaks them at random and sets the order in
-        which it visits moves, from ``seed`` and its own index. Returns the best-scoring search, the
-        one that found the lowest objective; a later one replaces an earlier one only when it is
-        strictly lower. See Notes for the choice of the default.
+        first breaks ties by each column's rank, and each later one breaks them at random and sets
+        the order in which it visits moves, from ``seed`` and its own index. Returns the
+        best-scoring search, the one that found the lowest objective; a later one replaces an
+        earlier one only when it is strictly lower. See Notes for the choice of the default.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is

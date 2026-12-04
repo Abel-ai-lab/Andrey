@@ -74,9 +74,9 @@ def seed_all(seed: int | None = None) -> int:
 def start_rng(seed: int, start: int) -> random.Random:
     """The private RNG of start ``start`` of a search with several starts, seeded by ``seed``.
 
-    Start ``0`` takes its random numbers from ``seed`` itself, so a one-start search gets the numbers it got before starts
-    existed. Start ``k > 0`` takes its random numbers from a child seed of ``SeedSequence(seed, spawn_key=(k,))``, so
-    each start depends on ``seed`` and ``k`` only.
+    Start ``0`` takes its random numbers from ``seed`` itself, so a one-start search gets the
+    numbers it got before starts existed. Start ``k > 0`` takes its random numbers from a child seed
+    of ``SeedSequence(seed, spawn_key=(k,))``, so each start depends on ``seed`` and ``k`` only.
     """
     if start == 0:
         return random.Random(seed)
@@ -87,8 +87,8 @@ def start_rng(seed: int, start: int) -> random.Random:
 def start_generator(seed: int, start: int) -> np.random.Generator:
     """The NumPy generator of start ``start`` of a search with several starts, seeded by ``seed``.
 
-    The rule of :func:`start_rng`: start ``0`` takes its random numbers from ``seed`` itself, start ``k > 0`` from
-    ``SeedSequence(seed, spawn_key=(k,))``.
+    The rule of :func:`start_rng`: start ``0`` takes its random numbers from ``seed`` itself, start
+    ``k > 0`` from ``SeedSequence(seed, spawn_key=(k,))``.
     """
     if start == 0:
         return np.random.default_rng(seed)

@@ -30,7 +30,9 @@ def figure_1b(seed: int = 0, n: int = 3000) -> np.ndarray:
     rng = np.random.default_rng(seed)
     x, y = rng.standard_normal(n), rng.standard_normal(n)
     X = np.column_stack([x, y, x + y + 0.5 * rng.standard_normal(n)])
-    mask = missingness.generate(X, missingness.mar(0.4, form="quantile", parents={1: [2]}), seed=seed)
+    mask = missingness.generate(
+        X, missingness.mar(0.4, form="quantile", parents={1: [2]}), seed=seed
+    )
     return np.where(mask.mask, np.nan, X)
 
 
