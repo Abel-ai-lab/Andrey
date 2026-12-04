@@ -605,5 +605,5 @@ def test_an_unknown_outer_transform_names_the_allowed_ones():
     ],
 )
 def test_a_subclass_overriding_a_former_name_raises_with_the_name_now(base, former, now):
-    with pytest.raises(TypeError, match=f"named {now} since 0.22.0"):
+    with pytest.raises(TypeError, match=f"renamed {now} in 0.22.0"):
         type("Custom", (base,), {former: lambda self, *args: None})

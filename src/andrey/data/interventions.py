@@ -82,7 +82,7 @@ def _weights_now(weights: str) -> str:
     if weights != "redraw":
         return weights
     warn_each(
-        "soft(weights='redraw') is named weights='new' since 0.22.0, and 'redraw' is removed in "
+        "soft(weights='redraw') was renamed weights='new' in 0.22.0, and 'redraw' is removed in "
         "0.23.0",
         DeprecatedArgumentWarning,
     )

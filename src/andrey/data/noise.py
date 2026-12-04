@@ -35,7 +35,7 @@ def _refuse_former_names(cls: type, base: str) -> None:
     for former, now in _FORMER_NAMES[base].items():
         if former in vars(cls):
             raise TypeError(
-                f"{cls.__name__}.{former} is never called: {base}.{former} is named {now} since "
+                f"{cls.__name__}.{former} is never called: {base}.{former} was renamed {now} in "
                 f"0.22.0, so rename the method {now}"
             )
 

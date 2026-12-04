@@ -291,7 +291,7 @@ def test_an_environment_samples_its_own_noise():
 @pytest.mark.parametrize("functional", FUNCTIONALS)
 def test_an_environment_starting_at_any_row_is_its_own_dataset(functional, sizes):
     """In raw units, environment 0 is the plain generated dataset and each environment's rows are
-    those of a dataset generated where every other environment has one row, wherever the
+    those of a generated dataset where every other environment has one row, wherever the
     environments start."""
     scm = _scm(functional)
     kwargs = {"seed": 4, "envs": [{}, {}, {3: hard(1.0, sd=0.2)}, {}][: len(sizes)], "scale": "raw"}

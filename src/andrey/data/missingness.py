@@ -312,7 +312,7 @@ def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness
         As :func:`generate` raises.
     """
     warn_each(
-        "andrey.data.missingness.draw is named generate since 0.22.0 and is removed in 0.23.0",
+        "andrey.data.missingness.draw was renamed generate in 0.22.0 and is removed in 0.23.0",
         DeprecatedArgumentWarning,
     )
     return generate(data, mechanism, seed=seed)
