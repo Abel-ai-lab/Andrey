@@ -33,7 +33,7 @@ names its pull request.
   `andrey.data.temporal.draw_lag_stack`, and `draw_autocorrelated_stack` are renamed to
   `sample_unitless`, `sample_lag_stack`, and `sample_autocorrelated_stack`, with no aliases. See
   the [upgrade guide](https://andrey.abel.ai/docs/guides/upgrading.html) for old and new calls.
-  ([#PRNUM])
+  ([#1531])
 
 ### Added
 
@@ -61,13 +61,13 @@ names its pull request.
 - Docs, docstrings, CLI help, notebooks, and error messages use standard terms: `andrey.data`
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
-  schema, only descriptions change. ([#PRNUM])
+  schema, only descriptions change. ([#1531])
 
 ### Deprecated
 
 - `andrey.data.missingness.draw` is renamed to `missingness.generate`, and `soft(weights="redraw")`
   is renamed to `soft(weights="new")`. The old name and value still work in this release with an
-  `andrey.DeprecatedArgumentWarning`, and they will be removed in 0.23.0. ([#PRNUM])
+  `andrey.DeprecatedArgumentWarning`, and they will be removed in 0.23.0. ([#1531])
 
 ### Fixed
 
@@ -3920,3 +3920,4 @@ First alpha release.
 [#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
 [#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
+[#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
