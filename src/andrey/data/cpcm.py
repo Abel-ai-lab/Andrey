@@ -236,10 +236,9 @@ def sample_cpcm(
     -----
     **When to use.** The sample scores :func:`~andrey.cpcm` on a pair (``d=2``) and
     :func:`~andrey.cpcm_graph` on a graph: data from the model the two fit, with a known
-    direction or DAG. The one draw outside it is ``"negative_binomial"`` without ``constant``,
-    whose size follows the parents. ``provenance["config"]["families"]`` is the ``family``
-    argument that names each column's own family. :func:`~andrey.data.sample_scm` standardizes
-    by default, which moves a positive or count variable off its support; these values are raw.
+    direction or DAG. ``provenance["config"]["families"]`` is the ``family`` argument that names
+    each column's own family. :func:`~andrey.data.sample_scm` standardizes by default, which moves
+    a positive or count variable off its support; these values are raw.
 
     A root is standard Gaussian. A variable with parents ``x_1, ..., x_p`` is the quantile function
     of its family at a uniform draw (Bodik and Chavez-Demoulin, 2025, Definition 2), with the
@@ -270,8 +269,7 @@ def sample_cpcm(
     The Gaussian, exponential, Pareto, Poisson, Gamma, and negative binomial laws are those of the
     paper's simulations. The Gumbel laws follow the Gaussian ones, and ``"gamma_fixed_shape"`` is
     the exponential law at ``constant=1``. The negative binomial of the paper's simulations has
-    the size ``s``, which follows the parent; with ``constant`` it has one size for all rows, the
-    law :func:`~andrey.cpcm` fits.
+    the size ``s``, which follows the parent; with ``constant`` it has one size for all rows.
 
     Under ``parameter="inverse_sum"`` the rate of an exponential variable is
     ``theta = max(0.1, 1 / sum_k |x_k|)``, so that its mean is the sum of its parents' absolute
@@ -285,11 +283,7 @@ def sample_cpcm(
     one, mostly through that parent's central values. Its sum over several parents is not a
     setting of the paper: :func:`~andrey.cpcm_graph` misses edges of exponential graphs drawn
     with it, and recovers the same graphs under ``parameter="inverse_sum"``. On negative binomial
-    pairs :func:`~andrey.cpcm` rejects neither direction for most and names the direction less
-    often than on the other families' pairs. At the default size, which follows the parent where
-    the fit has one size for all rows, it mostly names the wrong one when the cause's column
-    takes ``"gaussian"``, the family with as many parameters, and not when it takes
-    ``"gaussian_fixed_scale"``.
+    pairs :func:`~andrey.cpcm` rejects neither direction for most.
 
     References
     ----------

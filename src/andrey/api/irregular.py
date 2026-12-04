@@ -696,8 +696,8 @@ def cpcm(
         cause), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale
         1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
         ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
-        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
-        size for all rows). See **Families.** in Notes. ``"gaussian"`` favors effects whose spread
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (mean and
+        size). See **Families.** in Notes. ``"gaussian"`` favors effects whose spread
         changes with the cause; ``"gaussian_fixed_scale"``, an additive-noise family that models the
         mean alone, gives up such effects.
     seed : int or None, default=None
@@ -799,7 +799,11 @@ def cpcm(
     uniform draw. The size of ``"negative_binomial"`` has an upper bound of ``exp(5)`` times the
     column's largest count, kept between ``exp(12)`` and ``exp(20)``; a size at that bound is read
     as the Poisson limit, whose variance is then within 1 part in 148 for counts up to ``exp(15)``,
-    about 3.3 million, and less close above. A fit that ends away from a maximum, or at a point
+    about 3.3 million, and less close above. The fit first uses one size for all rows and keeps it
+    if it ends at the bound. Otherwise the logarithm of the size is a spline of the cause, defined
+    so that every row's size stays below the bound. If that fit ends away from a maximum or reaches
+    the bound on some row, the counts are at the Poisson limit there and do not determine a varying
+    size, so the fit keeps one size for all rows. A fit that ends away from a maximum, or at a point
     where the coefficients are not determined to working precision, raises ``ValueError``. The fit
     draws no random numbers except a count family's uniforms, which follow ``seed`` and the column's
     values.
@@ -820,14 +824,14 @@ def cpcm(
     **Limitations.** On its paper's pairs the forced direction was right as often as with its
     authors' code and more often than a coin flip, except on Pareto pairs whose effect follows none
     of the families the support rule can pick, where both were right less often than a coin flip.
-    With the ``"negative_binomial"`` family, the fit uses a single size for all rows; on pairs whose
-    size varies with the cause, as in the paper's own negative binomial simulation, and with
-    ``"gaussian"`` given for the cause, the forced direction was wrong on most pairs, as it was with
-    its authors' code. The family must be chosen, as the paper's support rule is not offered; on
-    location-scale and multiplicative pairs pass ``"gaussian"`` (see ``family``). The
-    `0.19.0 <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ and
-    `0.21.0 <https://andrey.abel.ai/docs/benchmarks/0.21.0.html#cpcm-negative-binomial>`__ release
-    cards have the numbers.
+    With the ``"negative_binomial"`` family, on pairs whose size varies with the cause, as in the
+    paper's own negative binomial simulation, the forced direction was right on most pairs, as with
+    the version of its authors' code that fits the size as a function of the cause. On Poisson
+    counts, where the fit mostly keeps one size for all rows, it was right as often as with one size
+    alone. The family must be chosen, as the paper's support rule is not offered; on location-scale
+    and multiplicative pairs pass ``"gaussian"`` (see ``family``). The
+    `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ has the
+    numbers.
 
     References
     ----------

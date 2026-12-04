@@ -661,12 +661,12 @@ in the causal direction. {py:func}`~andrey.cpcm` decides a pair by an HSIC test 
 each direction; {py:func}`~andrey.cpcm_graph` returns the DAG whose residuals a dHSIC test finds
 most jointly independent, with a penalty of 2 per edge, by exact search up to 4 variables and
 RESIT's order with greedy edge removal above. With `n_jobs` above 1 the exact search over 3 or 4
-variables fits the residuals of the columns under the Gaussian, gamma, or Gumbel family on worker
-processes once it holds `ANDREY_CPCM_PARALLEL_MIN_WORK` such fits times rows, with the same result
-bit for bit. A column outside its family's support raises
-`ValueError`: a non-integer under `"poisson"`, a value of 0 or less under `"exponential"`, or a
-value of 1 or less under `"pareto"`. The [0.19.0](benchmarks/0.19.0.md#cpcm) release card measures
-both against the authors' code on the paper's pairs and on graphs of 4 to 8 variables.
+variables fits the residuals of the columns under the Gaussian, gamma, Gumbel, or negative binomial
+family on worker processes once it holds `ANDREY_CPCM_PARALLEL_MIN_WORK` such fits times rows, with
+the same result bit for bit. A column outside its family's support raises `ValueError`: a
+non-integer under `"poisson"`, a value of 0 or less under `"exponential"`, or a value of 1 or less
+under `"pareto"`. The [0.19.0](benchmarks/0.19.0.md#cpcm) release card measures both against the
+authors' code on the paper's pairs and on graphs of 4 to 8 variables.
 
 SkewD (Klippert and Marx 2026), {py:func}`~andrey.skewd`, decides the direction of a variable pair
 whose noise is skewed, in the location-scale model of LOCI with a skew-normal noise. It fits the
@@ -1536,7 +1536,7 @@ is a smooth function of the parents with values from 0.5 to 5, the parameter fun
 paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
 the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
 other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
-paper's simulations by one size for all rows, the law `cpcm` fits. With
+paper's simulations by one size for all rows. With
 `parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
 one over the sum of the parents' absolute values, and at least 0.1.
 `andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
