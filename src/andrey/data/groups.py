@@ -59,7 +59,7 @@ class GroupedDataset:
         ``weights[g, i, j]`` is the weight of the edge ``i -> j`` in group ``g``. It is in the
         units of ``groups[g]``, and ``0`` where the graph has no such edge.
     provenance : dict
-        Regeneration record: the seed, the column order, the settings, and the package versions.
+        Reproducibility metadata: the seed, the column order, the settings, and the package versions.
         ``config["noise_family"]`` is the given family's name, ``None`` for the default noise.
         ``config["noise"][g][j]`` holds the family of the noise of column ``j`` in group ``g``
         and its standard deviation as generated, ``scale``.

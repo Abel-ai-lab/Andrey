@@ -83,7 +83,7 @@ def sample_discrete(
         uniformly over the probability simplex; a smaller value samples more peaked rows, so the
         variables depend on their parents more strongly.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the seed's own column stream, and relabel the
+        Shuffle the columns with a permutation from the independent random stream for column shuffling, and relabel the
         true graph and the categories to match, as for :func:`~andrey.data.sample_scm`.
         ``provenance["column_order"][j]`` is the index column ``j`` has with ``shuffle=False``.
     envs : sequence of mappings of int to intervention or int, or None, default=None

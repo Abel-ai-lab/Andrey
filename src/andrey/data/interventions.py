@@ -598,7 +598,7 @@ def domain_pag(
         arrowhead at the variable. ``False`` also assumes that no hidden variable causes both the
         index and a variable (JCI Assumptions 1 to 3): each of its edges also gets a tail at the
         index, which can direct more edges. Both hold in a dataset generated with ``envs``, so
-        ``False`` favors more directed marks and gives up nothing here; pass the value the fit
+        ``False`` favors more oriented edges and gives up nothing here; pass the value the fit
         ran with.
     index : bool, default=False
         Whether the result keeps the index, as its last node. Its edges are the truth of

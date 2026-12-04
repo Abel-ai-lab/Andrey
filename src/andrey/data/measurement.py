@@ -174,7 +174,7 @@ def append(
 ) -> CausalDataset:
     """Return ``ds`` with the measurement columns of ``spec`` among its columns.
 
-    The measured columns and the column order come from the measurement streams of ``model`` and
+    The measured columns and the column order come from independent random streams for measurements of ``model`` and
     the noise from that of ``root``, so no other random value depends on them. The measurement columns
     are first placed after the columns of ``ds``; under ``shuffle`` one permutation then orders
     all of them, and the graph, ``params``, ``targets``, and the record are relabeled by it. The

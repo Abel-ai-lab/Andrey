@@ -31,7 +31,7 @@ scaled so that the sum has standard deviation 1 over the rows, and an intercept 
 column's mean missing probability over the rows is ``rate``, as in the masks of Muzellec et al.
 [2]_. ``"quantile"``: an indicator has one parent, and a value is missing with probability 0.9
 when that parent is below its ``q`` quantile over the rows and with probability 0.01 otherwise, the
-form of the simulations of Tu et al. [3]_; ``q`` is set so that the expected missing share is
+form of the simulations of Tu et al. [3]_; ``q`` is set so that the expected proportion of missing values is
 ``rate``.
 
 References
@@ -285,7 +285,7 @@ def generate(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missing
     ------
     ValueError
         If ``data`` is not a 2-D array of finite numbers with at least 2 rows, ``parents`` names a
-        column ``data`` lacks, the columns cannot hold the mechanism (a ``"mar"`` mask needs one
+        column ``data`` lacks, the columns cannot satisfy the mechanism's requirements (a ``"mar"`` mask needs one
         always-observed column and one that can go missing, an ``"mnar"`` mask two that can go
         missing), a parent is constant, or no attempt in 100 keeps 2 observed values in every column.
 
@@ -319,7 +319,7 @@ def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness
 def generate_from(
     data: npt.ArrayLike, mechanism: Mechanism, root: np.random.SeedSequence
 ) -> Missingness:
-    """:func:`generate` from the missingness streams of ``root``, ``(MISSING, k)`` for attempt ``k``."""
+    """:func:`generate` from the RNG substreams for missingness of ``root``, ``(MISSING, k)`` for attempt ``k``."""
     values = np.asarray(data, dtype=np.float64)
     if values.ndim != 2 or values.shape[0] < MIN_OBSERVED or not np.all(np.isfinite(values)):
         raise ValueError(

@@ -8,7 +8,7 @@ The values are raw, so positive and count variables keep their support. ``parame
 the parameters each value was sampled with.
 
 As in :mod:`andrey.data.scm`, the graph, the coefficients, and the data each come from their own
-stream of the seed, so a change to one leaves the others' random numbers unchanged.
+independent random stream, so a change to one leaves the others' random numbers unchanged.
 """
 
 from __future__ import annotations
@@ -203,7 +203,7 @@ def sample_cpcm(
         is the rate of the paper's graphs (Section 6.4): one over the sum of the parents' absolute
         values, and at least 0.1.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the seed's own column stream, and relabel the
+        Shuffle the columns with a permutation from the independent random stream for column shuffling, and relabel the
         true graph and the parameters to match, as for :func:`~andrey.data.sample_scm`.
         ``provenance["column_order"][j]`` is the index column ``j`` has with ``shuffle=False``.
 

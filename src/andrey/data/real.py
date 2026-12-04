@@ -200,7 +200,7 @@ class CausePair(RealDataset):
         The collection's weight for the pair. The pairs from one source share weights that sum to
         1, so a weighted average over pairs does not count a source once per pair; ``0`` marks a
         pair the collection leaves out of such averages. Use it as the weight of the pair's
-        correct-or-not outcome.
+        binary correctness indicator.
     cause, effect : tuple of str
         The columns of the cause and of the effect, by name. A univariate pair has one each, named
         ``"x"`` and ``"y"`` after the first and the second variable of its files, in the order of
@@ -1020,7 +1020,7 @@ def load_dataset(
 
     **Limitations.** Data generated from a network's own tables can leave a category unseen, or a
     variable with one category, in few rows: some of these networks' table rows put almost all
-    their mass on one category. The categorical settings then read that variable as having fewer
+    their mass on one category. Discrete tests and scores then read that variable as having fewer
     categories, and refuse a column that holds one value.
 
     References

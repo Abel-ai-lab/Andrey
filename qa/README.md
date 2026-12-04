@@ -128,7 +128,7 @@ after its last stage, such as the conversion of a DAG to its CPDAG, are not stag
 fit whose output is equal and whose checkpoints differ is listed as information: the contract is
 the output. The exit status
 stays the one the output hashes and counts decide. A match of every checkpoint is necessary, not
-sufficient: the corpus is public and fixed, so a change that special-cases its generated datasets matches every
+sufficient: the corpus is public and fixed, so a change that treats its generated datasets as special cases matches every
 stage, and review stays the check.
 
 Two more fits, `GES-em` and `NOTEARS-em`, cover structural EM, `missing="em"` with a search over

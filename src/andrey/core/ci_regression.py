@@ -744,7 +744,7 @@ class WGCM(_RegressionTest):
         1D, and 10D.Add, at 200 and 400 rows), with ``"boosting"`` tuned as in
         :class:`~andrey.core.ci_regression.GCM`, ``"fix"`` rejected at 0.05 in 21 to 96.5% against
         10.5 to 60.5%, more often in all 7, and in all 7 too at critical values from each variant's
-        results on datasets generated under the null (15 to 95% against 10.5 to 52.5%); paired power was not measured under shipped
+        results on datasets generated under the null (15 to 95% against 10.5 to 52.5%); power on paired datasets was not measured under shipped
         tuning. With shipped ``"boosting"`` on the 12 null designs of Limitations, ``"est"``
         rejected true independence at 0.05 in 4 to 13% by design against 4 to 8.6%, and queries at
         200 to 400 rows took 21 to 26 s against 11 to 15 s.

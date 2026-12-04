@@ -1,9 +1,9 @@
 """The structural causal model: compose a graph, functional forms, and noise; generate data.
 
 An :class:`SCM` pairs a lazy graph spec with functional and noise specs. ``sample(n, seed)`` derives
-**independent, statelessly-keyed** RNG streams from the seed -- one each for the graph, the
-weights, the noise, and the column shuffle -- so a dataset is byte-reproducible from
-``(root_entropy, spawn_key)`` alone and a change to one axis cannot shift another's stream. Every
+**independent** RNG streams from the seed, keyed by component -- one each for the graph, the
+weights, the noise, and the column shuffle -- so a dataset is reproducible bit for bit from
+``(root_entropy, spawn_key)`` alone and a change to one model component cannot shift another's stream. Every
 random operation takes an explicit ``np.random.Generator``; the module never touches ``np.random.*`` or
 ``ANDREY_SEED``.
 """
@@ -125,7 +125,7 @@ def column_order(
 ) -> np.ndarray:
     """Return the original node index of each output column; the identity unless ``shuffle``.
 
-    The permutation comes from the column stream of ``root``, or from ``stream`` of ``root`` when
+    The permutation comes from the column-shuffle RNG stream of ``root``, or from ``stream`` of ``root`` when
     given, so no other random value depends on it.
     """
     if not shuffle:
@@ -212,7 +212,8 @@ class SCM:
         functional, a hidden series is one with a link, at any lag, into at least two other
         series, and ``graph`` covers all ``d`` series. For ``"var"``,
         :func:`andrey.data.latent.window_links` gives the graph over the observed series that
-        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
+        :func:`~andrey.lpcmci` identifies; it does not take the true graph of a ``"varma"``
+        model.
     latent_choice : {"common_cause", "random"}, default="common_cause"
         Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
         children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
@@ -336,7 +337,7 @@ class SCM:
             removes it for every functional at any size, so no method gains from the units the
             generator happens to produce.
 
-            - ``"standardize"`` z-scores each column after generation: every column has mean 0
+            - ``"standardize"`` standardizes each column after generation: every column has mean 0
               and variance 1, and var-sortability is exactly 0.5. R^2-sortability, the share of a
               variable's variance the other variables explain, is the same under any rescaling of
               the columns, so it stays as high as in the raw data (Reisach et al. 2023).
@@ -363,13 +364,13 @@ class SCM:
             without interventions on the same noise, and applies them to every row.
         screen : FaithfulnessScreen or None, default=None
             If given, reject a near-unfaithful dataset and generate another (bounded; raises after
-            ``max_attempts``); the accept rate is recorded in ``report.faithfulness_accept_rate``.
+            ``max_attempts``); the acceptance rate is recorded in ``report.faithfulness_accept_rate``.
         dtype : npt.DTypeLike, default=np.float64
             Output dtype of ``data``. The structural equations are always solved in ``float64``;
-            this only controls the final cast. Every consumer upcasts to ``float64``, so the
-            default avoids a lossy round-trip; ``np.float32`` gives a half-footprint array.
+            this only controls the final cast. Every discovery method converts to ``float64``, so the
+            default avoids a lossy round-trip; ``np.float32`` gives an array using half the memory.
         shuffle : bool, default=True
-            Shuffle the observed columns with a permutation from the seed's own column stream, and
+            Shuffle the observed columns with a permutation from the seed's own column-shuffle RNG stream, and
             relabel the true graph and the per-node parameters to match; latent nodes stay last.
             The graph, weights, and noise are the same either way, so the dataset differs from
             ``shuffle=False`` only in its column order. ``provenance["column_order"][j]`` is the
@@ -946,12 +947,12 @@ def sample_scm(
     measurements: NoisyChildren | None = None,
     root_noise: str | None = None,
 ) -> CausalDataset:
-    """One-shot convenience: build an :class:`SCM` from string axes and generate data from it.
+    """Convenience function: build an :class:`SCM` from component names and generate data from it.
 
     Parameters
     ----------
     graph, functional, noise : str
-        Axis selectors; see ``graphs`` / ``functional`` / ``noise`` for the available names.
+        Component names; see ``graphs`` / ``functional`` / ``noise`` for the available names.
         ``graph`` is one of ``"erdos_renyi"``, ``"scale_free"``, ``"small_world"``, and
         ``"hub"``; ``functional`` one of ``"linear"``, ``"additive_noise"``,
         ``"post_nonlinear"``, ``"nonmonotone"``, ``"location_scale"``, ``"random_features"``,
@@ -968,7 +969,7 @@ def sample_scm(
         nearest achievable value.
     scale : {"standardize", "unitless", "rescale", "raw"}, default="standardize"
         How the generated values are scaled; forwarded to :meth:`SCM.sample`, which describes each
-        mode. ``"standardize"`` z-scores the columns; ``"unitless"`` (linear functional, at most
+        mode. ``"standardize"`` standardizes the columns; ``"unitless"`` (linear functional, at most
         1,000 nodes) gives every node variance 1 by the weights and noise scales it samples, with
         R^2-sortability near 0.5; ``"rescale"`` divides each node by its sample standard deviation
         as it is generated; ``"raw"`` keeps the generated values. Temporal functionals take
@@ -979,7 +980,8 @@ def sample_scm(
         functional, a hidden series is one with a link, at any lag, into at least two other
         series, and ``graph`` covers all ``d`` series. For ``"var"``,
         :func:`andrey.data.latent.window_links` gives the graph over the observed series that
-        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
+        :func:`~andrey.lpcmci` identifies; it does not take the true graph of a ``"varma"``
+        model.
     latent_choice : {"common_cause", "random"}, default="common_cause"
         Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
         children, as described there. ``"random"`` hides any of the ``d`` nodes with equal

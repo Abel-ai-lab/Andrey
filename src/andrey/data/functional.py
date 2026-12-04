@@ -1,12 +1,12 @@
 """Functional forms for the structural equations (the ``f`` in ``X_j = f(pa_j, noise_j)``).
 
 A functional spec samples per-edge parameters and then evaluates the SCM in topological order over the
-sparse edge list -- no dense adjacency. ``linear`` is the causally-sufficient default;
+sparse edge list -- no dense adjacency matrix. ``linear`` is the causally-sufficient default;
 ``additive_noise`` (ANM) and ``post_nonlinear`` (PNL) are the nonlinear identifiable families,
 ``nonmonotone`` an additive-noise family whose effects partial correlation does not see, and
 ``location_scale`` (LSNM) a family whose noise scale is a function of the parents, and
 ``random_features`` an additive-noise family whose functions are approximate Gaussian-process
-samples. All six share one topological-evaluation loop and differ only in the per-node combine rule.
+samples. All six share one loop that evaluates variables in topological order and differ only in the per-node structural equation.
 :meth:`Linear.sample_unitless` samples the weights and noise scales of ``scale="unitless"``.
 """
 
@@ -34,7 +34,7 @@ LOCATION_SCALE_RANGE = (0.2, 0.2 + 0.4 * np.pi)
 
 @dataclass(frozen=True, kw_only=True)
 class Functional:
-    """A lazy structural-equation specification (shared topological evaluation)."""
+    """A deferred structural-equation specification (shared topological evaluation)."""
 
     name: str
     weight_range: tuple[float, float] = (0.5, 2.0)
@@ -88,16 +88,16 @@ class Functional:
         rescale: bool = False,
         scale_weights: np.ndarray | None = None,
     ) -> np.ndarray:
-        """Evaluate ``X`` (shape ``(n, d)``, node-label columns) in topological order.
+        """Evaluate ``X`` (shape ``(n, d)``, columns ordered by node index) in topological order.
 
-        Source nodes (no parents) equal their exogenous noise; every other node is combined by
-        :meth:`_node` once all its parents are finalized (guaranteed by the topological order).
+        Source nodes (no parents) equal their exogenous noise; every other node is evaluated by
+        :meth:`_node` once all its parents have been evaluated (guaranteed by the topological order).
 
         Parameters
         ----------
         rescale : bool, default=False
             If ``True``, standardize each node's column to unit variance immediately after it is
-            computed (before its children use it) -- ancestral rescaling. This stops variance from
+            computed (before its children use it) -- internal standardization. This stops variance from
             accumulating down the causal order, so varsortability sits at ~0.5 by construction; the
             recovered *structure* is unchanged (a per-column scaling of a DAG).
         scale_weights : np.ndarray of shape (m,) or None, default=None
@@ -118,7 +118,7 @@ class Functional:
         divisors: np.ndarray | None = None,
         fixed: Mapping[int, np.ndarray] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Evaluate ``X`` as :meth:`evaluate` does, with set nodes and given rescale divisors.
+        """Evaluate ``X`` as :meth:`evaluate` does, with fixed nodes and given rescale divisors.
 
         Parameters
         ----------
@@ -127,7 +127,7 @@ class Functional:
             standard deviation, so a model under intervention keeps the divisors of the model
             without one.
         fixed : mapping of int to np.ndarray of shape (n,), or None, default=None
-            Nodes set from outside: each listed node takes its column as given, its parents unread
+            Nodes set from outside: each listed node takes its column as given, ignoring its parents
             and no divisor applied.
 
         Returns
@@ -492,7 +492,7 @@ class RandomFeatures(Functional):
 
 @dataclass(frozen=True, kw_only=True)
 class VAR(Functional):
-    """Vector-autoregressive temporal model: instantaneous DAG mixing ``B0`` plus lag matrices.
+    """Vector-autoregressive temporal model: contemporaneous structural matrix ``B0`` plus lag matrices.
 
     ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t``. The generated DAG is the instantaneous ``B0``;
     ``n_lags`` autoregressive matrices ``A_k`` are sampled in one of two ways. By default every
@@ -500,7 +500,8 @@ class VAR(Functional):
     matrices are scaled down when the reduced-form spectral radius is above 0.6, to that value.
     With ``autocorrelation`` the coefficients stay as sampled, which gives the strongly
     autocorrelated series of the linear simulation of Gerhardus and Runge (2020), Sect. 4.
-    A modest-d subsystem (dense weight-stack truth) -- see :mod:`andrey.data.temporal`.
+    For a moderate number of variables (the true lag matrices are stored densely) -- see
+    :mod:`andrey.data.temporal`.
 
     Parameters
     ----------
@@ -555,7 +556,7 @@ class VAR(Functional):
         return {"autocorrelation": list(self.autocorrelation)}
 
     def _lag_stack(self, b0: np.ndarray, d: int, lag_rng: np.random.Generator):
-        """Sample the stationary autoregressive stack; return it and ``(I - B0)^-1``."""
+        """Sample the stationary lag coefficient matrices; return them and ``(I - B0)^-1``."""
         from . import temporal
 
         if self.autocorrelation is not None:
@@ -568,7 +569,7 @@ class VAR(Functional):
         return temporal.stabilize(b0, a_stack)
 
     def generate_temporal(self, draw, weights, innovations, lag_rng, *, burn_in):
-        """Generate the VAR time series and its ``TemporalStructure`` truth."""
+        """Generate the VAR time series and its ground-truth ``TemporalStructure``."""
         from . import temporal
 
         temporal.check_size(draw.d)
@@ -591,7 +592,7 @@ class VARMA(VAR):
     ma_density: float = 0.3
 
     def generate_temporal(self, draw, weights, innovations, lag_rng, *, burn_in):
-        """Generate the VARMA time series and its ``TemporalStructure`` truth."""
+        """Generate the VARMA time series and its ground-truth ``TemporalStructure``."""
         from . import temporal
 
         temporal.check_size(draw.d)
@@ -702,7 +703,7 @@ def var(
     weight_range: tuple[float, float] = (0.5, 2.0),
     autocorrelation: tuple[float, float] | None = None,
 ) -> VAR:
-    """Build a vector-autoregressive VAR(``n_lags``) temporal spec (modest d).
+    """Build a vector-autoregressive VAR(``n_lags``) temporal spec (for a moderate number of variables).
 
     Parameters
     ----------
@@ -747,7 +748,7 @@ def var(
 
 
 def varma(n_lags: int = 1, ma_lags: int = 1) -> VARMA:
-    """Build a vector ARMA VARMA(``n_lags``, ``ma_lags``) temporal spec (modest d)."""
+    """Build a vector ARMA VARMA(``n_lags``, ``ma_lags``) temporal spec (for a moderate number of variables)."""
     return VARMA(n_lags=n_lags, ma_lags=ma_lags)
 
 

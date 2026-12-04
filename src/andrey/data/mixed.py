@@ -95,7 +95,7 @@ def sample_mixed(
         Concentration of the symmetric Dirichlet each table row is sampled from, as for
         :func:`~andrey.data.sample_discrete`.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the seed's own column stream, and relabel the
+        Shuffle the columns with a permutation from the independent random stream for column shuffling, and relabel the
         true graph, the categorical columns, and the parameters to match, as for
         :func:`~andrey.data.sample_scm`. ``provenance["column_order"][j]`` is the index column
         ``j`` has with ``shuffle=False``.

@@ -955,7 +955,7 @@ andrey.pc(data, indep_test="cmiknn_k5")
 
 Choosing a setting of `"gcm"` and `"wgcm"`, passed through `make_indep_test`, measured with boosted
 trees at 200 and 400 rows: the level over 12 null designs of the wGCM paper and of Shah and Peters
-and the time per query, both under the shipped tuning, and power on the same 200 generated datasets of each of
+and the time per query, both under the default tuning, and power on the same 200 generated datasets of each of
 the wGCM paper's 7 alternative cells, under the GCM's tuning only:
 
 | Setting | Favors | Gives up | Measured |
@@ -1397,7 +1397,7 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 `andrey.data` generates data from a model you choose and returns it with the truth to score a method
 against. Every supported method has a simulator that generates the kind of data it takes:
 
-- `andrey.data.sample_scm` generates data from a structural causal model named by its graph, functional form,
+- `andrey.data.sample_scm` generates data from a structural causal model specified by its graph, functional form,
   and noise, for a linear, nonlinear, or time-series model, and `andrey.data.SCM` builds one from
   those parts ([Structural causal models](#structural-causal-models)).
 - `andrey.data.sample_discrete` generates data from a discrete network, for the categorical tests and
@@ -1414,7 +1414,7 @@ against. Every supported method has a simulator that generates the kind of data 
 - `andrey.data.sample_groups` generates groups of observations that share one causal graph, each with its
   own weights and non-Gaussian noise as in the simulation of Shimizu (2012), and returns each
   group's weights with the graph, the data for `multi_group_direct_lingam`.
-- `andrey.data.sample_panel` generates observations of the same units at several time points, with same-time and lagged
+- `andrey.data.sample_panel` generates observations of the same units at several time points, with contemporaneous and lagged
   effects that change from one time point to the next as in the simulation of Kadowaki et al.
   (2013), and returns the weights of every time point as a temporal structure with a time axis, the
   data for `longitudinal_lingam`.
@@ -1484,7 +1484,7 @@ common cause of two variables, and the graph contains the true DAG at lag 0.
 
 #### Structural causal models
 
-`andrey.data.sample_scm` generates data from a structural causal model named by its graph, functional form, and
+`andrey.data.sample_scm` generates data from a structural causal model specified by its graph, functional form, and
 noise, and `andrey.data.SCM` builds one from those parts; both take a linear, nonlinear, or
 time-series model. `functional="location_scale"` gives each variable noise whose scale depends on
 its parents, the location-scale noise model of Immer et al. (2023); with `scale="rescale"` that
@@ -1517,8 +1517,8 @@ the real line. It samples nothing, so the weights and the noise are the same for
 | `"sigmoid"` | `1 / (1 + exp(-z))` (Lachapelle et al., 2020) | values in (0, 1) |
 
 `noise` names the family of each variable's noise, by name or as a spec from `andrey.data.noise`.
-Every family has mean 0 and variance 1 before its scale, so the family changes the shape of the
-noise and never its size; `heteroscedastic` and `variance_range` set the scales for every family:
+Every family has mean 0 and variance 1 before scaling, so the family changes the shape of the
+noise and never its variance; `heteroscedastic` and `variance_range` set the scales for every family:
 
 | `noise` | Shape | Parameters |
 |---|---|---|
@@ -1528,7 +1528,7 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 | `"exponential"`, `"gumbel"` | skewed | |
 | `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
 | `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
-| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
+| `"skew_normal"` | skewed, with the direction and degree of skewness set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
 
 `root_noise` names the family of the variables without parents, which equal their noise; without
 it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
@@ -1550,7 +1550,7 @@ the values left raw so that positive and count variables keep their support. The
 is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
 paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
 the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
-other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
+other fixed-parameter families need it, and under `"negative_binomial"` it replaces the size `s` of the
 paper's simulations by one size for all rows. With
 `parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
 one over the sum of the parents' absolute values, and at least 0.1.
@@ -1620,7 +1620,7 @@ sorting the columns by variance recovers much of that order (var-sortability, Re
 The share of a variable's variance that the others explain, its $R^2$, grows down the order too, and
 no rescaling of the columns changes it ($R^2$-sortability, Reisach et al., 2023). The `scale`
 argument of `sample_scm` and `SCM.sample` sets how the values are scaled; the graph is the same in
-every mode. Its default, `"standardize"`, z-scores every column, which works for every model at any
+every mode. Its default, `"standardize"`, standardizes every column, which works for every model at any
 size, so no method can win by the variances. Pass `scale="raw"` for the values as generated.
 
 | `scale` | Values | Var-sortability | $R^2$-sortability |
@@ -1671,7 +1671,7 @@ ds.env      # 2,000 zeros, then 400 ones and 400 twos
 ds.targets  # {0: [], 1: [3], 2: [5, 8]}
 ```
 
-`"standardize"` and `"rescale"` take their means, standard deviations, and divisors from the model
+`"standardize"` and `"rescale"` take their means, standard deviations, and scaling factors from the model
 without interventions on the same noise and apply them to every environment, so a shift in one
 environment stays a shift in the data. On discrete data, and on the categorical columns of mixed
 data, `hard(category)` or `hard(probs=...)` gives a variable one distribution whatever its parents,
@@ -1737,7 +1737,7 @@ ds.missing.parents     # each column that can go missing: the parents of its ind
 ds.missing.mechanism   # "mar"
 ```
 
-The mask is generated after the scaling and the column shuffle, from the seed's own stream, so the same
+The mask is generated after the scaling and the column shuffle, from a separate random stream, so the same
 seed without `missing` gives the complete data, and, for a dataset generated without `screen`,
 `missingness.generate(ds.data, mechanism, seed=)` generates its mask again. Every column keeps at least 2
 observed values.

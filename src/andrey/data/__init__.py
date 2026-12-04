@@ -35,7 +35,7 @@ binomial), the data for :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph`.
 through indicators of their own, the data for :func:`~andrey.gin`.
 :func:`sample_groups` generates groups that share one causal graph, each with its own weights, the
 data for :func:`~andrey.multi_group_direct_lingam`.
-:func:`sample_panel` generates observations of the same units at several time points, with same-time and lagged
+:func:`sample_panel` generates observations of the same units at several time points, with contemporaneous and lagged
 effects that change over time, the data for :func:`~andrey.longitudinal_lingam`.
 ``latents=`` with a temporal ``functional`` hides series of a time series, and
 :func:`latent.window_links` gives the graph over the observed ones that :func:`~andrey.lpcmci`

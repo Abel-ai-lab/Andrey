@@ -1,9 +1,9 @@
-"""Causal-graph topology specs and sparse DAG-truth construction.
+"""Causal-graph topology specs and sparse construction of the true DAG.
 
 A graph builder is a **lazy spec** (:class:`GraphSpec`): ``graphs.erdos_renyi(d, avg_degree)``
 returns a description, and the graph is generated only inside ``SCM.sample`` from an explicit RNG, so a
-dataset is regenerable from its recorded seed alone. Truth is assembled straight into the
-endpoint-mark CSR via :func:`dag_truth` -- never through a dense ``(d, d)`` matrix -- so generation
+dataset is reproducible from its recorded seed alone. The true graph is assembled straight into the
+sparse endpoint-mark matrix via :func:`dag_truth` -- never through a dense ``(d, d)`` matrix -- so generation
 scales to ``d`` in the tens of thousands.
 """
 
@@ -33,14 +33,14 @@ _DENSITY_RANGE: dict[str, Any] = {
 
 @dataclass(frozen=True)
 class DAGDraw:
-    """A materialized DAG: its directed edges (label space) and a topological node order.
+    """A materialized DAG: its directed edges (node indices) and a topological node order.
 
     Parameters
     ----------
     d : int
         Node count.
     parents, children : np.ndarray of shape (m,)
-        Directed edges ``parents[k] -> children[k]`` in node-label space.
+        Directed edges ``parents[k] -> children[k]`` in node labels.
     topo_order : np.ndarray of shape (d,)
         Node labels in a valid topological order (every parent precedes its children).
     """
@@ -53,27 +53,27 @@ class DAGDraw:
 
 @dataclass(frozen=True, kw_only=True)
 class GraphSpec:
-    """A lazy causal-graph specification; :meth:`materialize` generates a graph using a seeded RNG."""
+    """A deferred causal-graph specification; :meth:`materialize` generates a graph using a seeded RNG."""
 
     name: str
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Generate a DAG from ``rng``; return its truth ``GraphStructure`` and a :class:`DAGDraw`."""
+        """Generate a DAG from ``rng``; return the true graph as a ``GraphStructure`` and a :class:`DAGDraw`."""
         raise NotImplementedError
 
     @property
     def density(self) -> float:
         """The graph's specified density, as **mean total degree** (``2 * |E| / d``).
 
-        The one axis every generator answers, whatever its own knob spells it as. Nominal, because
-        the realized degree does not exist until the graph is generated: rounding and the builders' own
-        clamps move it.
+        The one parameter common to every generator, whatever its native parameter is named. Nominal, because
+        the realized degree does not exist until the graph is generated: rounding and the generators'
+        parameter bounds move it.
         """
         raise NotImplementedError
 
     @property
     def params(self) -> dict[str, Any]:
-        """The builder's own knobs — everything :data:`_GENERAL_FIELDS` does not already carry."""
+        """The builder's own parameters — everything :data:`_GENERAL_FIELDS` does not already carry."""
         return {
             f.name: getattr(self, f.name) for f in fields(self) if f.name not in _GENERAL_FIELDS
         }
@@ -98,11 +98,11 @@ class ErdosRenyi(GraphSpec):
 
     @property
     def density(self) -> float:
-        """The knob is the axis."""
+        """``avg_degree``, already the mean total degree."""
         return float(self.avg_degree)
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Generate an Erdos-Renyi DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate an Erdos-Renyi DAG from ``rng``; return the true graph and a :class:`DAGDraw`."""
         r, c = _er_position_edges(self.d, self.avg_degree, rng)  # positions, r < c (topological)
         perm = rng.permutation(self.d)  # relabel so index order != causal order
         parents, children = perm[r], perm[c]
@@ -111,14 +111,14 @@ class ErdosRenyi(GraphSpec):
 
 
 def params_for_density(model: str, d: int, density: float) -> dict[str, Any]:
-    """Translate a target mean degree into ``model``'s own knobs.
+    """Translate a target mean degree into ``model``'s own parameters.
 
-    ``d`` and ``density`` are the two axes every generator answers; this is where the second one
+    ``d`` and ``density`` are the two parameters common to every generator; this is where the second one
     becomes whatever that generator actually takes. Rough by nature — a knob that moves in steps of
     two cannot express an odd degree, so the result is the nearest density the topology supports.
 
     Raises ``ValueError`` when the target is outside what the topology supports at all, rather than
-    clamping to its nearest legal graph and recording a density that was never requested.
+    truncating to the nearest valid graph and recording a density that was never requested.
     """
     if model not in _DENSITY_RANGE:
         raise ValueError(f"unknown graph {model!r}; supported: {sorted(_DENSITY_RANGE)}")
@@ -149,7 +149,7 @@ def erdos_renyi(d: int, avg_degree: float = 4.0) -> ErdosRenyi:
 
 @dataclass(frozen=True, kw_only=True)
 class ScaleFree(GraphSpec):
-    """Barabasi-Albert scale-free DAG: preferential attachment gives a heavy-tailed degree hub.
+    """Barabasi-Albert scale-free DAG: preferential attachment gives a heavy-tailed degree distribution with hubs.
 
     Parameters
     ----------
@@ -169,7 +169,7 @@ class ScaleFree(GraphSpec):
         return 2.0 * self.m
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Generate a scale-free DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate a scale-free DAG from ``rng``; return the true graph and a :class:`DAGDraw`."""
         if self.d < 2:  # barabasi_albert needs n >= 2
             return _dag_from_undirected(nx.empty_graph(self.d), self.d, rng)
         m = max(1, min(self.m, self.d - 1))
@@ -202,7 +202,7 @@ class SmallWorld(GraphSpec):
         return float(self.k - (self.k % 2))
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Generate a small-world DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate a small-world DAG from ``rng``; return the true graph and a :class:`DAGDraw`."""
         if self.d < 3:  # watts_strogatz needs a ring of degree k >= 2 with k < d
             return _dag_from_undirected(nx.empty_graph(self.d), self.d, rng)
         k = min(self.k - (self.k % 2), self.d - 1 - ((self.d - 1) % 2))
@@ -223,7 +223,7 @@ class Hub(GraphSpec):
         Number of hub nodes.
     edges_per_spoke : int, default=1
         Hubs each spoke attaches to (``<= n_hubs``); mean degree is ``~2 * edges_per_spoke``. This
-        is the density knob — ``n_hubs`` sets the shape.
+        is the density parameter — ``n_hubs`` sets the shape.
     """
 
     name: str = "hub"
@@ -258,7 +258,7 @@ class Hub(GraphSpec):
 
 @dataclass(frozen=True, kw_only=True)
 class FixedDAG(GraphSpec):
-    """A published DAG: every call returns the same graph; the seed varies weights and noise.
+    """A fixed DAG: every call returns the same graph; the seed varies weights and noise.
 
     Parameters
     ----------
@@ -279,7 +279,7 @@ class FixedDAG(GraphSpec):
         return 2 * len(self.arcs) / len(self.nodes)
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Return the DAG's truth and a :class:`DAGDraw`; ``rng`` is not used."""
+        """Return the true DAG and a :class:`DAGDraw`; ``rng`` is not used."""
         index = {name: i for i, name in enumerate(self.nodes)}
         parents = np.array([index[a] for a, _ in self.arcs], dtype=np.int64)
         children = np.array([index[b] for _, b in self.arcs], dtype=np.int64)
@@ -349,10 +349,10 @@ def _orient_undirected_as_dag(
 def dag_truth(
     parents: np.ndarray, children: np.ndarray, d: int, *, node_types: np.ndarray | None = None
 ) -> GraphStructure:
-    """Build a ``kind="dag"`` ground-truth graph straight into the symmetric endpoint-mark CSR.
+    """Build a ``kind="dag"`` ground-truth graph straight into the symmetric sparse endpoint-mark matrix.
 
     Each directed edge ``p -> c`` sets a ``TAIL`` at ``p`` and an ``ARROW`` at ``c`` (the endpoint
-    convention: ``M[p, c] = TAIL``, ``M[c, p] = ARROW``). The CSR is assembled vectorized -- no
+    convention: ``M[p, c] = TAIL``, ``M[c, p] = ARROW``). The CSR is constructed with vectorized operations -- no
     dense ``(d, d)`` matrix -- so ``d`` in the tens of thousands stays cheap.
 
     Parameters
@@ -368,7 +368,7 @@ def dag_truth(
     Returns
     -------
     GraphStructure
-        The DAG truth, backed by the canonical endpoint-mark CSR.
+        The true DAG, backed by the canonical sparse endpoint-mark matrix.
     """
     parents = np.asarray(parents, dtype=np.int64)
     children = np.asarray(children, dtype=np.int64)
@@ -388,12 +388,12 @@ def csr_from_endpoints(
     kind: Kind,
     node_types: np.ndarray | None = None,
 ) -> GraphStructure:
-    """Assemble a symmetric endpoint-mark CSR from parallel ``(row, col, mark)`` entries.
+    """Assemble a symmetric sparse endpoint-mark matrix from parallel ``(row, col, mark)`` entries.
 
     ``rows``/``cols``/``marks`` are any array-likes (lists or arrays): they are coerced to the CSR
     dtypes here, so callers may accumulate plain Python lists. Each undirected pair contributes two
     entries (``i->j`` and ``j->i``) so the support is symmetric; sorts row-major (columns ascending
-    within a row) and builds ``indptr`` by a bincount over rows. Never materializes a dense
+    within a row) and builds ``indptr`` by a bincount over rows. Never constructs a dense
     ``(n, n)`` matrix.
     """
     rows = np.asarray(rows, dtype=np.int64)
@@ -410,10 +410,10 @@ def csr_from_endpoints(
 def _er_position_edges(
     d: int, avg_degree: float, rng: np.random.Generator
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Sample ``round(avg_degree * d / 2)`` upper-triangular position edges (``r < c``).
+    """Sample ``round(avg_degree * d / 2)`` edges indexed by pairs in the upper triangle (``r < c``).
 
     No dense grid: samples unique linear indices into the ``C(d, 2)`` condensed upper triangle by
-    with-replacement sampling + dedup (never ``choice(replace=False)`` on the full population,
+    with-replacement sampling + removal of duplicate indices (never ``choice(replace=False)`` on the full population,
     which is ``O(d^2)`` memory), then inverts each index to an ``(r, c)`` pair. ``r < c`` makes
     position order a valid topological order before relabeling.
     """

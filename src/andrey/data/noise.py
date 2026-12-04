@@ -1,11 +1,11 @@
 """Exogenous-noise families for structural causal models.
 
 A noise spec samples per-node scales and then a unit-variance innovation array; both from an explicit
-RNG so a dataset is regenerable from its seed. Gaussian is the causally-sufficient default;
+RNG so a dataset is reproducible from its seed. Gaussian is the causally-sufficient default;
 non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM identifiability,
 :func:`student_t` and :func:`gaussian_mixture` add heavy tails and two modes, and
 :func:`skew_normal` a skewness set by one parameter. Every family is normalized to zero mean and
-unit variance so ``scales`` is the sole variance knob.
+unit variance so ``scales`` is the sole variance parameter.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def _uniform(
 
 @dataclass(frozen=True, kw_only=True)
 class Noise:
-    """A lazy exogenous-noise specification.
+    """A deferred exogenous-noise specification.
 
     Parameters
     ----------

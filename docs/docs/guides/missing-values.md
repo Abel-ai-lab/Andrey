@@ -317,7 +317,7 @@ missing value. Each refusal leads with what you can do.
 ## Try it on data you control
 
 `andrey.data.missingness` removes values from simulated data for each of the reasons above and
-records which variables each gap depends on, so you can assess a handling before trusting it on your
+records which variables each missing value depends on, so you can assess a missing-data method before trusting it on your
 data. The [missing values notebook](../examples/missing_values) runs every handling on simulated
 data: values missing at random and not at random, FCI, categorical data, and a time series.
 

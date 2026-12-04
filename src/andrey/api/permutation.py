@@ -1668,7 +1668,7 @@ def boss_fci(
         reach different graphs.
     n_starts : int, default=1
         Number of BOSS searches, at least ``1``, as for :func:`~andrey.boss`. The first starts from
-        the columns' tie-rank order, each later one from a random order set by ``seed`` and its
+        the columns' tie-breaking order, each later one from a random order set by ``seed`` and its
         own index. The test phase starts from the best-scoring search's CPDAG.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.

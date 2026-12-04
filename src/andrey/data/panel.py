@@ -64,7 +64,7 @@ class Panel:
         in the units of ``data``, and ``graph.at(t, k)`` the graph of the nonzero ones. The
         first time point has no past, so its lag-1 block is ``NaN`` and its lag-1 graph empty.
     provenance : dict
-        Regeneration record: the seed, the column order, the settings, and the package versions.
+        Reproducibility metadata: the seed, the column order, the settings, and the package versions.
         ``config["noise_family"]`` is the given family's name, ``None`` for the default noise.
         ``config["noise"][j]`` holds the family of the noise of column ``j`` and its standard
         deviation as generated, ``scale``.
@@ -112,7 +112,7 @@ def sample_panel(
     The model is the longitudinal linear non-Gaussian model of Kadowaki et al. [1]_, with the
     values of its simulation. At time point ``t`` each variable is a weighted sum of the
     variables before it in one causal order at ``t``, of every variable at ``t - 1``, and of its
-    own noise. Every pair of variables has a same-time effect, with a weight uniform in magnitude
+    own noise. Every pair of variables has a contemporaneous effect, with a weight uniform in magnitude
     on ``[0.5, 1.5]`` and a random sign, and every lagged weight is uniform on ``[-0.5, 0.5]``.
     Each time point samples its weights anew, so the effects change over time while the causal
     order stays. At the first time point a hidden variable, uniform on ``[0, 1]``, enters every
@@ -138,7 +138,7 @@ def sample_panel(
         applies to every variable with the scales it sets, a variance of 1 unless it says
         otherwise.
         The model is identified with non-Gaussian noise, so Gaussian noise gives a panel whose
-        same-time effects a method cannot orient.
+        contemporaneous effects a method cannot orient.
     lag_norm : float or None, default=None
         The largest spectral norm of the matrix that takes one time point's values to the next.
         It is positive. ``None`` keeps the lagged weights as sampled, as the paper does. A value
@@ -178,7 +178,7 @@ def sample_panel(
     **When to use.** Generate data for :func:`~andrey.longitudinal_lingam`, or for another method
     that learns from the same units measured at a few time points: every time point has
     same-time and lagged weights of its own, and the result holds them all [1]_. The first time
-    point has a hidden common cause, so a method cannot learn its same-time effects without
+    point has a hidden common cause, so a method cannot learn its contemporaneous effects without
     modeling one; the paper's method leaves that time point out. For one long series with the
     same weights at every step, use ``functional="var"`` on :func:`~andrey.data.sample_scm`.
 
