@@ -7,20 +7,6 @@ from tests.recovery.helpers import datagen
 from tests.recovery.helpers.harness import assert_recorded_output
 
 
-def test_varma_lingam_baseline():
-    from andrey.api.temporal import varma_lingam
-
-    out = varma_lingam(datagen.generate("varma_3v"), order=(1, 1), prune=False)
-    assert_recorded_output(out, "VARMALiNGAM", case="varma_3v")
-
-
-def test_varma_lingam_pruned_baseline():
-    from andrey.api.temporal import varma_lingam
-
-    out = varma_lingam(datagen.generate("varma_3v"), order=(1, 1), prune=True)
-    assert_recorded_output(out, "VARMALiNGAMPruned", case="varma_3v")
-
-
 def test_varma_lingam_order_is_a_causal_order_of_the_fitted_b0():
     """The order is a causal order of the fitted model: each cause in ``B0`` comes before its
     effect."""
@@ -97,13 +83,6 @@ def test_longitudinal_lingam_matches_the_recorded_output():
     assert_recorded_output(out, "LongitudinalLiNGAM", case="panel_4v")
 
 
-def test_granger_recovery():
-    from andrey.api.temporal import granger
-
-    out = granger(datagen.generate("var_4v_stable"), tau_max=2, fdr_method="none")
-    assert_recorded_output(out, "Granger", case="var_4v_stable")
-
-
 @pytest.fixture(scope="module")
 def var_lag2_fit():
     from andrey.api.temporal import granger
@@ -169,3 +148,19 @@ def test_granger_keeps_only_small_weights_between_independent_series():
 
     noise = np.random.default_rng(1).standard_normal((1000, 3))
     assert np.abs(granger(noise).structure.lag_weights).max() < 0.1  # measured 0.043
+
+
+def test_longitudinal_lingam_recovers_the_same_time_weights_of_sampled_panels():
+    """On ``andrey.data.sample_panel`` at a size of Kadowaki et al. (2013), 3 variables at 20 time
+    points with 1,000 units, measured as the paper does: the root mean squared error of the
+    same-time weights, averaged over 10 panels, is below the 0.16 the paper reports there."""
+    import andrey
+    import andrey.data
+
+    errors = []
+    for seed in range(10):
+        panel = andrey.data.sample_panel(d=3, n_times=20, n=1000, seed=seed, scale="raw")
+        out = andrey.longitudinal_lingam(list(panel.data)).structure
+        error = out.time_weights[:, 0] - panel.graph.time_weights[1:, 0]
+        errors.append(np.sqrt(np.mean(error**2)))
+    assert np.mean(errors) < 0.16

@@ -106,17 +106,17 @@ def ldp(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     treatment : str or int
-        Required: the cause of the pair, a column label (a string) or a 0-based position (an
-        integer).
+        The cause of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer).
     outcome : str or int
-        Required: the effect of the pair, a column label (a string) or a 0-based position (an
-        integer). The outcome must not cause the treatment.
+        The effect of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer). The outcome must not cause the treatment.
     alpha : float, default=0.005
-        Significance level of every test, in ``(0, 1)``: a p-value above ``alpha`` is an
+        Significance level of every test, in ``(0, 1)``. A p-value above ``alpha`` is an
         independence, any other a dependence. The default is the level of the authors' code; the
         experiments of [1]_ use 0.01, 0.005, or 0.001 by setting.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -143,10 +143,11 @@ def ldp(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
 
     Returns
     -------
@@ -328,17 +329,17 @@ def ld3(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     treatment : str or int
-        Required: the cause of the pair, a column label (a string) or a 0-based position (an
-        integer).
+        The cause of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer).
     outcome : str or int
-        Required: the effect of the pair, a column label (a string) or a 0-based position (an
-        integer). The outcome must have no descendant among the columns.
+        The effect of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer). The outcome must have no descendant among the columns.
     alpha : float, default=0.005
-        Significance level of every test, in ``(0, 1)``: a p-value above ``alpha`` is an
+        Significance level of every test, in ``(0, 1)``. A p-value above ``alpha`` is an
         independence, any other a dependence. The default is the level of the authors' code; the
         experiments of [1]_ use 0.01 and 0.05 too.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -365,10 +366,11 @@ def ld3(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
 
     Returns
     -------
@@ -583,31 +585,31 @@ def ldecc(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     treatment : str or int
-        Required: the cause of the pair, a column label (a string) or a 0-based position (an
-        integer).
+        The cause of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer).
     outcome : str or int
-        Required: the effect of the pair, a column label (a string) or a 0-based position (an
-        integer).
+        The effect of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer).
     blanket : str, default="iamb"
-        The Markov blanket learner of the first step: :func:`~andrey.iamb`, the learner of the
-        paper's runs [1]_, or :func:`~andrey.inter_iamb`, :func:`~andrey.gs`,
+        The Markov blanket learner of the first step. It can be :func:`~andrey.iamb`, the learner of
+        the paper's runs [1]_, or :func:`~andrey.inter_iamb`, :func:`~andrey.gs`,
         :func:`~andrey.fast_iamb`, :func:`~andrey.hiton_mb`, :func:`~andrey.mmmb`,
         :func:`~andrey.pcmb`, ``"iamb_forward"`` (IAMB's grow phase without its shrink), or
-        ``"total_conditioning"`` (each variable the test finds dependent on the treatment given
-        all the other variables) by name. A superset of the blanket keeps the answer right under
-        exact tests and costs tests.
+        ``"total_conditioning"`` (each variable the test finds dependent on the treatment given all
+        the other variables) by name. A superset of the blanket keeps the answer right under exact
+        tests and costs tests.
     alpha : float, default=0.05
-        Significance level of every test, in ``(0, 1)``: a p-value above ``alpha`` is an
+        Significance level of every test, in ``(0, 1)``. A p-value above ``alpha`` is an
         independence, any other a dependence. The default is the level of the authors' code; the
         experiments of [1]_ use ``0.01 * 32000 / n`` for ``n`` rows.
     check : bool, default=True
-        How an eager collider check directs parents when neither variable of the pair is a
-        neighbor of the treatment. ``True`` (the paper's LDECC-checks, Remark 21 of [1]_) marks
-        the minimal neighbor separators of the two as parents only when they are the same set,
-        which needs weaker assumptions and was more accurate in the paper's experiments; ``False``
-        marks both.
+        How an eager collider check directs parents. It applies when neither variable of the pair is
+        a neighbor of the treatment. ``True`` (the paper's LDECC-checks, Remark 21 of [1]_) marks
+        the minimal neighbor separators of the two as parents only when they are the same set, which
+        needs weaker assumptions and was more accurate in the paper's experiments; ``False`` marks
+        both.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`. The
@@ -634,15 +636,16 @@ def ldecc(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``;
-        ``None``, the default, sets no limit. A test the cap rules out is not run, and the step
-        that needs it draws no conclusion from it. Under a cap, the blanket learner stops growing
-        at ``max_depth + 1`` members.
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
+        ``None``, the default, sets no limit. A test the cap rules out is not run, and the step that
+        needs it draws no conclusion from it. Under a cap, the blanket learner stops growing at
+        ``max_depth + 1`` members.
 
     Returns
     -------
@@ -867,22 +870,22 @@ def local_optimal_adjustment(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     variables : sequence of str or int, or None, default=None
-        Required: the two variables to answer for, in any order: a list of column labels (strings)
-        or 0-based positions (integers). The method answers for both ordered pairs of them.
-        ``None`` raises ``ValueError``.
+        The two variables to answer for, in any order, which must be given. It is a list of column
+        labels (strings) or 0-based positions (integers). The method answers for both ordered pairs
+        of them. ``None`` raises ``ValueError``.
     blanket : str, default="gs"
-        The Markov blanket learner run for each variable the search visits: :func:`~andrey.gs`,
-        Grow-Shrink, the learner of the paper's runs [1]_, or ``"iamb_forward"``, IAMB's grow phase
-        without its shrink, ``"total_conditioning"``, each variable the test finds dependent on it
-        given all the other variables, or :func:`~andrey.iamb`, :func:`~andrey.inter_iamb`,
-        :func:`~andrey.fast_iamb`, :func:`~andrey.hiton_mb`, :func:`~andrey.mmmb`, or
-        :func:`~andrey.pcmb` by name.
+        The Markov blanket learner run for each variable the search visits. It can be
+        :func:`~andrey.gs`, Grow-Shrink, the learner of the paper's runs [1]_, or
+        ``"iamb_forward"``, IAMB's grow phase without its shrink, ``"total_conditioning"``, each
+        variable the test finds dependent on it given all the other variables, or
+        :func:`~andrey.iamb`, :func:`~andrey.inter_iamb`, :func:`~andrey.fast_iamb`,
+        :func:`~andrey.hiton_mb`, :func:`~andrey.mmmb`, or :func:`~andrey.pcmb` by name.
     alpha : float, default=0.01
-        Significance level of every test, in ``(0, 1)``: a p-value above ``alpha`` is an
+        Significance level of every test, in ``(0, 1)``. A p-value above ``alpha`` is an
         independence, any other a dependence. The default is the level of the experiments of [1]_
         and of the authors' code.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -909,10 +912,11 @@ def local_optimal_adjustment(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
 
     Returns
     -------
@@ -1160,17 +1164,17 @@ def locpc_cde(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     treatment : str or int
-        Required: the cause of the pair, a column label (a string) or a 0-based position (an
-        integer).
+        The cause of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer).
     outcome : str or int
-        Required: the effect of the pair, a column label (a string) or a 0-based position (an
-        integer).
+        The effect of the pair, which must be given. It is a column label (a string) or a 0-based
+        position (an integer).
     alpha : float, default=0.05
-        Significance level of every test, in ``(0, 1)``: a p-value above ``alpha`` is an
+        Significance level of every test, in ``(0, 1)``. A p-value above ``alpha`` is an
         independence, any other a dependence. The default is the level of the paper's experiments
         and of the authors' code [1]_.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`. The
@@ -1198,22 +1202,23 @@ def locpc_cde(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``;
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``None``, the default, sets no limit, as the paper's runs do.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A required edge is joined and
-        never tested; a pair the knowledge makes non-adjacent, forbidden both ways or outside
-        ``allowed``, never shares an edge. Every edge a tier or an edge forbidden one way directs
-        is directed before the colliders, and Meek's rules, R4 included, direct the edges that
-        follow. A variable the knowledge places before another, by a tier or a required edge, is
-        not its descendant, so their edge is not tested again when the later one is visited
-        [1]_. ``required_paths`` and ``forbidden_paths`` raise ``NotImplementedError``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        required edge is joined and never tested; a pair the knowledge makes non-adjacent, forbidden
+        both ways or outside ``allowed``, never shares an edge. Every edge a tier or an edge
+        forbidden one way directs is directed before the colliders, and Meek's rules, R4 included,
+        direct the edges that follow. A variable the knowledge places before another, by a tier or a
+        required edge, is not its descendant, so their edge is not tested again when the later one
+        is visited [1]_. ``required_paths`` and ``forbidden_paths`` raise ``NotImplementedError``.
 
     Returns
     -------

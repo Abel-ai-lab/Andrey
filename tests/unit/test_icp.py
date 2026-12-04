@@ -18,29 +18,12 @@ from scipy import stats
 import andrey
 from andrey.core.invariance import make_invariance_test
 from andrey.core.score import CopiedColumnsError
+from tests.recovery.helpers.cases import groups_data as _data
+from tests.recovery.helpers.cases import residuals as _residuals
 
 
 def fit(data, env, **kwargs) -> andrey.StructureOutput:
     return andrey.icp(data, env, **kwargs)
-
-
-def _data(sizes: tuple[int, ...], seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """``x0 -> x1 -> y -> x3`` and ``x0 -> y``, with environment ``k`` scaling the noise of ``x0``
-    and shifting ``x1`` by ``k``."""
-    rng = np.random.default_rng(seed)
-    env = np.repeat(np.arange(len(sizes)), sizes)
-    n = env.size
-    x0 = rng.standard_normal(n) * (1.0 + env)
-    x1 = 0.6 * x0 + rng.standard_normal(n) + 0.8 * env
-    y = 0.5 * x0 - 0.7 * x1 + rng.standard_normal(n)
-    x3 = 0.9 * y + rng.standard_normal(n)
-    return np.column_stack([x0, x1, y, x3]), env
-
-
-def _residuals(X, y):
-    design = np.column_stack([np.ones(len(y)), X])
-    coef = np.linalg.lstsq(design, y, rcond=None)[0]
-    return y - design @ coef, coef, design
 
 
 def _reference(X, env, target, test, alpha, max_parents=None):

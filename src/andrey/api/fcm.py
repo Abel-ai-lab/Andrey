@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -23,9 +24,13 @@ from andrey.core.knowledge import Knowledge, resolve
 from andrey.core.score import check_columns, copies_error, copy_groups
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any
+
     import numpy.typing as npt
 
     from andrey.core import StructureOutput
+    from andrey.core.knowledge import Constraints
 
 _log = logging.getLogger(__name__)
 
@@ -58,6 +63,31 @@ def _smooth_columns(X: np.ndarray, labels: tuple[str, ...] | None, method: str) 
         groups = copy_groups(np.corrcoef(X, rowvar=False), X.shape[0])
         if groups:
             raise copies_error(groups, name)
+
+
+def _rank_order_fit(
+    X: np.ndarray,
+    labels: tuple[str, ...] | None,
+    constraints: Constraints | None,
+    fit: Callable[..., Any],
+) -> StructureOutput:
+    """Run ``fit`` on the columns of ``X`` in rank order and map its DAG and causal order back.
+
+    In rank order no step reads the columns' positions. ``fit`` gets the knowledge of
+    ``constraints`` in the same order and runs with BLAS on one thread.
+    """
+    from andrey.core.ties import tie_ranks
+
+    order = np.argsort(tie_ranks(X), kind="stable")
+    forbidden = required = precedence = None
+    if constraints is not None:
+        ranked = constraints.permuted(order)
+        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
+    with one_blas_thread():
+        result = fit(X[:, order], forbidden=forbidden, required=required, precedence=precedence)
+    back = np.argsort(order)
+    dag = result.dag[np.ix_(back, back)]
+    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
 
 
 def _required_rows(X: np.ndarray, required: np.ndarray, labels: tuple[str, ...] | None) -> None:
@@ -100,21 +130,21 @@ def cam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a parent stays when its smooth term's
+        Significance level of the pruning test, in ``(0, 1)``. A parent stays when its smooth term's
         p-value is at most ``alpha``. ``0.001`` is the paper's value at every sample size. A larger
         value keeps more of the true edges a small sample tests weakly, and more false edges with
         them: with few rows, a larger value found a few more true adjacencies and more false ones.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the order search adds no edge that gives a
+        A cap on every node's parents, at least ``0``. The order search adds no edge that gives a
         node more, so no node of the returned DAG has more than ``max_parents`` parents. A cap can
         stop the search short of the best-scoring DAG. ``None`` sets no cap, as in the paper.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Forbidden edges, edges into an
-        earlier tier, and pairs outside the allowed set are never possible parents; the boosting
-        that preselects the possible parents reads the data alone. The search starts from the
-        required edges and the pruning never removes one. The causal order puts the cause of each
-        required edge, and every earlier tier, first.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers.
+        Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are never
+        possible parents; the boosting that preselects the possible parents reads the data alone.
+        The search starts from the required edges and the pruning never removes one. The causal
+        order puts the cause of each required edge, and every earlier tier, first.
 
     Returns
     -------
@@ -234,32 +264,17 @@ def cam(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.cam import cam as _cam
 
     X = data_matrix(data, method="cam")
     labels = column_labels(data)
     _smooth_columns(X, labels, "cam")
     constraints = resolve(knowledge, X.shape[1], labels, method="cam")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
     if constraints is not None:
         _required_rows(X, constraints.required, labels)
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _cam(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-            max_parents=max_parents,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(
+        X, labels, constraints, partial(_cam, alpha=alpha, max_parents=max_parents)
+    )
 
 
 #: Fewest rows of the HSIC test, whose null variance has the factor ``(n - 4)(n - 5)``.
@@ -306,16 +321,16 @@ def resit(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.05
-        Significance level of the edge-removal tests, in ``(0, 1)``: a parent goes when the residual
+        Significance level of the edge-removal tests, in ``(0, 1)``. A parent goes when the residual
         without it is independent of the variable's predecessors at a p-value above ``alpha``. The
         causal order does not read it. ``0.05`` is the paper's value.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next sink only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are in
-        no regression and never in the result; each test still reads every remaining variable or
-        predecessor. The edge removal never removes a required edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next sink only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are in no regression and never in the result; each test still reads
+        every remaining variable or predecessor. The edge removal never removes a required edge.
 
     Returns
     -------
@@ -436,7 +451,6 @@ def resit(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.resit import resit as _resit
 
     X = data_matrix(data, method="resit", min_rows=MIN_ROWS)
@@ -444,23 +458,7 @@ def resit(
     _smooth_columns(X, labels, "resit")
     _regression_rows(X, "resit")
     constraints = resolve(knowledge, X.shape[1], labels, method="resit")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
-    if constraints is not None:
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _resit(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(X, labels, constraints, partial(_resit, alpha=alpha))
 
 
 @method_spec("cpcm_graph")
@@ -486,20 +484,22 @@ def cpcm_graph(
         Observed data, one row per sample, at least 2 columns. Coerced to ``float64``. A
         DataFrame's column names become the structure's ``labels``.
     family : str or list of str, default="gaussian"
-        The family of each variable given its parents, one name for every column or a list of one
-        name per column: ``"gaussian"`` (mean and scale change with the parents),
-        ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"`` (scale 1,
-        values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape), ``"gamma_fixed_shape"``
-        (the mean alone), ``"gumbel"`` (location and scale), ``"gumbel_fixed_scale"`` (the
-        location alone), or ``"negative_binomial"`` (the mean, one size for all rows). A
-        variable without parents is not modeled. See **Families.** in :func:`~andrey.cpcm`.
+        The family of each variable given its parents: one name, or a list of one per column. One
+        name applies to every column. The names are ``"gaussian"`` (mean and scale change with the
+        parents), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"``
+        (scale 1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
+        ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
+        size for all rows). A variable without parents is not modeled. See **Families.** in
+        :func:`~andrey.cpcm`.
     edge_penalty : float, default=2.0
         Added to the score per edge, at least ``0``. ``2`` is the paper's value. A larger penalty
         keeps fewer edges.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of the count families,
-        ``"poisson"`` and ``"negative_binomial"``; the other families draw nothing.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of the count families, ``"poisson"`` and
+        ``"negative_binomial"``; the other families draw nothing.
 
     Returns
     -------
@@ -603,6 +603,8 @@ def cpcm_graph(
     >>> out = cpcm_graph(np.column_stack([x, y, z]), family=family, seed=0)
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed'), (1, 2, 'directed')]
+
+    :func:`~andrey.data.sample_cpcm` draws a graph under each family along with its true DAG.
     """
     from andrey.core.ties import tie_ranks
     from andrey.fcm.cpcm import Residuals, resolve_families, search
@@ -669,16 +671,16 @@ def score_matching(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a parent stays when its smooth term's
+        Significance level of the pruning test, in ``(0, 1)``. A parent stays when its smooth term's
         p-value is at most ``alpha``. The causal order does not read it. ``0.001`` is the value of
         the paper's experiments.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next leaf only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are in
-        no pruning fit and never in the result; the score estimate still reads every remaining
-        variable. The pruning never removes a required edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next leaf only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are in no pruning fit and never in the result; the score estimate
+        still reads every remaining variable. The pruning never removes a required edge.
 
     Returns
     -------
@@ -798,7 +800,6 @@ def score_matching(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.score_matching import score_matching as _score_matching
 
     X = data_matrix(data, method="score_matching")
@@ -806,23 +807,7 @@ def score_matching(
     _smooth_columns(X, labels, "score_matching")
     _regression_rows(X, "score_matching")
     constraints = resolve(knowledge, X.shape[1], labels, method="score_matching")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
-    if constraints is not None:
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _score_matching(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(X, labels, constraints, partial(_score_matching, alpha=alpha))
 
 
 @method_spec("nogam")
@@ -850,16 +835,17 @@ def nogam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a parent stays when its smooth term's
+        Significance level of the pruning test, in ``(0, 1)``. A parent stays when its smooth term's
         p-value is at most ``alpha``. The causal order does not read it. ``0.001`` is the value of
         the paper's experiments.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next leaf only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are in
-        no pruning fit and never in the result; the score estimate and the residual regressions
-        still read every remaining variable. The pruning never removes a required edge.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next leaf only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are in no pruning fit and never in the result; the score estimate
+        and the residual regressions still read every remaining variable. The pruning never removes
+        a required edge.
 
     Returns
     -------
@@ -983,7 +969,6 @@ def nogam(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.nogam import FOLDS
     from andrey.fcm.nogam import nogam as _nogam
 
@@ -992,23 +977,7 @@ def nogam(
     _smooth_columns(X, labels, "nogam")
     _regression_rows(X, "nogam")
     constraints = resolve(knowledge, X.shape[1], labels, method="nogam")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
-    if constraints is not None:
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _nogam(
-            X[:, order],
-            alpha=alpha,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(X, labels, constraints, partial(_nogam, alpha=alpha))
 
 
 @method_spec("das")
@@ -1036,21 +1005,21 @@ def das(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.001
-        Significance level of the pruning test, in ``(0, 1)``: a candidate parent stays when its
+        Significance level of the pruning test, in ``(0, 1)``. A candidate parent stays when its
         smooth term's p-value is at most ``alpha``. Neither the causal order nor the edge screen
         reads it. ``0.001`` is the cutoff of the SCORE experiments the paper follows.
     max_parents : int or None, default=20
-        A cap on every node's parents, at least ``0``: the edge screen keeps at most
-        ``max_parents`` candidate parents per variable, required edges included, so no node of the
-        returned DAG has more. ``20`` is the paper's value. ``None`` sets no cap.
+        A cap on every node's parents, at least ``0``. The edge screen keeps at most ``max_parents``
+        candidate parents per variable, required edges included, so no node of the returned DAG has
+        more. ``20`` is the paper's value. ``None`` sets no cap.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A variable is the next leaf only
-        when no remaining variable is in a later tier or is the effect of a required edge out of
-        it. Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are
-        never candidates, but the edge screen still ranks them and may take one as its reference;
-        the score estimate still reads every remaining variable. A required edge is a candidate
-        that the pruning never removes.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        variable is the next leaf only when no remaining variable is in a later tier or is the
+        effect of a required edge out of it. Forbidden edges, edges into an earlier tier, and pairs
+        outside the allowed set are never candidates, but the edge screen still ranks them and may
+        take one as its reference; the score estimate still reads every remaining variable. A
+        required edge is a candidate that the pruning never removes.
 
     Returns
     -------
@@ -1181,7 +1150,6 @@ def das(
     >>> out.structure.kind, out.ordering
     ('dag', (0, 1))
     """
-    from andrey.core.ties import tie_ranks
     from andrey.fcm.das import das as _das
 
     X = data_matrix(data, method="das")
@@ -1189,9 +1157,6 @@ def das(
     _smooth_columns(X, labels, "das")
     _regression_rows(X, "das", max_parents)
     constraints = resolve(knowledge, X.shape[1], labels, method="das")
-    # The fit runs on the columns in rank order, so no step reads their positions.
-    order = np.argsort(tie_ranks(X), kind="stable")
-    forbidden = required = precedence = None
     if constraints is not None:
         most = int(constraints.required.sum(axis=0).max(initial=0))
         if max_parents is not None and most > max_parents:
@@ -1199,20 +1164,9 @@ def das(
                 f"das: knowledge requires {most} parents of a variable, more than "
                 f"max_parents={max_parents}"
             )
-        ranked = constraints.permuted(order)
-        forbidden, required, precedence = ranked.forbidden, ranked.required, ranked.precedence()
-    with one_blas_thread():
-        result = _das(
-            X[:, order],
-            alpha=alpha,
-            max_parents=max_parents,
-            forbidden=forbidden,
-            required=required,
-            precedence=precedence,
-        )
-    back = np.argsort(order)
-    dag = result.dag[np.ix_(back, back)]
-    return structure_output(dag_from_adjacency(dag), labels=labels, ordering=order[result.order])
+    return _rank_order_fit(
+        X, labels, constraints, partial(_das, alpha=alpha, max_parents=max_parents)
+    )
 
 
 @method_spec("camuv")
@@ -1237,24 +1191,25 @@ def camuv(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     alpha : float, default=0.01
-        Significance level of every HSIC independence test, in ``(0, 1)``: of the sink tests, the
-        tests that remove a candidate parent, and the tests that mark a pair. ``0.01`` is the
+        Significance level of every HSIC independence test, in ``(0, 1)``. These are the sink tests,
+        the tests that remove a candidate parent, and the tests that mark a pair. ``0.01`` is the
         paper's value.
     max_depth : int, default=2
-        The maximum conditioning-set size of a sink test, at least ``1``: the most variables
-        tested together as a variable's new candidate parents, so the search runs over sets of up
-        to ``max_depth + 1`` variables. Each sink test also regresses on the variable's candidates
+        The maximum conditioning-set size of a sink test, at least ``1``. It is the most variables
+        tested together as a variable's new candidate parents, so the search runs over sets of up to
+        ``max_depth + 1`` variables. Each sink test also regresses on the variable's candidates
         found so far, however many. Larger values find parents that only show together and take
         longer. The default ``2`` is the paper's setting, sets of at most 3 variables.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. A forbidden edge, an edge into an
-        earlier tier, and a pair outside ``allowed`` never make a variable a candidate parent, so a
-        variable is not tried as the sink of a set that holds a forbidden parent of it, and none
-        is in the result. A required edge's cause is a candidate parent from the start, and no
-        step removes it; its pair is never marked. A pair forbidden in both directions is never
-        marked; on a marked pair, a forbidden ``i -> j`` whose reverse is not forbidden, such as an
-        edge into an earlier tier, puts an arrowhead at ``i``, as in :func:`~andrey.fci`.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. A
+        forbidden edge, an edge into an earlier tier, and a pair outside ``allowed`` never make a
+        variable a candidate parent, so a variable is not tried as the sink of a set that holds a
+        forbidden parent of it, and none is in the result. A required edge's cause is a candidate
+        parent from the start, and no step removes it; its pair is never marked. A pair forbidden in
+        both directions is never marked; on a marked pair, a forbidden ``i -> j`` whose reverse is
+        not forbidden, such as an edge into an earlier tier, puts an arrowhead at ``i``, as in
+        :func:`~andrey.fci`.
 
     Returns
     -------
@@ -1471,35 +1426,35 @@ def skewd_mv(
     alpha : float, default=0.05
         Significance level of PC's conditional-independence tests, in ``(0, 1)``.
     indep_test : str or None, default="kci"
-        PC's conditional-independence test for continuous data, as in :func:`~andrey.pc`:
+        PC's conditional-independence test for continuous data, as in :func:`~andrey.pc`. It can be
         ``"fisherz"``, ``"student_t"``, ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``,
         ``"wgcm"``, or ``"pcm"``, but not ``"normal_scores"``: the likelihood stage reads the
         values, which ranks would hide. The default is the kernel test [3]_, the authors' choice.
         ``None`` picks ``"fisherz"``.
     tuning_iter : int, default=20
-        The penalty settings, at least 1, that the Bayesian optimization scores by
-        cross-validation for each conditional model; the first half, rounded up, are Latin
-        hypercube points.
+        Number of penalty settings scored by cross-validation, at least 1. The Bayesian optimization
+        scores them for each conditional model; the first half, rounded up, are Latin hypercube
+        points.
     max_iter : int, default=3000
-        The most iterations, at least 1, of the expectation conditional maximization that refines
-        each conditional model.
+        The most iterations, at least 1, of the expectation conditional maximization. That
+        maximization refines each conditional model.
     max_fits : int or None, default=100
-        The most conditional models, at least 1, the class's DAGs may need before the call refuses
-        to list more of them (``ValueError``); 100 is the order up to which the paper expects the
-        method to apply [1]_. ``None`` sets no cap, and the call can then run for days.
-        While it is set, a group of undirected edges with more than 65,536 orientations is
-        refused too, and so are groups that share a cycle and have more than 65,536 acyclic
-        combinations.
+        The most conditional models the class's DAGs may need, at least 1, before the call refuses.
+        Past the cap the call refuses to list more of them with ``ValueError``; 100 is the order up
+        to which the paper expects the method to apply [1]_. ``None`` sets no cap, and the call can
+        then run for days. While it is set, a group of undirected edges with more than 65,536
+        orientations is refused too, and so are groups that share a cycle and have more than 65,536
+        acyclic combinations.
     optimizer : {"cmaes", "lbfgs"}, default="cmaes"
-        The optimizer of each search of a conditional model's penalized likelihood, as in
-        :func:`~andrey.skewd`: ``"cmaes"`` is CMA-ES, the paper's heuristic; ``"lbfgs"`` is L-BFGS-B
+        The optimizer of each search of a conditional model's penalized likelihood. As in
+        :func:`~andrey.skewd`, ``"cmaes"`` is CMA-ES, the paper's heuristic; ``"lbfgs"`` is L-BFGS-B
         with the analytic gradient, from the same starts within the same bounds. ``"cmaes"`` favors
         the paper's optimizer; it gives up time. ``"lbfgs"`` favors time; it gives up the paper's
         optimizer.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed of PC's randomized tests and of the random
-        draws of each fit.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed of PC's randomized tests and of the random draws of each fit.
 
     Returns
     -------
@@ -1616,6 +1571,9 @@ def skewd_mv(
     >>> out = skewd_mv(data, indep_test="fisherz", tuning_iter=1, max_iter=20, seed=0)
     >>> out.structure.kind, out.metadata["candidates"]
     ('dag', 3)
+
+    :func:`~andrey.data.sample_scm` draws a graph of this kind along with its true DAG when called
+    with ``functional="location_scale"``, ``noise="skew_normal"``, and ``root_noise="uniform"``.
     """
     from andrey.api.constraint import pc
     from andrey.core import backend

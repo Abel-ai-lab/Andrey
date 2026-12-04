@@ -482,21 +482,6 @@ def _searches(
     ]
 
 
-def _heuristic(
-    design: _Design,
-    rows: np.ndarray,
-    effect: np.ndarray,
-    log_penalties: np.ndarray,
-    starts: list[np.ndarray],
-    rng: np.random.Generator,
-    optimizer: str,
-    run: Run = _serial,
-) -> tuple[np.ndarray, float]:
-    """The best estimate by ``optimizer`` on ``rows`` over ``starts`` (the least-squares start
-    first)."""
-    return _best(run(_searches(design, rows, effect, log_penalties, starts, rng, optimizer)))
-
-
 def search_device(optimizer: str) -> str:
     """The device the searches of a fit run on: ``"numpy"`` (each search on its own), or the
     ``"cuda"`` or ``"cpu"`` PyTorch device that :func:`_lockstep` runs CMA-ES searches on together.

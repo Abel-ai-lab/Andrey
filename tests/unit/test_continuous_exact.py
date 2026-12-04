@@ -293,12 +293,9 @@ def test_the_adam_solver_gives_the_bits_of_calling_the_full_functions(
 # SciPy's kernels of the matrix exponential
 # --------------------------------------------------------------------------------------------
 
-SCIPY_HAS_KERNELS = tuple(int(part) for part in scipy.__version__.split(".")[:2]) >= (1, 15)
-needs_kernels = pytest.mark.skipif(not SCIPY_HAS_KERNELS, reason="SciPy before 1.15")
 
-
-def test_the_kernels_are_in_use_from_scipy_1_15_and_not_before() -> None:
-    assert (continuous._KERNELS is not None) == SCIPY_HAS_KERNELS
+def test_the_kernels_are_in_use() -> None:
+    assert continuous._KERNELS is not None
 
 
 def squarings(a: np.ndarray) -> int:
@@ -310,7 +307,6 @@ def squarings(a: np.ndarray) -> int:
     return kernels.pick_pade_structure(work)[1]
 
 
-@needs_kernels
 def test_the_self_check_matrices_cover_the_exponential_with_and_without_squaring() -> None:
     assert [squarings(a) > 0 for a in continuous._SELF_CHECK] == [True, True, False]
 
@@ -330,7 +326,6 @@ def generic_matrices() -> list[np.ndarray]:
     return out
 
 
-@needs_kernels
 def test_the_kernels_give_the_bits_of_scipys_expm_with_and_without_squaring() -> None:
     kernels = continuous._KERNELS
     assert kernels is not None
@@ -388,7 +383,6 @@ def test_the_exponential_equals_scipys_on_any_array(name) -> None:
     assert same(continuous._expm(a), scipy.linalg.expm(a))
 
 
-@needs_kernels
 @pytest.mark.parametrize(
     "name", ["upper", "lower", "diagonal", "zero", "scalar", "empty", "float32", "integer", "batch"]
 )
@@ -402,7 +396,6 @@ def test_the_exponential_of_a_non_square_array_raises_scipys_error() -> None:
         continuous._expm(np.ones((3, 4)))
 
 
-@needs_kernels
 def test_a_kernel_error_code_leaves_the_exponential_to_scipy() -> None:
     kernels = continuous._KERNELS
     assert kernels is not None
@@ -413,7 +406,6 @@ def test_a_kernel_error_code_leaves_the_exponential_to_scipy() -> None:
     assert continuous._kernel_expm(a, lapack_error) is None
 
 
-@needs_kernels
 def test_the_trace_exponential_runs_the_kernels_and_not_scipys_expm(monkeypatch) -> None:
     calls = []
     real = scipy.linalg.expm
@@ -447,28 +439,19 @@ def test_forcing_the_fallback_gives_the_same_bits_through_scipys_expm(monkeypatc
     assert calls
 
 
-def test_scipy_before_1_15_keeps_scipys_expm(monkeypatch) -> None:
-    monkeypatch.setattr(scipy, "__version__", "1.14.1")
-    assert continuous._load_kernels() is None
-    monkeypatch.setattr(scipy, "__version__", "unreleased")
-    assert continuous._load_kernels() is None
-
-
 def test_kernels_with_other_arguments_fail_the_self_check(monkeypatch) -> None:
     """SciPy 1.13 and 1.14 take ``pade_UV_calc(Am, n, m)`` and scale in Python: used as 1.15's,
-    the call raises, and the kernels stay off even when the version says otherwise.
+    the call raises, and the kernels stay off.
     """
     module = pytest.importorskip("scipy.linalg._matfuncs_expm")
 
     def old_pade_uv_calc(work: np.ndarray, size: int, order: int) -> None:
         raise AssertionError("not reached with two arguments")
 
-    monkeypatch.setattr(scipy, "__version__", "1.99.0")
     monkeypatch.setattr(module, "pade_UV_calc", old_pade_uv_calc)
     assert continuous._load_kernels() is None
 
 
-@needs_kernels
 def test_kernels_that_differ_from_scipys_expm_fail_the_self_check(monkeypatch) -> None:
     module = pytest.importorskip("scipy.linalg._matfuncs_expm")
     real = module.pick_pade_structure

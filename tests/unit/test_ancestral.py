@@ -18,21 +18,13 @@ import pytest
 from andrey.core import ARROW, NULL, TAIL
 from andrey.core.ancestral import ChainGraph, clause_mpdag, direct_claimed_edges, restrict
 from andrey.core.orient import cpdag_of_pdag, dag2cpdag, meek
+from tests.recovery.helpers.cases import marks as _graph
 
 # Fang, Zhao, Liu, and He (2025), Figure 7a: A, B, C, and X form a clique of undirected edges, D is
 # joined to A and X, and B -> Y <- C, Y <- E.
 A, B, C, D, X, Y, E = range(7)
 FIGURE_7 = [(A, B), (A, C), (A, X), (B, C), (X, B), (X, C), (D, A), (D, X)]
 FIGURE_7_ARROWS = [(B, Y), (C, Y), (E, Y)]
-
-
-def _graph(d: int, lines=(), arrows=()) -> np.ndarray:
-    marks = np.full((d, d), NULL, dtype=np.int8)
-    for i, j in lines:
-        marks[i, j] = marks[j, i] = TAIL
-    for i, j in arrows:
-        marks[i, j], marks[j, i] = TAIL, ARROW
-    return marks
 
 
 def _directed(marks: np.ndarray) -> set[tuple[int, int]]:

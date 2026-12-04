@@ -14,16 +14,14 @@ through the arithmetic decides the sign of the skew measure.
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import pytest
 
 import andrey
-from andrey.core import TemporalStructure
 from andrey.core.independence import gamma_gram, hsic_gamma_from_grams
 from andrey.spec import list_specs
 from tests.recovery.helpers import datagen
+from tests.recovery.helpers.cases import graphs
 from tests.release import release_cases
 from tests.unit.methods import domains, environments, fit_settings, regime_paths, results
 
@@ -35,14 +33,7 @@ GRID = 2.0**-23
 SHIFTS = {"offset": (1.0, 1e9), "scale_and_offset": (3.7, 1e6)}
 
 
-@pytest.fixture(autouse=True)
-def _quiet():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
-        warnings.simplefilter("ignore", andrey.DataTypeWarning)
-        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
-        warnings.simplefilter("ignore", andrey.SearchLimitWarning)
-        yield
+pytestmark = pytest.mark.usefixtures("quiet_fits")
 
 
 def on_grid(x: np.ndarray) -> np.ndarray:
@@ -68,14 +59,6 @@ def shifted_chain(seed: int = 1) -> np.ndarray:
     x[:, 1] += 1.2 * u[:, 0]
     x[:, 2] += 0.7 * x[:, 1]
     return on_grid(x)
-
-
-def graphs(structure) -> list[np.ndarray]:
-    """The endpoint marks of every graph a structure holds: itself, or each lag and each cell."""
-    if isinstance(structure, TemporalStructure):
-        cells = [structure.at(t, k) for t in structure.times for k in structure.lags]
-        return [structure.lag(k).to_numpy() for k in structure.lags] + [c.to_numpy() for c in cells]
-    return [structure.to_numpy()]
 
 
 def marks(out) -> list[np.ndarray]:

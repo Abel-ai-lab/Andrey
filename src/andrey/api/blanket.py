@@ -200,12 +200,12 @@ def iamb(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
-        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
-        test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the
-        declared column types when this is ``None``.
+        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
+        ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
+        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
+        column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -221,15 +221,15 @@ def iamb(
         The categorical columns of ``data``, for a mixed-data test, as for :func:`~andrey.pc`. A
         continuous test raises ``ValueError`` on a declared column.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes it neither a collider nor a non-collider, and no
-        rule orients through it, when a conditioning set not tested of that side lies within the
-        other nodes adjacent to one of its ends or undecided with it: a set that separates a pair
-        lies within the parents of one end, so the search might have missed that separating set.
-        ``"orient"`` favors arrowheads; it gives up protection from false colliders. ``"ambiguous"``
-        favors no false collider; it gives up the true arrowheads beside them. Read under
-        ``structure="cpdag"`` only.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes it neither a collider nor a non-collider, and no rule orients through it, when a
+        conditioning set not tested of that side lies within the other nodes adjacent to one of its
+        ends or undecided with it: a set that separates a pair lies within the parents of one end,
+        so the search might have missed that separating set. ``"orient"`` favors arrowheads; it
+        gives up protection from false colliders. ``"ambiguous"`` favors no false collider; it gives
+        up the true arrowheads beside them. Read under ``structure="cpdag"`` only.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -237,12 +237,13 @@ def iamb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep variables that a larger conditioning set would remove. Every test
         conditions on the whole current blanket, so the blanket stops growing once it holds more
@@ -250,24 +251,27 @@ def iamb(
         conditions on the middle node as well, so with ``0`` no triple is decided and the CPDAG
         directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's blanket from the start, and no test removes it. A pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, stays a candidate, since a child's
-        other parent belongs to the blanket without being adjacent, and is left out of the result.
-        Under ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier
-        or an edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's blanket from the start, and no test removes it. A
+        pair the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, stays a
+        candidate, since a child's other parent belongs to the blanket without being adjacent, and
+        is left out of the result. Under ``structure="cpdag"``, the result directs every edge the
+        knowledge decides, by a tier or an edge forbidden one way, before the colliders, which never
+        reverse it, and Meek's rules direct the edges that follow, giving the maximally oriented
+        PDAG (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the
+        search kept into a directed cycle raises ``ValueError``. The undirected outputs do not read
+        tiers or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -284,8 +288,10 @@ def iamb(
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
         ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["n_tests"]`` is the number
         of conditional-independence tests the fit evaluated; a query answered again from a kept
-        answer is not a new test. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``.
+        answer is not a new test. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -483,12 +489,12 @@ def inter_iamb(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
-        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
-        test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the
-        declared column types when this is ``None``.
+        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
+        ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
+        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
+        column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -504,15 +510,15 @@ def inter_iamb(
         The categorical columns of ``data``, for a mixed-data test, as for :func:`~andrey.pc`. A
         continuous test raises ``ValueError`` on a declared column.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes it neither a collider nor a non-collider, and no
-        rule orients through it, when a conditioning set not tested of that side lies within the
-        other nodes adjacent to one of its ends or undecided with it: a set that separates a pair
-        lies within the parents of one end, so the search might have missed that separating set.
-        ``"orient"`` favors arrowheads; it gives up protection from false colliders. ``"ambiguous"``
-        favors no false collider; it gives up the true arrowheads beside them. Read under
-        ``structure="cpdag"`` only.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes it neither a collider nor a non-collider, and no rule orients through it, when a
+        conditioning set not tested of that side lies within the other nodes adjacent to one of its
+        ends or undecided with it: a set that separates a pair lies within the parents of one end,
+        so the search might have missed that separating set. ``"orient"`` favors arrowheads; it
+        gives up protection from false colliders. ``"ambiguous"`` favors no false collider; it gives
+        up the true arrowheads beside them. Read under ``structure="cpdag"`` only.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -520,12 +526,13 @@ def inter_iamb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep variables that a larger conditioning set would remove. Every test
         conditions on the whole current blanket, so the blanket stops growing once it holds more
@@ -533,24 +540,27 @@ def inter_iamb(
         conditions on the middle node as well, so with ``0`` no triple is decided and the CPDAG
         directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's blanket from the start, and no test removes it. A pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, stays a candidate, since a child's
-        other parent belongs to the blanket without being adjacent, and is left out of the result.
-        Under ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier
-        or an edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's blanket from the start, and no test removes it. A
+        pair the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, stays a
+        candidate, since a child's other parent belongs to the blanket without being adjacent, and
+        is left out of the result. Under ``structure="cpdag"``, the result directs every edge the
+        knowledge decides, by a tier or an edge forbidden one way, before the colliders, which never
+        reverse it, and Meek's rules direct the edges that follow, giving the maximally oriented
+        PDAG (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the
+        search kept into a directed cycle raises ``ValueError``. The undirected outputs do not read
+        tiers or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -567,8 +577,10 @@ def inter_iamb(
         setting, ``metadata["categorical"]`` lists the categorical columns it read. With a
         randomized ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["n_tests"]`` is
         the number of conditional-independence tests the fit evaluated; a query answered again from
-        a kept answer is not a new test. ``metadata["tie_break"]`` is the tie-break rule the fit ran
-        under, ``andrey.config.tie_break``.
+        a kept answer is not a new test. With ``required_paths`` or ``forbidden_paths`` in
+        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
+        directed edges, as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule
+        the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -764,7 +776,7 @@ def gs(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -791,12 +803,13 @@ def gs(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep variables that a larger conditioning set would remove. Every test
         conditions on the whole current blanket, so the blanket stops growing once it holds more
@@ -804,24 +817,27 @@ def gs(
         conditions on the middle node as well, so with ``0`` no triple is decided and the CPDAG
         directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's blanket from the start, and no test removes it. A pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, stays a candidate, since a child's
-        other parent belongs to the blanket without being adjacent, and is left out of the result.
-        Under ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier
-        or an edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's blanket from the start, and no test removes it. A
+        pair the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, stays a
+        candidate, since a child's other parent belongs to the blanket without being adjacent, and
+        is left out of the result. Under ``structure="cpdag"``, the result directs every edge the
+        knowledge decides, by a tier or an edge forbidden one way, before the colliders, which never
+        reverse it, and Meek's rules direct the edges that follow, giving the maximally oriented
+        PDAG (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the
+        search kept into a directed cycle raises ``ValueError``. The undirected outputs do not read
+        tiers or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -838,8 +854,10 @@ def gs(
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
         ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["n_tests"]`` is the number
         of conditional-independence tests the fit evaluated; a query answered again from a kept
-        answer is not a new test. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``.
+        answer is not a new test. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -1050,7 +1068,7 @@ def fast_iamb(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -1077,38 +1095,41 @@ def fast_iamb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep variables that a larger conditioning set would remove. Every test
         conditions on the whole current blanket, so an addition stops once the blanket holds more
         than ``max_depth`` members, counting those ``knowledge`` requires, and the search stops
-        while it does. A collider test
-        conditions on the middle node as well, so with ``0`` no triple is decided and the CPDAG
-        directs only the edges ``knowledge`` decides.
+        while it does. A collider test conditions on the middle node as well, so with ``0`` no
+        triple is decided and the CPDAG directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's blanket from the start, and no test removes it. A pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, stays a candidate, since a child's
-        other parent belongs to the blanket without being adjacent, and is left out of the result.
-        Under ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier
-        or an edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's blanket from the start, and no test removes it. A
+        pair the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, stays a
+        candidate, since a child's other parent belongs to the blanket without being adjacent, and
+        is left out of the result. Under ``structure="cpdag"``, the result directs every edge the
+        knowledge decides, by a tier or an edge forbidden one way, before the colliders, which never
+        reverse it, and Meek's rules direct the edges that follow, giving the maximally oriented
+        PDAG (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the
+        search kept into a directed cycle raises ``ValueError``. The undirected outputs do not read
+        tiers or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -1125,8 +1146,10 @@ def fast_iamb(
         setting, ``metadata["categorical"]`` lists the categorical columns it read. With a
         randomized ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["n_tests"]`` is
         the number of conditional-independence tests the fit evaluated; a query answered again from
-        a kept answer is not a new test. ``metadata["tie_break"]`` is the tie-break rule the fit ran
-        under, ``andrey.config.tie_break``.
+        a kept answer is not a new test. With ``required_paths`` or ``forbidden_paths`` in
+        ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as
+        directed edges, as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule
+        the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -1343,12 +1366,12 @@ def mmpc(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
-        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
-        test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the
-        declared column types when this is ``None``.
+        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
+        ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
+        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
+        column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -1364,15 +1387,15 @@ def mmpc(
         The categorical columns of ``data``, for a mixed-data test, as for :func:`~andrey.pc`. A
         continuous test raises ``ValueError`` on a declared column.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
-        How the orientation rules read a triple ``x - z - y`` with a side listed in
-        ``metadata["possibly_separable"]``, on data with missing values. ``"orient"`` reads it as
-        any other triple. ``"ambiguous"`` makes it neither a collider nor a non-collider, and no
-        rule orients through it, when a conditioning set not tested of that side lies within the
-        other nodes adjacent to one of its ends or undecided with it: a set that separates a pair
-        lies within the parents of one end, so the search might have missed that separating set.
-        ``"orient"`` favors arrowheads; it gives up protection from false colliders. ``"ambiguous"``
-        favors no false collider; it gives up the true arrowheads beside them. Read under
-        ``structure="cpdag"`` only.
+        How the orientation rules read a triple with a side listed in
+        ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
+        ``x - z - y`` with such a side. ``"orient"`` reads it as any other triple. ``"ambiguous"``
+        makes it neither a collider nor a non-collider, and no rule orients through it, when a
+        conditioning set not tested of that side lies within the other nodes adjacent to one of its
+        ends or undecided with it: a set that separates a pair lies within the parents of one end,
+        so the search might have missed that separating set. ``"orient"`` favors arrowheads; it
+        gives up protection from false colliders. ``"ambiguous"`` favors no false collider; it gives
+        up the true arrowheads beside them. Read under ``structure="cpdag"`` only.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -1380,35 +1403,39 @@ def mmpc(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
-        tests and can keep variables that a larger conditioning set would remove. A test
-        conditions on a subset of the current set; the set itself may grow larger. A collider test
-        conditions on the middle node as well, so with ``0`` no triple is decided and the CPDAG
-        directs only the edges ``knowledge`` decides.
+        tests and can keep variables that a larger conditioning set would remove. A test conditions
+        on a subset of the current set; the set itself may grow larger. A collider test conditions
+        on the middle node as well, so with ``0`` no triple is decided and the CPDAG directs only
+        the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's set from the start, and no test removes it; a pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, is never a candidate. Under
-        ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier or an
-        edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's set from the start, and no test removes it; a pair
+        the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, is never a
+        candidate. Under ``structure="cpdag"``, the result directs every edge the knowledge decides,
+        by a tier or an edge forbidden one way, before the colliders, which never reverse it, and
+        Meek's rules direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
         :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
         a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
         forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
         raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
         the DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -1425,8 +1452,10 @@ def mmpc(
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
         ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["n_tests"]`` is the number
         of conditional-independence tests the fit evaluated; a query answered again from a kept
-        answer is not a new test. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``.
+        answer is not a new test. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -1622,7 +1651,7 @@ def hiton_pc(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -1649,37 +1678,40 @@ def hiton_pc(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=3
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. The paper leaves the cap
         open and runs this search with caps from 1 to 4 [1]_; the default ``3`` is the cap of its
         Markov-blanket experiments. A smaller cap runs fewer tests and can keep variables that a
-        larger conditioning set would remove. A test
-        conditions on a subset of the current set; the set itself may grow larger. A collider test
-        conditions on the middle node as well, so with ``0`` no triple is decided and the CPDAG
-        directs only the edges ``knowledge`` decides.
+        larger conditioning set would remove. A test conditions on a subset of the current set; the
+        set itself may grow larger. A collider test conditions on the middle node as well, so with
+        ``0`` no triple is decided and the CPDAG directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's set from the start, and no test removes it; a pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, is never a candidate. Under
-        ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier or an
-        edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's set from the start, and no test removes it; a pair
+        the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, is never a
+        candidate. Under ``structure="cpdag"``, the result directs every edge the knowledge decides,
+        by a tier or an edge forbidden one way, before the colliders, which never reverse it, and
+        Meek's rules direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
         :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
         a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
         forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
         raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
         the DAGs the graph stands for in which each listed path holds or does not, as
         :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -1696,8 +1728,10 @@ def hiton_pc(
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
         ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["n_tests"]`` is the number
         of conditional-independence tests the fit evaluated; a query answered again from a kept
-        answer is not a new test. ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
-        ``andrey.config.tie_break``.
+        answer is not a new test. With ``required_paths`` or ``forbidden_paths`` in ``knowledge``,
+        ``metadata["ancestor_clauses"]`` lists the clauses the CPDAG cannot show as directed edges,
+        as ``knowledge`` describes. ``metadata["tie_break"]`` is the tie-break rule the fit ran
+        under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -1914,7 +1948,7 @@ def hiton_mb(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -1941,39 +1975,43 @@ def hiton_mb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=3
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. The paper leaves the cap
         open and runs this search with a cap of 3 [1]_, the default. A smaller cap runs fewer tests
         and can keep variables that a larger conditioning set would remove. A test of HITON-PC
-        conditions on a subset of the current set, which may grow larger; a spouse's test
-        conditions on its separating set together with the common child, so a candidate whose
-        separating set already holds ``max_depth`` variables is not tested and does not join. A
-        collider test conditions on the middle node as well, so with ``0`` no spouse joins, no
-        triple is decided, and the CPDAG directs only the edges ``knowledge`` decides.
+        conditions on a subset of the current set, which may grow larger; a spouse's test conditions
+        on its separating set together with the common child, so a candidate whose separating set
+        already holds ``max_depth`` variables is not tested and does not join. A collider test
+        conditions on the middle node as well, so with ``0`` no spouse joins, no triple is decided,
+        and the CPDAG directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's parents and children from the start, and no test removes it; a pair the
-        knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, is never a
-        candidate, as a parent or child or as a spouse, and is left out of the result. Under
-        ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier or an
-        edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's parents and children from the start, and no test
+        removes it; a pair the knowledge makes non-adjacent, forbidden both ways or outside
+        ``allowed``, is never a candidate, as a parent or child or as a spouse, and is left out of
+        the result. Under ``structure="cpdag"``, the result directs every edge the knowledge
+        decides, by a tier or an edge forbidden one way, before the colliders, which never reverse
+        it, and Meek's rules direct the edges that follow, giving the maximally oriented PDAG
+        (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search
+        kept into a directed cycle raises ``ValueError``. The undirected outputs do not read tiers
+        or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -1990,7 +2028,9 @@ def hiton_mb(
         is ``"hiton_mb"``. Under a mixed-data setting, ``metadata["categorical"]`` lists the
         categorical columns it read. With a randomized ``indep_test``, ``metadata["seed"]`` is the
         seed used. ``metadata["n_tests"]`` is the number of conditional-independence tests the fit
-        evaluated; a query answered again from a kept answer is not a new test.
+        evaluated; a query answered again from a kept answer is not a new test. With
+        ``required_paths`` or ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]``
+        lists the clauses the CPDAG cannot show as directed edges, as ``knowledge`` describes.
         ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
         ``andrey.config.tie_break``.
 
@@ -2210,7 +2250,7 @@ def mmmb(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -2234,38 +2274,42 @@ def mmmb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep variables that a larger conditioning set would remove. A test of MMPC
-        conditions on a subset of the current set, which may grow larger; a spouse's test
-        conditions on its separating set together with the common child, so a candidate whose
-        separating set already holds ``max_depth`` variables is not tested and does not join. A
-        collider test conditions on the middle node as well, so with ``0`` no spouse joins, no
-        triple is decided, and the CPDAG directs only the edges ``knowledge`` decides.
+        conditions on a subset of the current set, which may grow larger; a spouse's test conditions
+        on its separating set together with the common child, so a candidate whose separating set
+        already holds ``max_depth`` variables is not tested and does not join. A collider test
+        conditions on the middle node as well, so with ``0`` no spouse joins, no triple is decided,
+        and the CPDAG directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's parents and children from the start, and no test removes it; a pair the
-        knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, is never a
-        candidate, as a parent or child or as a spouse, and is left out of the result. Under
-        ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier or an
-        edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's parents and children from the start, and no test
+        removes it; a pair the knowledge makes non-adjacent, forbidden both ways or outside
+        ``allowed``, is never a candidate, as a parent or child or as a spouse, and is left out of
+        the result. Under ``structure="cpdag"``, the result directs every edge the knowledge
+        decides, by a tier or an edge forbidden one way, before the colliders, which never reverse
+        it, and Meek's rules direct the edges that follow, giving the maximally oriented PDAG
+        (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search
+        kept into a directed cycle raises ``ValueError``. The undirected outputs do not read tiers
+        or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -2282,8 +2326,10 @@ def mmmb(
         is ``"mmmb"``. Under a mixed-data setting, ``metadata["categorical"]`` lists the categorical
         columns it read. With a randomized ``indep_test``, ``metadata["seed"]`` is the seed used.
         ``metadata["n_tests"]`` is the number of conditional-independence tests the fit evaluated; a
-        query answered again from a kept answer is not a new test. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``.
+        query answered again from a kept answer is not a new test. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------
@@ -2504,7 +2550,7 @@ def pcmb(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         smaller sets. Pena et al. [1]_ run PCMB at 0.01, the default.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -2528,38 +2574,42 @@ def pcmb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, at least ``0``:
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``.
         ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller cap runs fewer
         tests and can keep variables that a larger conditioning set would remove. A test of GetPCD
-        conditions on a subset of the current set, which may grow larger; a spouse's test
-        conditions on its separating set together with the common child, so a candidate whose
-        separating set already holds ``max_depth`` variables is not tested and does not join. A
-        collider test conditions on the middle node as well, so with ``0`` no spouse joins, no
-        triple is decided, and the CPDAG directs only the edges ``knowledge`` decides.
+        conditions on a subset of the current set, which may grow larger; a spouse's test conditions
+        on its separating set together with the common child, so a candidate whose separating set
+        already holds ``max_depth`` variables is not tested and does not join. A collider test
+        conditions on the middle node as well, so with ``0`` no spouse joins, no triple is decided,
+        and the CPDAG directs only the edges ``knowledge`` decides.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's parents and children from the start, and no test removes it; a pair the
-        knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, is never a
-        candidate, as a parent or child or as a spouse, and is left out of the result. Under
-        ``structure="cpdag"``, the result directs every edge the knowledge decides, by a tier or an
-        edge forbidden one way, before the colliders, which never reverse it, and Meek's rules
-        direct the edges that follow, giving the maximally oriented PDAG (MPDAG)
-        :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search kept into
-        a directed cycle raises ``ValueError``. The undirected outputs do not read tiers or edges
-        forbidden one way, and with them or a ``target``, ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep
-        the DAGs the graph stands for in which each listed path holds or does not, as
-        :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; when the
-        graph found has no consistent extension, and so stands for no DAG, a claim on a pair joined
-        by an undirected edge directs that edge, Meek's rules follow, ``metadata["edge_claims"]``
-        lists the claims applied this way, and the result is not guaranteed to stand for a DAG.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's parents and children from the start, and no test
+        removes it; a pair the knowledge makes non-adjacent, forbidden both ways or outside
+        ``allowed``, is never a candidate, as a parent or child or as a spouse, and is left out of
+        the result. Under ``structure="cpdag"``, the result directs every edge the knowledge
+        decides, by a tier or an edge forbidden one way, before the colliders, which never reverse
+        it, and Meek's rules direct the edges that follow, giving the maximally oriented PDAG
+        (MPDAG) :class:`~andrey.Knowledge` describes; knowledge that orients the edges the search
+        kept into a directed cycle raises ``ValueError``. The undirected outputs do not read tiers
+        or edges forbidden one way, and with them or a ``target``, ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``. In a CPDAG, ``required_paths`` and
+        ``forbidden_paths`` keep the DAGs the graph stands for in which each listed path holds or
+        does not, as :class:`~andrey.Knowledge` describes; a claim no such DAG meets is dropped with
+        a :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``; a kept
+        claim that directed edges alone cannot show is listed in ``metadata["ancestor_clauses"]`` as
+        clauses ``[x, [c1, c2, ...]]``, each saying that ``x`` is a direct cause of at least one of
+        ``c1, c2, ...``; when the graph found has no consistent extension, and so stands for no DAG,
+        a claim on a pair joined by an undirected edge directs that edge, Meek's rules follow,
+        ``metadata["edge_claims"]`` lists the claims applied this way, and the result is not
+        guaranteed to stand for a DAG.
 
     Returns
     -------
@@ -2576,8 +2626,10 @@ def pcmb(
         is ``"pcmb"``. Under a mixed-data setting, ``metadata["categorical"]`` lists the categorical
         columns it read. With a randomized ``indep_test``, ``metadata["seed"]`` is the seed used.
         ``metadata["n_tests"]`` is the number of conditional-independence tests the fit evaluated; a
-        query answered again from a kept answer is not a new test. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``.
+        query answered again from a kept answer is not a new test. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``.
 
     Raises
     ------

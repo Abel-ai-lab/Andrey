@@ -128,24 +128,24 @@ def mb_by_mb(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     target : str, int, list of them, or None, default=None
-        Required: the variable to answer for, a column label (a string) or a 0-based position (an
-        integer). A list of them answers each one with one search, which makes a step two targets
-        share once, on ``andrey.config.n_jobs`` worker processes for a partial-correlation
-        ``indep_test``; with missing values, each target has a separate search. ``None`` raises
-        ``ValueError``.
+        The variable to answer for, which must be given. It is a column label (a string) or a
+        0-based position (an integer). A list of them answers each one with one search, which makes
+        a step two targets share once, on ``andrey.config.n_jobs`` worker processes for a
+        partial-correlation ``indep_test``; with missing values, each target has a separate search.
+        ``None`` raises ``ValueError``.
     blanket : str, default="iamb_forward"
-        The Markov blanket learner run for each variable the search visits: ``"iamb_forward"``,
-        IAMB's grow phase without its shrink, the learner of the paper's runs [1]_, which keeps a
-        variable added in error rather than lose a member, ``"total_conditioning"``, each variable
-        the test finds dependent on it given all the other variables [5]_, or
-        :func:`~andrey.iamb`, :func:`~andrey.inter_iamb`, :func:`~andrey.gs`,
+        The Markov blanket learner run for each variable the search visits. It can be
+        ``"iamb_forward"``, IAMB's grow phase without its shrink, the learner of the paper's runs
+        [1]_, which keeps a variable added in error rather than lose a member,
+        ``"total_conditioning"``, each variable the test finds dependent on it given all the other
+        variables [5]_, or :func:`~andrey.iamb`, :func:`~andrey.inter_iamb`, :func:`~andrey.gs`,
         :func:`~andrey.fast_iamb`, :func:`~andrey.hiton_mb`, :func:`~andrey.mmmb`, or
         :func:`~andrey.pcmb` by name.
     alpha : float, default=0.05
         Significance level of the conditional-independence test, in ``(0, 1)``. The paper runs
         0.01 and 0.05 [1]_.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`. The
@@ -173,29 +173,30 @@ def mb_by_mb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, the blanket
-        learner's and the local structures', at least ``0``; ``None``, the default, sets no limit.
-        Under a cap, the blanket learner stops growing at ``max_depth + 1`` members.
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``. It
+        caps the blanket learner's tests and the local structures'; ``None``, the default, sets no
+        limit. Under a cap, the blanket learner stops growing at ``max_depth + 1`` members.
     local_max_depth : int or None, default=5
-        The maximum size of the subsets the local structures test, at least ``0`` and never above
-        ``max_depth``; ``None`` sets no limit. The paper leaves the cap open and its runs use 5
-        [1]_, the default, on the local structures alone, as its complexity bounds only them by the
-        cap: the same cap on the blanket learner stops its grow phase before the blanket is whole,
-        so the errors rise with the sample.
+        The maximum size of the subsets the local structures test. It is at least ``0`` and never
+        above ``max_depth``; ``None`` sets no limit. The paper leaves the cap open and its runs use
+        5 [1]_, the default, on the local structures alone, as its complexity bounds only them by
+        the cap: the same cap on the blanket learner stops its grow phase before the blanket is
+        whole, so the errors rise with the sample.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's blanket from the start, and no test removes it. A pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, never shares an edge. Every edge
-        a tier or an edge forbidden one way directs is directed so as each local structure joins
-        the growing graph, over any v-structure's arrowhead, and Meek's rules, R4 included, direct
-        the edges that follow. ``required_paths`` and ``forbidden_paths`` raise
-        ``NotImplementedError``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's blanket from the start, and no test removes it. A
+        pair the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, never
+        shares an edge. Every edge a tier or an edge forbidden one way directs is directed so as
+        each local structure joins the growing graph, over any v-structure's arrowhead, and Meek's
+        rules, R4 included, direct the edges that follow. ``required_paths`` and ``forbidden_paths``
+        raise ``NotImplementedError``.
 
     Returns
     -------
@@ -435,24 +436,25 @@ def mmb_by_mmb(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     target : str, int, list of them, or None, default=None
-        Required: the variable to answer for, a column label (a string) or a 0-based position (an
-        integer). A list of them answers each one with one search, which makes a step two targets
-        share once, on ``andrey.config.n_jobs`` worker processes for a partial-correlation
-        ``indep_test``; with missing values, each target has a separate search. ``None`` raises
-        ``ValueError``.
+        The variable to answer for, which must be given. It is a column label (a string) or a
+        0-based position (an integer). A list of them answers each one with one search, which makes
+        a step two targets share once, on ``andrey.config.n_jobs`` worker processes for a
+        partial-correlation ``indep_test``; with missing values, each target has a separate search.
+        ``None`` raises ``ValueError``.
     blanket : str, default="total_conditioning"
-        The Markov blanket learner run for each variable the search visits:
-        ``"total_conditioning"``, the paper's [1]_, keeps each variable the test finds dependent
-        on it given all the other variables [2]_, or :func:`~andrey.gs`, :func:`~andrey.iamb`,
-        :func:`~andrey.inter_iamb`, or :func:`~andrey.fast_iamb` by name, which find the same
-        blanket with hidden variables [3]_ with tests that condition on fewer variables.
+        The Markov blanket learner run for each variable the search visits. It can be
+        ``"total_conditioning"``, the paper's [1]_, which keeps each variable the test finds
+        dependent on it given all the other variables [2]_, or :func:`~andrey.gs`,
+        :func:`~andrey.iamb`, :func:`~andrey.inter_iamb`, or :func:`~andrey.fast_iamb` by name,
+        which find the same blanket with hidden variables [3]_ with tests that condition on fewer
+        variables.
     alpha : float, default=0.01
         Significance level of the conditional-independence tests, in ``(0, 1)``. The paper states
         none; 0.01 is the level of its authors' code. ``"total_conditioning"`` tests at
         ``alpha / (10 * floor(d / 10))`` over ``d`` columns, ``alpha`` itself below 10 columns, as
         that code does; see **How it works.** in Notes.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`. The
@@ -480,29 +482,30 @@ def mmb_by_mmb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, the blanket
-        learner's and the local structures', at least ``0``; ``None``, the default, sets no limit.
-        ``"total_conditioning"`` conditions every test on the other ``d - 2`` variables, so below
-        that it runs no test and keeps every variable in the blanket; the other learners stop
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``. It
+        caps the blanket learner's tests and the local structures'; ``None``, the default, sets no
+        limit. ``"total_conditioning"`` conditions every test on the other ``d - 2`` variables, so
+        below that it runs no test and keeps every variable in the blanket; the other learners stop
         growing at ``max_depth + 1`` members.
     local_max_depth : int or None, default=10
-        The maximum size of the subsets the local structures test, at least ``0`` and never above
-        ``max_depth``; ``None`` sets no limit. The paper leaves the cap open; 10 is the cap of its
-        authors' code, which bounds only the local structures by it.
+        The maximum size of the subsets the local structures test. It is at least ``0`` and never
+        above ``max_depth``; ``None`` sets no limit. The paper leaves the cap open; 10 is the cap of
+        its authors' code, which bounds only the local structures by it.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's blanket from the start, and no test removes it. A pair the knowledge makes
-        non-adjacent, forbidden both ways or outside ``allowed``, never shares an edge. As each
-        local structure joins the growing graph, a tier or an edge forbidden one way puts an
-        arrowhead at the variable it keeps from being a cause, a required edge a tail at its cause,
-        and the orientation rules keep those marks. ``required_paths`` and ``forbidden_paths``
-        raise ``NotImplementedError``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's blanket from the start, and no test removes it. A
+        pair the knowledge makes non-adjacent, forbidden both ways or outside ``allowed``, never
+        shares an edge. As each local structure joins the growing graph, a tier or an edge forbidden
+        one way puts an arrowhead at the variable it keeps from being a cause, a required edge a
+        tail at its cause, and the orientation rules keep those marks. ``required_paths`` and
+        ``forbidden_paths`` raise ``NotImplementedError``.
 
     Returns
     -------
@@ -743,20 +746,21 @@ def cmb(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     target : str, int, list of them, or None, default=None
-        Required: the variable to answer for, a column label (a string) or a 0-based position (an
-        integer). A list of them answers each one with one search, which makes a step two targets
-        share once, on ``andrey.config.n_jobs`` worker processes for a partial-correlation
-        ``indep_test``; with missing values, each target has a separate search. ``None`` raises
-        ``ValueError``.
+        The variable to answer for, which must be given. It is a column label (a string) or a
+        0-based position (an integer). A list of them answers each one with one search, which makes
+        a step two targets share once, on ``andrey.config.n_jobs`` worker processes for a
+        partial-correlation ``indep_test``; with missing values, each target has a separate search.
+        ``None`` raises ``ValueError``.
     blanket : {"hiton_mb", "mmmb", "pcmb"}, default="hiton_mb"
-        The Markov blanket learner run for each variable CMB visits: :func:`~andrey.hiton_mb`, the
-        learner of the paper's runs [1]_, :func:`~andrey.mmmb`, or :func:`~andrey.pcmb`. CMB reads
-        a variable's parents and children apart from its spouses, which these learners return.
+        The Markov blanket learner run for each variable CMB visits. It can be
+        :func:`~andrey.hiton_mb`, the learner of the paper's runs [1]_, :func:`~andrey.mmmb`, or
+        :func:`~andrey.pcmb`. CMB reads a variable's parents and children apart from its spouses,
+        which these learners return.
     alpha : float, default=0.02
         Significance level of the conditional-independence test, in ``(0, 1)``. The paper's runs
         use 0.02 [1]_, the default.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`. The
@@ -784,22 +788,23 @@ def cmb(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test, the blanket
-        learner's and CMB's own, at least ``0``; ``None``, the default, sets no limit, as the paper
-        sets none. A pair whose test with the target would condition on more variables runs
+        The maximum conditioning-set size of every conditional-independence test, at least ``0``. It
+        caps the blanket learner's tests and CMB's own; ``None``, the default, sets no limit, as the
+        paper sets none. A pair whose test with the target would condition on more variables runs
         neither of its two tests and decides nothing.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Each end of a required edge is in
-        the other's parents and children from the start, and no test removes it. A pair the
-        knowledge makes non-adjacent never shares an edge. At each variable CMB visits, the
-        direction a tier, a required edge, or an edge forbidden one way gives an edge is fixed
-        before any test, and the tests label the rest from it. ``required_paths`` and
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Each
+        end of a required edge is in the other's parents and children from the start, and no test
+        removes it. A pair the knowledge makes non-adjacent never shares an edge. At each variable
+        CMB visits, the direction a tier, a required edge, or an edge forbidden one way gives an
+        edge is fixed before any test, and the tests label the rest from it. ``required_paths`` and
         ``forbidden_paths`` raise ``NotImplementedError``.
 
     Returns

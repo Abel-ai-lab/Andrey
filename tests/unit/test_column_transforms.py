@@ -20,16 +20,15 @@ under ``"chisq"`` and ``"gsq"``.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable
 
 import numpy as np
 import pytest
 
 import andrey
-from andrey.core import TemporalStructure
 from andrey.core.stats import normal_scores
 from andrey.spec import list_specs
+from tests.recovery.helpers.cases import graphs
 from tests.release import release_cases
 from tests.unit.methods import fit_settings, regime_paths, results
 
@@ -73,14 +72,7 @@ TABLE_SPECS = [
 ]
 
 
-@pytest.fixture(autouse=True)
-def _quiet():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
-        warnings.simplefilter("ignore", andrey.DataTypeWarning)
-        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
-        warnings.simplefilter("ignore", andrey.SearchLimitWarning)
-        yield
+pytestmark = pytest.mark.usefixtures("quiet_fits")
 
 
 def dag(seed: int = 0) -> np.ndarray:
@@ -123,14 +115,6 @@ def with_category(x: np.ndarray) -> np.ndarray:
     out = x.copy()
     out[:, -1] = categories(x[:, [2]])[:, 0]
     return out
-
-
-def graphs(structure) -> list[np.ndarray]:
-    """The endpoint marks of every graph a structure holds: itself, or each lag and each cell."""
-    if isinstance(structure, TemporalStructure):
-        cells = [structure.at(t, k) for t in structure.times for k in structure.lags]
-        return [structure.lag(k).to_numpy() for k in structure.lags] + [c.to_numpy() for c in cells]
-    return [structure.to_numpy()]
 
 
 def marks(out) -> list[np.ndarray]:

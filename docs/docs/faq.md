@@ -252,6 +252,7 @@ targets it is not given, and `icp` the parents of one target. All are supported.
 ```shell
 andrey list                        # every method, with its status
 andrey run pc --help               # its inputs and parameters
+andrey run pc --doc                # its full reference
 andrey run pc --data your_data.csv alpha=0.01
 ```
 
@@ -324,7 +325,7 @@ citation.
   author = {{Abel AI Lab}},
   title = {Andrey: Accelerated, accurate, agentic causal discovery},
   year = {2026},
-  version = {0.20.0},
+  version = {0.21.0},
   url = {https://andrey.abel.ai},
 }
 ```

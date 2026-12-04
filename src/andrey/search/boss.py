@@ -584,36 +584,20 @@ def _sweep(
 
     prefix: set[int] = set()
     acc = 0.0
-    for j in range(0, i):
-        w = order[j]
+    for j in range(p + 1):
         leaf = gsts[v].trace(prefix)
         v_leaves.append(leaf)
         scores[j] = leaf.score + acc
+        if j in (i, p):  # ``order[i]`` is ``v`` itself, and no variable follows slot ``p``
+            bound_sum += leaf.bound
+            abs_sum += abs(leaf.score)
+            continue
+        w = order[j]
         node = without[j] = gsts[w].trace(prefix)
         acc += node.score
         bound_sum += leaf.bound + node.bound
         abs_sum += abs(leaf.score) + abs(node.score)
         prefix.add(w)
-    leaf = gsts[v].trace(prefix)
-    v_leaves.append(leaf)
-    scores[i] = leaf.score + acc
-    bound_sum += leaf.bound
-    abs_sum += abs(leaf.score)
-    for j in range(i + 1, p):
-        w = order[j]
-        leaf = gsts[v].trace(prefix)
-        v_leaves.append(leaf)
-        scores[j] = leaf.score + acc
-        node = without[j] = gsts[w].trace(prefix)
-        acc += node.score
-        bound_sum += leaf.bound + node.bound
-        abs_sum += abs(leaf.score) + abs(node.score)
-        prefix.add(w)
-    leaf = gsts[v].trace(prefix)
-    v_leaves.append(leaf)
-    scores[p] = leaf.score + acc
-    bound_sum += leaf.bound
-    abs_sum += abs(leaf.score)
 
     prefix.add(v)
     acc = 0.0

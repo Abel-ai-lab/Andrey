@@ -25,14 +25,9 @@ import pytest
 
 import andrey.search.em as em_module
 from andrey.search.em import Patterns, expected_moments
+from tests.recovery.helpers.cases import same_bits
 
 nan = np.nan
-
-
-def same_bits(a, b) -> bool:
-    """Equal shape, dtype, and bytes, so NaN and the sign of zero count."""
-    a, b = np.asarray(a), np.asarray(b)
-    return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
 def reference_moments(X, mean, precision):

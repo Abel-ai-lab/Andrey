@@ -91,19 +91,20 @@ def notears(
     h_tol : float, default=1e-8
         The fit stops when the acyclicity function falls to this value, above ``0``.
     rho_max : float, default=1e16
-        The fit stops when the penalty weight on the acyclicity function reaches this value, above
-        ``1``, the weight the fit starts from.
+        The fit stops when the penalty weight on the acyclicity function reaches this value. It is
+        above ``1``, the weight the fit starts from.
     robust : bool, default=False
-        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes). It favors fewer
-        missed edges and a lower distance to the true graph where the noise variances differ across
-        variables and the columns are in their given units; it gives up extra edges, time, and,
-        where the noise variances are equal, accuracy. It does not remove the dependence on the
-        columns' units: its graph changes more under rescaling than the default's.
+        Whether to follow the first fit with a likelihood path (see Notes). ``True`` follows it with
+        the likelihood path of [2]_. It favors fewer missed edges and a lower distance to the true
+        graph where the noise variances differ across variables and the columns are in their given
+        units; it gives up extra edges, time, and, where the noise variances are equal, accuracy. It
+        does not remove the dependence on the columns' units: its graph changes more under rescaling
+        than the default's.
     mcp_lambda : float, default=0.4
         The penalty level of the first step of the path, above ``0``. Used only with ``robust``.
     mcp_delta : float, default=0.2
-        The weight magnitude above which the quasi-MCP penalty stops growing, above ``0``, at the
-        first step of the path. Used only with ``robust``.
+        The weight magnitude above which the quasi-MCP penalty stops growing, above ``0``. It
+        applies at the first step of the path. Used only with ``robust``.
     mcp_decay : float, default=0.8
         The factor, in ``(0, 1)``, by which ``mcp_lambda`` and ``mcp_delta`` shrink after each
         accepted step. Used only with ``robust``.
@@ -111,7 +112,7 @@ def notears(
         Most accepted steps of the path, at least ``1``. Used only with ``robust``. Reaching it
         warns with :class:`~andrey.SearchLimitWarning`.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        Scale each column to unit variance first, so the fit does not read the columns' units. The
         weights are then those of the scaled columns. ``True`` favors a graph that does not depend
         on the columns' units; it gives up the accuracy the default reads from units in which a
         variable's variance grows along the causal order (varsortability [5]_).
@@ -131,10 +132,11 @@ def notears(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Forbidden edges, edges into an
-        earlier tier, and pairs outside the allowed set are held at zero; a required edge is left
-        out of the penalty and the threshold and is never removed by the cycle repair.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers.
+        Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are held at
+        zero; a required edge is left out of the penalty and the threshold and is never removed by
+        the cycle repair.
 
     Returns
     -------
@@ -373,16 +375,16 @@ def dagma(
     lr : float, default=3e-4
         Step size of Adam, above ``0``.
     robust : bool, default=False
-        ``True`` follows the first fit with the likelihood path of [2]_ (see Notes). It favors fewer
-        missed edges where the noise variances differ across variables and the columns are in their
-        given units, and a graph that changes less under rescaling on scale-free graphs; it gives up
-        extra edges, time, and, where the noise variances are equal, accuracy. Neither value is free
-        of the columns' units.
+        Whether to follow the first fit with a likelihood path (see Notes). ``True`` follows it with
+        the likelihood path of [2]_. It favors fewer missed edges where the noise variances differ
+        across variables and the columns are in their given units, and a graph that changes less
+        under rescaling on scale-free graphs; it gives up extra edges, time, and, where the noise
+        variances are equal, accuracy. Neither value is free of the columns' units.
     mcp_lambda : float, default=0.4
         The penalty level of the first step of the path, above ``0``. Used only with ``robust``.
     mcp_delta : float, default=0.2
-        The weight magnitude above which the quasi-MCP penalty stops growing, above ``0``, at the
-        first step of the path. Used only with ``robust``.
+        The weight magnitude above which the quasi-MCP penalty stops growing, above ``0``. It
+        applies at the first step of the path. Used only with ``robust``.
     mcp_decay : float, default=0.8
         The factor, in ``(0, 1)``, by which ``mcp_lambda`` and ``mcp_delta`` shrink after each
         accepted step. Used only with ``robust``.
@@ -390,7 +392,7 @@ def dagma(
         Most accepted steps of the path, at least ``1``. Used only with ``robust``. Reaching it
         warns with :class:`~andrey.SearchLimitWarning`.
     standardize : bool, default=False
-        Scale each column to unit variance first, so the fit does not read the columns' units; the
+        Scale each column to unit variance first, so the fit does not read the columns' units. The
         weights are then those of the scaled columns. ``True`` favors a graph that does not depend
         on the columns' units; it gives up the accuracy the default reads from units in which a
         variable's variance grows along the causal order (varsortability [5]_).
@@ -410,10 +412,11 @@ def dagma(
         Values other than 10 are not benchmarked. Changes nothing on complete data or with
         ``missing=None``. See **Missing values.** in Notes.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Forbidden edges, edges into an
-        earlier tier, and pairs outside the allowed set are held at zero; a required edge is left
-        out of the penalty and the threshold and is never removed by the cycle repair.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers.
+        Forbidden edges, edges into an earlier tier, and pairs outside the allowed set are held at
+        zero; a required edge is left out of the penalty and the threshold and is never removed by
+        the cycle repair.
 
     Returns
     -------

@@ -10,8 +10,8 @@ semi-interleaved HITON-PC, the ``"hiton_mb"`` learner semi-interleaved HITON-MB,
 followed by the spouse step, the ``"mmmb"`` learner MMMB, MMPC followed by the same step, the
 ``"get_pcd"`` learner PCMB's GetPCD, and the ``"pcmb"`` learner PCMB, GetPCD followed by the same
 step.
-:func:`blanket_graph` and :func:`mmpc_sets` run them for every variable. Keeping a pair when each
-lies in the other's set (the AND rule) gives the moral graph and the skeleton that
+:func:`blanket_graph` and :func:`local_structure` run them for every variable. Keeping a pair when
+each lies in the other's set (the AND rule) gives the moral graph and the skeleton that
 :func:`andrey.calm`, :func:`andrey.mmhc`, and :func:`andrey.rsmax2` search within. Each takes any
 :class:`~andrey.core.ci.CITest`, and background knowledge as
 :class:`~andrey.core.knowledge.Constraints`: each end of a required edge is a member of the other's
@@ -808,7 +808,7 @@ def parents_children(
     candidate, as it cannot be adjacent.
 
     This is MMPC without its symmetry check, which keeps ``x`` in ``target``'s set only when
-    ``target`` is in ``x``'s; :func:`local_structure` applies it to :func:`mmpc_sets`.
+    ``target`` is in ``x``'s; :meth:`LocalSearch.parents_children` applies it.
 
     With ``sepsets``, each candidate either phase drops is set in it, in place, to a set that
     separated it, taken at the first size at which a set did: in the forward phase the set with
@@ -904,25 +904,6 @@ def _max_min(search: LocalSearch, target: int, sepsets: RunSepsets | None) -> li
     if (take := _checkpoint.TAKE.get()) is not None:
         take("blanket.shrink", target=target, members=members, sepsets=sepsets)
     return members
-
-
-def mmpc_sets(
-    test: CITest,
-    d: int,
-    alpha: float,
-    ranks: Sequence[int],
-    max_depth: int | None = None,
-    constraints: Constraints | None = None,
-) -> np.ndarray:
-    """Every variable's parents and children before the symmetry check: ``[i, j]`` when ``j`` is
-    in ``i``'s set (:func:`parents_children`, with ``constraints``), a boolean ``(d, d)``
-    matrix."""
-    search = LocalSearch(test, ranks, alpha, max_depth=max_depth, constraints=constraints)
-    search.d = d
-    raw = np.zeros((d, d), dtype=bool)
-    for i in range(d):
-        raw[i, _max_min(search, i, None)] = True
-    return raw
 
 
 #: HITON-PC's least number of rows per cell of a categorical test's table for the test to run
@@ -1798,7 +1779,7 @@ class LocalSearch:
         """
         start = perf_counter()
         with counting_tests() as computed:
-            pvalues = self.test.pvalues_until_separated(  # ty: ignore[unresolved-attribute]
+            pvalues = self.test.pvalues_until_separated(  # ty: ignore[missing-attribute]
                 np.full(len(xs), target, dtype=np.intp),
                 np.asarray(xs, dtype=np.intp),
                 np.asarray(conds, dtype=np.intp),

@@ -141,19 +141,15 @@ def _pearson_pvalue_fast(a: np.ndarray, b: np.ndarray) -> float | None:
     input wrapper: the correlation is formed with the same numerically stable normalization, and the
     p-value is the same upper tail of the symmetric beta law on ``[-1, 1]``,
     ``2 * betaincc(k, k, (|r| + 1) / 2)`` with ``k = n / 2 - 1``, evaluated as SciPy evaluates it,
-    so a correlation that rounds to 1 gives ``p = 0``. ``None`` signals a degenerate or
-    unsupported input (not 1-D, mismatched or under-length, complex, or a near-constant column) for
-    the caller to resolve with the full test.
+    so a correlation that rounds to 1 gives ``p = 0``. ``a`` and ``b`` are floating-point arrays.
+    ``None`` signals a degenerate or unsupported input (not 1-D, mismatched or under-length, or a
+    near-constant column) for the caller to resolve with the full test.
     """
     a = np.asarray(a)
     b = np.asarray(b)
     if a.ndim != 1 or b.ndim != 1 or a.shape[0] != b.shape[0] or a.shape[0] < 2:
         return None
     dtype = np.result_type(a.dtype, b.dtype)
-    if np.issubdtype(dtype, np.integer):
-        dtype = np.asarray(1.0).dtype
-    if np.issubdtype(dtype, np.complexfloating):
-        return None
     a = a.astype(dtype, copy=False)
     b = b.astype(dtype, copy=False)
     n = a.shape[0]
@@ -182,9 +178,7 @@ def _pearson_pvalue_fast(a: np.ndarray, b: np.ndarray) -> float | None:
     else:
         k = n / 2 - 1
         p_value = np.asarray(2 * betaincc(k, k, (np.abs(r) + 1) / 2))
-    if getattr(p_value, "ndim", 0) == 0:
-        return float(p_value[()])
-    return None
+    return float(p_value)
 
 
 def _is_correlated(a: np.ndarray, b: np.ndarray, cor_alpha: float) -> bool:

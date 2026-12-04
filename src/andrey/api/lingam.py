@@ -118,12 +118,12 @@ def direct_lingam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     measure : {"pwling", "skew", "tanh"}, default="pwling"
-        How the order search picks the most exogenous remaining variable at each step, by an
-        approximation of the pairwise likelihood ratios [2]_. ``"pwling"`` approximates them by the
-        entropy of each variable and of each regression residual. ``"tanh"`` and ``"skew"`` replace
-        them by a correlation of nonlinear functions of the standardized variables, ``tanh`` for
-        sparse (heavy-tailed) noise and the square after a sign correction for skewed noise, which
-        costs far less; the Notes say when each applies. ``"pwling"`` favors any non-Gaussian
+        How the order search picks the most exogenous remaining variable at each step. Each choice
+        is an approximation of the pairwise likelihood ratios [2]_. ``"pwling"`` approximates them
+        by the entropy of each variable and of each regression residual. ``"tanh"`` and ``"skew"``
+        replace them by a correlation of nonlinear functions of the standardized variables, ``tanh``
+        for sparse (heavy-tailed) noise and the square after a sign correction for skewed noise,
+        which costs far less; the Notes say when each applies. ``"pwling"`` favors any non-Gaussian
         noise: it is the only one of the three that did not fail under any noise measured; it gives
         up time, and a little accuracy to each of the others in the setting that one suits.
         ``"tanh"`` favors logistic-like noise, symmetric with tails a little heavier than the
@@ -131,24 +131,24 @@ def direct_lingam(
         added measurement noise, and matches it on a larger graph at a fraction of the time; it
         gives up noise with tails lighter than the Gaussian's, such as uniform noise, where it
         orients most edges backwards, and skewed noise, where it does worse than ``"pwling"``.
-        ``"skew"`` favors skewed noise with rare large values, such as a mixture that
-        adds a large shock now and then, on small graphs: there it orders more edges correctly than
-        ``"pwling"``, most clearly with added measurement noise; it gives up symmetric noise, where
-        it orients edges about at random, and does a little worse than ``"pwling"`` under skewed
-        noise without heavy tails. The `0.20.0 release card
+        ``"skew"`` favors skewed noise with rare large values, such as a mixture that adds a large
+        shock now and then, on small graphs: there it orders more edges correctly than ``"pwling"``,
+        most clearly with added measurement noise; it gives up symmetric noise, where it orients
+        edges about at random, and does a little worse than ``"pwling"`` under skewed noise without
+        heavy tails. The `0.20.0 release card
         <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#directlingam-s-measures>`__ has the
         comparisons.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The causal order puts the cause of
-        each required edge, and each earlier tier, first; the regression on that order drops the
-        forbidden parents and does not penalize the required ones. A variable with a required parent
-        takes least-squares weights on the parents it keeps; the others keep the adaptive Lasso's.
-        Every required edge is in the DAG, even where its least-squares weight is ``0``.
-        ``required_paths`` and ``forbidden_paths`` narrow the variables the causal order may place
-        next, and a forbidden path is no parent, as :class:`~andrey.Knowledge` describes; a claim
-        the DAG does not meet is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        causal order puts the cause of each required edge, and each earlier tier, first; the
+        regression on that order drops the forbidden parents and does not penalize the required
+        ones. A variable with a required parent takes least-squares weights on the parents it keeps;
+        the others keep the adaptive Lasso's. Every required edge is in the DAG, even where its
+        least-squares weight is ``0``. ``required_paths`` and ``forbidden_paths`` narrow the
+        variables the causal order may place next, and a forbidden path is no parent, as
+        :class:`~andrey.Knowledge` describes; a claim the DAG does not meet is dropped with a
+        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -292,21 +292,23 @@ def ica_lingam(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for FastICA's starting point, from ``0`` to
-        ``2**32 - 1``. ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for FastICA's starting point, from ``0`` to ``2**32 - 1``. ``metadata["seed"]``
+        records the seed used.
     max_iter : int, default=1000
         Most FastICA iterations, at least ``1``. Reaching it before FastICA converges warns with
         :class:`~andrey.SearchLimitWarning`.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. The order search reads the unmixing
-        weight of every edge the knowledge forbids as ``0``, the reverse of each required edge and
-        every edge into an earlier tier included, and puts the cause of each required edge, and each
-        earlier tier, first. The regression on that order drops the forbidden parents and does not
-        penalize the required ones. A variable with a required parent takes least-squares weights on
-        the parents it keeps; the others keep the adaptive Lasso's. Every required edge is in the
-        DAG, even where its least-squares weight is ``0``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. The
+        order search reads the unmixing weight of every edge the knowledge forbids as ``0``, the
+        reverse of each required edge and every edge into an earlier tier included, and puts the
+        cause of each required edge, and each earlier tier, first. The regression on that order
+        drops the forbidden parents and does not penalize the required ones. A variable with a
+        required parent takes least-squares weights on the parents it keeps; the others keep the
+        adaptive Lasso's. Every required edge is in the DAG, even where its least-squares weight is
+        ``0``.
 
     Returns
     -------
@@ -432,19 +434,20 @@ def multi_group_direct_lingam(
         the structures' ``labels``.
     measure : {"pwling", "skew", "tanh"}, default="pwling"
         How the order search picks the most exogenous variable at each step, as in
-        :func:`~andrey.direct_lingam` [2]_: the groups' scores, each from the group's own
-        standardized columns, are weighted by their share of the samples.
+        :func:`~andrey.direct_lingam`. The measures are those of [2]_; the groups' scores, each from
+        the group's own standardized columns, are weighted by their share of the samples.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. It holds for every group. The
-        shared causal order puts the cause of each required edge, and each earlier tier, first. The
-        regression on that order drops the forbidden parents and does not penalize the required
-        ones. A variable with a required parent takes least-squares weights on the parents it keeps;
-        the others keep the adaptive Lasso's. Every required edge is in every group's DAG, even
-        where its least-squares weight is ``0``. ``required_paths`` and ``forbidden_paths`` narrow
-        the variables the causal order may place next, and a forbidden path is no parent, as
-        :class:`~andrey.Knowledge` describes; a claim the DAG does not meet is dropped with a
-        :class:`~andrey.KnowledgeWarning` and listed in ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. It
+        holds for every group. The shared causal order puts the cause of each required edge, and
+        each earlier tier, first. The regression on that order drops the forbidden parents and does
+        not penalize the required ones. A variable with a required parent takes least-squares
+        weights on the parents it keeps; the others keep the adaptive Lasso's. Every required edge
+        is in every group's DAG, even where its least-squares weight is ``0``. ``required_paths``
+        and ``forbidden_paths`` narrow the variables the causal order may place next, and a
+        forbidden path is no parent, as :class:`~andrey.Knowledge` describes; a claim the DAG does
+        not meet is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
+        ``metadata["unmet_knowledge"]``.
 
     Returns
     -------
@@ -529,6 +532,9 @@ def multi_group_direct_lingam(
     [(1, 0), (1, 0)]
     >>> [round(float(out.weighted_adjacency[1, 0]), 1) for out in outs]
     [0.8, -1.5]
+
+    :func:`~andrey.data.sample_groups` draws groups of this kind along with their shared graph and
+    each group's true weights.
     """
     from andrey.lingam.multi_group import multi_group_direct_lingam as _native
 
@@ -585,21 +591,22 @@ def local_isa_ling(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     target : str, int, list of them, or None, default=None
-        Required: the variable to answer for, a column label (a string) or a 0-based position (an
-        integer), or a list of them, each answered in turn. ``None`` raises ``ValueError``.
+        The variable to answer for, which must be given. It is a column label (a string) or a
+        0-based position (an integer), or a list of them, each answered in turn. ``None`` raises
+        ``ValueError``.
     acyclic : bool, default=False
-        Read the edges by peeling sink columns of the demixing matrix (the paper's Appendix C),
-        which assumes that neither the target nor a child lies on a cycle and needs no subspace
-        tests, instead of enumerating the admissible assignments (Algorithm 1). When no remaining
-        column is a sink, the column with the fewest nonzero entries is read as one (the authors'
-        rule), so the fit always gives one model.
+        Read the edges by peeling sink columns of the demixing matrix (the paper's Appendix C). It
+        is used instead of enumerating the admissible assignments (Algorithm 1), assumes that
+        neither the target nor a child lies on a cycle, and needs no subspace tests. When no
+        remaining column is a sink, the column with the fewest nonzero entries is read as one (the
+        authors' rule), so the fit always gives one model.
     w_threshold : float, default=0.05
-        Entries of the demixing matrix of the standardized columns at most this in magnitude read
-        as zero, and a block of it whose smallest singular value is at most this reads as singular;
-        at least 0. The paper's value.
+        Zero and singularity threshold for the demixing matrix of the standardized columns. Entries
+        of it at most this in magnitude read as zero, and a block of it whose smallest singular
+        value is at most this reads as singular; at least 0. The paper's value.
     alpha : float, default=0.05
-        Significance level of the HSIC tests that group the ICA's components into subspaces: a
-        pair whose p-value is at most ``alpha`` shares a subspace. In ``(0, 1)``.
+        Significance level of the HSIC tests that group the ICA's components into subspaces. A pair
+        whose p-value is at most ``alpha`` shares a subspace. In ``(0, 1)``.
 
     Returns
     -------

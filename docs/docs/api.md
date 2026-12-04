@@ -1433,7 +1433,7 @@ FastICA and LARS, raised again as a `SearchLimitWarning`.
 | {py:class}`~andrey.SearchLimitWarning` | A fit stopped at its iteration cap, such as `max_iter`, rather than on its own stopping rule, or FastICA or LARS did not converge. |
 | {py:class}`~andrey.SampleSizeWarning` | A test runs below its minimum rows, so it may reject a true independence more often than `alpha`: RCoT conditions on fewer than 500 rows. |
 | {py:class}`~andrey.BoundaryWarning` | A fit larger than the largest size its method finished within the caps of the newest boundary lane, at the nearest measured setting. |
-| {py:class}`~andrey.DeprecatedArgumentWarning` | A former argument name or value, which works for one more release as the current one, or a deprecated function or class, which also works for one more release. |
+| {py:class}`~andrey.DeprecatedArgumentWarning` | A call uses a deprecated argument name, argument value, function, or class, which is still accepted and is removed in a later release. |
 | {py:class}`~andrey.KnowledgeWarning` | A fit dropped `required_paths`, `forbidden_paths`, or `confounded` claims the graph it found does not meet, and lists them in `metadata["unmet_knowledge"]`. |
 | {py:class}`~andrey.DataTypeWarning` | A method that reads columns as numbers met columns that look like category codes, or a mixed-data setting inferred categorical columns from their values or found none. |
 
@@ -1569,6 +1569,96 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 
 ### Simulators
 
+`andrey.data` draws data from a model you choose and returns it with the truth to score a method
+against. Every supported method has a simulator that draws the kind of data it takes:
+
+- `andrey.data.sample_scm` samples a structural causal model named by its graph, functional form,
+  and noise, for a linear, nonlinear, or time-series model, and `andrey.data.SCM` builds one from
+  those parts ([Structural causal models](#structural-causal-models)).
+- `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
+  scores.
+- `andrey.data.sample_mixed` samples a network of categorical and continuous variables, the data
+  for the mixed-data tests and scores.
+- `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+  Chavez-Demoulin, 2025), the model that `cpcm` and `cpcm_graph` fit, as a pair or a graph
+  ([Conditionally parametric models](#conditionally-parametric-models)).
+- `andrey.data.sample_measurement_model` draws hidden variables that cause one another, each
+  observed through indicators of its own and no other, using the weights and noise from the
+  simulations of Xie et al. (2020), and its true graph is the one `gin` can identify: the
+  indicators of each hidden variable and the causal order of the hidden variables.
+- `andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its
+  own weights and non-Gaussian noise as in the simulation of Shimizu (2012), and returns each
+  group's weights with the graph, the data for `multi_group_direct_lingam`.
+- `andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
+  effects that change from one time point to the next as in the simulation of Kadowaki et al.
+  (2013), and returns the weights of every time point as a temporal structure with a time axis, the
+  data for `longitudinal_lingam`.
+- `andrey.data.sample_context_series` draws linear time series from several datasets with time and
+  space contexts, following the model of Gunther, Ninad, and Runge (2023), and its `graph` holds
+  the links between the system variables as the `TemporalStructure` that `jpcmciplus` returns.
+- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
+  regimes, following the model of Saggioro et al. (2020), from the links you give for each regime,
+  and returns the regime at each time step and one graph per regime, the truth that
+  `andrey.rpcmci` estimates.
+- `andrey.data.interventions` takes a dataset drawn with environments and computes the graph that
+  `gies`, `gnies`, `igsp`, `ut_igsp`, `cdnod`, or `fci_jci` can identify
+  ([Interventions](#interventions)).
+- `andrey.data.latent.window_links` and `window_pag` turn the true graph of a time series with
+  hidden variables into the graph that `lpcmci` can identify
+  ([Hidden variables](#hidden-variables)).
+
+`sample_discrete` and `sample_mixed` return the data with the true graph. They shuffle the column
+order using the seed and relabel the graph to match, so the column order reveals nothing about the
+causal order. Set `shuffle=False` to keep the order in which the simulator drew the graph. In a draw
+from `sample_context_series`, each context drives exactly one variable, so no hidden context is a
+common cause of two variables, and the graph contains the true DAG at lag 0.
+
+```{eval-rst}
+.. currentmodule:: andrey.data
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   sample_scm
+   SCM
+   sample_discrete
+   sample_mixed
+   sample_cpcm
+   sample_context_series
+   ContextSeries
+   sample_regime_series
+   RegimeSeries
+   sample_groups
+   GroupedDataset
+   sample_panel
+   Panel
+   latent.window_links
+   latent.window_pag
+   latent.marginal
+   latent.DSepOracle
+   interventions.hard
+   interventions.soft
+   interventions.HardIntervention
+   interventions.SoftIntervention
+   interventions.essential_graph
+   interventions.domain_cpdag
+   interventions.domain_pag
+   missingness.mcar
+   missingness.mar
+   missingness.mnar
+   missingness.self_masking
+   missingness.draw
+   missingness.Mechanism
+   missingness.Missingness
+   measurement.sample_measurement_model
+   measurement.noisy_children
+   measurement.NoisyChildren
+   measurement.Measurements
+```
+
+#### Structural causal models
+
 `andrey.data.sample_scm` samples a structural causal model named by its graph, functional form, and
 noise, and `andrey.data.SCM` builds one from those parts; both take a linear, nonlinear, or
 time-series model. `functional="location_scale"` gives each variable noise whose scale depends on
@@ -1589,7 +1679,7 @@ as the simulations of GnIES (Gamella et al. 2022) do.
 | `"random_features"` | a sum of one function per parent plus noise, each function an approximate draw of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
 | `"post_nonlinear"` | an invertible transform of a weighted sum of the parents plus noise | `weight_range`, `outer` |
 | `"location_scale"` | `additive_noise` with a noise scale that depends on the parents | `weight_range`, `scale_range` |
-| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `ma_lags` |
+| `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `weight_range`, `ma_lags` |
 
 `outer` on `andrey.data.functional.post_nonlinear` names the transform, each strictly increasing on
 the real line. It draws nothing, so the weights and the noise are the same for every one:
@@ -1613,46 +1703,89 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 | `"exponential"`, `"gumbel"` | skewed | |
 | `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
 | `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
+| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
+
+`root_noise` names the family of the variables without parents, which equal their noise; without
+it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
+root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
+skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
+`root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
+functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
+class and is not a copy of its simulations.
 
 A sample records its family parameters in `provenance["config"]`, under `functional_params` and
-`noise_params`.
+`noise_params`, and its `root_noise` when one is set.
 
-`andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
-scores, and `andrey.data.sample_mixed` a network of categorical and continuous variables, the data
-for the mixed-data tests and scores. Each returns the data with the true graph. The columns come in
-an order shuffled from the seed, with the graph relabeled to match, so the order says nothing about
-the causal order; `shuffle=False` keeps the order in which the graph was drawn.
-`andrey.data.sample_context_series` draws linear time series from several datasets with time and
-space contexts, the model that Gunther, Ninad, and Runge (2023) describe, with their links. Here
-each context drives exactly one variable, so no hidden context is a common cause of two.
+#### Conditionally parametric models
 
-```{eval-rst}
-.. currentmodule:: andrey.data
+`andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
+`d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
+the values left raw so that positive and count variables keep their support. The parameter `theta`
+is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
+paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
+the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
+other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
+paper's simulations by one size for all rows, the law `cpcm` fits. With
+`parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
+one over the sum of the parents' absolute values, and at least 0.1.
+`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
 
-.. autosummary::
-   :toctree: api
-   :nosignatures:
+| `family` | Law of a variable given its parents |
+|---|---|
+| `"gaussian"` | Gaussian, mean `theta`, standard deviation `s` |
+| `"gaussian_fixed_scale"` | Gaussian, mean `theta`, standard deviation `constant` (1) |
+| `"exponential"` | exponential, rate `theta` |
+| `"pareto"` | Pareto, scale 1, shape `theta` |
+| `"poisson"` | Poisson, mean `theta` |
+| `"gamma"` | Gamma, shape `theta`, rate `s` |
+| `"gamma_fixed_shape"` | Gamma, shape `constant`, rate `theta` |
+| `"gumbel"` | Gumbel, location `theta`, scale `s` |
+| `"gumbel_fixed_scale"` | Gumbel, location `theta`, scale `constant` |
+| `"negative_binomial"` | negative binomial, mean `theta`, size `s` or `constant` |
 
-   sample_scm
-   SCM
-   sample_discrete
-   sample_mixed
-   sample_context_series
-   ContextSeries
-   interventions.hard
-   interventions.soft
-   interventions.HardIntervention
-   interventions.SoftIntervention
-   missingness.mcar
-   missingness.mar
-   missingness.mnar
-   missingness.self_masking
-   missingness.draw
-   missingness.Mechanism
-   missingness.Missingness
-   measurement.noisy_children
-   measurement.NoisyChildren
-   measurement.Measurements
+#### Hidden variables
+
+`latents=` on `sample_scm` and `SCM` hides that many variables. With `functional="var"` it hides
+series of a time series, each one a cause of at least two other series: the data keep the observed
+series, and the true graph covers every series, the hidden ones last. What `andrey.lpcmci` can
+identify from such data depends on the fit's `tau_max`, so `andrey.data.latent.window_links` turns
+the true graph into the links of the partial ancestral graph that Gerhardus and Runge (2020) set as
+the aim of LPCMCI, in the form of `metadata["links"]`, and `andrey.data.latent.window_pag` gives
+the same graph as the structure `lpcmci` returns:
+
+```python
+import andrey
+import andrey.data as data
+
+ds = data.sample_scm(functional="var", d=7, n=500, seed=2, density=2.0, latents=2)
+out = andrey.lpcmci(ds.data, tau_max=2)
+truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=2)
+```
+
+By default a `"var"` model has links at every lag with probability `lag_density`, scaled down to a
+spectral radius of at most 0.6, and `latents=` hides common causes. Two options draw the strongly
+autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
+`andrey.data.functional.var` gives every series one dependence on its own last value, drawn from
+that range, puts each lagged link between two series at one lag from 1 to `n_lags`, and keeps
+every coefficient as drawn: a model that is not stationary is drawn again. `latent_choice="random"`
+on `sample_scm` and `SCM` hides any series with equal probability, so a hidden series can also sit
+on a path between two observed ones. This is the linear simulation of Gerhardus and Runge (2020,
+Sect. 4) with five of seven series observed:
+
+```python
+scm = data.SCM(
+    graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),  # 3 links within a time step
+    functional=data.functional.var(
+        n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
+    ),  # 4 lagged links at lags 1 to 3
+    noise=data.noise.gaussian(heteroscedastic=True),
+    latents=2,
+    latent_choice="random",
+)
+ds = scm.sample(n=500, seed=0)
+out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
+truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
 ```
 
 #### Scale
@@ -1718,6 +1851,29 @@ without interventions on the same noise and apply them to every environment, so 
 environment stays a shift in the data. On discrete data, and on the categorical columns of mixed
 data, `hard(category)` or `hard(probs=...)` gives a variable one distribution whatever its parents,
 and `soft()` draws its table anew. The true graph is the graph without interventions.
+
+A method that reads the environments cannot tell the true DAG from every other DAG, so score it
+against the graph it can identify, which `andrey.data.interventions` computes from the dataset:
+
+| Function | The truth of | What it returns |
+|---|---|---|
+| `essential_graph(ds)` | `gies`, `igsp`, `ut_igsp` | the interventional essential graph of the environments' target sets: an edge with exactly one end among an environment's targets is directed, and Meek's rules follow |
+| `essential_graph(ds, family="singletons")` | `gnies` | the essential graph of the set of all targets: every edge at a target is directed, also one between two targets of the same environment |
+| `domain_cpdag(ds)` | `cdnod` | the partially directed graph the environment index identifies: every edge between a changed variable and an unchanged one is directed |
+| `domain_pag(ds)` | `fci_jci` | the PAG the environment index identifies, with or without hidden variables; `confounded_index` is the option of the fit, and `index=True` keeps the index as the last node |
+
+```python
+from andrey import gies
+from andrey.data.interventions import essential_graph
+from andrey.metrics import shd
+
+out = gies(ds.data, ds.env, targets=ds.targets)
+shd(out.structure, essential_graph(ds))
+```
+
+Each takes a dataset drawn with `envs`, in which every column has an environment that leaves it
+alone, and assumes that every intervention changes the distribution of its target. Only
+`domain_pag` takes hidden variables.
 
 `model_seed=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` keeps one model across
 datasets. The model comes from `model_seed`: the graph, the weights or tables, the noise scales, the
@@ -1927,7 +2083,8 @@ and `rc_params` return plain data and need no import.
 | Command | Output |
 |---|---|
 | `andrey list` | Available methods and their status |
-| `andrey run hc --help` | Readable inputs, parameters, defaults, and examples |
+| `andrey run hc --help` | Each input and parameter with its default, type, and one-line summary, and an example |
+| `andrey run hc --doc` | The method's full reference: its signature and docstring, as this page shows it |
 | `andrey run hc --help --json` | One versioned method contract, without execution |
 | `andrey bootstrap hc --data data.csv` | Edge frequencies over refits on resamples, and the averaged graph |
 | `andrey markov-check pc.json data.csv` | The p-values of the independences a DAG or CPDAG implies, and whether they pass |
@@ -1937,18 +2094,27 @@ and `rc_params` return plain data and need no import.
 | `andrey calibrate` | Measured worker-pool cutoffs (GES, skeleton, RCoT, possible-d-separation, full-graph IAMB, Inter-IAMB, and MMPC, Regime-PCMCI, RESIT, and the CPCM exact search) for this machine, as settings to export |
 | `andrey --skill` | The agent guide (`SKILL.md`): methods, settings, how to run and read results |
 
-In `--help --json`, each parameter carries its bounds as JSON Schema's `minimum` and `maximum`, or
-`exclusiveMinimum` and `exclusiveMaximum`, the package-wide `concept` it implements, and the former
-names (`aliases`) and values (`choice_aliases`) it still accepts. `andrey --help --json` and
+Each argument's text comes from its entry in the method's docstring, the text this page shows:
+`--help` prints the entry's first sentence, and in `--help --json` each parameter carries it as
+`title`, the whole entry as `description`, and a `key=value` `example`. The output's `description`
+is the docstring's `Returns` section, and a method's `references` list its References section, each
+entry as `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`. Each parameter also
+carries its bounds as JSON Schema's `minimum` and `maximum`, or `exclusiveMinimum` and
+`exclusiveMaximum`, and the package-wide `concept` it implements. The keys `aliases`,
+`choice_aliases`, and `dropped_args` are always empty. `andrey --help --json` and
 `andrey config --help --json` list each concept, such as `alpha` or `max_depth`, with the name each
-method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string or
-a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one per
-target, in place of `structure` and `metadata`. Each method's contract and `andrey list` row give
+method gives it. `andrey run` rejects a value out of range before the fit. A `target` is a string
+or a list of strings, such as `'target=[a,b]'`, and a list returns `multi: true` and `results`, one
+per target, in place of `structure` and `metadata`. Each method's contract and `andrey list` row give
 `data_kinds`, the data it reads, as listed in the [methods catalog](methods.md).
 
 `--help` selects introspection and `--json` selects the representation: help reads no data or
 configuration file and never executes the method, while `andrey run hc --data data.csv --json` runs
-hill climbing. Configuration reports list detected backends, not the backend an operation will use.
+hill climbing. `--doc` prints the docstring of the command's function: `andrey run <method> --doc`
+the method's, and `andrey bootstrap --doc` and `andrey markov-check --doc` their own. A method's
+help, the help of `bootstrap` and `markov-check`, `--help --json`, and `--doc` read the docstrings,
+so under `python -OO`, which strips them, they exit with the error code `missing_docstrings`.
+Configuration reports list detected backends, not the backend an operation will use.
 
 `andrey bootstrap <method>` takes the inputs, parameters, and options of `andrey run`, and
 `--n-resamples`, `--seed`, `--threshold`, `--strict`, `--resampling`, `--sample-fraction`, and

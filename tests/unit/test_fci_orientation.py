@@ -24,13 +24,7 @@ from andrey.constraint.fci import (
 from andrey.core.structure import ARROW, CIRCLE, TAIL, GraphStructure
 from andrey.data.latent import marginal
 from andrey.search.gfci import _derive_sepsets
-
-
-def _circle_graph(n: int, edges: list[tuple[int, int]]) -> np.ndarray:
-    marks = np.zeros((n, n), dtype=np.int8)
-    for u, v in edges:
-        marks[u, v] = marks[v, u] = CIRCLE
-    return marks
+from tests.recovery.helpers.cases import circles as _circle_graph
 
 
 def _no_test(x, y, condition_set=()):

@@ -18,6 +18,7 @@ import pytest
 from andrey.constraint._skeleton import scan_conditioning_sets, scan_pairs
 from andrey.constraint.fci import _iter_dsep_choices
 from andrey.core.ci import FisherZ
+from tests.recovery.helpers.cases import dense_case as _dense_case
 
 ALPHA = 0.2
 
@@ -46,20 +47,6 @@ def _unfiltered_scan_pairs(test, pairs, neighbors, size, alpha):
     return removals
 
 
-def _dense_case(seed: int, d: int = 9, n: int = 300, p: float = 0.7):
-    """A dense random adjacency over a sample with a few linear dependencies."""
-    rng = np.random.default_rng(seed)
-    X = rng.standard_normal((n, d))
-    X[:, 1] += 0.8 * X[:, 0]
-    X[:, 2] += 0.7 * X[:, 1]
-    X[:, 3] += 0.6 * X[:, 0] + 0.5 * X[:, 2]
-    upper = np.triu(rng.random((d, d)) < p, 1)
-    adj = upper | upper.T
-    neighbors = [np.flatnonzero(adj[i]) for i in range(d)]
-    pairs = [(x, y) for x in range(d) for y in range(x + 1, d) if adj[x, y]]
-    return X, pairs, neighbors
-
-
 class _CountingTest:
     """Wraps a CI test and counts the conditioning sets it is asked about."""
 
@@ -80,7 +67,7 @@ class _CountingTest:
 @pytest.mark.parametrize("size", [2, 3, 4])
 @pytest.mark.parametrize("seed", range(4))
 def test_dense_scan_matches_unfiltered_scan(seed, size):
-    X, pairs, neighbors = _dense_case(seed)
+    X, pairs, neighbors = _dense_case(seed, d=9, p=0.7)
     shared = [len(set(neighbors[x].tolist()) & set(neighbors[y].tolist())) for x, y in pairs]
     assert max(shared) >= size, "the case must offer subsets both endpoints share"
     got = scan_pairs(FisherZ(X), pairs, neighbors, size, ALPHA)
@@ -91,7 +78,7 @@ def test_dense_scan_matches_unfiltered_scan(seed, size):
 
 @pytest.mark.parametrize("size", [2, 3])
 def test_shared_subsets_are_tested_once(size):
-    X, pairs, neighbors = _dense_case(0)
+    X, pairs, neighbors = _dense_case(0, d=9, p=0.7)
     counting = _CountingTest(FisherZ(X))
     scan_pairs(counting, pairs, neighbors, size, ALPHA)
     expected = 0
@@ -104,7 +91,7 @@ def test_shared_subsets_are_tested_once(size):
 
 
 def test_skip_within_below_size_is_a_no_op():
-    X, pairs, neighbors = _dense_case(1)
+    X, pairs, neighbors = _dense_case(1, d=9, p=0.7)
     x, y = pairs[0]
     candidates = neighbors[x][neighbors[x] != y].tolist()
     test = FisherZ(X)

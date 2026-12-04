@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import subprocess
 import sys
 import threading
 import types
@@ -19,6 +18,7 @@ from andrey.core.env import (
     KCI_GPU_THRESHOLD,
     PNL_GPU_THRESHOLD,
 )
+from tests.recovery.helpers.cases import fresh_process
 
 
 def test_auto_dispatch_stays_on_numpy_below_threshold(monkeypatch):
@@ -75,19 +75,8 @@ def test_as_tensor_accepts_negative_strides():
 
 def test_importing_core_does_not_import_torch():
     # Holds even when the [torch] extra is installed: torch loads lazily inside backend.
-    import os
-    import pathlib
-
-    import andrey
-
-    src_dir = str(pathlib.Path(andrey.__file__).resolve().parent.parent)
-    env = {**os.environ, "PYTHONPATH": src_dir + os.pathsep + os.environ.get("PYTHONPATH", "")}
     code = "import andrey.core, sys; assert 'torch' not in sys.modules; print('ok')"
-    proc = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
-    )
-    assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "ok"
+    assert fresh_process(code, unset=()) == "ok"
 
 
 # ---- the two-layer grammar: backend + n_jobs, layered selection ----
@@ -202,11 +191,7 @@ def test_describe_reports_state(monkeypatch):
 def test_describe_detects_backends_without_importing_them():
     # A fresh process: torch stays unimported unless a device check needs it.
     import json
-    import os
-    import pathlib
 
-    src_dir = str(pathlib.Path(andrey.__file__).resolve().parent.parent)
-    env = {**os.environ, "PYTHONPATH": src_dir + os.pathsep + os.environ.get("PYTHONPATH", "")}
     code = (
         "import json, sys, andrey\n"
         "from andrey.core import backend as b\n"
@@ -216,11 +201,7 @@ def test_describe_detects_backends_without_importing_them():
         "found = [d.torch, d.cuda, d.mps]\n"
         "print(json.dumps({'found': found, 'device_check': device_check, 'loaded': loaded}))\n"
     )
-    proc = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
-    )
-    assert proc.returncode == 0, proc.stderr
-    child = json.loads(proc.stdout)
+    child = json.loads(fresh_process(code, unset=()))
     assert child["device_check"] or "torch" not in child["loaded"]
     assert child["found"] == [backend._is_available(b) for b in ("cpu", "cuda", "mps")]
 
@@ -305,13 +286,6 @@ def test_pin_bypasses_cutoff_and_liveness(fake_cuda, monkeypatch):
 
 def test_one_shot_decision_never_imports_torch():
     # A one-shot decision in a cold interpreter stays on numpy without importing torch.
-    import os
-    import pathlib
-
-    src_dir = str(pathlib.Path(andrey.__file__).resolve().parent.parent)
-    env = {**os.environ, "PYTHONPATH": src_dir + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    env.pop("ANDREY_BACKEND", None)
-    env.pop("ANDREY_DEVICE", None)
     code = (
         "import sys; from andrey.core import backend; "
         "dev = backend.resolve(10**9, {'cuda': 1, 'mps': None}); "
@@ -319,22 +293,11 @@ def test_one_shot_decision_never_imports_torch():
         "assert 'torch' not in sys.modules, 'deciding imported torch'; "
         "print('ok')"
     )
-    proc = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
-    )
-    assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "ok"
+    assert fresh_process(code, unset=("ANDREY_BACKEND", "ANDREY_DEVICE")) == "ok"
 
 
 def test_ges_fit_under_auto_never_imports_torch():
     # GES calls covariance once during BICScore initialization, so `auto` must not import torch.
-    import os
-    import pathlib
-
-    src_dir = str(pathlib.Path(andrey.__file__).resolve().parent.parent)
-    env = {**os.environ, "PYTHONPATH": src_dir + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    env.pop("ANDREY_BACKEND", None)
-    env.pop("ANDREY_DEVICE", None)
     code = (
         "import sys; import numpy as np; import andrey; "
         "from andrey.core.backend import GPU_THRESHOLDS; "
@@ -347,11 +310,7 @@ def test_ges_fit_under_auto_never_imports_torch():
         "assert 'torch' not in sys.modules, 'a backend=auto GES fit imported torch'; "
         "print('ok')"
     )
-    proc = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
-    )
-    assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "ok"
+    assert fresh_process(code, unset=("ANDREY_BACKEND", "ANDREY_DEVICE")) == "ok"
 
 
 @pytest.fixture
