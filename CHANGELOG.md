@@ -10,6 +10,14 @@ names its pull request.
 
 ## [Unreleased]
 
+### Breaking
+
+- `cpcm` and `cpcm_graph` fit the size of `family="negative_binomial"` as a function of the cause,
+  as in the paper's model, where the counts determine it, and keep one size for all rows where the
+  counts are at the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
+  or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
+  direction on most of them. ([#1510])
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
@@ -3819,3 +3827,4 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
