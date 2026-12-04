@@ -775,8 +775,8 @@ def datasets(method: str) -> tuple[str, ...]:
 
 @functools.cache
 def load(dataset: str, count: int | None = COUNT) -> tuple[qd.Dataset, ...]:
-    """Return the first ``count`` datasets of a gate, larger, or option id, or all of them when
-    ``count`` is ``None``, built once per process."""
+    """Return the first ``count`` datasets for a gate, larger, or option id (or all of them when
+    ``count`` is ``None``), built once per process."""
     if count is not None and count < 1:
         raise ValueError(f"count must be at least 1, not {count}")
     if dataset in OPTION_DATASETS:

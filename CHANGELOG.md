@@ -30,7 +30,9 @@ names its pull request.
 
 - `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
   it: whether it is measured or simulated on a published network, the kind of data, source URLs,
-  license, and citation. Loaded datasets expose the same record on `info`. ([#1527])
+  license, and citation. A loaded dataset's `info` is the record of the file read:
+  `dataset_info(name)`, or for `load_dataset("sachs", conditions=True)`, the record of the
+  nine-condition file. ([#1527])
 
 ### Changed
 

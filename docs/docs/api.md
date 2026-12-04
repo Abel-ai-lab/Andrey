@@ -1323,8 +1323,9 @@ argument, else `ANDREY_DATA_DIR`, else `$XDG_CACHE_HOME/andrey` (`~/.cache/andre
 [Getting started](guides/getting-started.md) learns and scores the Sachs data end to end.
 
 `dataset_info` describes a dataset without downloading it: whether it is measured or simulated on a
-published network, its source URLs, license, and citation. A loaded dataset exposes the same record
-as `info`.
+published network, its source URLs, license, and citation. A loaded dataset's `info` is that record,
+except for `load_dataset("sachs", conditions=True)`, which reads another file; its `info` has
+`input="environments"` and that file's URL, with the same license and citation.
 
 ```python
 from andrey.data import dataset_info

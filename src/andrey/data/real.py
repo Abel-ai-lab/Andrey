@@ -132,7 +132,9 @@ class RealDataset:
     conditions : tuple of str or None
         The environments' names, one per code of ``env``; ``None`` for data from one environment.
     info : DatasetInfo or None
-        The dataset's :class:`DatasetInfo`: its source, license, and citation as fields.
+        The :class:`DatasetInfo` of the file read: the record from :func:`dataset_info`, or, with
+        ``conditions=True``, the nine-condition file's record, whose ``input`` is
+        ``"environments"``.
     """
 
     data: Any
@@ -161,8 +163,8 @@ class Contents:
 class Remote:
     """A downloadable file: its URLs in order, SHA-256, reader, description text, and info.
 
-    The text names the license and the citation as ``{license}`` and ``{citation}``, which
-    :attr:`description` fills from the info, so each is written once.
+    The description text uses ``{license}`` and ``{citation}`` placeholders, which
+    :attr:`description` fills from the info.
     """
 
     filename: str
@@ -174,7 +176,7 @@ class Remote:
 
     @property
     def description(self) -> str:
-        """The text with the info's license and citation in place."""
+        """The text with the info's license and citation filled in."""
         info = self.info
         return self.text.replace("{license}", str(info.license)).replace(
             "{citation}", str(info.citation)
@@ -782,6 +784,9 @@ def list_datasets() -> tuple[str, ...]:
 
 def dataset_info(name: str) -> DatasetInfo:
     """Return what a dataset is, where it comes from, and its terms, without downloading it.
+
+    ``load_dataset(name).info`` is this record. ``load_dataset("sachs", conditions=True)`` reads the
+    nine-condition file, whose record has its own ``input`` and ``source``.
 
     Parameters
     ----------
