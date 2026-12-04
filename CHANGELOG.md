@@ -13,8 +13,8 @@ names its pull request.
 ### Breaking
 
 - `cpcm` and `cpcm_graph` fit the size of `family="negative_binomial"` as a function of the cause,
-  as in the paper's model, where the counts determine it, and keep one size for all rows where the
-  counts are at the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
+  as in the paper's model, where the counts determine it, and keep one size for all rows where they
+  do not, as near the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
   or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
   direction on most of them. ([#1510])
 

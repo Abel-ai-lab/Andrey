@@ -47,25 +47,40 @@ def test_every_family_is_offered_and_tested():
     assert set(FAMILIES) == set(SUPPORT)
 
 
-@pytest.mark.parametrize("name", sorted(SUPPORT))
-def test_each_family_has_the_derivatives_of_its_likelihood(name):
-    family, rng, n, h = FAMILIES[name], np.random.default_rng(1), 7, 1e-6
-    y = _values(SUPPORT[name], rng, n)
-    etas = [rng.normal(0.0, 0.3, n) + 0.5 * (j == 0) for j in range(family.predictors)]
-    _, grad, hess = family.derivs(y, etas)
+def _check_derivatives(derivs, y: np.ndarray, etas: list[np.ndarray]) -> None:
+    """``derivs``' gradient and Hessian per row against central differences, ``h = 1e-6``."""
+    n, h = y.size, 1e-6
+    _, grad, hess = derivs(y, etas)
 
     def per_row(e: list[np.ndarray]) -> np.ndarray:
-        return np.array(
-            [family.derivs(y[i : i + 1], [v[i : i + 1] for v in e])[0] for i in range(n)]
-        )
+        return np.array([derivs(y[i : i + 1], [v[i : i + 1] for v in e])[0] for i in range(n)])
 
-    for j in range(family.predictors):
+    for j in range(len(etas)):
         up = [e + h * (k == j) for k, e in enumerate(etas)]
         down = [e - h * (k == j) for k, e in enumerate(etas)]
         np.testing.assert_allclose((per_row(up) - per_row(down)) / (2 * h), grad[j], atol=1e-6)
-        for k in range(family.predictors):
-            fd = (family.derivs(y, up)[1][k] - family.derivs(y, down)[1][k]) / (2 * h)
+        for k in range(len(etas)):
+            fd = (derivs(y, up)[1][k] - derivs(y, down)[1][k]) / (2 * h)
             np.testing.assert_allclose(fd, hess[k][j], atol=1e-6)
+
+
+@pytest.mark.parametrize("name", sorted(SUPPORT))
+def test_each_family_has_the_derivatives_of_its_likelihood(name):
+    family, rng, n = FAMILIES[name], np.random.default_rng(1), 7
+    y = _values(SUPPORT[name], rng, n)
+    etas = [rng.normal(0.0, 0.3, n) + 0.5 * (j == 0) for j in range(family.predictors)]
+    _check_derivatives(family.derivs, y, etas)
+
+
+def test_the_floored_negative_binomial_dispersion_has_the_derivatives_of_its_likelihood():
+    # The size that varies with the parents is fitted as the log dispersion through a soft floor
+    # at minus the size bound. The bound is 12 or more, where the likelihood's terms cancel below
+    # the precision of a difference quotient; the chain rule is the same at any floor, so this
+    # floor of -2 puts the rows across it with sizes near exp(2).
+    rng = np.random.default_rng(1)
+    y = _values("counts", rng, 7)
+    derivs = cpcm_module._floored(cpcm_module._negative_binomial_dispersion_derivs, lambda y: -2.0)
+    _check_derivatives(derivs, y, [rng.normal(0.5, 0.3, 7), rng.normal(-2.0, 1.0, 7)])
 
 
 @pytest.mark.parametrize(

@@ -606,9 +606,10 @@ def _negative_binomial_fit(
     :func:`_log_size_bound`. A fit that ends on the bound reads the counts at the family's Poisson
     limit, where the size has no finite estimate, and is the result. Otherwise the log dispersion,
     minus the log size, is a smooth function of the parents (``varying_size``), read through a
-    soft floor at minus the bound, so each row's size stays below it. Where that fit has no
-    minimum, or ends at the floor on some row, the counts reach the Poisson limit there and do not
-    identify the size, and the one-size fit is the result.
+    soft floor at minus the bound, so each row's size stays below it. The one-size fit is the
+    result where that fit has no minimum, or where its predictor ends at or below the floor on
+    some row, so that the floor rather than the counts sets the size there (within a factor of 2
+    of the bound): the size is then not identified on those rows, as at the Poisson limit.
     """
     one = fit(y, terms, one_size)
     bound = _log_size_bound(y)

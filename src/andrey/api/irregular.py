@@ -801,12 +801,12 @@ def cpcm(
     as the Poisson limit, whose variance is then within 1 part in 148 for counts up to ``exp(15)``,
     about 3.3 million, and less close above. The fit first uses one size for all rows and keeps it
     if it ends at the bound. Otherwise the logarithm of the size is a spline of the cause, defined
-    so that every row's size stays below the bound. If that fit ends away from a maximum or reaches
-    the bound on some row, the counts are at the Poisson limit there and do not determine a varying
-    size, so the fit keeps one size for all rows. A fit that ends away from a maximum, or at a point
-    where the coefficients are not determined to working precision, raises ``ValueError``. The fit
-    draws no random numbers except a count family's uniforms, which follow ``seed`` and the column's
-    values.
+    so that every row's size stays below the bound. If that fit ends away from a maximum, or comes
+    within a factor of 2 of the bound on some row, where the bound rather than the counts sets the
+    size, as near the Poisson limit, the fit keeps one size for all rows. A fit that ends away from
+    a maximum, or at a point where the coefficients are not determined to working precision, raises
+    ``ValueError``. The fit draws no random numbers except a count family's uniforms, which follow
+    ``seed`` and the column's values.
 
     **Units.** A column in other units stays in the Gaussian, Gumbel, exponential, and gamma
     families, so under them the result is the same in any units, to rounding. The Gaussian and
@@ -831,7 +831,7 @@ def cpcm(
     alone. The family must be chosen, as the paper's support rule is not offered; on location-scale
     and multiplicative pairs pass ``"gaussian"`` (see ``family``). The
     `0.19.0 release card <https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm>`__ has the
-    numbers.
+    numbers of the paper's pairs.
 
     References
     ----------
