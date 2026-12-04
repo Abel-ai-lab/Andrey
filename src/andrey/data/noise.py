@@ -18,6 +18,31 @@ _EULER_GAMMA = 0.5772156649015329
 _GUMBEL_STD = np.pi / np.sqrt(6.0)
 
 
+def _uniform(
+    rng: np.random.Generator, low: float, high: float, size: int | tuple[int, ...]
+) -> np.ndarray:
+    """Values uniform on ``[low, high)``, computed as ``low + (high - low) * rng.random(size)``.
+
+    Each step is a separate NumPy operation, rounded on every machine; NumPy's arm64 macOS build of
+    ``rng.uniform`` rounds the two steps as one, which changes the last bits. The bounds are checked
+    as ``rng.uniform`` checks them.
+
+    Raises
+    ------
+    OverflowError
+        If ``high - low`` is not finite.
+    ValueError
+        If ``high < low``.
+    """
+    low, high = float(low), float(high)
+    span = high - low
+    if not np.isfinite(span):
+        raise OverflowError(f"high - low range exceeds valid bounds, got ({low!r}, {high!r})")
+    if span < 0:
+        raise ValueError(f"high - low < 0, got ({low!r}, {high!r})")
+    return low + span * rng.random(size)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Noise:
     """A lazy exogenous-noise specification.
@@ -63,7 +88,7 @@ class Noise:
     def draw_scales(self, d: int, rng: np.random.Generator) -> np.ndarray:
         """Per-node noise standard deviations, shape ``(d,)``."""
         if self.variance_range is not None:
-            return np.sqrt(rng.uniform(*self.variance_range, size=d))
+            return np.sqrt(_uniform(rng, *self.variance_range, d))
         if self.heteroscedastic:
             return rng.uniform(0.5, 2.0, size=d)
         return np.ones(d, dtype=np.float64)
@@ -94,7 +119,7 @@ class Uniform(Noise):
     name: str = "uniform"
 
     def _standard(self, shape, rng):
-        return rng.uniform(-np.sqrt(3.0), np.sqrt(3.0), size=shape)  # unit variance
+        return _uniform(rng, -np.sqrt(3.0), np.sqrt(3.0), shape)  # unit variance
 
 
 @dataclass(frozen=True, kw_only=True)

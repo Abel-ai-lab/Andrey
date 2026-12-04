@@ -160,7 +160,10 @@ def _draw_model(model: Model, d: int, seed: int, rng: np.random.Generator) -> np
             choices = model.autocorrelation_sets[seed % len(model.autocorrelation_sets)]
             auto = rng.choice(np.asarray(choices), size=d)
         else:
-            auto = rng.uniform(*model.autocorrelation, size=d)
+            # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's
+            # arm64 macOS build of ``rng.uniform`` rounds the two as one, changing the last bits.
+            lo, hi = model.autocorrelation
+            auto = lo + (hi - lo) * rng.random(d)
         flat = rng.choice(d * (d - 1), size=n_links, replace=False)
         cause, effect = np.divmod(flat, d - 1)
         effect = effect + (effect >= cause)  # skip the diagonal: cause != effect
@@ -170,9 +173,8 @@ def _draw_model(model: Model, d: int, seed: int, rng: np.random.Generator) -> np
         rank = rng.permutation(d)
         backward = (lags == 0) & (rank[cause] > rank[effect])
         cause[backward], effect[backward] = effect[backward], cause[backward]
-        coefficient = rng.uniform(*model.coefficient, size=n_links) * rng.choice(
-            [-1.0, 1.0], size=n_links
-        )
+        lo, hi = model.coefficient  # not ``rng.uniform``, as for ``auto`` above
+        coefficient = (lo + (hi - lo) * rng.random(n_links)) * rng.choice([-1.0, 1.0], size=n_links)
         stack = np.zeros((model.max_lag + 1, d, d))
         stack[1][np.arange(d), np.arange(d)] = auto
         np.add.at(stack, (lags, effect, cause), coefficient)
@@ -197,7 +199,8 @@ def sample(name: str, d: int, n: int, seed: int) -> tuple[np.ndarray, np.ndarray
     model = MODELS[name]
     rng = np.random.default_rng([zlib.crc32(name.encode()), d, seed])
     stack = _draw_model(model, d, seed, rng)
-    sd = rng.uniform(*model.noise_sd, size=d)
+    lo, hi = model.noise_sd  # not ``rng.uniform``: see :func:`_draw_model`
+    sd = lo + (hi - lo) * rng.random(d)
     noise = rng.standard_normal((n + BURN_IN, d)) * sd
     inverse = np.linalg.inv(np.eye(d) - stack[0])
     x = np.zeros((n + BURN_IN, d))

@@ -123,7 +123,10 @@ def _sparse(
     out = np.zeros(slots.shape)
     flat = np.flatnonzero(slots)
     chosen = rng.choice(flat, size=min(count, len(flat)), replace=False)
-    values = rng.uniform(*magnitude, size=len(chosen)) * rng.choice([-1.0, 1.0], size=len(chosen))
+    # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's arm64
+    # macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
+    lo, hi = magnitude
+    values = (lo + (hi - lo) * rng.random(len(chosen))) * rng.choice([-1.0, 1.0], size=len(chosen))
     out.flat[chosen] = values
     return out
 
@@ -177,7 +180,8 @@ def sample_varma(
         b0, b1, m1 = first
         inverse = np.linalg.inv(np.eye(d) - b0)
         b1, m1 = _rescale(inverse, b1, m1)
-    exponent = rng.uniform(*model.exponent, size=d)
+    lo, hi = model.exponent
+    exponent = lo + (hi - lo) * rng.random(d)  # not ``rng.uniform``: see :func:`_sparse`
     z = rng.standard_normal((n + BURN_IN, d))
     noise = np.sign(z) * np.abs(z) ** exponent
     x = np.zeros((n + BURN_IN, d))
@@ -197,7 +201,8 @@ def _standard_noise(rng: np.random.Generator, density: str, size: tuple[int, ...
     if density == "double_exponential":
         return rng.laplace(0.0, 1.0 / math.sqrt(2.0), size)
     if density == "uniform":
-        return rng.uniform(-math.sqrt(3.0), math.sqrt(3.0), size)
+        bound = math.sqrt(3.0)
+        return -bound + 2.0 * bound * rng.random(size)  # not ``rng.uniform``: see :func:`_sparse`
     if density == "exponential":
         return rng.exponential(1.0, size) - 1.0
     raise ValueError(f"unknown density {density!r}")
@@ -236,13 +241,15 @@ def sample_panel(
     lower = np.tril(np.ones((d, d), dtype=bool), k=-1)
     truth = np.zeros((times, 2, d, d))
     for t in range(times):
-        magnitude = rng.uniform(*model.instantaneous, size=(d, d))
+        lo, hi = model.instantaneous  # not ``rng.uniform``: see :func:`_sparse`
+        magnitude = lo + (hi - lo) * rng.random((d, d))
         sign = rng.choice([-1.0, 1.0], size=(d, d))
         truth[t, 0] = np.where(lower, magnitude * sign * scale, 0.0)
         if t:
-            truth[t, 1] = rng.uniform(-model.lagged, model.lagged, size=(d, d)) * scale
+            truth[t, 1] = (-model.lagged + 2.0 * model.lagged * rng.random((d, d))) * scale
     _contract_lags(truth, model.lag_norm)
-    noise_scale = np.sqrt(rng.uniform(*model.noise_variance, size=d))
+    lo, hi = model.noise_variance
+    noise_scale = np.sqrt(lo + (hi - lo) * rng.random(d))
     densities = rng.choice(len(DENSITIES), size=d)
     noise = (
         np.stack([_standard_noise(rng, DENSITIES[k], (times, m)) for k in densities], axis=-1)

@@ -243,8 +243,10 @@ def _anm_pair(seed: int, n_samples: int, x_range: float, noise_scale: float) -> 
     ``(n_samples, 2)`` matrix with column 0 = cause, column 1 = effect.
     """
     rng = np.random.default_rng(seed)
-    x = rng.uniform(-x_range, x_range, size=n_samples)
-    n = rng.uniform(-noise_scale, noise_scale, size=n_samples)
+    # ``rng.uniform(-a, a)`` as ``-a + 2a * u`` in two NumPy steps, each rounded on every machine:
+    # NumPy's arm64 macOS build of ``uniform`` rounds the two as one, which changes the last bits.
+    x = -x_range + 2.0 * x_range * rng.random(n_samples)
+    n = -noise_scale + 2.0 * noise_scale * rng.random(n_samples)
     # A multiplication chain, not ``x**3``: each multiply is exactly rounded on every machine,
     # while numpy dispatches ``power`` to a SIMD kernel chosen from the host's CPU features, so the
     # cube's last bits -- and with them this case's input hash -- would vary by runner.
