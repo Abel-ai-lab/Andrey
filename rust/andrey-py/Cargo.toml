@@ -15,3 +15,6 @@ crate-type = ["cdylib"]
 [dependencies]
 andrey = { path = "../andrey" }
 pyo3 = { version = "=0.28.2", features = ["abi3-py311"] }
+
+[build-dependencies]
+pyo3-build-config = "=0.28.2"
