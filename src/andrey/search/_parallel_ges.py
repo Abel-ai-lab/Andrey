@@ -305,12 +305,16 @@ def _touched(before: np.ndarray | None, after: np.ndarray) -> np.ndarray:
     Those are the nodes with a changed mark and their undirected neighbors in ``after``; every node
     when there is no ``before``.
     """
+    d = after.shape[0]
     if before is None:
-        return np.ones(after.shape[0], dtype=bool)
-    diff = before != after
-    changed = diff.any(axis=0) | diff.any(axis=1)
-    lines = (after == ops.TAIL) & (after.T == ops.TAIL)
-    return changed | lines[changed].any(axis=0)
+        return np.ones(d, dtype=bool)
+    rows, cols = np.divmod(np.flatnonzero(before.ravel() != after.ravel()), d)
+    changed = np.zeros(d, dtype=bool)
+    changed[rows] = True
+    changed[cols] = True
+    at = np.flatnonzero(changed)
+    lines = (after[at] == ops.TAIL) & (after[:, at].T == ops.TAIL)
+    return changed | lines.any(axis=0)
 
 
 def _kept_reach(
@@ -390,9 +394,12 @@ class _ForwardScan:
         self.screened: dict[int, list[_Screened]] = {}
         self.exact: dict[int, dict[tuple[int, ...], _Exact]] = {}
         # Each (target, clique mask)'s semi-directed reach set on the kept graph, and the graph's
-        # semi-directed successor masks, those of the empty graph before the first pass.
+        # semi-directed successors, adjacent nodes and undirected neighbors as masks, those of the
+        # empty graph before the first pass.
         self.reach: dict[tuple[int, int], int] = {}
         self.succ: list[int] = [0] * n
+        self.adjacent: list[int] = [0] * n
+        self.lines: list[int] = [0] * n
 
     def best(self, adj: np.ndarray, excluded: Excluded = None) -> ForwardResult:
         """The best-improving Insert into the targets not in ``excluded``, by :func:`move_key`."""
@@ -446,16 +453,29 @@ class _ForwardScan:
         return sources, redo
 
     def _refresh(self, adj: np.ndarray) -> None:
-        """Enumerate again the targets whose candidates differ from the kept graph's."""
-        succ = _bitset.row_masks(adj == ops.TAIL)
-        self.reach = _kept_reach(self.reach, self.succ, succ)
+        """Enumerate again the targets whose candidates differ from the kept graph's.
+
+        The nodes :meth:`pending` marks hold every node with a changed mark, so only their masks
+        are read again from ``adj``; before the first graph it marks every node.
+        """
         self.sources, touched = self.pending(adj)
-        redo = [y for y in self.targets if touched[y]]
-        if redo:
-            adjacent = _bitset.row_masks(adj != ops.NULL)
-            lines = _bitset.row_masks((adj == ops.TAIL) & (adj.T == ops.TAIL))
-            for y in redo:
-                self._enumerate(y, adj, adjacent, lines)
+        at = np.flatnonzero(touched)
+        rows = adj[at]
+        tails = rows == ops.TAIL
+        succ = self.succ.copy()
+        for v, s, a, line in zip(
+            at.tolist(),
+            _bitset.row_masks(tails),
+            _bitset.row_masks(rows != ops.NULL),
+            _bitset.row_masks(tails & (adj[:, at].T == ops.TAIL)),
+            strict=True,
+        ):
+            succ[v], self.adjacent[v], self.lines[v] = s, a, line
+        self.reach = _kept_reach(self.reach, self.succ, succ)
+        flags = touched.tolist()
+        for y in self.targets:
+            if flags[y]:
+                self._enumerate(y, adj, self.adjacent, self.lines)
         self.adj = adj.copy()
         self.succ = succ
 

@@ -18,6 +18,12 @@ names its pull request.
   or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
   direction on most of them. ([#1510])
 
+### Changed
+
+- `ges` takes less time on each move of its search on large graphs: the forward search rereads
+  only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
+  search. Every output is unchanged. ([#1500])
+
 ### Fixed
 
 - In a draw from `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no longer
@@ -3844,6 +3850,7 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1500]: https://github.com/Abel-ai-lab/Andrey/pull/1500
 [#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
 [#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
 [#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
