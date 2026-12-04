@@ -15,13 +15,12 @@ changed defaults, and changed outputs under **Breaking**.
 
 ## From 0.21 to 0.22
 
-### New names in `andrey.data`
+### Renames in `andrey.data`
 
-`andrey.data` generates data, so its names say "generate" or "sample" where they said "draw".
 `missingness.draw` and `soft(weights="redraw")` still work in 0.22 with an
-`andrey.DeprecatedArgumentWarning`, and they stop working in 0.23. The methods that a custom `Noise`
-or `Functional` overrides have new names, and a subclass that still defines a former name raises
-`TypeError`, since nothing would call it:
+`andrey.DeprecatedArgumentWarning` and will be removed in 0.23. Custom `Noise` and `Functional`
+override methods have new names. A subclass that still defines an old name raises `TypeError`
+because the old name is no longer called:
 
 ```python
 # 0.21
@@ -34,7 +33,7 @@ class Positive(data.functional.Linear):
         return np.abs(super().sample_weights(dag, rng))
 ```
 
-| Former name | Name now |
+| Old name | New name |
 | --- | --- |
 | `andrey.data.missingness.draw` | `andrey.data.missingness.generate` |
 | `soft(weights="redraw")` | `soft(weights="new")` |

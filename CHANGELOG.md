@@ -25,15 +25,15 @@ names its pull request.
   do not, as near the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
   or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
   direction on most of them. ([#1510])
-- The methods that a custom `andrey.data` noise or functional form overrides are named for
-  sampling: `Noise.sample` and `Noise.sample_scales`, formerly `draw` and `draw_scales`, and
-  `Functional.sample_weights` and `Functional.sample_scale_weights`, formerly `draw_weights` and
-  `draw_scale_weights`. A subclass that still defines a former name raises `TypeError` with the name
-  now, since nothing calls the former name; the check is removed in 0.23.0. `Linear.draw_unitless`,
-  `andrey.data.temporal.draw_lag_stack`, and `draw_autocorrelated_stack` are renamed
-  `sample_unitless`, `sample_lag_stack`, and `sample_autocorrelated_stack`, without the former
-  names. The [upgrade guide](https://andrey.abel.ai/docs/guides/upgrading.html) shows the calls
-  before and after. ([#PRNUM])
+- The override methods on `andrey.data` noise and functional classes are renamed for sampling:
+  `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
+  `Functional.draw_weights` and `Functional.draw_scale_weights` are now `Functional.sample_weights`
+  and `Functional.sample_scale_weights`. A subclass that defines an old name raises `TypeError`
+  naming the replacement; this check is removed in 0.23.0. `Linear.draw_unitless`,
+  `andrey.data.temporal.draw_lag_stack`, and `draw_autocorrelated_stack` are renamed to
+  `sample_unitless`, `sample_lag_stack`, and `sample_autocorrelated_stack`, with no aliases. See
+  the [upgrade guide](https://andrey.abel.ai/docs/guides/upgrading.html) for old and new calls.
+  ([#PRNUM])
 
 ### Added
 
@@ -58,16 +58,16 @@ names its pull request.
   `load_dataset` and `Dataset`, `qa.identity`'s `--seeds` is replaced by `--count`, and its
   manifest records a digest of each dataset to distinguish changed data from changed fits. All
   dataset ids, baselines, and datasets are unchanged. ([#1527])
-- The docs, docstrings, CLI help, notebooks, and error messages use the field's terms: `andrey.data`
-  generates data, resampling takes bootstrap samples, random subsets, and permutations, an edge a
-  method keeps is "kept", and "seed" means only the random-number seed, so text counts datasets and
-  runs, not seeds. In the JSON schema only descriptions change. ([#PRNUM])
+- Docs, docstrings, CLI help, notebooks, and error messages use standard terms: `andrey.data`
+  generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
+  means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
+  schema, only descriptions change. ([#PRNUM])
 
 ### Deprecated
 
-- `andrey.data.missingness.draw` is renamed `missingness.generate`, and `soft(weights="redraw")`
-  is renamed `soft(weights="new")`. The former name and value still work in this release but give an
-  `andrey.DeprecatedArgumentWarning`, and they stop working in 0.23.0. ([#PRNUM])
+- `andrey.data.missingness.draw` is renamed to `missingness.generate`, and `soft(weights="redraw")`
+  is renamed to `soft(weights="new")`. The old name and value still work in this release with an
+  `andrey.DeprecatedArgumentWarning`, and they will be removed in 0.23.0. ([#PRNUM])
 
 ### Fixed
 
