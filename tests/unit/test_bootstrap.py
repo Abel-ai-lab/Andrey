@@ -895,12 +895,12 @@ def test_the_workers_follow_the_configured_count_and_never_nest(
     its pool, so code that holds memory takes its share of a cap."""
     pools = []
 
-    class Pool(resample.ProcessPoolExecutor):
+    class Pool(resample.ProcessPool):
         def __init__(self, **kwargs):
             pools.append(kwargs)
             super().__init__(**kwargs)
 
-    monkeypatch.setattr(resample, "ProcessPoolExecutor", Pool)
+    monkeypatch.setattr(resample, "ProcessPool", Pool)
     with_workers(n_jobs, "pc", lingam_data(), n_resamples=n_resamples, seed=0)
     assert [pool["max_workers"] for pool in pools] == ([workers] if workers else [])
     if not workers:

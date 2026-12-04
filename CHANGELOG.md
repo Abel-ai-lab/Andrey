@@ -59,6 +59,12 @@ names its pull request.
 - On Windows, concurrent loads of the same dataset no longer fail with `PermissionError`: when
   Windows refuses to move a download onto the cached file, `andrey.data.load_dataset` keeps the
   cached file if it already holds the same bytes and otherwise retries the move. ([#1518])
+- A script without the `if __name__ == "__main__":` guard that starts worker processes stops with
+  `RuntimeError: parallel-search workers failed to start`, which names the guard, in every method
+  that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
+  it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
+  of memory, depending on the Python version. The error for a worker that dies mid-pass also names
+  the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
 
 ## [0.21.0] - 2026-12-03
 
@@ -3880,4 +3886,5 @@ First alpha release.
 [#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
 [#1518]: https://github.com/Abel-ai-lab/Andrey/pull/1518
+[#1522]: https://github.com/Abel-ai-lab/Andrey/pull/1522
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527

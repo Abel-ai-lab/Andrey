@@ -1722,10 +1722,8 @@ def test_the_full_graph_searches_are_refitted_on_workers_through_the_pool(
 
     assert name in identity.WORKER_METHODS
     started: list[int] = []
-    real = tg.ProcessPoolExecutor
-    monkeypatch.setattr(
-        tg, "ProcessPoolExecutor", lambda *a, **k: started.append(1) or real(*a, **k)
-    )
+    real = tg.ProcessPool
+    monkeypatch.setattr(tg, "ProcessPool", lambda *a, **k: started.append(1) or real(*a, **k))
     rows, findings = identity.run([name], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
@@ -1798,9 +1796,9 @@ def test_regime_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> No
 
     assert "RPCMCI" in identity.WORKER_METHODS
     started: list[int] = []
-    real = pr.ProcessPoolExecutor
+    real = pr.ProcessPool
     monkeypatch.setattr(
-        pr, "ProcessPoolExecutor", lambda **k: started.append(k["max_workers"]) or real(**k)
+        pr, "ProcessPool", lambda **k: started.append(k["max_workers"]) or real(**k)
     )
     rows, findings = identity.run(["RPCMCI"], count=1, workers=2)
     assert findings == []
@@ -1822,10 +1820,8 @@ def test_the_fcm_regressions_are_refitted_on_workers_through_the_pool(
     assert dataset in identity.datasets(name)
     assert identity.load(dataset)[0].data.shape[1] <= (4 if name == "CPCMGraph" else 5)
     started: list[int] = []
-    real = fcm_pool.ProcessPoolExecutor
-    monkeypatch.setattr(
-        fcm_pool, "ProcessPoolExecutor", lambda *a, **k: started.append(1) or real(*a, **k)
-    )
+    real = fcm_pool.ProcessPool
+    monkeypatch.setattr(fcm_pool, "ProcessPool", lambda *a, **k: started.append(1) or real(*a, **k))
     monkeypatch.setattr(identity, "datasets", lambda method: (dataset,))
     rows, findings = identity.run([name], count=1, workers=2)
     assert findings == []

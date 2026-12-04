@@ -45,10 +45,10 @@ def unset_cutoffs(monkeypatch):
 def pools(monkeypatch):
     """The pools the fcm workers start."""
     started: list[int] = []
-    real = par.ProcessPoolExecutor
+    real = par.ProcessPool
     monkeypatch.setattr(
         par,
-        "ProcessPoolExecutor",
+        "ProcessPool",
         lambda *a, **k: started.append(k["max_workers"]) or real(*a, **k),
     )
     return started
