@@ -51,8 +51,9 @@ def keys(method: str) -> tuple[str, ...]:
 
 
 def sample(dataset: str, seed: int) -> np.ndarray:
-    """Return draw ``seed`` of ``dataset``, in C order as the identity corpus fits it."""
-    return np.ascontiguousarray(identity.draws(dataset)[seed].data)
+    """Return the dataset at position ``seed`` of the id ``dataset``, in C order as the identity
+    corpus fits it."""
+    return np.ascontiguousarray(identity.load(dataset, seed + 1)[seed].data)
 
 
 @contextmanager

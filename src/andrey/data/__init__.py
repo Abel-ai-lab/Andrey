@@ -68,7 +68,15 @@ from .measurement import sample_measurement_model
 from .mixed import sample_mixed
 from .panel import Panel, sample_panel
 from .qa import FaithfulnessScreen
-from .real import CausePair, CausePairs, RealDataset, list_datasets, load_dataset
+from .real import (
+    CausePair,
+    CausePairs,
+    DatasetInfo,
+    RealDataset,
+    dataset_info,
+    list_datasets,
+    load_dataset,
+)
 from .regimes import RegimeSeries, sample_regime_series
 from .scm import SCM, sample_scm
 
@@ -96,6 +104,8 @@ __all__ = [
     "RealDataset",
     "CausePair",
     "CausePairs",
+    "DatasetInfo",
+    "dataset_info",
     "list_datasets",
     "load_dataset",
     "graphs",

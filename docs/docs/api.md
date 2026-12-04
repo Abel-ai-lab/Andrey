@@ -1322,6 +1322,19 @@ argument, else `ANDREY_DATA_DIR`, else `$XDG_CACHE_HOME/andrey` (`~/.cache/andre
 `XDG_CACHE_HOME` is unset). Without network access, the error names the path to put the file at.
 [Getting started](guides/getting-started.md) learns and scores the Sachs data end to end.
 
+`dataset_info` describes a dataset without downloading it: whether it is measured or simulated on a
+published network, its source URLs, license, and citation. A loaded dataset's `info` is that record,
+except for `load_dataset("sachs", conditions=True)`, which reads another file; its `info` has
+`input="environments"` and that file's URL, with the same license and citation.
+
+```python
+from andrey.data import dataset_info
+
+info = dataset_info("sachs")
+info.kind, info.license  # ('measured', 'CC0-1.0')
+info.citation  # "K. Sachs, O. Perez, D. Pe'er, ..."
+```
+
 `load_dataset("sachs", conditions=True)` loads all nine of Sachs's conditions instead, 7,466 cells:
 the 853 observational cells and eight conditions in which a reagent stimulated or inhibited the
 network. `env` gives each cell's condition as a code and `conditions` their names, and `targets` the
@@ -1372,6 +1385,8 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 
    load_dataset
    list_datasets
+   dataset_info
+   DatasetInfo
    RealDataset
    CausePairs
    CausePair
