@@ -1588,13 +1588,13 @@ def drawing(
     positions: dict | None = None,
     size: tuple[int, int] | None = None,
 ) -> str:
-    """Draw a structure with its column names, in the page's theme colors.
+    """Plot a structure with its column names, in the page's theme colors.
 
-    ``size`` sets the drawing's own canvas; a smaller canvas shows the labels larger on the page.
+    ``size`` sets the plot's own canvas; a smaller canvas shows the labels larger on the page.
     """
     width, height = size or (None, None)
     markup = str(
-        andrey.viz.draw(
+        andrey.viz.plot(
             structure,
             palette=TOKEN_PALETTE,
             background=False,
@@ -1902,7 +1902,7 @@ def agent_demo(frames: list[tuple[str, list[str], int]], figure: str) -> str:
         '<button class="term-replay" type="button" hidden>Replay'
         '</button></div><div class="term-body" tabindex="0" role="region" '
         f'aria-label="Agent session">{"".join(shown)}</div></div><figure class="agent-graph">'
-        f"{figure}<figcaption>The graph in that JSON, drawn with <code>andrey.viz.draw</code>."
+        f"{figure}<figcaption>The graph in that JSON, plotted with <code>andrey.viz.plot</code>."
         "</figcaption></figure></div></div>"
     )
 

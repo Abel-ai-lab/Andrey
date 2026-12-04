@@ -50,6 +50,11 @@ names its pull request.
   manifest records a digest of each dataset to distinguish changed data from changed fits. All
   dataset ids, baselines, and datasets are unchanged. ([#1527])
 
+### Deprecated
+
+- `andrey.viz.draw` is renamed `andrey.viz.plot`; `draw` still works with an
+  `andrey.DeprecatedArgumentWarning` and is removed in the next release. ([#PRNUM])
+
 ### Fixed
 
 - In a draw from `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no longer

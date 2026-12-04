@@ -2026,7 +2026,7 @@ html .bd-article dl.field-list > dt:is(.field-odd, .field-even) {
 }
 
 /* ---------- rendered structures ---------- */
-/* `andrey.viz.draw()` emits a fluid SVG (width="100%"); give it room and a matching frame so an
+/* `andrey.viz.plot()` emits a fluid SVG (width="100%"); give it room and a matching frame so an
    embedded graph reads as part of the page rather than a pasted image. */
 .andrey-figure,
 .sphx-glr-script-out svg,

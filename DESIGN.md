@@ -156,9 +156,9 @@ The 0.7.0 post's tables come from `table()` in `docs/blog/0.7.0/figures.py`; a M
 post or a release card gets the tint and the bold at build time (`_comparison_tables`,
 `docs/conf.py`).
 
-### Drawing a graph
+### Plotting a graph
 
-`andrey.viz.draw` follows these rules for every kind of graph (DAG, CPDAG, PAG, digraph):
+`andrey.viz.plot` follows these rules for every kind of graph (DAG, CPDAG, PAG, digraph):
 
 - A latent node is hollow and dashed.
 - An intervened node (`targets=`) is a square, the shape of a regime or decision node in
@@ -168,8 +168,8 @@ post or a release card gets the tint and the bold at build time (`_comparison_ta
   ring. `to_graphviz` writes the square in DOT (`shape=square`) and leaves out the cross, since
   Graphviz marks only the ends of an edge.
 - A 2-cycle is two parallel curved edges, distinct from one bidirected edge.
-- An edge that would cross a node it does not join bends around it, so a drawing never suggests an
-  edge the graph lacks.
+- An edge that would cross a node it does not join bends around it, so a plot never suggests an edge
+  the graph lacks.
 - The layout is deterministic. With Graphviz (the `viz` extra), `dot` ranks the nodes along the
   directed edges, causes on the left; without it, nodes sit in layers, or on a circle when no edge
   is directed.
@@ -177,5 +177,5 @@ post or a release card gets the tint and the bold at build time (`_comparison_ta
   otherwise, the same for the whole figure. A label below its node is outlined in the ground color
   (`paper`), so an edge that passes under it never crosses its letters.
 - A highlighted endpoint lights up: its mark and its half of the edge turn accent, a little
-  heavier, over a soft accent glow. The highlight is drawn in strokes, so it keeps its proportions
+  heavier, over a soft accent glow. The highlight is made of strokes, so it keeps its proportions
   at any size.

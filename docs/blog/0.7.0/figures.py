@@ -2,7 +2,7 @@
 
 - ``order.html``: PC on five variables under all 120 orders of the same columns, with the
   column-order rule and with 0.7.0's default. It holds the true graph, each graph the column-order
-  rule returns, and the one graph the default returns, drawn by ``andrey.viz.draw`` over the same
+  rule returns, and the one graph the default returns, plotted by ``andrey.viz.plot`` over the same
   node positions, and a map from each order to its graph. ``docs/_static/column-order.js``
   shuffles the columns in the post.
 - ``generator.html``: a scale-free graph numbered by column, as the data generators wrote it before
@@ -28,7 +28,7 @@ from andrey import GraphStructure
 from andrey.constraint.pc import pc as pc_trace
 from andrey.core import ARROW
 from andrey.data import sample_scm
-from andrey.viz import LIGHT, Palette, draw, layout
+from andrey.viz import LIGHT, Palette, layout, plot
 
 HERE = Path(__file__).parent
 LABELS = ("A", "B", "C", "D", "E")
@@ -57,7 +57,7 @@ def fit(data: np.ndarray, order: tuple[int, ...], rule: str) -> np.ndarray:
 def svg(graph: GraphStructure, positions: dict, highlight: list, size: tuple[int, int]) -> str:
     """One graph over fixed node positions, without the XML declaration."""
     width, height = size
-    drawn = draw(
+    drawn = plot(
         graph,
         palette=PALETTE,
         positions=positions,

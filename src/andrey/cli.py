@@ -1620,7 +1620,7 @@ def check_environment() -> None:
 EXTRAS = {
     "torch": "the `cpu`, `cuda`, and `mps` backends, GPU correlation and entropy tables, and CALM",
     "viz": (
-        "`andrey.viz.mpl` chart styling (matplotlib) and Graphviz layouts for `andrey.viz.draw` "
+        "`andrey.viz.mpl` chart styling (matplotlib) and Graphviz layouts for `andrey.viz.plot` "
         "(pygraphviz)"
     ),
 }

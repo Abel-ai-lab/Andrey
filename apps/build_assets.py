@@ -115,10 +115,10 @@ def pc_page(heading=True):
 
 # ---- thumbnails ------------------------------------------------------------------------------
 # A gallery card shows its thumbnail as an image, where the page's color tokens do not reach, so
-# each is drawn in the light palette on its own paper.
+# each is plotted in the light palette on its own paper.
 def graph_thumbnail(structure, **options):
-    """A structure drawn in the light palette, on its paper."""
-    return str(andrey.viz.draw(structure, palette=andrey.viz.LIGHT, **options))
+    """A structure plotted in the light palette, on its paper."""
+    return str(andrey.viz.plot(structure, palette=andrey.viz.LIGHT, **options))
 
 
 def meek_thumbnail():

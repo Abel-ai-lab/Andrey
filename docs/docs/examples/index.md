@@ -16,7 +16,7 @@ New to Andrey? Work through the notebooks in this order; each part adds one step
 - **Part 2.** [Getting started](../guides/getting-started.md) and the
   {doc}`quick start <quick_start>`: install Andrey, learn a graph from the Sachs protein
   measurements, and read the result.
-- **Part 3.** {doc}`Visualize a causal graph <viz>`: draw a result and read the mark at each end
+- **Part 3.** {doc}`Visualize a causal graph <viz>`: plot a result and read the mark at each end
   of an edge.
 - **Part 4.** {doc}`Constraint-based discovery <constraint_based>`: learn a graph from
   conditional-independence tests, and allow hidden common causes with FCI.
@@ -67,7 +67,7 @@ that runtime in its output.
 :img-alt: The graph PC learns from the Sachs protein measurements
 
 Load the Sachs protein measurements, fit PC, GES, FCI, and DirectLiNGAM, read each result, and
-draw each graph.
+plot each graph.
 
 {bdg-secondary-line}`Notebook · Colab`
 :::
@@ -369,9 +369,9 @@ d-separation
 :link: viz
 :link-type: doc
 :img-top: /_generated/thumbs/viz.svg
-:img-alt: A structure drawn with andrey.viz.draw
+:img-alt: A structure plotted with andrey.viz.plot
 
-Draw a recovered graph as a self-contained SVG.
+Plot a recovered graph as a self-contained SVG.
 
 {bdg-secondary-line}`Notebook · Colab`
 :::

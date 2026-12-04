@@ -271,7 +271,7 @@ ges.structure.oriented_edges() == out.structure.oriented_edges()
 
 On these data GES returns the same graph as PC. Agreement between methods is reassuring but not
 proof: GES's score assumes linear-Gaussian data too. The {doc}`../examples/index` compare more
-methods, and draw the learned graph beside the known one.
+methods, and plot the learned graph beside the known one.
 
 ### Resampling
 

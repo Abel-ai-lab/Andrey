@@ -1,8 +1,8 @@
 """One visual grammar for causal graphs.
 
-:func:`draw` renders a :class:`~andrey.core.structure.GraphStructure` as a self-contained SVG.
-Marks are drawn by shape (arrowhead, hollow circle, tail), and color is kept for uncertain edges
-and latent nodes, so a drawing reads without color. Intervened nodes are squares, with a bar across
+:func:`plot` renders a :class:`~andrey.core.structure.GraphStructure` as a self-contained SVG.
+Marks are shapes (arrowhead, hollow circle, tail), and color is kept for uncertain edges and
+latent nodes, so a plot reads without color. Intervened nodes are squares, with a bar across
 each edge into them; a hard intervention cuts those edges, and a soft one keeps them. Graphviz
 places the nodes when pygraphviz (the ``viz`` extra) is installed, and a built-in layering
 otherwise; edges bend around nodes.
@@ -13,7 +13,7 @@ Examples
 >>> from andrey.core.structure import GraphStructure, TAIL, ARROW
 >>> import andrey.viz
 >>> M = np.zeros((2, 2), np.int8); M[0, 1] = TAIL; M[1, 0] = ARROW  # X -> Y
->>> svg = andrey.viz.draw(GraphStructure.from_numpy(M, kind="dag", labels=["X", "Y"]))
+>>> svg = andrey.viz.plot(GraphStructure.from_numpy(M, kind="dag", labels=["X", "Y"]))
 >>> svg.startswith("<svg") and "polygon" in svg
 True
 """
@@ -34,12 +34,13 @@ from andrey.core.structure import (
     GraphStructure,
     TemporalStructure,
 )
+from andrey.core.warning_policy import DeprecatedArgumentWarning, warn_once
 
 from . import _graphviz, _layout, _svg
 from ._graphviz import to_graphviz
 from .theme import DARK, LIGHT, Palette
 
-__all__ = ["draw", "layout", "to_graphviz", "classify_edge", "SVG", "Palette", "LIGHT", "DARK"]
+__all__ = ["plot", "layout", "to_graphviz", "classify_edge", "SVG", "Palette", "LIGHT", "DARK"]
 ENGINES = ("auto", "builtin", *_graphviz.ENGINES)
 
 
@@ -65,7 +66,7 @@ class SVG(str):
         return str(self)
 
 
-# The smallest canvas a default drawing gets, in pixels.
+# The smallest canvas a default plot gets, in pixels.
 _MIN_WIDTH, _MIN_HEIGHT = 360, 240
 
 
@@ -123,7 +124,7 @@ def classify_edge(mark_i: int, mark_j: int, kind: str) -> str:
     Notes
     -----
     ``ARROW``/``ARROW`` is kind-relative: a ``bidirected`` edge (latent confounder) under a PAG, a
-    ``twocycle`` (feedback, two directed edges) under a directed graph. The two are drawn
+    ``twocycle`` (feedback, two directed edges) under a directed graph. The two are plotted
     differently on purpose, so a reader never mistakes feedback for a hidden common cause.
 
     Examples
@@ -158,7 +159,7 @@ def _require_graph(structure: object) -> None:
         return
     if isinstance(structure, TemporalStructure):
         raise TypeError(
-            "a TemporalStructure holds one graph per lag; draw one of them with "
+            "a TemporalStructure holds one graph per lag; plot one of them with "
             "structure.lag(k), or all lags merged with structure.summary_graph()"
         )
     raise TypeError(f"expected a GraphStructure, got {type(structure).__name__}")
@@ -192,9 +193,9 @@ def _builtin(n: int, edges: list[tuple[int, int, int, int, str]]) -> dict[int, t
 def layout(
     structure: GraphStructure, engine: str = "auto", options: Mapping[str, object] | None = None
 ) -> dict[int, tuple[float, float]]:
-    """Return the node positions :func:`draw` uses when none are given.
+    """Return the node positions :func:`plot` uses when none are given.
 
-    Pass the result as ``positions=`` to draw several structures over the same nodes, such as an
+    Pass the result as ``positions=`` to plot several structures over the same nodes, such as an
     estimate and its truth, with every node in the same place.
 
     Parameters
@@ -250,7 +251,7 @@ def layout(
     return _layout.unit(placed)
 
 
-def draw(
+def plot(
     structure: GraphStructure,
     *,
     dark: bool = False,
@@ -270,7 +271,7 @@ def draw(
     ----------
     structure : GraphStructure
         Any kind (``dag`` / ``cpdag`` / ``pag`` / ``mag`` / ``digraph`` / ``undirected``). Its
-        ``.node_types`` flag latent variables, which are drawn hollow and dashed. If every label
+        ``.node_types`` flag latent variables, which are plotted hollow and dashed. If every label
         has at most two characters, all labels sit inside nodes; otherwise, all labels sit below
         them, outlined in the palette's ``paper`` color, so an edge that passes under a label
         never crosses its letters.
@@ -305,7 +306,7 @@ def draw(
     targets : iterable of int or str, default=()
         The intervened variables, named by label or by 0-based position: the variables an
         experiment set from outside, such as the targets of ``do(x)`` or of a soft intervention.
-        Each is drawn as a square, and a cross marks the middle of each edge with an arrowhead
+        Each is plotted as a square, and a cross marks the middle of each edge with an arrowhead
         into it: a hard intervention cuts that edge, and a soft one keeps it, under the same marks.
         A target no arrowhead points into is marked by its square alone. A latent target keeps its
         dashed ring on the square. The default marks none.
@@ -337,10 +338,10 @@ def draw(
     >>> x = rng.standard_normal(500)
     >>> y = x + 0.5 * rng.standard_normal(500)
     >>> out = andrey.pc(np.column_stack([x, y]))
-    >>> svg = andrey.viz.draw(out.structure, dark=True)
+    >>> svg = andrey.viz.plot(out.structure, dark=True)
     >>> svg.startswith("<svg")
     True
-    >>> 'class="intervened"' in andrey.viz.draw(out.structure, targets=[0])
+    >>> 'class="intervened"' in andrey.viz.plot(out.structure, targets=[0])
     True
     """
     _require_graph(structure)
@@ -382,7 +383,7 @@ def draw(
     span_x = max(xs, default=0.0) - min(xs, default=0.0)
     span_y = max(ys, default=0.0) - min(ys, default=0.0)
     fits = []  # the scale each given side allows
-    # A side too small for its padding and one padding of drawing is enlarged, so the scale stays
+    # A side too small for its padding and one padding of plot is enlarged, so the scale stays
     # positive: a long label widens the side padding past the fixed floor.
     if width is not None:
         width = max(int(width), math.ceil(2 * pad_x + pad))
@@ -416,3 +417,17 @@ def draw(
             targets=marked,
         )
     )
+
+
+def draw(structure: GraphStructure, **kwargs) -> SVG:
+    """Return ``plot(structure, **kwargs)``, warning that ``draw`` is deprecated.
+
+    ``draw`` is the former name of :func:`plot`. It warns with a
+    :class:`~andrey.DeprecatedArgumentWarning` and is removed in the next release.
+    """
+    warn_once(
+        "andrey.viz.draw is deprecated and is removed in the next release; call andrey.viz.plot "
+        "with the same arguments",
+        DeprecatedArgumentWarning,
+    )
+    return plot(structure, **kwargs)

@@ -13,6 +13,20 @@ former name fails as it does for any unknown argument, and the error gives the c
 release that renamed it. The [changelog](../changelog.md) lists each release's renamed arguments,
 changed defaults, and changed outputs under **Breaking**.
 
+## From 0.21 to 0.22
+
+### `andrey.viz.draw` is now `andrey.viz.plot`
+
+Replace `andrey.viz.draw` with `andrey.viz.plot`; the arguments and the SVG are unchanged. `draw`
+still works in 0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in the next release.
+
+```python
+# 0.21
+svg = andrey.viz.draw(out.structure)
+# 0.22
+svg = andrey.viz.plot(out.structure)
+```
+
 ## From 0.19 to 0.20
 
 ### Ensembles of datasets

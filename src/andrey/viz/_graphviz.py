@@ -1,8 +1,8 @@
 """Graphviz placement for ``andrey.viz``, through pygraphviz (the ``viz`` extra).
 
-Graphviz only places the nodes; ``andrey.viz`` still draws them. Each node is laid out as a box the
-size of what the drawing puts there, its circle and the label under it, so Graphviz leaves room
-for the labels.
+Graphviz only places the nodes; ``andrey.viz`` still plots them. Each node is laid out as a box the
+size of what the plot puts there, its circle and the label under it, so Graphviz leaves room for
+the labels.
 """
 
 from __future__ import annotations
@@ -69,9 +69,9 @@ def to_graphviz(
         Graphviz graph attributes, such as ``{"rankdir": "TB", "nodesep": 0.5}``. Causes run left
         to right (``rankdir="LR"``) unless ``options`` says otherwise.
     targets : iterable of int or str, default=()
-        The intervened variables, named by label or by 0-based position, drawn as ``square``
-        nodes, as :func:`~andrey.viz.draw` draws them. Graphviz marks only the ends of an edge,
-        so the cross ``draw`` puts on each edge into a target is left out. The default marks none.
+        The intervened variables, named by label or by 0-based position, written as ``square``
+        nodes, as :func:`~andrey.viz.plot` shows them. Graphviz marks only the ends of an edge,
+        so the cross ``plot`` puts on each edge into a target is left out. The default marks none.
 
     Returns
     -------

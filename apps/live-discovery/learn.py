@@ -110,11 +110,11 @@ TOKEN_PALETTE = dataclasses.replace(
 
 def drawing(graph, **options):
     """Render an SVG whose colors follow the active host palette."""
-    return str(andrey.viz.draw(graph, palette=TOKEN_PALETTE, **options))
+    return str(andrey.viz.plot(graph, palette=TOKEN_PALETTE, **options))
 
 
 def estimate_and_truth(estimate, truth):
-    """Draw a recovered graph beside its truth, with every node in the same place."""
+    """Plot a recovered graph beside its truth, with every node in the same place."""
     positions = andrey.viz.layout(truth)
     return (
         '<div class="graph-columns">'
