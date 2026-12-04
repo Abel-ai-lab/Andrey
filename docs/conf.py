@@ -1572,7 +1572,10 @@ def _ai_statement(app, doctree) -> None:  # noqa: ANN001
     )
     numbers = ""
     if card:
-        release = tuple(int(part) for part in docname.rsplit("/", 1)[1].split("."))
+        # A topic-named card, such as local-discovery, has no version and reports no release checks.
+        name = docname.rsplit("/", 1)[1]
+        version = re.fullmatch(r"\d+\.\d+\.\d+", name)
+        release = tuple(int(part) for part in name.split(".")) if version else ()
         numbers = AI_NUMBERS_CHECKS if release >= AI_NUMBERS_CHECKS_FROM else AI_NUMBERS
     statement = (
         f'<p class="ai-statement"><a href="{AI_POLICY}">AI statement.</a> {numbers}{text}</p>'
