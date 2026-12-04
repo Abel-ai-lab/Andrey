@@ -284,10 +284,8 @@ def test_a_pc_fit_warns_on_the_default_skeleton_cutoff_and_not_on_an_override(mo
 
 def test_the_skeleton_timers_pool_only_the_pooled_arm_and_restore_the_cutoff(monkeypatch):
     created = []
-    real = sk.ProcessPoolExecutor
-    monkeypatch.setattr(
-        sk, "ProcessPoolExecutor", lambda *a, **k: created.append(k) or real(*a, **k)
-    )
+    real = sk.ProcessPool
+    monkeypatch.setattr(sk, "ProcessPool", lambda *a, **k: created.append(k) or real(*a, **k))
     monkeypatch.setenv(SKELETON_VARIABLE, "123")
     serial, pooled, work = cal.skeleton_timers(workers=2, size=2)
     assert serial(8) > 0 and not created
@@ -380,10 +378,8 @@ def test_the_possible_dsep_timers_test_every_subset_and_pool_only_the_pooled_arm
     order = (block for size in range(1, 7) for block in blocks(6, size, CHUNK))
     assert first_separating_subset(dsep_probe, 0, 1, range(2, 8), (0, 0, 0), order, 0.05) is None
     created = []
-    real = sk.ProcessPoolExecutor
-    monkeypatch.setattr(
-        sk, "ProcessPoolExecutor", lambda *a, **k: created.append(k) or real(*a, **k)
-    )
+    real = sk.ProcessPool
+    monkeypatch.setattr(sk, "ProcessPool", lambda *a, **k: created.append(k) or real(*a, **k))
     serial, pooled, work = cal.dsep_timers(workers=2)
     assert serial(8) > 0 and not created
     assert pooled(8) > 0 and created

@@ -45,10 +45,8 @@ def unset_cutoff(monkeypatch):
 def pools(monkeypatch):
     """The pools the target workers start, and the targets each one is asked for."""
     started: list[int] = []
-    real = tg.ProcessPoolExecutor
-    monkeypatch.setattr(
-        tg, "ProcessPoolExecutor", lambda *a, **k: started.append(1) or real(*a, **k)
-    )
+    real = tg.ProcessPool
+    monkeypatch.setattr(tg, "ProcessPool", lambda *a, **k: started.append(1) or real(*a, **k))
     asked: list[int] = []
     pooled = tg._pooled
     monkeypatch.setattr(

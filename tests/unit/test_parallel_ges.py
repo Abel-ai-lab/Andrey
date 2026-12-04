@@ -719,19 +719,32 @@ _SCRIPT = """\
 import numpy as np
 import andrey
 
-X = np.random.default_rng(0).standard_normal((200, {d}))
+rng = np.random.default_rng(0)
+X = rng.standard_normal((200, {d}))
 {call}
 """
+
+_PC = "andrey.pc(X @ rng.standard_normal((8, 8)))"  # no independence: every pass reaches the pool
 
 
 # d=120: the covariance exceeds the 64 KiB pipe buffer, so the payload write finds no reader
 # (``BrokenPipeError``). d=8 fits, so the parent waits for a pid or result that never arrives
 # (``EOFError`` under forkserver, ``BrokenProcessPool`` under spawn). GIES and GFCI call ``ges()``,
-# so GES stands for them.
-@pytest.mark.parametrize("d,guarded", [(8, False), (120, False), (8, True)])
-def test_script_without_main_guard(tmp_path, d, guarded):
+# so GES stands for them. PC's skeleton pool stands for the other methods, which also start their
+# workers through ``ProcessPool``.
+@pytest.mark.parametrize(
+    "call,d,guarded",
+    [
+        ("andrey.ges(X)", 8, False),
+        ("andrey.ges(X)", 120, False),
+        ("andrey.ges(X)", 8, True),
+        (_PC, 8, False),
+        (_PC, 8, True),
+    ],
+    ids=["ges-8-False", "ges-120-False", "ges-8-True", "pc-8-False", "pc-8-True"],
+)
+def test_script_without_main_guard(tmp_path, call, d, guarded):
     """An unguarded script gets the guard-first message; the same script guarded runs."""
-    call = "andrey.ges(X)"
     if guarded:
         call = f'if __name__ == "__main__":\n    {call}'
     script = tmp_path / "fit.py"  # a real file: forkserver and spawn re-import ``__main__`` by path
@@ -742,6 +755,7 @@ def test_script_without_main_guard(tmp_path, d, guarded):
         "PYTHONPATH": os.pathsep.join(filter(None, [src_dir, os.environ.get("PYTHONPATH")])),
         "ANDREY_N_JOBS": "2",
         "ANDREY_GES_PARALLEL_MIN_WORK": "0",
+        "ANDREY_SKELETON_PARALLEL_MIN_WORK": "0",
     }
     proc = subprocess.run(
         [sys.executable, str(script)],
