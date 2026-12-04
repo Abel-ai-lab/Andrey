@@ -1846,6 +1846,7 @@ guide](guides/upgrading.md).
    classify_edge
    SVG
    Palette
+   draw
 ```
 
 `andrey.viz.LIGHT` and `andrey.viz.DARK` are the built-in {py:class}`~andrey.viz.Palette`

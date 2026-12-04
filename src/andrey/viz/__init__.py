@@ -40,7 +40,17 @@ from . import _graphviz, _layout, _svg
 from ._graphviz import to_graphviz
 from .theme import DARK, LIGHT, Palette
 
-__all__ = ["plot", "layout", "to_graphviz", "classify_edge", "SVG", "Palette", "LIGHT", "DARK"]
+__all__ = [
+    "plot",
+    "layout",
+    "to_graphviz",
+    "classify_edge",
+    "SVG",
+    "Palette",
+    "LIGHT",
+    "DARK",
+    "draw",
+]
 ENGINES = ("auto", "builtin", *_graphviz.ENGINES)
 
 
