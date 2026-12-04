@@ -10,6 +10,7 @@ import numpy as np
 
 import andrey
 from andrey.spec import REGISTRY
+from andrey.spec.docstrings import first_sentence, getdoc, parameters
 
 #: Settings that shorten a slow fit; the facade path stays the same, and the properties the
 #: package-wide tests check do not depend on the fit converging.
@@ -24,28 +25,26 @@ SHORT = {
 }
 
 
+def _must_be_given(method: str, argument: str) -> bool:
+    """Whether the first sentence of ``method``'s docstring entry for ``argument`` says that it must
+    be given, as the entries of an argument a method requires do."""
+    entry = parameters(getdoc(getattr(andrey, method))).get(argument)
+    return entry is not None and "must be given" in first_sentence(entry)
+
+
 def requires_target(method: str) -> bool:
-    """Whether ``method`` answers for one variable only: its ``target`` entry opens "Required:",
-    as ``REQUIRED_TARGET`` and ICP's own entry do."""
-    return any(
-        p.concept == "target" and p.doc.startswith("Required:") for p in REGISTRY[method].params
-    )
+    """Whether ``method`` answers for one variable only: it must be given ``target``."""
+    return _must_be_given(method, "target")
 
 
 def requires_pair(method: str) -> bool:
-    """Whether ``method`` answers for one treatment-outcome pair: its ``treatment`` entry opens
-    "Required:"."""
-    return any(
-        p.concept == "treatment" and p.doc.startswith("Required:") for p in REGISTRY[method].params
-    )
+    """Whether ``method`` answers for one treatment-outcome pair: it must be given ``treatment``."""
+    return _must_be_given(method, "treatment")
 
 
 def requires_variables(method: str) -> bool:
-    """Whether ``method`` answers for the pairs of variables it must be given: its ``variables``
-    entry opens "Required:"."""
-    return any(
-        p.concept == "variables" and p.doc.startswith("Required:") for p in REGISTRY[method].params
-    )
+    """Whether ``method`` answers for the pairs of variables it must be given in ``variables``."""
+    return _must_be_given(method, "variables")
 
 
 #: The arguments a method needs beyond its inputs: a target, by position, for each method that
