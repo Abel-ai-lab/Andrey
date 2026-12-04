@@ -160,3 +160,10 @@ analysis = { allowed-unresolved-imports = ["matplotlib", "matplotlib.**", "cycle
 [[tool.ty.overrides]]
 include = ["src/andrey/viz/_graphviz.py"]
 analysis = { allowed-unresolved-imports = ["pygraphviz", "pygraphviz.**"] }
+
+# Platform wheels: `maturin build` adds the Rust core as `andrey._native`. The build backend above
+# stays hatchling, so `uv sync`, `uv build`, and the sdist need no Rust.
+[tool.maturin]
+manifest-path = "rust/andrey-py/Cargo.toml"
+python-source = "src"
+module-name = "andrey._native"

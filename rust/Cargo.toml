@@ -1,0 +1,19 @@
+# The Rust core. `andrey` holds the computation and has no Python dependency; `andrey-py` is the
+# Python binding, built into the wheel as `andrey._native`.
+[workspace]
+resolver = "2"
+members = ["andrey", "andrey-py"]
+
+[workspace.package]
+version = "0.21.0"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/Abel-ai-lab/Andrey"
+publish = false
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "unwind"

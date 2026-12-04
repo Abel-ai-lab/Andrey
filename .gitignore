@@ -93,3 +93,6 @@ apps/live-discovery/brand/
 apps/live-discovery/data/
 # The logs and summary benchmarks/run_tests.sh writes, one run's worth.
 benchmarks/.test-logs/
+
+# Rust build output
+rust/target/

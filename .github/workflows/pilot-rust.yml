@@ -1,0 +1,186 @@
+name: pilot-rust
+
+# Packaging pilot for the Rust core: builds andrey-core's platform wheels (the Python package plus
+# `andrey._native`) and its pure-Python wheel, then records which file pip and uv install on each
+# platform. Publishes nothing.
+on:
+  push:
+    branches: [pilot/rust-core]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pilot-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: No Rust on this runner
+        run: |
+          mv "$HOME/.cargo" "$HOME/.cargo.off"
+          if command -v cargo rustc; then echo "::error::Rust is still on PATH"; exit 1; fi
+      - name: Sync, build the sdist and the pure wheel, fit once
+        run: |
+          uv sync
+          uv build
+          uv run python -c "import numpy as np, andrey; print(andrey.pc(np.random.default_rng(0).standard_normal((500, 4))).structure.to_numpy())"
+          uv run --no-project python scripts/check_dist.py dist
+          ls -l dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-pure
+          path: dist/
+          if-no-files-found: error
+
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: The core builds and tests without the Python binding
+        working-directory: rust
+        run: |
+          cargo --version
+          cargo test -p andrey --release
+          cargo tree -p andrey --edges normal
+      - name: The stated minimum Rust version builds the core
+        working-directory: rust
+        run: |
+          rustup toolchain install 1.85 --profile minimal
+          cargo +1.85 check -p andrey
+      - name: Lint and format (recorded, not required)
+        working-directory: rust
+        continue-on-error: true
+        run: |
+          echo "FACT clippy_warnings=$(cargo clippy -p andrey 2>&1 | grep -c '^warning' || true)"
+          cargo fmt --check > /dev/null && echo "FACT fmt=clean" || echo "FACT fmt=differs"
+
+  wheels:
+    needs: pure
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-24.04, target: x86_64, manylinux: "2_28" }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64, manylinux: "2_28" }
+          - { name: macos-arm64, runner: macos-latest, target: aarch64, manylinux: "off" }
+          - { name: windows-x86_64, runner: windows-latest, target: x86_64, manylinux: "off" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dist-pure
+          path: pure/
+      - name: Build the platform wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: "1.16.0"
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --out built
+          sccache: "true"
+      - name: Metadata of the pure wheel, fused multiply-adds, size
+        run: |
+          uv run --no-project --python 3.12 python rust/pilot/graft.py built/*.whl pure/*.whl dist
+          rustup component add llvm-tools
+          uv run --no-project --python 3.12 python rust/pilot/fma.py dist/*.whl
+          uvx twine check --strict dist/*.whl
+          ls -l built dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  select:
+    needs: wheels
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, python: "3.11", expect: native, fit: true }
+          - { runner: ubuntu-24.04, python: "3.14", expect: native, fit: true }
+          - { runner: ubuntu-22.04, python: "3.12", expect: native, fit: false }
+          - { runner: ubuntu-24.04-arm, python: "3.11", expect: native, fit: true }
+          - { runner: ubuntu-24.04-arm, python: "3.14", expect: native, fit: true }
+          - { runner: macos-latest, python: "3.11", expect: native, fit: true }
+          - { runner: macos-latest, python: "3.14", expect: native, fit: true }
+          - { runner: windows-latest, python: "3.11", expect: native, fit: true }
+          - { runner: windows-latest, python: "3.14", expect: native, fit: true }
+          # No platform wheel fits these: the pure wheel must be taken, never the sdist.
+          - { runner: ubuntu-24.04, python: "3.14t", expect: pure, fit: false }
+          - { runner: macos-15-intel, python: "3.12", expect: pure, fit: false }
+          - { runner: windows-11-arm, python: "3.12", expect: pure, fit: false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist/
+      - name: pip chooses among the platform wheels, the pure wheel and the sdist
+        run: |
+          ls dist
+          uv venv --seed --python ${{ matrix.python }} v-pip
+          py=v-pip/bin/python; [ -x "$py" ] || py=v-pip/Scripts/python.exe
+          "$py" -m pip --version
+          "$py" -m pip install --no-index --find-links dist --no-deps --report pip.json andrey-core
+          "$py" -c "import json; print('FACT pip took', json.load(open('pip.json'))['install'][0]['download_info']['url'].rsplit('/', 1)[1])"
+          "$py" rust/pilot/smoke.py ${{ matrix.expect }}
+      - name: uv chooses, with builds from source refused
+        run: |
+          uv venv --python ${{ matrix.python }} v-uv
+          py=v-uv/bin/python; [ -x "$py" ] || py=v-uv/Scripts/python.exe
+          uv pip install --python "$py" --no-index --find-links dist --no-deps --no-build andrey-core
+          "$py" rust/pilot/smoke.py ${{ matrix.expect }}
+      - name: Dependencies, import and one fit
+        if: matrix.fit
+        run: |
+          py=v-uv/bin/python; [ -x "$py" ] || py=v-uv/Scripts/python.exe
+          "$py" -c "import importlib.metadata as m; print('\n'.join(r for r in m.requires('andrey-core') if 'extra' not in r))" > requirements.txt
+          uv pip install --python "$py" -r requirements.txt
+          "$py" -c "import numpy as np, andrey, andrey._native as n; print('FACT import abi', n.abi(), andrey.__version__, andrey.pc(np.random.default_rng(0).standard_normal((500, 4))).structure.to_numpy().tolist())"
+
+  select-musl:
+    needs: wheels
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: python:3.14-alpine
+    defaults:
+      run:
+        shell: sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist/
+      - name: pip on musl takes the pure wheel
+        run: |
+          python -m venv v-pip
+          v-pip/bin/python -m pip install --no-index --find-links dist --no-deps --report pip.json andrey-core
+          v-pip/bin/python -c "import json; print('FACT pip took', json.load(open('pip.json'))['install'][0]['download_info']['url'].rsplit('/', 1)[1])"
+          v-pip/bin/python rust/pilot/smoke.py pure
+      - name: uv on musl takes the pure wheel
+        run: |
+          pip install uv
+          python -m venv v-uv
+          uv pip install --python v-uv/bin/python --no-index --find-links dist --no-deps --no-build andrey-core
+          v-uv/bin/python rust/pilot/smoke.py pure
