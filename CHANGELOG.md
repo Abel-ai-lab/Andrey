@@ -13,13 +13,13 @@ names its pull request.
 ### Breaking
 
 - `fci_jci`, on data from more than one environment, decides rule R4 by the separating set: on a
-  discriminating path for a node, it puts a tail at the node when the recorded separating set of
-  the path's two ends holds the node, and arrowheads otherwise, and runs no test. It tested the
-  path's ends with and without the node first. The separating-set rule is the one the FCI-JCI
-  paper's implementation uses, and on simulated data from the paper's setting the PAGs agree with
-  the authors' code more often. `fci_jci`, and `andrey.bootstrap` when it refits `fci_jci`, can
-  return a different PAG on the same data; `fci`, `gfci`, `boss_fci`, and `grasp_fci` do not
-  change. ([#1508])
+  discriminating path for a node, it puts a tail at the node when the recorded separating set of the
+  path's two ends holds the node, arrowheads when the set leaves it out, and no mark when no set is
+  recorded, and it runs no test. It tested the path's ends with and without the node first. The
+  separating-set rule is the one the FCI-JCI paper's implementation uses, and on simulated data from
+  the paper's setting the PAGs agree with the authors' code more often. `fci_jci`, and
+  `andrey.bootstrap` when it refits `fci_jci`, can return a different PAG on the same data; `fci`,
+  `gfci`, `boss_fci`, and `grasp_fci` do not change. ([#1508])
 
 ## [0.21.0] - 2026-12-03
 
