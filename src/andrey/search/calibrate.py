@@ -487,7 +487,7 @@ def rcot_timers(workers: int, repeats: int = 3) -> Timers:
         return passes[d]
 
     def fresh(p: SkeletonPass) -> RCoT:
-        return RCoT._from_state(*p.test._state())  # ty: ignore[unresolved-attribute]  # an RCoT
+        return RCoT._from_state(*p.test._state())  # ty: ignore[missing-attribute]  # an RCoT
 
     def serial(d: int) -> float:
         p = make(d)

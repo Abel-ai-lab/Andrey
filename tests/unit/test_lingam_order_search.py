@@ -2,10 +2,10 @@
 replace.
 
 ``_skew_signs`` gives ``np.where(np.mean(x**3, axis=0) < 0, -1.0, 1.0)`` from the mean of
-``x * x * x``, and ``residualize`` gives the loop of :func:`~andrey.lingam.pwling.compute_residual`
-over the remaining columns. Each is pinned against its expression on inputs that reach the guard of
-the signs: columns whose third moment is zero or near it, where the sign of a rounded mean is
-decided by the rounding.
+``x * x * x``, and ``residualize`` gives the loop of
+:func:`~tests.recovery.helpers.references.compute_residual` over the remaining columns. Each is
+pinned against its expression on inputs that reach the guard of the signs: columns whose third
+moment is zero or near it, where the sign of a rounded mean is decided by the rounding.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from andrey.lingam import direct, multi_group, pwling
+from tests.recovery.helpers.references import compute_residual
 
 
 def _same_bits(a: np.ndarray, b: np.ndarray) -> bool:
@@ -29,7 +30,7 @@ def _signs_by_the_expression(x: np.ndarray) -> np.ndarray:
 
 def _residualize_by_the_loop(X: np.ndarray, remaining: list[int], m: int) -> None:
     for i in remaining:
-        X[:, i] = pwling.compute_residual(X[:, i], X[:, m])
+        X[:, i] = compute_residual(X[:, i], X[:, m])
 
 
 def _linear_sem(seed: int, d: int, n: int, noise: str) -> np.ndarray:

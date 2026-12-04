@@ -154,8 +154,8 @@ class KCI:
     **How it works.** With ``Kx`` the centered Gaussian kernel matrix of a variable and
     ``n`` rows, an empty conditioning set gives ``T = tr(Kx Ky) / n``, with null mean
     ``tr(Kx) tr(Ky) / n^2`` and variance ``2 tr(Kx^2) tr(Ky^2) / n^4``: the gamma HSIC test of
-    :func:`~andrey.core.independence.hsic_test`. A conditioning set ``S`` joins ``x`` and ``S``
-    into one variable ``xs`` and residualizes with ``R = ridge (Ks + ridge I)^-1``:
+    :func:`~andrey.core.independence.hsic_statistic_log_p`. A conditioning set ``S`` joins ``x``
+    and ``S`` into one variable ``xs`` and residualizes with ``R = ridge (Ks + ridge I)^-1``:
     ``A = R Kxs R``, ``B = R Ky R``, ``T = tr(A B) / n``. Under the null, ``T`` is a weighted sum
     of chi-squared variables whose mean ``sum_t A_tt B_tt / n`` and variance
     ``2 sum_st (A_st B_st)^2 / n^2`` come from the elementwise product of ``A`` and ``B``. The

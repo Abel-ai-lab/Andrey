@@ -1108,8 +1108,9 @@ class StudentT(PartialCorrelationTest):
 _Margins = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
-def _null_means(n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray, g_square: bool) -> np.ndarray:
-    """The null mean of each configuration's statistic, the degrees of freedom of its reference.
+def _null_means_batch(margins: Sequence[_Margins], g_square: bool) -> list[np.ndarray]:
+    """The null mean of each configuration's statistic, the degrees of freedom of its reference,
+    for each ``(n_sx, n_sy, n_s)`` in ``margins``.
 
     ``n_sx`` and ``n_sy`` hold the margins of ``m`` tables, one row each, and ``n_s`` their totals.
     Given the margins, independence leaves every arrangement of ``y`` within the configuration
@@ -1118,12 +1119,6 @@ def _null_means(n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray, g_square: b
     ``r_y`` the values present [Haldane 1940]; for G-square, the sum over the cells of the mean of
     ``2 * T * log(T * n_s / (n_sx * n_sy))`` with ``T`` hypergeometric (:func:`_cell_g_means`).
     A configuration with one value of ``x`` or of ``y`` has mean ``0``.
-    """
-    return _null_means_batch([(n_sx, n_sy, n_s)], g_square)[0]
-
-
-def _null_means_batch(margins: Sequence[_Margins], g_square: bool) -> list[np.ndarray]:
-    """:func:`_null_means` of each ``(n_sx, n_sy, n_s)`` in ``margins``.
 
     G-square gathers the cells of all the tables and evaluates their means in one pass
     (:func:`_g_means`), which costs far less than a pass per entry of ``margins``. A table's cells
@@ -1149,7 +1144,7 @@ def _nonempty_dofs(n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray) -> np.nd
     configuration; ``0`` when either has one value. Cells in empty rows or columns have no expected
     counts; removing them and their fitted margins exactly reduces the degrees of freedom [Spirtes
     et al. 1993, Section 5.5; Bishop, Fienberg and Holland 1975]. Unused ``n_s`` preserves the
-    margins' shape of :func:`_null_means`.
+    margins' shape of :func:`_null_means_batch`.
     """
     present_x, present_y, informative = _informative(n_sx, n_sy)
     return np.where(informative, (present_x - 1) * (present_y - 1), 0).astype(np.float64)
@@ -1163,7 +1158,7 @@ def _informative(n_sx: np.ndarray, n_sy: np.ndarray) -> tuple[np.ndarray, np.nda
 
 
 def _pearson_means(n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray) -> np.ndarray:
-    """:func:`_null_means` for Pearson's statistic."""
+    """The null means of :func:`_null_means_batch` for Pearson's statistic."""
     present_x, present_y, informative = _informative(n_sx, n_sy)
     out = np.zeros(len(n_s))
     n = n_s[informative].astype(np.float64)
@@ -1174,7 +1169,8 @@ def _pearson_means(n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray) -> np.nd
 def _g_cells(
     n_sx: np.ndarray, n_sy: np.ndarray, n_s: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """The cells :func:`_null_means` sums for G-square, as ``(table, n, r, c)`` with ``r <= c``.
+    """The cells :func:`_null_means_batch` sums for G-square, as ``(table, n, r, c)`` with
+    ``r <= c``.
 
     A cell is a pair of values present in an informative configuration; ``table`` is the
     configuration's row, ``n`` its total, and ``r`` and ``c`` the margins of the pair.

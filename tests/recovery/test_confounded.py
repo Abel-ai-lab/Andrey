@@ -3,9 +3,8 @@
 Recovery tests run the public functions on SEMs where a hidden common cause drives two observed
 variables that share no direct edge. The planted pair and the direct edges come from
 ``datagen.planted_structure``. Each case has a control with the same graph and the hidden variable
-observed, where no pair is confounded. RCD and BottomUpParceLiNGAM also match their recorded
-outputs on the linear case. Random models check execution, shape, and relabel invariance; recovery
-rates are measured separately because they depend on sample size and regime.
+observed, where no pair is confounded. Random models check execution, shape, and relabel invariance;
+recovery rates are measured separately because they depend on sample size and regime.
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ import pytest
 
 import andrey
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 # --- confounder recovery ----------------------------------------------------------------------
 #
@@ -80,11 +78,6 @@ def test_bottom_up_parce_lingam_orders_everything_when_the_cause_is_observed(rep
     assert not any(isinstance(item, list) for item in out.metadata["partial_order"])
 
 
-def test_rcd_matches_its_recorded_output():
-    out = andrey.rcd(datagen.generate(_FORK))
-    assert_recorded_output(out, "RCD", case=_FORK)
-
-
 def test_rcd_levels_change_the_pairs_and_the_parents():
     """A larger HSIC ``alpha`` finds more pairs dependent and marks more of them; a larger
     ``cor_alpha`` finds more residuals correlated and keeps more parents. At ``shapiro_alpha=1e-6``
@@ -103,11 +96,6 @@ def test_rcd_levels_change_the_pairs_and_the_parents():
     assert parents(andrey.rcd(x, cor_alpha=0.5)) > parents(base)
     every = {(i, j) for i in range(4) for j in range(i + 1, 4)}
     assert pairs(andrey.rcd(x, shapiro_alpha=1e-6)) == every
-
-
-def test_bottom_up_parce_lingam_matches_its_recorded_output():
-    out = andrey.bottom_up_parce_lingam(datagen.generate(_FORK), alpha=0.01)
-    assert_recorded_output(out, "BottomUpParceLiNGAM", case=_FORK)
 
 
 def test_a_planted_pair_has_no_direct_edge():

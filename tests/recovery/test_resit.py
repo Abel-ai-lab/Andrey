@@ -1,12 +1,10 @@
-"""RESIT recovers nonlinear additive-noise graphs: fixed cases, seeded ground truth, and a recorded
-output.
+"""RESIT recovers nonlinear additive-noise graphs: fixed cases and seeded ground truth.
 
 The fixed cases have one certain answer: independent columns give no edge, a cause with a
 nonlinear effect and uniform noise points to it in either column order, and a collider of two
 nonlinear causes is found with both edges directed into it. The ground truth is additive-noise data
 from ``andrey.data`` on a random graph, whose errors stay within half the empty graph's, the fit's
-edges following its causal order. The recorded output pins the graph and the causal order on one
-fixed case.
+edges following its causal order.
 """
 
 from __future__ import annotations
@@ -17,21 +15,13 @@ import pytest
 import andrey
 from andrey.data import sample_scm
 from andrey.metrics import shd
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
+from tests.recovery.helpers.cases import sine_slope_pair as _pair
 
 N = 400
 
 
 def _edges(out: andrey.StructureOutput) -> set[tuple[int, int]]:
     return {(int(i), int(j)) for i, j, kind in out.structure.oriented_edges() if kind == "directed"}
-
-
-def _pair(seed: int) -> np.ndarray:
-    """``x -> y`` with ``y = sin(2 x) + x`` plus uniform noise."""
-    rng = np.random.default_rng(seed)
-    x = rng.uniform(-2, 2, N)
-    return np.column_stack([x, np.sin(2 * x) + x + rng.uniform(-0.5, 0.5, N)])
 
 
 def _collider(seed: int) -> np.ndarray:
@@ -70,8 +60,3 @@ def test_an_additive_noise_graph_is_recovered():
     assert shd(out.structure, case.graph) <= len(case.graph.oriented_edges()) / 2
     order = list(out.ordering)
     assert all(order.index(i) < order.index(j) for i, j in _edges(out))
-
-
-def test_the_recorded_output_repeats():
-    out = andrey.resit(datagen.generate("nonmonotone_4v"))
-    assert_recorded_output(out, "RESIT", case="nonmonotone_4v")

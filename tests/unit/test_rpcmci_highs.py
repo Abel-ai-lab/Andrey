@@ -9,16 +9,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-import scipy
 import scipy.sparse as sp
 from scipy.optimize import linprog
 
 from andrey.temporal import rpcmci
 from andrey.temporal.rpcmci import RegimeFitError, regime_lp
 from tests.recovery.helpers import datagen
-
-SCIPY_HAS_HIGHS = tuple(int(part) for part in scipy.__version__.split(".")[:2]) >= (1, 15)
-needs_highs = pytest.mark.skipif(not SCIPY_HAS_HIGHS, reason="SciPy before 1.15")
 
 Solution = tuple[np.ndarray, float]
 
@@ -202,10 +198,9 @@ def test_a_fit_gives_the_bits_it_gives_through_linprog(monkeypatch) -> None:
 
 
 def test_the_bindings_are_in_use_from_scipy_1_15_and_not_before() -> None:
-    assert (rpcmci._HIGHS is not None) == SCIPY_HAS_HIGHS
+    assert rpcmci._HIGHS is not None
 
 
-@needs_highs
 def test_the_bindings_have_what_the_direct_call_reads() -> None:
     core = rpcmci._HIGHS
     for name in ("setOptionValue", "passModel", "run", "getModelStatus", "getSolution", "getInfo"):
@@ -224,7 +219,6 @@ def test_the_bindings_have_what_the_direct_call_reads() -> None:
     assert core.MatrixFormat.kColwise
 
 
-@needs_highs
 def test_the_direct_call_solves_the_programs_and_linprog_does_not(monkeypatch) -> None:
     direct = []
     real = rpcmci._solve_highs
@@ -235,7 +229,6 @@ def test_the_direct_call_solves_the_programs_and_linprog_does_not(monkeypatch) -
     assert len(direct) == 4
 
 
-@needs_highs
 def test_the_model_is_the_one_linprog_hands_to_highs(monkeypatch) -> None:
     """Each array the direct call reads equals, in dtype and bytes, the argument ``linprog`` passes
     to SciPy's HiGHS wrapper (the two index arrays, in values), and the options it sets are the
@@ -383,7 +376,6 @@ def test_a_program_that_linprog_does_not_solve_raises_with_its_message(monkeypat
 # --------------------------------------------------------------------------------------------
 
 
-@needs_highs
 def test_the_self_check_programs_have_fractional_and_integral_vertices_at_a_binding_budget() -> (
     None
 ):
@@ -400,7 +392,6 @@ def test_the_self_check_programs_have_fractional_and_integral_vertices_at_a_bind
     assert fractional == [True, True, False]
 
 
-@needs_highs
 def test_the_self_check_passes_where_the_bindings_are_there() -> None:
     assert rpcmci._load_highs() is rpcmci._HIGHS
 
@@ -431,7 +422,6 @@ def doctored_solver(kind: str):
     return solve
 
 
-@needs_highs
 @pytest.mark.parametrize("kind", DOCTORED)
 def test_a_direct_call_that_differs_from_linprog_fails_the_self_check(monkeypatch, kind) -> None:
     monkeypatch.setattr(rpcmci, "_solve_highs", doctored_solver(kind))
@@ -440,7 +430,6 @@ def test_a_direct_call_that_differs_from_linprog_fails_the_self_check(monkeypatc
     assert rpcmci._load_highs() is rpcmci._HIGHS
 
 
-@needs_highs
 def test_options_the_bindings_reject_fail_the_self_check(monkeypatch) -> None:
     core = rpcmci._HIGHS
 

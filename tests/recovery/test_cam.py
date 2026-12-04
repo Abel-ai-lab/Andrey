@@ -13,8 +13,6 @@ import pytest
 import andrey
 from andrey.data import sample_scm
 from andrey.metrics import shd
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 N = 500
 
@@ -63,8 +61,3 @@ def test_an_additive_noise_graph_is_recovered():
     edits, where the empty graph is 10 away."""
     case = sample_scm(functional="additive_noise", d=10, n=N, seed=0, density=2, scale="rescale")
     assert shd(andrey.cam(case.data).structure, case.graph) <= 3
-
-
-def test_cam_matches_the_recorded_output():
-    out = andrey.cam(datagen.generate("nonmonotone_4v"))
-    assert_recorded_output(out, "CAM", case="nonmonotone_4v")

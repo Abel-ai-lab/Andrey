@@ -12,6 +12,24 @@ from andrey.core import ci
 from andrey.core import ci_regression as cr
 from tests.release import release_cases
 
+
+def _early_stopped(curve: np.ndarray) -> np.ndarray:
+    """``curve`` with every round after the stop set to infinity.
+
+    The rounds stop once ``_BOOST_PATIENCE`` rounds in a row have not lowered the best error. This
+    is the rule that :func:`_fold_curve` applies as a fold's model grows.
+    """
+    best = 0
+    for i in range(1, curve.size):
+        if curve[i] < curve[best]:
+            best = i
+        elif i - best >= cr._BOOST_PATIENCE:
+            out = curve.copy()
+            out[i + 1 :] = np.inf
+            return out
+    return curve
+
+
 N = 300
 
 
@@ -249,10 +267,10 @@ def test_default_regressions_on_the_chain():
 
 def test_early_stopping_keeps_ten_rounds_past_the_best():
     curve = np.array([5.0, 4.0, 3.0, *([3.5] * 20)])
-    cut = cr._early_stopped(curve)
+    cut = _early_stopped(curve)
     assert np.isfinite(cut[:13]).all()
     assert np.isinf(cut[13:]).all()
-    assert np.array_equal(cr._early_stopped(curve[:12]), curve[:12])
+    assert np.array_equal(_early_stopped(curve[:12]), curve[:12])
 
 
 @pytest.fixture(params=["lean", "sklearn"])
@@ -290,7 +308,7 @@ def test_mean_cv_error_equals_the_staged_curves(route, monkeypatch):
             curves.append(
                 [np.sqrt(np.mean((target[held] - p) ** 2)) for p in model.staged_predict(z[held])]
             )
-        mean = cr._early_stopped(np.mean(curves, axis=0))
+        mean = _early_stopped(np.mean(curves, axis=0))
         best = int(np.argmin(mean))
         assert cr._mean_cv_error(z, target, folds, rate, depth) == (mean[best], best + 1)
 
@@ -339,7 +357,7 @@ def _staged_boosting(features, target, folds):
                     for p in model.staged_predict(features[held])
                 ]
             )
-            curves[depth, fold] = cr._early_stopped(curve)
+            curves[depth, fold] = _early_stopped(curve)
             error[:, j] += curves[depth, fold]
     j, rounds = divmod(int(np.argmin(error.T)), cr._BOOST_ROUNDS)
     return curves, cr._boosting(cr._BOOST_DEPTHS[j], rounds + 1).fit(features, target).predict

@@ -33,6 +33,20 @@ import numpy as np
 from andrey.core import env
 from andrey.core.warning_policy import PerformanceWarning, warn_once
 
+_BLAS: object = None  # the held threadpoolctl controller capping this worker's BLAS to one thread
+
+
+def pin_blas() -> None:
+    """Worker side: cap BLAS at one thread for the life of the worker.
+
+    A large pool would otherwise oversubscribe, and the reduction order of multi-thread BLAS is not
+    bit-stable. The controller is held in this module and never restored.
+    """
+    global _BLAS
+    from threadpoolctl import threadpool_limits
+
+    _BLAS = threadpool_limits(limits=1)
+
 
 def even_chunks(n: int, n_chunks: int) -> list[list[int]]:
     """Partition the unit axis ``[0, n)`` into up to ``n_chunks`` contiguous ranges (as lists)."""

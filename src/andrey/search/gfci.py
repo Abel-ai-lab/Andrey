@@ -19,8 +19,9 @@ Spirtes, and Ramsey (2016) does.
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
+from functools import partial
 from itertools import combinations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -37,11 +38,11 @@ from andrey.constraint.fci import (
     circle_pag,
     fci_orient,
     knowledge_marks,
+    mark_index,
     orient_colliders,
     possible_dsep_step,
     validate_possible_dsep,
 )
-from andrey.constraint.fci_jci import mark_index
 from andrey.constraint.pc import adjacency_search, check_knowledge_cycle, knowledge_masks
 from andrey.core import ARROW, NULL, TAIL, GraphStructure, _checkpoint, backend
 from andrey.core.ci import CITest, make_indep_test, pins_blas
@@ -51,7 +52,7 @@ from andrey.search.ges import ges
 from andrey.search.grasp import grasp
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
     from andrey.core.knowledge import Constraints
 
@@ -165,30 +166,7 @@ def gfci(
     )
 
 
-def boss_fci(
-    data: np.ndarray,
-    *,
-    score_func: str = "bic",
-    penalty_discount: float = 1.0,
-    ebic_gamma: float = 0.0,
-    equivalent_sample_size: float = 1.0,
-    max_parents: int | None = None,
-    n_starts: int = 1,
-    alpha: float = 0.05,
-    indep_test: str = "fisherz",
-    degrees_of_freedom: str = "mean",
-    collider_rule: str = "sepsets",
-    categorical: np.ndarray | None = None,
-    edge_removal: str = "all",
-    max_depth: int | None = None,
-    constraints: Constraints | None = None,
-    in_column_order: bool = False,
-    workers: int | None = None,
-    seed: int | None = None,
-    context: int | None = None,
-    confounded_index: bool = True,
-    _ambiguous: set[tuple[int, int, int]] | None = None,
-) -> GraphStructure:
+def boss_fci(data: np.ndarray, **settings: Any) -> GraphStructure:
     """Discover a PAG with BOSS adjacency and FCI orientation.
 
     The score settings, ``seed``, ``max_parents``, ``n_starts``, and ``constraints`` reach the BOSS
@@ -198,51 +176,27 @@ def boss_fci(
     the column of an environment index, leads every BOSS order, and the test phase gives its edges
     the marks of Joint Causal Inference (:func:`fci_from_pattern`, with ``confounded_index``).
     """
-    X = np.asarray(data, dtype=np.float64)
-    check_collider_rule(collider_rule)
-    check_edge_removal(edge_removal)
-    pattern, _score = boss(
-        X,
-        penalty_discount=penalty_discount,
-        ebic_gamma=ebic_gamma,
-        equivalent_sample_size=equivalent_sample_size,
-        seed=0 if seed is None else seed,
-        n_starts=n_starts,
-        score_func=score_func,
-        max_parents=max_parents,
-        categorical=categorical,
-        constraints=constraints,
-        sources=() if context is None else (context,),
-    )
-    return fci_from_pattern(
-        X,
-        pattern,
-        alpha=alpha,
-        indep_test=indep_test,
-        degrees_of_freedom=degrees_of_freedom,
-        collider_rule=collider_rule,
-        categorical=categorical,
-        possible_dsep=None,
-        edge_removal=edge_removal,
-        max_depth=max_depth,
-        constraints=constraints,
-        in_column_order=in_column_order,
-        workers=backend.worker_count(workers),
-        seed=seed,
-        context=context,
-        confounded_index=confounded_index,
-        _ambiguous=_ambiguous,
-    )
+    return _order_search_fci(boss, data, **settings)
 
 
-def grasp_fci(
+def grasp_fci(data: np.ndarray, *, grasp_depth: int = 3, **settings: Any) -> GraphStructure:
+    """Discover a PAG with GRaSP adjacency and FCI orientation.
+
+    The score settings, ``grasp_depth``, ``seed``, ``max_parents``, ``n_starts``, and
+    ``constraints`` reach the GRaSP search (:func:`~andrey.search.grasp.grasp`), and the rest act
+    as for :func:`boss_fci`.
+    """
+    return _order_search_fci(partial(grasp, depth=grasp_depth), data, **settings)
+
+
+def _order_search_fci(
+    search: Callable[..., tuple[GraphStructure, float]],
     data: np.ndarray,
     *,
     score_func: str = "bic",
     penalty_discount: float = 1.0,
     ebic_gamma: float = 0.0,
     equivalent_sample_size: float = 1.0,
-    grasp_depth: int = 3,
     max_parents: int | None = None,
     n_starts: int = 1,
     alpha: float = 0.05,
@@ -260,21 +214,18 @@ def grasp_fci(
     confounded_index: bool = True,
     _ambiguous: set[tuple[int, int, int]] | None = None,
 ) -> GraphStructure:
-    """Discover a PAG with GRaSP adjacency and FCI orientation.
+    """Run ``search``, BOSS or GRaSP, and FCI's tests and rules from its pattern.
 
-    The score settings, ``grasp_depth``, ``seed``, ``max_parents``, ``n_starts``, and
-    ``constraints`` reach the GRaSP search (:func:`~andrey.search.grasp.grasp`), and the rest act
-    as for :func:`boss_fci`.
+    The engine of :func:`boss_fci` and :func:`grasp_fci`, which describe the settings.
     """
     X = np.asarray(data, dtype=np.float64)
     check_collider_rule(collider_rule)
     check_edge_removal(edge_removal)
-    pattern, _score = grasp(
+    pattern, _score = search(
         X,
         penalty_discount=penalty_discount,
         ebic_gamma=ebic_gamma,
         equivalent_sample_size=equivalent_sample_size,
-        depth=grasp_depth,
         seed=0 if seed is None else seed,
         n_starts=n_starts,
         score_func=score_func,
@@ -347,7 +298,7 @@ def fci_from_pattern(
     ``context``, the column of an environment index, runs the test phase as
     :func:`~andrey.constraint.fci_jci.fci_jci` runs FCI's: before each collider pass, every edge
     of the index gets the marks of Joint Causal Inference
-    (:func:`~andrey.constraint.fci_jci.mark_index`, with ``confounded_index``), and the rules leave
+    (:func:`~andrey.constraint.fci.mark_index`, with ``confounded_index``), and the rules leave
     out R5-R7, since JCI assumes no selection bias. The PAG still holds the index.
 
     A ``confounded`` pair of ``constraints`` joins the adjacencies the test phase starts from,

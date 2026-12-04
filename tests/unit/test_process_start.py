@@ -8,31 +8,15 @@ from __future__ import annotations
 
 import importlib.util
 import multiprocessing as mp
-import os
-import pathlib
-import subprocess
 import sys
 import types
 
 import numpy as np
 import pytest
 
-import andrey
 from andrey.api._method import _missing_cells
 from andrey.core import backend
-
-
-def _fresh_process(code: str) -> str:
-    """The output of ``code`` run in a new interpreter that imports this tree's ``andrey``."""
-    src_dir = str(pathlib.Path(andrey.__file__).resolve().parent.parent)
-    env = {**os.environ, "PYTHONPATH": src_dir + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    for name in ("ANDREY_BACKEND", "ANDREY_DEVICE", "ANDREY_GPU_CALIBRATE", "ANDREY_N_JOBS"):
-        env.pop(name, None)
-    proc = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
-    )
-    assert proc.returncode == 0, proc.stderr
-    return proc.stdout.strip()
+from tests.recovery.helpers.cases import fresh_process
 
 
 def _cpu_torch_installed() -> bool:
@@ -46,7 +30,7 @@ def test_an_array_fit_imports_neither_scipy_stats_nor_pandas():
         "andrey.pc(np.random.default_rng(0).standard_normal((300, 5)))\n"
         "print(sorted({'scipy.stats', 'pandas', 'andrey.fcm.gam'} & set(sys.modules)))"
     )
-    assert _fresh_process(code) == "[]"
+    assert fresh_process(code) == "[]"
 
 
 def test_a_data_frame_is_read_once_pandas_is_imported():
@@ -77,7 +61,7 @@ def test_a_data_frame_is_read_when_pandas_is_imported_after_andrey():
         "frame = pd.DataFrame({'a': pd.array([1, pd.NA, 3], dtype='Int64')})\n"
         "print(_missing_cells(frame).tolist())"
     )
-    assert _fresh_process(code) == "[[False], [True], [False]]"
+    assert fresh_process(code) == "[[False], [True], [False]]"
 
 
 @pytest.mark.skipif("forkserver" not in mp.get_all_start_methods(), reason="no forkserver")
@@ -92,7 +76,7 @@ def test_a_forkserver_worker_has_the_registry_loaded_before_its_first_task():
         "    with ctx.Pool(1) as pool:\n"
         "        print(pool.apply(eval, (probe,)))"
     )
-    assert _fresh_process(code) == "True"
+    assert fresh_process(code) == "True"
 
 
 @pytest.mark.skipif(not _cpu_torch_installed(), reason="needs a CPU build of torch")
@@ -119,7 +103,7 @@ def test_a_cpu_build_of_torch_is_not_imported_to_rule_out_cuda(fit):
         "assert {d for _, d in backend.dispatch_stats()} == {'numpy'}, backend.dispatch_stats()\n"
         "print('ok')"
     )
-    assert _fresh_process(code) == "ok"
+    assert fresh_process(code) == "ok"
 
 
 @pytest.mark.skipif(not _cpu_torch_installed(), reason="needs a CPU build of torch")
@@ -136,4 +120,4 @@ def test_a_cuda_pin_still_asks_torch():
         "assert any(w.category is andrey.BackendFallbackWarning for w in caught), caught\n"
         "print('ok')"
     )
-    assert _fresh_process(code) == "ok"
+    assert fresh_process(code) == "ok"

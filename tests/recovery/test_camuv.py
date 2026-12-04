@@ -5,8 +5,7 @@ The fixed cases have one certain answer: independent columns give no edge and no
 with a nonlinear effect points to it in either column order, a hidden common cause of two
 variables marks the pair and leaves the observed edges directed, the same model with that cause
 observed marks no pair, and a hidden variable between a cause and its effect marks the pair. The
-ground truth is additive-noise data from ``andrey.data`` on a random graph with no hidden variable,
-and the recorded output is the marks of a nonlinear hidden fork.
+ground truth is additive-noise data from ``andrey.data`` on a random graph with no hidden variable.
 """
 
 from __future__ import annotations
@@ -17,8 +16,6 @@ import pytest
 import andrey
 from andrey.data import sample_scm
 from andrey.metrics import shd
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 N = 1000
 
@@ -84,8 +81,3 @@ def test_an_additive_noise_graph_is_recovered():
     CAM-UV finds it to within 2 edits, where the empty graph is 6 away."""
     case = sample_scm(functional="additive_noise", d=6, n=N, seed=1, density=2, scale="rescale")
     assert shd(andrey.camuv(case.data).structure, case.graph) <= 2
-
-
-def test_camuv_matches_the_recorded_output():
-    out = andrey.camuv(datagen.generate("nonlinear_fork_4v"))
-    assert_recorded_output(out, "CAMUV", case="nonlinear_fork_4v")

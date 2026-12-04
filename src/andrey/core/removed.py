@@ -1,10 +1,8 @@
 """The argument names and values that a release renamed or dropped, with their current names.
 
-A release that renames or drops an argument keeps the former name working, with a
-``DeprecatedArgumentWarning``, until a later release removes it. A call that passes a removed name
-fails as it does for any unknown argument or any value that is not a choice, and the error adds
-what it is called now and the release that renamed it (:func:`removal_hint`). The upgrade guide's
-tables of former names list the same rows.
+A call that passes a renamed or dropped name fails as it does for any unknown argument or any value
+that is not a choice, and the error adds what it is called now and the release that renamed it
+(:func:`removal_hint`). The upgrade guide's tables of former names list the same rows.
 """
 
 from __future__ import annotations

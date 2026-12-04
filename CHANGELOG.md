@@ -403,6 +403,202 @@ names its pull request.
   `locpc_cde` list in `metadata["possibly_separable"]` the drawn edges a set that was not tested
   might have separated. ([#1387])
 
+## [0.21.0] - 2026-12-03
+
+### Highlights
+
+- `andrey.data` draws the input for every supported method, along with the graph that the method
+  can identify as the truth to score it against. New samplers draw a time series with regimes, a
+  measurement model, groups that share a causal order, a panel, and a conditionally parametric
+  model, each following the simulation of its method's paper. `sample_scm` now draws
+  skew-normal noise and time series with hidden variables, and `andrey.data.interventions` gives
+  the graph that a method can identify from environments. The
+  [0.21.0 release card][card-0210-data] lists each simulator's setting and the recovery measured
+  there. ([#1466], [#1468], [#1470], [#1472], [#1474], [#1476], [#1478], [#1482])
+- Command-line help is short, and the full reference is one flag away. `andrey run <method> --help`
+  gives each input and parameter two lines, and `--doc` on `run`, `bootstrap`, and `markov-check`
+  prints the docstring of the command's function. Help, `--doc`, the JSON schema from
+  `--help --json`, and the API reference all read from the docstring, and the schema lists each
+  method's full References section. ([#1435], [#1442], [#1447], [#1458])
+- The package and its tests are smaller, and no fit changes. Code that no caller reached is gone,
+  copied code runs from one place, and test-only helpers now live with the tests. Tests that
+  repeated another test's fit are gone, and every recorded output is still checked on every run.
+  The [0.21.0 release card][card-0210-output] has the checks. ([#1421], [#1434], [#1437], [#1440],
+  [#1448], [#1449], [#1450], [#1456], [#1457])
+- On macOS with Apple's Accelerate, `nogam` and the hyperparameter search in `anm` no longer change
+  in the last bit from one run to the next. ([#1422])
+
+### Breaking
+
+- Andrey needs SciPy 1.15 or later (it was 1.14). An environment that pins SciPy 1.14 must upgrade
+  it before it installs this release. On SciPy 1.15 and later no fit changes. ([#1459])
+
+### Added
+
+- `andrey.data.interventions` gives the graph a method can identify from a dataset drawn with
+  `envs`, the truth to score it against: `essential_graph` for `gies`, `igsp`, `ut_igsp`, and, with
+  `family="singletons"`, `gnies`; `domain_cpdag` for `cdnod`; and `domain_pag` for `fci_jci`, with
+  or without hidden variables. `ContextSeries.graph` holds the links between the system variables
+  as the `TemporalStructure` `jpcmciplus` returns. No draw changes. ([#1478])
+- `andrey.data.sample_cpcm` samples a conditionally parametric causal model, the model `cpcm` and
+  `cpcm_graph` fit: a pair or a graph whose roots are Gaussian and whose other variables follow
+  one of the ten families given their parents, with the parameter functions of the paper's
+  simulations and the values left raw. `parameter="inverse_sum"` draws the exponential graphs of
+  the paper's graph comparison. `andrey.data.cpcm.parameters` returns the parameters each value
+  was drawn with. No other draw changes. ([#1474])
+- `andrey.data.noise.skew_normal` draws skew-normal noise, the noise of the location-scale models
+  `skewd` and `skewd_mv` fit, and `sample_scm(noise="skew_normal")` takes it by name. Its `shape`
+  defaults to 20, the strongly skewed setting of the SkewD paper. `root_noise` on `SCM` and
+  `sample_scm` names another noise family for the variables without parents, such as the Gaussian
+  cause of a pair whose effect has skew-normal noise. No other draw changes. ([#1468])
+- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch
+  between regimes, the model of Saggioro et al. (2020), from the links you give for each regime.
+  It returns a `RegimeSeries`: the series, the regime of each time step, and one
+  `TemporalStructure` per regime, the truth that `andrey.rpcmci` estimates. ([#1466])
+- `andrey.data` draws the model `gin` learns. `andrey.data.sample_measurement_model` samples hidden
+  variables that cause one another, each observed through indicators of its own and no other,
+  with the weights and the noise of the simulations of Xie et al. (2020), and returns the graph
+  `gin` can identify: the indicators of each hidden variable and the hidden variables' causal
+  order. Before, no draw gave a hidden variable a pure indicator. ([#1470])
+- `andrey.data` draws the groups `multi_group_direct_lingam` takes.
+  `andrey.data.sample_groups` samples groups over the same variables that share one causal graph,
+  each with its own weights and non-Gaussian noise, with the values of the simulation of
+  Shimizu (2012), and returns a `GroupedDataset`: the groups, the graph, and every group's
+  weights. Before, a draw with environments gave one pooled matrix and the first group's weights
+  only. ([#1472])
+- `andrey.data` draws the panels `longitudinal_lingam` takes. `andrey.data.sample_panel` samples
+  the same units at several time points, with same-time and lagged effects drawn anew at each time
+  point and the values of the simulation of Kadowaki et al. (2013), and returns a `Panel` with
+  the true weights of every time point as a temporal structure with a time axis, the kind the
+  method returns. Before, no draw gave a panel. ([#1476])
+- `latents=` on `andrey.data.sample_scm` and `andrey.data.SCM` now works with `functional="var"` and
+  `"varma"`: it hides series that are a cause of at least two other series, and the true graph
+  covers every series, the hidden ones last. `andrey.data.latent.window_links` and `window_pag` turn
+  the true graph of a `"var"` draw into the graph `andrey.lpcmci` identifies at a given `tau_max`,
+  as its `metadata["links"]` and as its structure. `autocorrelation=` on
+  `andrey.data.functional.var` states each series' dependence on its own last value, puts each
+  lagged link at one lag up to `n_lags` and keeps the coefficients as drawn, `weight_range=` there
+  sets the range of the coefficients' magnitudes, and `latent_choice="random"` hides any variable,
+  not only common causes: together they draw the linear simulation of the LPCMCI paper, where the
+  recovery test now holds `andrey.lpcmci` to bars set a little below the rates the paper's figure
+  shows. ([#1482])
+
+### Changed
+
+- `cdnod`'s docstring states a limit: with `indep_test="kci"`, a change of a variable's noise
+  variance alone, drawn anew in each domain, often goes undetected, as with its authors' code,
+  because the domain label enters a Gaussian kernel that treats neighboring labels as similar. The
+  0.21.0 release card has the numbers, and the recovery test in the paper's setting records the
+  detection of the changing variables. ([#1502])
+- For contributors, no CI run takes the heavy accuracy checks marked `release`, on any trigger:
+  the release gates run the whole suite before each release, so every CI job stays near its
+  per-pull-request time. ([#1491], [#1504])
+- `cpcm`'s docstring states a limit: with `family="negative_binomial"` the fit uses one size for
+  all rows, and on pairs whose size varies with the cause, as in the paper's own simulation, with
+  `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
+  authors' code. The 0.21.0 release card has
+  the numbers. ([#1484])
+- The docstrings of the methods the new simulators serve (`rpcmci`, `skewd`, `skewd_mv`, `gin`,
+  `multi_group_direct_lingam`, `cpcm`, `cpcm_graph`, `longitudinal_lingam`, `gies`, `gnies`,
+  `igsp`, `ut_igsp`, `cdnod`, `fci_jci`, `jpcmciplus`, and `lpcmci`) end their Examples with the
+  `andrey.data` call that draws their input or gives the truth to score against, and the
+  Simulators section of the API reference opens with a list of the simulators that draw a
+  method's input. ([#1489])
+- The `knowledge` entries of the docstrings of the CPDAG and PAG methods, which `--help` and `--doc`
+  print, state again three facts the help carried before it was built from docstrings: which kept
+  path claims `metadata["ancestor_clauses"]` records, which claims set no mark or are dropped by
+  `fci`, `fci_jci`, `gfci`, `boss_fci`, and `grasp_fci`, and that the test phase of `gfci`,
+  `boss_fci`, and `grasp_fci` also starts from every confounded pair. ([#1460])
+- `andrey run <method> --help` is short: each input and parameter on two lines, its default and a
+  type line (choices, bounds, null), then the first sentence of its docstring entry. The full
+  text is one flag away: `--doc` on `run`, `bootstrap`, and `markov-check` prints the docstring of
+  the command's function. In `--help --json`, a parameter's `description` is its whole docstring
+  entry, with two new keys, `title` (the first sentence) and `example` (a `key=value` token), and
+  the output's `description` is the docstring's `Returns` section; no key was removed. The flag help
+  of `bootstrap` and `markov-check` comes from their docstrings. Help and `--doc` need the
+  docstrings, so under `python -OO` they exit with `missing_docstrings`. For contributors,
+  `ParamSpec`, `InputSpec`, and `OutputSpec` have no `doc` field. ([#1442])
+- `andrey --help --json` lists each method's full References section under `references`, read
+  from the method's docstring, where it listed a hand-kept selection: `pc` lists 13 papers where
+  it listed 6. An entry reads `Surname Year`, `Surname and Surname Year`, or `Surname et al. Year`.
+  For contributors, `MethodSpec` has no `references` field. ([#1458])
+- For contributors, every parameter entry of a method's docstring opens with a sentence of at
+  most 96 characters that says what the argument is; `andrey.spec.docstrings` reads the entries
+  and renders them as plain text, and a test checks the rule. ([#1435])
+- For contributors, the method registry no longer holds the sentences on background knowledge
+  that nothing read: help and the JSON schema take that text from the docstrings. Every method's
+  spec and the output of `andrey --help --json` are unchanged. ([#1447])
+- For contributors, `andrey bootstrap` and `andrey markov-check` pass their flags to the fit as one
+  mapping and share one flag check, and `bootstrap` checks its arguments with one helper. Every
+  option, message, and exit code is unchanged. ([#1450])
+- For contributors, a parameter, a choice, or a data input renamed or removed after a release gets a
+  row in `REMOVED` (`src/andrey/core/removed.py`), and the call that passes the former name fails
+  with an error that gives the current one. The fields that kept a former name working for one
+  release (`ParamSpec.aliases`, `ParamSpec.choice_aliases`, `InputSpec.aliases`, and
+  `MethodSpec.dropped_args`) are gone: no method set one. `andrey --help --json` still lists the
+  keys `aliases`, `choice_aliases`, and `dropped_args`, which stay empty, and
+  `andrey.DeprecatedArgumentWarning` stays, though nothing warns with it now. ([#1434])
+- For contributors, seven helpers that no package code called live with the tests that compare the
+  package with them, not in `src/andrey`: `hsic_test` of `andrey.core.independence`,
+  `compute_residual` of `andrey.lingam.pwling`, `max_parents_in_class` of
+  `andrey.search.operators`, `mmpc_sets` and `table_size` of `andrey.constraint.blanket`, and the
+  private `_null_means` and `_early_stopped`. None was part of the documented API, and no result
+  changes. ([#1437])
+- For contributors, branches that no caller in Andrey reaches are gone from the FCI orientation
+  rules, the cluster search of `gin`, the eigensolver operator of the additive-model fits, the fast
+  Pearson p-value of `rcd`, and the path-claim check of `lpcmci`, along with the unused
+  `longitudinal_lingam` function of `andrey.temporal.longitudinal`. `andrey.longitudinal_lingam` and
+  every output are unchanged. ([#1440])
+- For contributors, `andrey.core.score_delta` no longer holds the one-move delta that no search
+  called: `local_score_bic_delta`, `DeltaBICScore.delta`, `FullScoreDelta.delta`, and the residual
+  cache of `DeltaBICScore`. Every search reads its score differences through the batched functions,
+  which stay, and no fit changes. ([#1456])
+- For contributors, code that was copied inside the package runs from one place: `fci_jci` runs
+  `fci` for one domain and for many, `cdnod` runs one sequence for both, `cam`, `resit`,
+  `score_matching`, `nogam`, and `das` share the fit on the columns in rank order, BOSS scores its
+  insertion points in one loop, and `andrey.fges` calls the GES engine, so `andrey.search.fges`
+  is gone. No fit changes. ([#1448])
+- For contributors, the test files share the helpers they copied, in
+  `tests/recovery/helpers/cases.py`, the cutoff warning of every worker pool is tested from one
+  table in `tests/unit/test_parallel_cutoffs.py`, `boss_fci` and `grasp_fci` share one engine, and
+  the worker pools pin BLAS through one function. No test loses a check and no fit changes.
+  ([#1421])
+- For contributors, the test helpers that several files still copied have one copy each
+  (`tests/recovery/helpers/cases.py`, `tests/unit/conftest.py`), the fresh-interpreter tests share
+  one runner, and the RCoT and KCI failing-stack tests are one parametrized test. No test loses a
+  property it checks. ([#1449])
+- For contributors, the per-method tests in `tests/recovery` that repeated the fit and comparison
+  of `tests/recovery/test_regression_baselines.py` are gone: that test fits every recorded method
+  on its case. Every recorded output is still checked on every run. ([#1457])
+- For contributors, tests now run the timing arms `andrey calibrate` uses for the RCoT skeleton
+  pool, the residual statistics and the search for copied columns of a partial-correlation test on
+  data with missing values, the early-stopping p-value of `cmiknn` on such data, explicit lag values
+  of a time-lag grid, a given covariance with `standardize`, a BIC score whose only parent is
+  constant, the bounds on the cached inverses of the batched scores, and the separating sets of an
+  oracle PAG read as a mapping. ([#1441])
+- For contributors, `tests/unit/test_data_covers_methods.py` contains, for each supported method,
+  an `andrey.data` call that draws the method's input, and fails when a supported method has none.
+  A method becomes supported along with its row ("Mark it supported" in `DEVELOPMENT.md`).
+  ([#1489])
+- For contributors, the tests of the repository's own tools (the check of changes to tests, the
+  identity check, the release gates' workflows, and the notebook check) are in
+  `tests/tools/`, out of `tests/unit/`, and run on Linux only. ([#1433])
+- For contributors, continuous integration runs the suite with every extra in three jobs per Python
+  version, where it ran two, so each stays well under its 30-minute limit when the `release`-marked
+  tests run. ([#1418])
+
+### Fixed
+
+- On macOS with Apple's Accelerate, the cross-validated kernel ridge regressions of `nogam` and
+  the objective of the hyperparameter search of `anm` no longer change in the last bit with where
+  the allocator places a copy. On an Apple M2 Pro, Accelerate's Cholesky solve sums a right-hand
+  side of 64 rows or more by whether it starts on a 256-byte boundary, and SciPy solves a fresh
+  copy, which the allocator can start on or off such a boundary, so the bits could differ from one
+  run to the next. Both now solve a copy that starts on a 16 KiB boundary. ([#1422])
+- `andrey run varma_lingam --help` and its JSON schema say that a fit stopped at `max_iter` before
+  it converges warns with `SearchLimitWarning`, which it does; they said it gave no warning.
+  ([#1428])
+
 ## [0.20.0] - 2026-11-30
 
 ### Highlights
@@ -3539,7 +3735,8 @@ First alpha release.
 - `andrey.viz`: SVG drawings of any graph, laid out by Graphviz when it is installed.
 - Python 3.11 to 3.14. Linux is supported; macOS and Windows run it without a guarantee yet.
 
-[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Abel-ai-lab/Andrey/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Abel-ai-lab/Andrey/compare/v0.17.1...v0.18.0
@@ -3871,6 +4068,8 @@ First alpha release.
 [card-0190-cpcm]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#cpcm
 [card-0190-skewd]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#skewd
 [card-0190-missing]: https://andrey.abel.ai/docs/benchmarks/0.19.0.html#datasets-with-overlapping-variables
+[card-0210-output]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#the-same-output
+[card-0210-data]: https://andrey.abel.ai/docs/benchmarks/0.21.0.html#simulated-data
 [card-0200-speed]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#speed-and-memory
 [card-0200-lges]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#lges
 [card-0200-regime-pcmci]: https://andrey.abel.ai/docs/benchmarks/0.20.0.html#regime-pcmci
@@ -4038,3 +4237,36 @@ First alpha release.
 [#1406]: https://github.com/Abel-ai-lab/Andrey/pull/1406
 [#1408]: https://github.com/Abel-ai-lab/Andrey/pull/1408
 [#1411]: https://github.com/Abel-ai-lab/Andrey/pull/1411
+[#1418]: https://github.com/Abel-ai-lab/Andrey/pull/1418
+[#1421]: https://github.com/Abel-ai-lab/Andrey/pull/1421
+[#1422]: https://github.com/Abel-ai-lab/Andrey/pull/1422
+[#1437]: https://github.com/Abel-ai-lab/Andrey/pull/1437
+[#1434]: https://github.com/Abel-ai-lab/Andrey/pull/1434
+[#1428]: https://github.com/Abel-ai-lab/Andrey/pull/1428
+[#1435]: https://github.com/Abel-ai-lab/Andrey/pull/1435
+[#1442]: https://github.com/Abel-ai-lab/Andrey/pull/1442
+[#1447]: https://github.com/Abel-ai-lab/Andrey/pull/1447
+[#1459]: https://github.com/Abel-ai-lab/Andrey/pull/1459
+[#1460]: https://github.com/Abel-ai-lab/Andrey/pull/1460
+[#1478]: https://github.com/Abel-ai-lab/Andrey/pull/1478
+[#1474]: https://github.com/Abel-ai-lab/Andrey/pull/1474
+[#1468]: https://github.com/Abel-ai-lab/Andrey/pull/1468
+[#1450]: https://github.com/Abel-ai-lab/Andrey/pull/1450
+[#1456]: https://github.com/Abel-ai-lab/Andrey/pull/1456
+[#1433]: https://github.com/Abel-ai-lab/Andrey/pull/1433
+[#1440]: https://github.com/Abel-ai-lab/Andrey/pull/1440
+[#1441]: https://github.com/Abel-ai-lab/Andrey/pull/1441
+[#1448]: https://github.com/Abel-ai-lab/Andrey/pull/1448
+[#1449]: https://github.com/Abel-ai-lab/Andrey/pull/1449
+[#1458]: https://github.com/Abel-ai-lab/Andrey/pull/1458
+[#1466]: https://github.com/Abel-ai-lab/Andrey/pull/1466
+[#1482]: https://github.com/Abel-ai-lab/Andrey/pull/1482
+[#1457]: https://github.com/Abel-ai-lab/Andrey/pull/1457
+[#1470]: https://github.com/Abel-ai-lab/Andrey/pull/1470
+[#1472]: https://github.com/Abel-ai-lab/Andrey/pull/1472
+[#1476]: https://github.com/Abel-ai-lab/Andrey/pull/1476
+[#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
+[#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
+[#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
+[#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504

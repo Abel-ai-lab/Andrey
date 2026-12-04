@@ -149,7 +149,7 @@ def data_matrix(
         X = _numbers(data)
     except (TypeError, ValueError) as error:
         try:  # a pandas column of a nullable type marks a missing value with NA
-            to_numpy = data.to_numpy  # ty: ignore[unresolved-attribute]  # caught when absent
+            to_numpy = data.to_numpy  # ty: ignore[missing-attribute]  # caught when absent
             X = np.asarray(to_numpy(dtype=np.float64, na_value=np.nan))
         except (AttributeError, TypeError, ValueError):
             raise ValueError(f"{name} must hold numbers: {error}") from error

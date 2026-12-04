@@ -86,7 +86,6 @@ MIN_POOL_BLANKET_WORK: int = 350_000
 CHUNKS_PER_WORKER = 4
 
 _WORKER_SEARCH: LocalSearch | None = None
-_WORKER_BLAS: object = None  # a held threadpoolctl controller capping this worker's BLAS
 
 
 def _seed(search: LocalSearch, corr: np.ndarray | SharedMatrix) -> tuple:
@@ -147,14 +146,14 @@ def _init_worker(shared_scan_min_work: int | None, *seed) -> None:
     chooses between two paths whose p-values differ in the last bits, so the worker reads the value
     the caller reads, not the one the forkserver started with.
     """
-    global _WORKER_SEARCH, _WORKER_BLAS
-    from threadpoolctl import threadpool_limits
+    global _WORKER_SEARCH
+    from andrey.search._parallel import pin_blas
 
     if shared_scan_min_work is None:
         os.environ.pop(env.SHARED_SCAN_MIN_WORK.name, None)
     else:
         os.environ[env.SHARED_SCAN_MIN_WORK.name] = str(shared_scan_min_work)
-    _WORKER_BLAS = threadpool_limits(limits=1)
+    pin_blas()
     backend.config.backend = "numpy"
     search = _WORKER_SEARCH = _rebuild(*seed)
     if isinstance(search.ranks, LazyTieRanks):  # a forked worker inherits the caller's limits

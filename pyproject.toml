@@ -1,6 +1,6 @@
 [project]
 name = "andrey-core"       # import root is "andrey" (taken on PyPI)
-version = "0.20.0"        # must equal andrey.__version__ (scripts/check_dist.py)
+version = "0.21.0"        # must equal andrey.__version__ (scripts/check_dist.py)
 description = "Andrey: accelerated, accurate, agentic causal discovery. Install andrey-core, import andrey."
 dynamic = ["readme"]  # README.md, its image paths pinned to the release (fancy-pypi-readme below)
 requires-python = ">=3.11"
@@ -32,12 +32,13 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
 ]
-# Each floor but NumPy's is the oldest version on which the tests pass in a lowest-direct install
-# (DEVELOPMENT.md, "Releases, labels, and the changelog"); NumPy 1.26 is outside the scientific
-# Python support window.
+# Each floor but NumPy's and SciPy's is the oldest version on which the tests pass in a
+# lowest-direct install (DEVELOPMENT.md, "Releases, labels, and the changelog"); NumPy 1.26 is
+# outside the scientific Python support window, and SciPy 1.15 is the oldest whose private
+# kernels NOTEARS, DYNOTEARS, and Regime-PCMCI use.
 dependencies = [
   "numpy>=2.0",
-  "scipy>=1.14",
+  "scipy>=1.15",
   "scikit-learn>=1.9",
   "threadpoolctl>=3.5",      # single-thread BLAS keeps parallel GES bit-identical
   "statsmodels>=0.14.2",     # VARMALiNGAM

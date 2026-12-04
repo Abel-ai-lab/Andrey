@@ -1198,7 +1198,6 @@ CI_CLASSES = (
 SCORE_QUERIES: dict[str, Callable[..., Iterable[Iterable[int]]]] = {
     "score": lambda result, s, node, parents: [parents],
     "score_many": lambda result, s, node, parent_sets: parent_sets,
-    "delta": lambda result, s, node, base, u, op: _moves(base, [(op, u)]),
     "delta_many_with_base": lambda result, s, node, base, moves, **options: _moves(base, moves),
     "score_many_with_base": lambda result, s, node, base, moves, **options: _moves(base, moves),
     "add_deltas": lambda result, s, node, base, **options: _moves(

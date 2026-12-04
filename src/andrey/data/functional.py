@@ -489,14 +489,77 @@ class VAR(Functional):
     """Vector-autoregressive temporal model: instantaneous DAG mixing ``B0`` plus lag matrices.
 
     ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t``. The sampled DAG is the instantaneous ``B0``;
-    ``n_lags`` autoregressive matrices ``A_k`` (with diagonal self-terms) are drawn and stabilized.
+    ``n_lags`` autoregressive matrices ``A_k`` are drawn in one of two ways. By default every
+    ``A_k`` has a full diagonal and each other entry with probability ``lag_density``, and the
+    matrices are scaled down when the reduced-form spectral radius is above 0.6, to that value.
+    With ``autocorrelation`` the coefficients stay as drawn, which gives the strongly
+    autocorrelated series of the linear simulation of Gerhardus and Runge (2020), Sect. 4.
     A modest-d subsystem (dense weight-stack truth) -- see :mod:`andrey.data.temporal`.
+
+    Parameters
+    ----------
+    weight_range : tuple of float, default=(0.5, 2.0)
+        The magnitude of each coefficient is drawn uniformly from it, at lag 0 and in the lag
+        matrices, before the default scaling. With ``autocorrelation``, the autodependencies come
+        from that range instead.
+    n_lags : int, default=1
+        The number of lag matrices, the largest lag of a link.
+    lag_density : float, default=0.3
+        How many lagged links between distinct series there are. By default, the probability of
+        each ordered pair at each lag. With ``autocorrelation``, the share of the ``d * (d - 1)``
+        ordered pairs that get a link, ``round(lag_density * d * (d - 1))`` of them.
+    autocorrelation : tuple of float or None, default=None
+        The range of each series' coefficient on its own value one step back. ``None`` draws the
+        default matrices. With a range ``(low, high)``, ``-1 < low <= high < 1``, every series
+        has that one autodependency, drawn uniformly, and every lagged link between two series
+        sits at one lag, uniform on ``1..n_lags``, between a pair without a lag-0 link in the
+        same direction. A draw that is not stationary is drawn again, so no coefficient is
+        rescaled.
+
+    References
+    ----------
+    Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated time
+    series with latent confounders. Advances in Neural Information Processing Systems 33
+    (NeurIPS 2020), 12615-12625.
     """
 
     name: str = "var"
     is_temporal: ClassVar[bool] = True
     n_lags: int = 1
     lag_density: float = 0.3
+    autocorrelation: tuple[float, float] | None = None
+
+    def __post_init__(self) -> None:
+        """Check the autodependency range."""
+        if self.autocorrelation is None:
+            return
+        low, high = (float(a) for a in self.autocorrelation)
+        if not -1.0 < low <= high < 1.0:
+            raise ValueError(
+                f"autocorrelation is a range (low, high) with -1 < low <= high < 1, "
+                f"got {self.autocorrelation!r}"
+            )
+        object.__setattr__(self, "autocorrelation", (low, high))
+
+    @property
+    def options(self) -> dict:
+        """The autodependency range, when one is set."""
+        if self.autocorrelation is None:
+            return {}
+        return {"autocorrelation": list(self.autocorrelation)}
+
+    def _lag_stack(self, b0: np.ndarray, d: int, lag_rng: np.random.Generator):
+        """Draw the stationary autoregressive stack; return it and ``(I - B0)^-1``."""
+        from . import temporal
+
+        if self.autocorrelation is not None:
+            return temporal.draw_autocorrelated_stack(
+                b0, self.n_lags, self.lag_density, self.weight_range, self.autocorrelation, lag_rng
+            )
+        a_stack = temporal.draw_lag_stack(
+            d, self.n_lags, self.lag_density, self.weight_range, lag_rng
+        )
+        return temporal.stabilize(b0, a_stack)
 
     def generate_temporal(self, draw, weights, innovations, lag_rng, *, burn_in):
         """Generate the VAR time series and its ``TemporalStructure`` truth."""
@@ -504,10 +567,7 @@ class VAR(Functional):
 
         temporal.check_size(draw.d)
         b0 = temporal.build_b0(draw, weights)
-        a_stack = temporal.draw_lag_stack(
-            draw.d, self.n_lags, self.lag_density, self.weight_range, lag_rng
-        )
-        a_stack, ib_inv = temporal.stabilize(b0, a_stack)
+        a_stack, ib_inv = self._lag_stack(b0, draw.d, lag_rng)
         data = temporal.generate(ib_inv, a_stack, None, innovations, burn_in)
         return data, temporal.build_truth(draw, b0, a_stack, None)
 
@@ -516,7 +576,8 @@ class VAR(Functional):
 class VARMA(VAR):
     """Vector ARMA temporal model: VAR plus ``ma_lags`` moving-average matrices on the innovations.
 
-    ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t + sum_q M_q e_{t-q}``.
+    ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t + sum_q M_q e_{t-q}``. The autoregressive part is
+    drawn as :class:`VAR` draws it.
     """
 
     name: str = "varma"
@@ -529,10 +590,7 @@ class VARMA(VAR):
 
         temporal.check_size(draw.d)
         b0 = temporal.build_b0(draw, weights)
-        a_stack = temporal.draw_lag_stack(
-            draw.d, self.n_lags, self.lag_density, self.weight_range, lag_rng
-        )
-        a_stack, ib_inv = temporal.stabilize(b0, a_stack)
+        a_stack, ib_inv = self._lag_stack(b0, draw.d, lag_rng)
         m_stack = temporal.draw_lag_stack(
             draw.d, self.ma_lags, self.ma_density, (0.1, 0.4), lag_rng
         )
@@ -631,9 +689,55 @@ def random_features(n_features: int = 100, length_scale: float = 1.0) -> RandomF
     return RandomFeatures(n_features=n_features, length_scale=length_scale)
 
 
-def var(n_lags: int = 1, lag_density: float = 0.3) -> VAR:
-    """Build a vector-autoregressive VAR(``n_lags``) temporal spec (modest d)."""
-    return VAR(n_lags=n_lags, lag_density=lag_density)
+def var(
+    n_lags: int = 1,
+    lag_density: float = 0.3,
+    *,
+    weight_range: tuple[float, float] = (0.5, 2.0),
+    autocorrelation: tuple[float, float] | None = None,
+) -> VAR:
+    """Build a vector-autoregressive VAR(``n_lags``) temporal spec (modest d).
+
+    Parameters
+    ----------
+    n_lags : int, default=1
+        The number of lag matrices, the largest lag of a link.
+    lag_density : float, default=0.3
+        How many lagged links between distinct series there are; see :class:`VAR`.
+    weight_range : tuple of float, default=(0.5, 2.0)
+        The magnitude of each coefficient is drawn uniformly from it; see :class:`VAR`.
+    autocorrelation : tuple of float or None, default=None
+        The range of each series' coefficient on its own value one step back. With it the
+        coefficients stay as drawn and each lagged link sits at one lag; see :class:`VAR`.
+
+    Returns
+    -------
+    VAR
+
+    Examples
+    --------
+    The linear simulation model that :class:`VAR` cites, with seven series: three links within
+    a time step, four at lags 1 to 3, strong autodependencies, and two series hidden.
+
+    >>> import andrey.data as data
+    >>> scm = data.SCM(
+    ...     graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),
+    ...     functional=data.functional.var(
+    ...         n_lags=3, lag_density=4 / 42, weight_range=(0.2, 0.8), autocorrelation=(0.65, 0.95)
+    ...     ),
+    ...     noise=data.noise.gaussian(heteroscedastic=True),
+    ...     latents=2,
+    ...     latent_choice="random",
+    ... )
+    >>> scm.sample(n=500, seed=0).data.shape
+    (500, 5)
+    """
+    return VAR(
+        n_lags=n_lags,
+        lag_density=lag_density,
+        weight_range=weight_range,
+        autocorrelation=autocorrelation,
+    )
 
 
 def varma(n_lags: int = 1, ma_lags: int = 1) -> VARMA:

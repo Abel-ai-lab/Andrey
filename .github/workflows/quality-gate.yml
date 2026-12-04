@@ -5,7 +5,7 @@ name: quality-gate
 # (`release-flow.yml` lets only `release/<x.y.z>` merge there), and `main`'s ruleset requires it;
 # it also runs by hand (`gh workflow run quality-gate.yml --ref <branch>`). `publish.yml` reuses a
 # passing run on the published tree (`scripts/gate_reuse.py`) or calls this workflow itself; every
-# job that publishes to PyPI needs a job that calls it, as `tests/unit/test_release_gates.py`
+# job that publishes to PyPI needs a job that calls it, as `tests/tools/test_release_gates.py`
 # checks. A push that changes only files the gate does not read (`docs/`, `site/`, and top-level
 # Markdown files) reuses a passing run on an earlier commit: the job still succeeds under this name,
 # and its steps after the lookup are skipped (`scripts/gate_reuse.py --ancestor`).
@@ -43,7 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/gate_reuse.py --ancestor
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         if: steps.reuse.outputs.reuse != 'true'
       - name: Set up Python
         if: steps.reuse.outputs.reuse != 'true'
