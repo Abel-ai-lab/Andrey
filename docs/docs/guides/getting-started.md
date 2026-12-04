@@ -83,8 +83,8 @@ To work on Andrey itself, `uv sync` in the clone sets up a development environme
 Sachs and colleagues (2005) measured 11 proteins and phospholipids in 853 single human immune
 cells. Biologists had already mapped how these molecules signal to one another, so a graph learned
 from the measurements can be checked against a known network of 17 links. `load_dataset` downloads
-the measurements on first use and caches them; `dataset_info("sachs")` gives their source, license,
-and citation without a download.
+the measurements on first use and caches them; `dataset_info("sachs")` returns their source, license,
+and citation without downloading.
 
 ```{code-cell} ipython3
 import numpy as np

@@ -18,10 +18,10 @@ comparisons with other packages and older Andrey builds live in `benchmarks/`.
 
 ## Datasets
 
-`datasets.py` holds the datasets of the quality gate and the identity check, with calls modeled on
-those of Hugging Face's datasets. A dataset has a name and configurations, and its id joins the two
-with an underscore: `linear_gauss_er` at `d20` is `linear_gauss_er_d20`. The baselines and the
-identity manifests are keyed by id.
+`datasets.py` provides the datasets for the quality gate and the identity check, with calls modeled
+on Hugging Face's datasets. A dataset has a name and configurations, and its id joins them with an
+underscore: `linear_gauss_er` at `d20` is `linear_gauss_er_d20`. Baselines and identity manifests
+are keyed by id.
 
 ```python
 from qa.datasets import dataset_info, load_dataset
@@ -33,10 +33,10 @@ dataset_info("linear_gauss_er").configs  # each configuration's parameters; buil
 ```
 
 Each `Dataset` holds the data, the truth, the true targets where a method learns them, the seed that
-generated it, and the `andrey.data.DatasetInfo` of its name. The CAM-UV and J-PCMCI+ builders skip
-a seed whose dataset does not fit the cell, so a dataset's position and its seed can differ; the
-identity rows' `seed` key is the position. `count` builds only the first datasets, which equal the
-first ones of a full load. Each load is built once per process. `list_datasets` names the datasets.
+generated it, and the `andrey.data.DatasetInfo` for its name. The CAM-UV and J-PCMCI+ builders skip
+seeds whose datasets do not fit the cell, so a dataset's position and seed can differ; the `seed`
+key in identity rows is the position. `count` builds only the first datasets, which match the start
+of a full load. Each load is built once per process. `list_datasets` lists the datasets.
 
 ## Identity
 
@@ -49,11 +49,11 @@ has one row per fit, keyed by method, dataset, seed, permutation, and worker cou
 naming the commit, the Python, NumPy, and SciPy versions, the loaded BLAS, the CPU, and the thread
 settings. It also names the directory of the Andrey package the run imported and, when that
 directory is in a git work tree, that tree's commit, so a manifest made with Andrey imported from
-another tree through `PYTHONPATH` names the tree it ran. The manifest also records the digest of
-each dataset it fits (`dataset_digest`): its data, truth, and targets, a graph as its kind, endpoint
-marks, and node types. `--compare` names each dataset whose digest changed and fails on it, so a
-difference reads as changed data or as a changed fit. A manifest written before 0.22.0 has no
-digests, and the compare then checks the rows only.
+another tree through `PYTHONPATH` names the tree it ran. The manifest also records a digest for
+each fitted dataset (`dataset_digest`), covering its data, truth, and targets, with a graph as its
+kind, endpoint marks, and node types. `--compare` reports and fails on any dataset whose digest
+changed, which tells changed data from a changed fit. Manifests written before 0.22.0 have no
+digests, so `--compare` checks their rows only.
 
 A fit that queries a CI test or a local score also records two counts, which are deterministic, so
 a change can be held to not raising them: the CI-test queries of a pair made after a query of that

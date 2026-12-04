@@ -368,9 +368,9 @@ GPU, so CI does not run it.
 
 ### 4. Quality gate
 
-Add the method to `SUPPORTED` in `qa/quality_gate.py`, with the ids of the datasets whose
-assumptions it needs, then record its baselines. A dataset the gate does not have yet goes into
-`DATASETS` in `qa/datasets.py`: its info and the function that builds it (see `qa/README.md`).
+Add the method to `SUPPORTED` in `qa/quality_gate.py` with the ids of the datasets whose
+assumptions it needs, then record its baselines. Add any new dataset to `DATASETS` in
+`qa/datasets.py` with its info and builder function (see `qa/README.md`).
 
 ```shell
 uv run python -m qa.quality_gate --capture
