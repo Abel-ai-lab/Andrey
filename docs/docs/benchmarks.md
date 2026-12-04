@@ -19,9 +19,9 @@ posts of the features it changes. A card keeps the numbers its release published
 :::::{div} release-latest
 
 :::{card}
-:link: benchmarks/0.20.0
+:link: benchmarks/0.21.0
 :link-type: doc
-:link-alt: The 0.20.0 release card
+:link-alt: The 0.21.0 release card
 :class-card: release-cover release-default
 :shadow: none
 :margin: 0
@@ -31,25 +31,61 @@ Release card
 <p class="sd-card-text"><img class="dark-light" src="../_static/wordmark-dark.svg" alt="Andrey"
 width="190" height="40"></p>
 
-0.20.0
+0.21.0
 :::
 
 ::::{div} release-tldr
 
-0.20.0 is here. Most of its speed work changes how a fit computes its answer, not the answer: each
-faster path returns the output of the path it replaces, except that the partial-correlation tests
-move their p-values in the last digits and, on a machine with several BLAS threads, the methods that
-now use one can differ in their last digits and CALM in its graph; the card lists them. LGES,
-Regime-PCMCI, and the wGCM and PCM tests are supported, structural EM reaches XGES, exact search,
-DAGMA, and CALM, PC and FCI orient colliders by majority vote, and FGES arrives, experimental.
+0.21.0 is here. It adds no methods and changes no defaults. `andrey.data` now draws the input for
+every supported method, along with the graph that the method can identify as the truth to score it
+against, and the card reports how well methods recover that graph on the new draws. Command-line
+help is short, with each method's full reference one flag away, and help, the reference, and the
+JSON schema that agents read all come from the docstrings. The package and its tests are smaller,
+with each change to method code checked for the same output, and Andrey now needs SciPy 1.15 or
+later.
 
 :::{div} release-actions
-[Read the release card](benchmarks/0.20.0.md)
+[Read the release card](benchmarks/0.21.0.md)
 :::
 ::::
 :::::
 
 ## Earlier releases
+
+::::{div} release-row
+
+:::{card}
+:link: benchmarks/0.20.0
+:link-type: doc
+:link-alt: The 0.20.0 release card: faster fits with the same output
+:class-card: release-tile release-default
+:shadow: none
+:margin: 0
+
+0.20.0
+:::
+
+:::{div} release-body
+<h3>Faster fits with the same output</h3>
+
+0.20.0 against 0.19.0 on the same datasets and CPUs, LGES, Regime-PCMCI, and the wGCM and PCM tests
+supported, each measured against its authors' code, new defaults, and FGES, experimental.
+
+- **1.01x to 13.2x** faster than 0.19.0 in every setting timed with a speedup shown, except ANM on
+  four cores
+- ConservativeInsert made fewer errors than SafeInsert in **20 of 30** settings under LGES's
+  default schedule, and more in none
+:::
+
+:::{div} release-meta
+Released November 30, 2026
+
+- [Release card<span class="visually-hidden"> 0.20.0</span>](benchmarks/0.20.0.md)
+- [Post: Nonlinear dependence](../blog/20261023-andrey-0-8-0.md)
+- [Post: Temporal causal discovery](../blog/20261016-andrey-0-5-0.md)
+- [Post: Score-based search](../blog/20261012-andrey-0-3-0.md)
+:::
+::::
 
 ::::{div} release-row
 
@@ -648,25 +684,26 @@ The homepage's speed claim and charts come from these release cards.
 ```{toctree}
 :hidden:
 
+0.21.0 <benchmarks/0.21.0>
 0.20.0 <benchmarks/0.20.0>
-0.19.0: datasets with overlapping variables <benchmarks/0.19.0>
+0.19.0 <benchmarks/0.19.0>
 Local discovery <benchmarks/local-discovery>
 0.18.0 <benchmarks/0.18.0>
 0.17.0 <benchmarks/0.17.0>
 0.16.0 <benchmarks/0.16.0>
-0.15.0: multi-domain data <benchmarks/0.15.0>
-0.14.0: interventional data <benchmarks/0.14.0>
-0.13.0: functional causal models <benchmarks/0.13.0>
-0.12.0: calibration <benchmarks/0.12.0>
-0.11.0: ready for real data <benchmarks/0.11.0>
-0.10.0: the boundary <benchmarks/0.10.0>
-0.9.0: acceleration <benchmarks/0.9.0>
-0.8.0: nonlinear tests <benchmarks/0.8.0>
-0.7.0: permutation invariance <benchmarks/0.7.0>
-0.6.0: mixed and categorical data <benchmarks/0.6.0>
-0.5.0: temporal causal discovery <benchmarks/0.5.0>
-0.4.0: pairwise direction <benchmarks/0.4.0>
-0.3.0: score-based search <benchmarks/0.3.0>
-0.2.0: hidden common causes <benchmarks/0.2.0>
-0.1.0: the alpha release <benchmarks/0.1.0>
+0.15.0 <benchmarks/0.15.0>
+0.14.0 <benchmarks/0.14.0>
+0.13.0 <benchmarks/0.13.0>
+0.12.0 <benchmarks/0.12.0>
+0.11.0 <benchmarks/0.11.0>
+0.10.0 <benchmarks/0.10.0>
+0.9.0 <benchmarks/0.9.0>
+0.8.0 <benchmarks/0.8.0>
+0.7.0 <benchmarks/0.7.0>
+0.6.0 <benchmarks/0.6.0>
+0.5.0 <benchmarks/0.5.0>
+0.4.0 <benchmarks/0.4.0>
+0.3.0 <benchmarks/0.3.0>
+0.2.0 <benchmarks/0.2.0>
+0.1.0 <benchmarks/0.1.0>
 ```

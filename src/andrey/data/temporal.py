@@ -8,7 +8,8 @@ scaling to the tens of thousands the static generators reach.
 The process is ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t (+ sum_q M_q e_{t-q})``: instantaneous
 lower-triangular LiNGAM mixing ``B0`` (the sampled DAG), autoregressive matrices ``A_k``, and for
 VARMA a moving-average stack ``M_q``. Lag matrices are scaled so the reduced-form spectral
-radius is below one (stationary); a burn-in prefix is discarded.
+radius is below one (stationary); with stated autodependencies they are kept as drawn and a
+stack that is not stationary is drawn again. A burn-in prefix is discarded.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from .graphs import DAGDraw, dag_truth
 
 MAX_TEMPORAL_D = 1000
 _STABLE_TARGET = 0.6  # scale lag matrices so the reduced-form spectral radius sits at this
+_MAX_STATIONARY_DRAWS = 1000  # draws of an autocorrelated lag stack before giving up
 
 
 def check_size(d: int) -> None:
@@ -57,6 +59,61 @@ def draw_lag_stack(
         vals = rng.uniform(lo, hi, size=(d, d)) * rng.choice(np.array([-1.0, 1.0]), size=(d, d))
         stack[k] = mask * vals
     return stack
+
+
+def draw_autocorrelated_stack(
+    b0: np.ndarray,
+    n_lags: int,
+    density: float,
+    weight_range: tuple[float, float],
+    autocorrelation: tuple[float, float],
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Draw a stationary lag stack with stated autodependencies; return it and ``(I-B0)^-1``.
+
+    Every series depends on its own value one step back, with a coefficient uniform on
+    ``autocorrelation``, and on no earlier value of its own. ``round(density * d * (d - 1))``
+    ordered pairs of distinct series, among those without a lag-0 link from the first to the
+    second, get one lagged link each: its lag is uniform on ``1..n_lags`` and its coefficient has
+    a magnitude uniform on ``weight_range`` and a random sign. The coefficients are kept as drawn:
+    a stack whose reduced-form process is not stationary is drawn again, as in the linear
+    simulation of Gerhardus and Runge (2020, Sect. 4).
+
+    Raises
+    ------
+    ValueError
+        If there are fewer free ordered pairs than lagged links, or none of the draws is
+        stationary.
+
+    References
+    ----------
+    Gerhardus, A., and Runge, J. (2020). High-recall causal discovery for autocorrelated time
+    series with latent confounders. Advances in Neural Information Processing Systems 33
+    (NeurIPS 2020), 12615-12625.
+    """
+    d = b0.shape[0]
+    free = np.flatnonzero((b0 == 0) & ~np.eye(d, dtype=bool))  # [effect, cause], row-major
+    n_links = round(density * d * (d - 1))
+    if n_links > free.size:
+        raise ValueError(
+            f"lag_density={density:g} asks for {n_links} lagged links, and {free.size} ordered "
+            f"pairs of series have no lag-0 link"
+        )
+    ib_inv = np.linalg.inv(np.eye(d) - b0)
+    lo, hi = weight_range
+    for _ in range(_MAX_STATIONARY_DRAWS):
+        stack = np.zeros((n_lags, d, d), dtype=np.float64)
+        np.fill_diagonal(stack[0], rng.uniform(*autocorrelation, size=d))
+        effects, causes = np.divmod(rng.choice(free, size=n_links, replace=False), d)
+        lags = rng.integers(0, n_lags, size=n_links)
+        signs = rng.choice(np.array([-1.0, 1.0]), size=n_links)
+        stack[lags, effects, causes] = rng.uniform(lo, hi, size=n_links) * signs
+        if _spectral_radius(ib_inv, stack) < 1.0:
+            return stack, ib_inv
+    raise ValueError(
+        f"none of {_MAX_STATIONARY_DRAWS} draws of the lagged links is stationary; lower "
+        f"autocorrelation, lag_density, or the weight range"
+    )
 
 
 def stabilize(b0: np.ndarray, a_stack: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

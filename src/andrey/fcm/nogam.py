@@ -48,8 +48,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.linalg import cho_factor, cho_solve
+from scipy.linalg import cho_factor
 
+from andrey.core._solve import cho_solve_placed
 from andrey.core._symmetric import exp_symmetric, gram_is_symmetric
 from andrey.core.units import unit_factors
 from andrey.fcm.pruning import prune_order
@@ -72,8 +73,9 @@ def cross_predict(kernel: np.ndarray, y: np.ndarray) -> np.ndarray:
     """Predict ``y`` at every row by kernel ridge regression fit on the other folds.
 
     The folds are blocks of consecutive rows, so each fit's system is assembled from four slices of
-    the kernel, and each fold's held-out rows from two. Neither input is checked for non-finite
-    values.
+    the kernel, and each fold's held-out rows from two. Each fit solves for its weights at a fixed
+    place in memory (:func:`~andrey.core._solve.cho_solve_placed`), so the bits do not depend on
+    where the allocator puts the response. Neither input is checked for non-finite values.
 
     Parameters
     ----------
@@ -101,7 +103,7 @@ def cross_predict(kernel: np.ndarray, y: np.ndarray) -> np.ndarray:
         system[start:, start:] = kernel[stop:, stop:]
         system[np.diag_indices(train)] += RIDGE
         factor = cho_factor(system, lower=True, overwrite_a=True, check_finite=False)
-        weights = cho_solve(factor, np.concatenate([y[:start], y[stop:]]), check_finite=False)
+        weights = cho_solve_placed(factor, np.concatenate([y[:start], y[stop:]]))
         held_out = np.empty((stop - start, train), dtype=kernel.dtype)
         held_out[:, :start] = kernel[start:stop, :start]
         held_out[:, start:] = kernel[start:stop, stop:]

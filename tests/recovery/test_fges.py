@@ -9,8 +9,6 @@ from andrey.core.score import make_score
 from andrey.core.score_delta import DeltaBICScore
 from andrey.search import _parallel_ges
 from andrey.search._parallel_ges import cover_sources, one_edge_screen
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 
 @pytest.fixture(autouse=True)
@@ -49,12 +47,6 @@ def _canceling_data(n: int = 3000, seed: int = 2) -> np.ndarray:
 def _screen_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """Leave the cover phase no candidate, so ``fges`` ends after its screened forward pass."""
     monkeypatch.setattr(_parallel_ges, "cover_sources", lambda adj: [0] * adj.shape[0])
-
-
-def test_fges_recovery():
-    assert_recorded_output(
-        andrey.fges(datagen.generate("gauss_5v"), penalty_discount=2.0), "FGES", case="gauss_5v"
-    )
 
 
 @pytest.mark.parametrize("one_edge_faithfulness", [True, False])

@@ -21,13 +21,13 @@ from andrey.core import ci, warning_policy
 from andrey.fcm import camuv as camuv_engine
 from andrey.irregular import rcd as rcd_engine
 from andrey.search import gfci as gfci_engine
-from andrey.search.operators import max_parents_in_class
 from andrey.spec import REGISTRY
 from andrey.temporal import jpcmciplus as jpcmciplus_engine
 from andrey.temporal import lpcmci as lpcmci_engine
 from andrey.temporal import pcmci as pcmci_engine
 from andrey.temporal import pcmciplus as pcmciplus_engine
 from andrey.temporal import varma as varma_engine
+from tests.recovery.helpers.references import max_parents_in_class
 from tests.unit.methods import REQUIRED, domains
 
 CAPS = (0, 1, 2)

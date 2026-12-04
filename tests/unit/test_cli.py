@@ -21,10 +21,11 @@ import typer.main
 
 import andrey
 from andrey import cli
-from andrey.cli import graph_view, main, render_method_help, resolve_params
+from andrey.cli import graph_view, render_method_help, resolve_params
 from andrey.core.removed import REMOVED, removal_hint
-from andrey.spec import REGISTRY, SCHEMA_VERSION, get_spec, help_schema
+from andrey.spec import REGISTRY, SCHEMA_VERSION, docstrings, get_spec, help_schema
 from andrey.spec.generate import grammar_default
+from tests.recovery.helpers.cases import run_cli as _run
 
 
 @pytest.fixture
@@ -67,12 +68,6 @@ def pair_path(tmp_path):
 #: A VARMA(1, 1) run on one likelihood iteration: the envelope does not depend on the fit
 #: converging.
 VARMA_SHORT = ["order=[1,1]", "max_iter=1"]
-
-
-def _run(argv, capsys):
-    code = main(argv)
-    out, err = capsys.readouterr()
-    return code, out, err
 
 
 # --- introspection --------------------------------------------------------------------------------
@@ -320,7 +315,6 @@ def test_nan_data_is_data_error(capsys, tmp_path):
 
 def test_coerce_scalars_and_choices():
     from andrey.cli import CliError, _checked, _coerce
-    from andrey.spec import get_spec
 
     pc = {p.name: p for p in get_spec("pc").params}
     assert _coerce("0.05", pc["alpha"]) == 0.05
@@ -336,7 +330,6 @@ def test_coerce_scalars_and_choices():
 
 def test_coerce_bool_pair_list_and_null():
     from andrey.cli import CliError, _coerce
-    from andrey.spec import get_spec
 
     varma = {p.name: p for p in get_spec("varma_lingam").params}
     labels = next(p for p in get_spec("pc").params if p.name == "categorical")
@@ -360,7 +353,7 @@ def test_a_str_or_list_value_is_one_string_or_a_bracket_list():
     from andrey.cli import CliError, _coerce, _validate_config_value
     from andrey.spec.models import ParamSpec
 
-    param = ParamSpec(name="names", type="str_or_list", default="a", doc="", nullable=True)
+    param = ParamSpec(name="names", type="str_or_list", default="a", nullable=True)
     assert _coerce("a", param) == "a"
     assert _coerce('"[a]"', param) == "[a]"  # a quoted value is a literal string
     assert _coerce("[a,b]", param) == ("a", "b")
@@ -378,7 +371,6 @@ def test_a_str_or_list_value_is_one_string_or_a_bracket_list():
 
 def test_coerce_quoted_is_literal_string():
     from andrey.cli import CliError, _coerce
-    from andrey.spec import get_spec
 
     pc = {p.name: p for p in get_spec("pc").params}
     assert _coerce('"fisherz"', pc["indep_test"]) == "fisherz"  # quoted -> literal str
@@ -464,33 +456,6 @@ def test_a_value_the_method_rejects_is_a_usage_error(
     assert [d["param"] for d in payload["details"]] == [setting.split("=")[0].split(":")[0]]
 
 
-def test_former_names_and_values_map_to_current_ones():
-    """A renamed parameter, or a renamed choice, is accepted under its former name."""
-    from andrey.cli import CliError, resolve_params
-
-    spec = get_spec("pc")
-    renamed = {
-        "alpha": {"aliases": ("level",)},
-        "collider_rule": {"choice_aliases": (("votes", "majority"),)},
-    }
-    params = tuple(p.model_copy(update=renamed.get(p.name, {})) for p in spec.params)
-    spec = spec.model_copy(update={"params": params})
-    fkwargs, _ = resolve_params(spec, {"level": 0.2}, ["collider_rule=votes"])
-    assert fkwargs["alpha"] == 0.2 and fkwargs["collider_rule"] == "majority"
-    with pytest.raises(CliError) as both:
-        resolve_params(spec, {}, ["alpha=0.1", "level=0.2"])
-    assert both.value.code == "invalid_params"
-
-
-def test_a_dropped_argument_reaches_the_facade_and_not_the_run_params():
-    """A dropped argument goes on to the facade, which ignores it, and the run's params omit it."""
-    from andrey.cli import resolve_params
-
-    spec = get_spec("pc").model_copy(update={"dropped_args": ("former",)})
-    fkwargs, resolved = resolve_params(spec, {}, ["former=3"])
-    assert "former" in fkwargs and "former" not in resolved
-
-
 @pytest.mark.parametrize(
     "row", [pytest.param(r, id=f"{r.methods[0]}-{r.value or r.name}") for r in REMOVED]
 )
@@ -518,8 +483,6 @@ def test_unexpected_input_error(capsys, csv_path):
 def test_method_help_defaults_are_grammar_not_repr():
     """A default renders in key=value grammar (order=[1,1], prune=false), not a Python repr that
     would fail to parse if copy-pasted back."""
-    from andrey.cli import render_method_help
-    from andrey.spec import get_spec
 
     text = render_method_help(get_spec("varma_lingam"))
     assert "order=[1,1]" in text and "order=(1, 1)" not in text
@@ -549,11 +512,134 @@ def test_per_method_help(capsys):
     assert "Experimental: not supported" in render_method_help(experimental)
 
 
+@pytest.mark.parametrize("command", ["run", "bootstrap"])
+def test_method_help_prints_each_summary_within_the_width(command):
+    """Every line fits 100 columns, and each argument's line is its docstring entry's summary."""
+    for name, spec in REGISTRY.items():
+        lines = render_method_help(spec, command=command).splitlines()
+        assert max(len(line) for line in lines) <= cli.HELP_WIDTH, name
+        texts = docstrings.entries(getattr(andrey, name))
+        for arg in [*spec.data.inputs, *spec.params]:
+            assert cli.SUMMARY_INDENT + texts[arg.name].summary in lines, f"{name}.{arg.name}"
+
+
+def test_method_help_gives_each_parameter_its_default_and_type():
+    lines = render_method_help(get_spec("pc")).splitlines()
+    assert "  alpha=0.05   number in (0, 1)" in lines
+    assert "  max_depth=null   integer >= 0 or null" in lines
+    assert "  degrees_of_freedom=mean   {mean, nonempty}" in lines
+    assert "Reference: andrey run pc --doc" in lines
+
+
+def test_bootstrap_help_lists_its_flags_with_defaults_and_bounds(capsys):
+    code, out, _ = _run(["bootstrap", "pc", "--help"], capsys)
+    assert code == 0
+    defaults = cli.BOOTSTRAP_DEFAULTS
+    for flag in (
+        f"--n-resamples <n> (default {defaults['n_resamples']})",
+        f"--threshold <share> (default {defaults['threshold']}, in [0.5, 1])",
+        f"--sample-fraction <share> (default {defaults['sample_fraction']}, in (0, 1])",
+        f"--resampling subsample|bootstrap (default {defaults['resampling']})",
+        "--block-length <rows>",
+    ):
+        assert flag in out
+    assert "Reference: andrey run pc --doc, andrey bootstrap --doc" in out
+
+
+@pytest.mark.parametrize(
+    ("command", "function"),
+    [("bootstrap", andrey.bootstrap), ("markov-check", andrey.markov_check)],
+)
+def test_command_flags_help_with_the_summaries_of_the_function_arguments(command, function):
+    """The flags that name files (``--data``) keep the command's own help."""
+    texts = docstrings.entries(function)
+    options = typer.main.get_command(cli.app).commands[command].params
+    helped = {
+        o.name: o.help
+        for o in options
+        if o.name in texts and o.name != "data" and o.param_type_name == "option"
+    }
+    assert len(helped) >= 5
+    for name, text in helped.items():
+        assert text.startswith(texts[name].summary), name
+
+
+@pytest.mark.parametrize(
+    ("argv", "function", "pointer"),
+    [
+        (["run", "pc", "--doc"], andrey.pc, None),
+        (["bootstrap", "--doc"], andrey.bootstrap, None),
+        (["bootstrap", "pc", "--doc"], andrey.bootstrap, "andrey run pc --doc"),
+        (["markov-check", "--doc"], andrey.markov_check, None),
+    ],
+)
+def test_doc_prints_the_docstring_of_the_command(capsys, argv, function, pointer):
+    code, out, _ = _run(argv, capsys)
+    assert code == 0
+    assert inspect.getdoc(function) in out and f"andrey.{function.__name__}(" in out
+    assert "null, true, and false" in out.splitlines()[0]
+    assert (pointer in out) if pointer else "andrey run pc --doc" not in out
+
+
+@pytest.mark.parametrize(
+    ("argv", "code"),
+    [
+        (["run", "--doc"], "missing_method"),
+        (["run", "nope", "--doc"], "unknown_method"),
+        (["run", "pc", "--doc", "--help"], "usage_error"),
+        (["run", "pc", "--doc", "--json"], "usage_error"),
+        (["markov-check", "--doc", "--json"], "usage_error"),
+        (["markov-check", "--help", "--doc"], "usage_error"),
+        (["markov-check"], "usage_error"),
+    ],
+)
+def test_doc_without_a_method_or_with_help_is_a_usage_error(capsys, argv, code):
+    exit_code, _out, err = _run(argv, capsys)
+    assert exit_code == 2 and json.loads(err)["error"]["code"] == code
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["run", "pc", "--help"], ["run", "pc", "--help", "--json"], ["run", "pc", "--doc"]]
+    + [["--help", "--json"], ["bootstrap", "pc", "--help"]],
+)
+def test_help_without_docstrings_is_a_usage_error_naming_pythonoptimize(capsys, monkeypatch, argv):
+    """Under ``python -OO`` the docstrings are gone: no shorter help, an error that says why."""
+    monkeypatch.setattr(andrey.pc, "__doc__", None)
+    code, out, err = _run(argv, capsys)
+    error = json.loads(err)["error"]
+    assert code == 2 and out == "" and error["code"] == "missing_docstrings"
+    assert "PYTHONOPTIMIZE" in error["message"]
+
+
+@pytest.mark.parametrize(
+    ("argv", "code"),
+    [(["run", "pc", "--help"], 2), (["bootstrap", "--help"], 2), (["markov-check", "--help"], 2)]
+    + [(["list"], 0)],
+)
+def test_under_python_oo_help_exits_2_and_a_listing_still_works(argv, code):
+    """``python -OO`` strips every docstring, the ones the flag help reads at import included."""
+    done = subprocess.run(
+        [sys.executable, "-OO", "-m", "andrey.cli", *argv], capture_output=True, text=True
+    )
+    assert done.returncode == code
+    if code:
+        assert json.loads(done.stderr)["error"]["code"] == "missing_docstrings"
+
+
+@pytest.mark.parametrize("command", ["bootstrap", "markov-check"])
+def test_seed_flag_help_names_the_default_seed(capsys, command):
+    """Without ``--seed`` the seed is ``ANDREY_SEED``, else 0; the short help says so."""
+    code, out, _ = _run([command, "--help"], capsys)
+    assert code == 0
+    flat = re.sub(r"\x1b\[[0-9;]*m|[\s\u2502]", "", out)  # color codes, spaces, box edges
+    assert "[default:(ANDREY_SEED,else0)]" in flat
+
+
 # --- edge orientation + mark constants ------------------------------------------------------------
 
 
 def test_edges_are_the_oriented_edges_for_every_mark_pair():
-    from andrey.cli import graph_view
     from andrey.core import ARROW, CIRCLE, TAIL, GraphStructure
 
     marks = (TAIL, ARROW, CIRCLE)
@@ -669,7 +755,6 @@ def test_seeded_run_reports_resolved_seed(capsys, csv_path):
 def test_output_envelope_matches_spec(name, capsys, csv_path, nongaussian_path, pair_path):
     """The result envelope reflects the method's OutputSpec claims (kind / ordering / weighted),
     on one method of each distinct output shape."""
-    from andrey.spec import get_spec
 
     path = nongaussian_path if name in ("direct_lingam", "gin", "rcd") else csv_path
     data = str(pair_path if name == "pnl" else path)
@@ -996,7 +1081,6 @@ def test_panel_headers_name_every_group(capsys, tmp_path, named_path):
 
 @pytest.mark.parametrize("method", ["fci", "gfci"])
 def test_run_majority_colliders(method, csv_path, capsys):
-    import andrey
 
     code, out, _ = _run(["run", method, "--data", str(csv_path), "collider_rule=majority"], capsys)
     assert code == 0
@@ -1018,8 +1102,6 @@ def test_run_majority_colliders(method, csv_path, capsys):
     ],
 )
 def test_method_contract_flag_order_and_no_io(args, capsys, monkeypatch, tmp_path):
-    from andrey import cli
-    from andrey.spec import help_schema
 
     def forbidden(*args, **kwargs):
         pytest.fail("Introspection must not read run inputs or execute a method")
@@ -1036,7 +1118,6 @@ def test_method_contract_flag_order_and_no_io(args, capsys, monkeypatch, tmp_pat
 
 @pytest.mark.parametrize("args", [["--help", "--json"], ["--json", "-h"]])
 def test_package_contract_matches_generator(args, capsys):
-    from andrey.spec import help_schema
 
     code, out, err = _run(args, capsys)
     assert code == 0 and not err
@@ -1048,7 +1129,6 @@ def test_direct_typer_entry_returns_method_contract(args):
     from typer.testing import CliRunner
 
     from andrey.cli import app
-    from andrey.spec import help_schema
 
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
@@ -1164,7 +1244,6 @@ def test_config_report_is_readable_when_piped(capsys, monkeypatch):
 
 def test_config_report_describes_the_machine_and_how_to_fill_its_gaps(capsys, monkeypatch):
     # A faked machine: torch installed without a GPU, viz half installed, not macOS.
-    from andrey import cli
     from andrey.core.backend import Backend
 
     monkeypatch.setattr(
@@ -1200,10 +1279,6 @@ def test_config_report_describes_the_machine_and_how_to_fill_its_gaps(capsys, mo
 
 
 def test_the_reported_extras_are_the_packages_extras():
-    import tomllib
-    from pathlib import Path
-
-    from andrey import cli
 
     pyproject = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text())
     extras = set(pyproject["project"]["optional-dependencies"]) - {"all"}
@@ -1316,8 +1391,6 @@ def test_missing_method_suggests_next_command(args, hint, capsys):
     ],
 )
 def test_documented_schema_version_matches_code(path):
-    import re
-    from pathlib import Path
 
     text = (Path(__file__).parents[2] / path).read_text()
     assert set(re.findall(r'`schema_version`?:? \(?`?"(\d+)"', text)) == {SCHEMA_VERSION}

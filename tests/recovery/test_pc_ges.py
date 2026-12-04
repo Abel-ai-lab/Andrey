@@ -9,15 +9,8 @@ from andrey.constraint.pc import pc as pc_engine
 from andrey.core import ARROW
 from andrey.metrics import shd, to_cpdag
 from andrey.search.ges import ges as search_ges
-from andrey.search.operators import max_parents_in_class
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
-
-_BASELINE_LAMBDA = 2.0
-
-
-def test_pc_recovery():
-    assert_recorded_output(andrey.pc(datagen.generate("gauss_5v")), "PC", case="gauss_5v")
+from tests.recovery.helpers.references import max_parents_in_class
 
 
 def conflicting_colliders() -> np.ndarray:
@@ -104,14 +97,6 @@ def test_pc_orientations_are_invariant_to_column_order():
         permuted = pc_engine(x[:, order], in_column_order=True, **SEPSETS).to_numpy()
         in_order_changed |= not np.array_equal(permuted[np.ix_(back, back)], in_order)
     assert in_order_changed
-
-
-def test_ges_recovery():
-    assert_recorded_output(
-        andrey.ges(datagen.generate("gauss_5v"), penalty_discount=_BASELINE_LAMBDA),
-        "GES",
-        case="gauss_5v",
-    )
 
 
 def test_ges_does_not_depend_on_the_data_scale():

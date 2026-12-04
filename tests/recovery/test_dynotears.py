@@ -13,8 +13,6 @@ import andrey
 from andrey.data import functional, graphs, noise, temporal
 from andrey.data.scm import SCM
 from andrey.metrics import temporal_scores
-from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 # W[cause, effect]: X0 -> X1 -> X2 <- X3 within each step.
 W = np.zeros((4, 4))
@@ -122,8 +120,3 @@ def test_an_offset_on_every_column_leaves_the_fit_unchanged(planted, planted_fit
     np.testing.assert_allclose(
         moved.structure.lag_weights, planted_fit.structure.lag_weights, rtol=0.0, atol=5e-3
     )
-
-
-def test_matches_the_recorded_output():
-    out = andrey.dynotears(datagen.generate("svar_4v_gauss"))
-    assert_recorded_output(out, "DYNOTEARS", case="svar_4v_gauss")

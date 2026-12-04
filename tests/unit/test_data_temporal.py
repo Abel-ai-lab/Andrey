@@ -63,15 +63,7 @@ def test_temporal_size_gate_raises():
 
 
 @pytest.mark.parametrize("scale", ["rescale", "unitless"])
-def test_temporal_rejects_latents_and_scale(scale):
-    scm = data.SCM(
-        graph=data.graphs.erdos_renyi(8, 2.0),
-        functional=data.functional.var(),
-        noise=data.noise.gaussian(),
-        latents=2,
-    )
-    with pytest.raises(NotImplementedError, match="latent"):
-        scm.sample(n=100, seed=0, scale="raw")
+def test_temporal_rejects_other_scales(scale):
     with pytest.raises(ValueError, match="temporal functionals take scale"):
         _var_scm().sample(n=100, seed=0, scale=scale)
 
@@ -161,3 +153,83 @@ def test_shuffle_relabels_every_lag(functional):
     assert np.array_equal(shuffled.params.edges, np.argsort(order)[plain.params.edges])
     assert np.array_equal(shuffled.params.weights, plain.params.weights)
     assert np.array_equal(shuffled.params.noise_scales, plain.params.noise_scales[order])
+
+
+def _autocorrelated(seed: int, n: int = 60, **changes):
+    """A draw with stated autodependencies: seven series, three same-step and four lagged links."""
+    options = {
+        "n_lags": 3,
+        "lag_density": 4 / 42,
+        "weight_range": (0.2, 0.8),
+        "autocorrelation": (0.65, 0.95),
+    }
+    scm = data.SCM(
+        graph=data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),
+        functional=data.functional.var(**{**options, **changes}),
+        noise=data.noise.gaussian(heteroscedastic=True),
+    )
+    return scm.sample(n=n, seed=seed, scale="raw", shuffle=False)
+
+
+def test_autocorrelation_keeps_the_coefficients_as_drawn():
+    off_diagonal = ~np.eye(7, dtype=bool)
+    lags_used = set()
+    for seed in range(20):
+        weights = _autocorrelated(seed).graph.lag_weights  # [lag, cause, effect]
+        own = np.diagonal(weights[1])
+        assert np.all((own >= 0.65) & (own <= 0.95))
+        assert not np.diagonal(weights[2:], axis1=1, axis2=2).any()
+        lagged = weights[1:] * off_diagonal
+        assert np.count_nonzero(weights[0]) == 3 and np.count_nonzero(lagged) == 4
+        # A pair of series is linked one way at one lag, and not at the lag 0 of its direction.
+        assert np.count_nonzero((lagged != 0).sum(axis=0) + (weights[0] != 0)) == 7
+        cross = np.abs(np.concatenate([weights[0][weights[0] != 0], lagged[lagged != 0]]))
+        assert np.all((cross >= 0.2) & (cross <= 0.8))
+        b0, a_stack = weights[0].T, weights[1:].transpose(0, 2, 1)
+        assert data.temporal._spectral_radius(np.linalg.inv(np.eye(7) - b0), a_stack) < 1.0
+        lags_used.update(int(lag) + 1 for lag in np.nonzero(lagged)[0])
+    assert lags_used == {1, 2, 3}
+
+
+def test_autocorrelated_series_follow_their_truth():
+    ds = _autocorrelated(seed=1, n=20000)
+    weights, series = ds.graph.lag_weights, ds.data
+    for effect in range(7):
+        parents = [(k, int(i)) for k in range(4) for i in np.flatnonzero(weights[k, :, effect])]
+        design = np.stack([series[3 - k : len(series) - k, i] for k, i in parents], axis=1)
+        fitted = np.linalg.lstsq(design, series[3:, effect], rcond=None)[0]
+        np.testing.assert_allclose(fitted, [weights[k, i, effect] for k, i in parents], atol=0.05)
+
+
+def test_autocorrelation_is_reproducible_and_recorded():
+    first, second = _autocorrelated(seed=3), _autocorrelated(seed=3)
+    np.testing.assert_array_equal(first.data, second.data)
+    assert first.provenance["config"]["functional_params"] == {"autocorrelation": [0.65, 0.95]}
+    assert "functional_params" not in _var_scm().sample(n=20, seed=0).provenance["config"]
+
+
+def test_varma_takes_autocorrelation():
+    scm = data.SCM(
+        graph=data.graphs.erdos_renyi(d=5, avg_degree=1.0),
+        functional=data.functional.VARMA(n_lags=2, lag_density=0.1, autocorrelation=(0.5, 0.5)),
+        noise=data.noise.gaussian(),
+    )
+    ds = scm.sample(n=50, seed=0)
+    np.testing.assert_array_equal(np.diagonal(ds.graph.lag_weights[1]), np.full(5, 0.5))
+    assert ds.graph.lag_weights_ma is not None
+
+
+@pytest.mark.parametrize("autocorrelation", [(0.5, 1.0), (0.9, 0.2), (-1.0, 0.0)])
+def test_autocorrelation_out_of_range_raises(autocorrelation):
+    with pytest.raises(ValueError, match="autocorrelation is a range"):
+        data.functional.var(autocorrelation=autocorrelation)
+
+
+def test_autocorrelation_raises_without_room_for_the_links():
+    with pytest.raises(ValueError, match="asks for 42 lagged links, and 39 ordered pairs"):
+        _autocorrelated(seed=0, lag_density=1.0)
+
+
+def test_autocorrelation_raises_when_no_draw_is_stationary():
+    with pytest.raises(ValueError, match="stationary"):
+        _autocorrelated(seed=0, lag_density=0.9, weight_range=(5.0, 6.0), n_lags=1)

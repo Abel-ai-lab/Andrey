@@ -48,7 +48,6 @@ MIN_POOL_RPCMCI_WORK: int = 150_000
 ENVIRONMENT = (env.COV_GPU_THRESHOLD, env.GPU_CALIBRATE)
 
 _WORKER_STARTS: Starts | None = None
-_WORKER_BLAS: object = None  # a held threadpoolctl controller capping this worker's BLAS
 
 
 def _init_worker(
@@ -61,10 +60,10 @@ def _init_worker(
     caller's ``tie_break`` rule, numeric backend, and ``environment`` (:data:`ENVIRONMENT`, as
     ``(name, value or None)``), and no workers of its own. A ``cpu`` backend also runs PyTorch on
     one thread, which the BLAS limit does not always reach."""
-    global _WORKER_STARTS, _WORKER_BLAS
-    from threadpoolctl import threadpool_limits
+    global _WORKER_STARTS
+    from andrey.search._parallel import pin_blas
 
-    _WORKER_BLAS = threadpool_limits(limits=1)
+    pin_blas()
     backend.config.n_jobs = 1
     backend.config.backend = numeric_backend
     backend.config.tie_break = tie_break

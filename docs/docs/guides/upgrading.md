@@ -8,21 +8,10 @@ meta:
 
 # Upgrading
 
-Andrey is in alpha, so a release may rename an argument or change a default. A renamed argument
-keeps its former name for one release: the call still works and warns with
-`andrey.DeprecatedArgumentWarning`, which gives the new name. The [changelog](../changelog.md) lists
-each release's renamed arguments, changed defaults, and changed outputs under **Breaking**.
-
-To find every former name your code passes, turn the warning into an error and run your code or
-your tests:
-
-```python
-import warnings
-
-import andrey
-
-warnings.simplefilter("error", andrey.DeprecatedArgumentWarning)
-```
+Andrey is in alpha, so a release may rename an argument or change a default. A call that passes a
+former name fails as it does for any unknown argument, and the error gives the current name and the
+release that renamed it. The [changelog](../changelog.md) lists each release's renamed arguments,
+changed defaults, and changed outputs under **Breaking**.
 
 ## From 0.19 to 0.20
 

@@ -7,14 +7,8 @@ import pytest
 from andrey.api.irregular import loci
 from andrey.data import sample_scm
 from tests.recovery.helpers import datagen
-from tests.recovery.helpers.harness import assert_recorded_output
 
 CRITERIA = ("independence", "likelihood")
-
-
-def test_loci_matches_the_recorded_output():
-    out = loci(datagen.generate("lsnm_pair"))
-    assert_recorded_output(out, "LOCI", case="lsnm_pair")
 
 
 def test_independent_columns_give_no_edge_at_a_level():

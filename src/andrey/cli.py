@@ -25,11 +25,12 @@ import os
 import platform
 import re
 import sys
+import textwrap
 import time
 import warnings
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 import numpy as np
 import typer
@@ -45,7 +46,15 @@ from andrey.core.removed import removal_hint
 from andrey.core.structure import SUMMARY_EDGES, edge_count_text, edge_lines, node_labels
 from andrey.core.warning_policy import held_records
 from andrey.resample import bootstrap_summary_lines
-from andrey.spec import ENV_VARS, REGISTRY, SCHEMA_VERSION, get_spec, help_schema, list_specs
+from andrey.spec import (
+    ENV_VARS,
+    REGISTRY,
+    SCHEMA_VERSION,
+    docstrings,
+    get_spec,
+    help_schema,
+    list_specs,
+)
 from andrey.spec.concepts import BOOTSTRAP_PARAMS, MARKOV_CHECK_PARAMS
 from andrey.spec.generate import (
     EXIT_ALGORITHM,
@@ -591,11 +600,6 @@ def _bracket_items(value: str, key: str) -> list[str]:
     return [_unquote(item.strip())[0] for item in inner.split(",")] if inner else []
 
 
-def _current_choice(value: str, param: ParamSpec) -> str:
-    """A former value of a choice maps to its current one."""
-    return dict(param.choice_aliases).get(value, value)
-
-
 def _checked(value: object, param: ParamSpec, method: str) -> object:
     """Return a parsed ``value`` that :meth:`~andrey.spec.models.ParamSpec.check` accepts, as the
     method checks it; a value it rejects is a usage error, which lists the choices when the param
@@ -620,7 +624,7 @@ def _coerce(raw: str, param: ParamSpec) -> object:
             raise CliError(
                 "bad_value", f"{param.name} is a {param.type}, not a quoted string", EXIT_USAGE
             )
-        return _current_choice(value, param)
+        return value
     if param.nullable and value.lower() == "null":
         return None
     if value == "":
@@ -674,7 +678,7 @@ def _coerce(raw: str, param: ParamSpec) -> object:
                 "bad_value", f"{param.name} expects one value or a list like [a,b]", EXIT_USAGE
             )
         return items
-    return _current_choice(value, param)
+    return value
 
 
 def _knowledge_value(raw: str, name: str) -> dict | None:
@@ -760,7 +764,7 @@ def _validate_config_value(value: object, param: ParamSpec) -> object:
             return _targets_value(value, param.name)
         return _targets_object(value, param.name)
     if param.type in ("str", "str_or_list") and isinstance(value, str):
-        return _current_choice(value, param)
+        return value
     strings = isinstance(value, (list, tuple)) and all(isinstance(i, str) for i in value)
     if strings and (param.type == "str_list" or (param.type == "str_or_list" and value)):
         return tuple(value)
@@ -861,21 +865,6 @@ def load_config(path: str) -> dict:
     return data
 
 
-def _current_names(layer: dict, former: dict[str, str], errors: list[dict]) -> dict:
-    """One layer's keys with each former name replaced by its current one; a layer that sets both
-    names of one param is an error."""
-    renamed: dict = {}
-    for key, value in layer.items():
-        name = former.get(key, key)
-        if name in renamed:
-            errors.append(
-                {"param": key, "message": f"{key} and {name} name one param; set it once"}
-            )
-        else:
-            renamed[name] = value
-    return renamed
-
-
 def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tuple[dict, dict]:
     """Layer spec defaults < --config < key=value overrides; coerce / validate against the spec. All
     problems collect into one `invalid_params` envelope (a `details` list).
@@ -883,12 +872,9 @@ def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tup
     Returns the arguments the call passes, those --config and the overrides set, as a call from
     Python passes only the ones it names, and the manifest of every parameter's value."""
     specs = {p.name: p for p in spec.params}
-    former = {alias: p.name for p in spec.params for alias in p.aliases}
     input_names = {i.name for i in spec.data.inputs}
     raw_overrides, errors = _parse_overrides(tokens)
     fkwargs: dict = {}  # the arguments set by --config and the overrides
-    config = _current_names(config, former, errors)
-    raw_overrides = _current_names(raw_overrides, former, errors)
 
     def _assign(key: str, value: object, *, from_config: bool) -> None:
         # A data array or `method` reaches the facade positionally; letting it also arrive as a
@@ -897,9 +883,6 @@ def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tup
             errors.append(
                 {"param": key, "message": f"{key} is a data input / reserved, not a param"}
             )
-            return
-        if key in spec.dropped_args:  # the facade ignores it with a DeprecatedArgumentWarning
-            fkwargs[key] = value
             return
         param = specs.get(key)
         if param is None:
@@ -932,7 +915,6 @@ def resolve_params(spec: MethodSpec, config: dict, tokens: Sequence[str]) -> tup
     resolved = {
         k: (list(v) if isinstance(v, tuple) else v)
         for k, v in {**{p.name: p.default for p in spec.params}, **fkwargs}.items()
-        if k not in spec.dropped_args
     }
     return fkwargs, resolved
 
@@ -1210,10 +1192,9 @@ def execute_run(
     positional, fkwargs, labels = prepare_call(spec, positional, fkwargs, labels)
     fn = getattr(andrey, spec.name)
     start = time.perf_counter()
-    with fit_errors():
-        # The fit's warnings travel in the envelope: stderr carries only a failure's JSON.
-        with recorded_warnings() as caught:
-            out = fn(*positional, **fkwargs)
+    # The fit's warnings travel in the envelope: stderr carries only a failure's JSON.
+    with fit_errors(), recorded_warnings() as caught:
+        out = fn(*positional, **fkwargs)
     elapsed = time.perf_counter() - start
     if isinstance(out, list):
         out = [with_labels(o, labels) for o in out]
@@ -1248,6 +1229,17 @@ def _table(data: object, labels: tuple[str, ...] | None) -> object:
     return pd.DataFrame(data, columns=list(labels))
 
 
+def flag_errors(params: dict[str, ParamSpec], function: str, values: dict[str, Any]) -> list[str]:
+    """Return the message of each value its ``function`` parameter rejects, naming the flag."""
+    bad = []
+    for name, value in values.items():
+        try:
+            params[name].check(value, function)
+        except (TypeError, ValueError) as exc:
+            bad.append(str(exc).replace(f"{function}: {name}", f"--{name.replace('_', '-')}", 1))
+    return bad
+
+
 def execute_bootstrap(
     spec: MethodSpec,
     positional: list,
@@ -1255,21 +1247,17 @@ def execute_bootstrap(
     resolved: dict,
     *,
     labels: tuple[str, ...] | None = None,
-    n_resamples: int,
-    seed: int | None,
-    threshold: float,
-    strict: bool,
-    resampling: str,
-    sample_fraction: float,
-    block_length: int | None,
+    options: dict[str, Any],
     output: str | None,
     as_json: bool,
     full: bool,
 ) -> None:
     """Refit the method on resamples of the rows, then emit the edge frequencies (shell-aware).
 
-    The bootstrap seeds a seeded method itself, so ``seed=`` is the bootstrap's ``--seed``.
+    ``options`` are the flags' values, by keyword of :func:`andrey.bootstrap`. The bootstrap seeds
+    a seeded method itself, so ``seed=`` is the bootstrap's ``--seed``.
     """
+    n_resamples, seed, block_length = (options[k] for k in ("n_resamples", "seed", "block_length"))
     if fkwargs.get("seed") is not None:
         raise CliError(
             "bad_value", "the bootstrap seeds each fit itself; set --seed, not seed=", EXIT_USAGE
@@ -1292,21 +1280,14 @@ def execute_bootstrap(
                 f"{spec.name}",
             ),
             (
-                block_length is None or resampling != "subsample",
+                block_length is None or options["resampling"] != "subsample",
                 "--block-length is for --resampling bootstrap, not subsample",
             ),
         )
         if not ok
     ]
-    for flag_, param, value in (
-        ("--threshold", BOOTSTRAP_PARAMS["threshold"], threshold),
-        ("--resampling", BOOTSTRAP_PARAMS["resampling"], resampling),
-        ("--sample-fraction", BOOTSTRAP_PARAMS["sample_fraction"], sample_fraction),
-    ):
-        try:
-            param.check(value, "bootstrap")
-        except (TypeError, ValueError) as exc:
-            bad.append(str(exc).replace(f"bootstrap: {param.name}", flag_, 1))
+    checked = ("threshold", "resampling", "sample_fraction")
+    bad += flag_errors(BOOTSTRAP_PARAMS, "bootstrap", {k: options[k] for k in checked})
     if bad:
         raise CliError("bad_value", "; ".join(bad), EXIT_USAGE)
     fkwargs = {k: v for k, v in fkwargs.items() if k != "seed"}
@@ -1315,21 +1296,8 @@ def execute_bootstrap(
     positional = [_table(positional[0], labels), *positional[1:]]
     aligned = {inp.name: x for inp, x in zip(spec.data.inputs[1:], positional[1:])}
     start = time.perf_counter()
-    with fit_errors():
-        with recorded_warnings() as caught:
-            out = andrey.bootstrap(
-                spec.name,
-                positional[0],
-                n_resamples=n_resamples,
-                seed=seed,
-                threshold=threshold,
-                strict=strict,
-                resampling=resampling,
-                sample_fraction=sample_fraction,
-                block_length=block_length,
-                **aligned,
-                **fkwargs,
-            )
+    with fit_errors(), recorded_warnings() as caught:
+        out = andrey.bootstrap(spec.name, positional[0], **options, **aligned, **fkwargs)
     run = run_info(positional, resolved, time.perf_counter() - start, caught)
     env = bootstrap_envelope(spec, out, run)
     emit(
@@ -1408,52 +1376,34 @@ def execute_markov_check(
     graph_path: str,
     data_path: str,
     *,
-    indep_test: str | None,
-    alpha: float,
+    options: dict[str, Any],
     categorical: list[str] | None,
-    sample_fraction: float,
-    seed: int | None,
     output: str | None,
     as_json: bool,
     full: bool,
 ) -> None:
-    """Test the graph's implied independences against the data, then emit the check."""
+    """Test the graph's implied independences against the data, then emit the check.
+
+    ``options`` are the flags' values, by keyword of :func:`andrey.markov_check`.
+    """
     graph = load_graph(graph_path)
     data, labels = load(data_path)
-    bad = []
-    for flag_, name, value in (
-        ("--alpha", "alpha", alpha),
-        ("--sample-fraction", "sample_fraction", sample_fraction),
-        ("--seed", "seed", seed),
-        ("--indep-test", "indep_test", indep_test),
-    ):
-        try:
-            MARKOV_CHECK_PARAMS[name].check(value, "markov_check")
-        except (TypeError, ValueError) as exc:
-            bad.append(str(exc).replace(f"markov_check: {name}", flag_, 1))
+    checked = ("alpha", "sample_fraction", "seed", "indep_test")
+    bad = flag_errors(MARKOV_CHECK_PARAMS, "markov_check", {k: options[k] for k in checked})
     if bad:
         raise CliError("bad_value", "; ".join(bad), EXIT_USAGE)
     positions = None if categorical is None else column_positions(categorical, labels)
     table = _table(data, labels)
     start = time.perf_counter()
-    with fit_errors():
-        with recorded_warnings() as caught:
-            out = andrey.markov_check(
-                graph,
-                table,  # ty: ignore[invalid-argument-type]  # one table; _table also takes a list
-                indep_test=indep_test,
-                alpha=alpha,
-                categorical=positions,
-                sample_fraction=sample_fraction,
-                seed=seed,
-            )
-    resolved = {
-        "indep_test": out.metadata["indep_test"],
-        "alpha": alpha,
-        "sample_fraction": sample_fraction,
-        "seed": out.metadata["seed"],
-        "categorical": categorical,
-    }
+    with fit_errors(), recorded_warnings() as caught:
+        out = andrey.markov_check(
+            graph,
+            table,  # ty: ignore[invalid-argument-type]  # one table; _table also takes a list
+            categorical=positions,
+            **options,
+        )
+    effective = {k: out.metadata[k] for k in ("indep_test", "seed")}
+    resolved = {**options, **effective, "categorical": categorical}
     run = run_info([table], resolved, time.perf_counter() - start, caught)
     run["seed"] = out.metadata["seed"]
     env = markov_check_envelope(out, run)
@@ -1472,13 +1422,105 @@ def warning_views(caught: list[warnings.WarningMessage]) -> list[dict]:
     return list({(v["category"], v["message"]): v for v in views}.values())
 
 
-def render_method_help(spec: MethodSpec, *, command: str = "run") -> str:
-    """Per-method help rendered from the registry -- what `andrey run <method> --help` prints.
+#: The width of the help text; a summary line is indented ``SUMMARY_INDENT`` under its entry.
+HELP_WIDTH = 100
+SUMMARY_INDENT = " " * docstrings.SUMMARY_INDENT
+#: Each type's words in a parameter's type line.
+TYPE_WORDS = {
+    "float": "number",
+    "int": "integer",
+    "str": "string",
+    "bool": "true|false",
+    "int_pair": "[int,int]",
+    "str_list": "[a,b,...]",
+    "str_or_list": "name or [a,b,...]",
+    "knowledge": "JSON object or .json file",
+    "targets": "JSON object {label: [column, ...]} or .json file",
+}
+#: The flags of `andrey bootstrap` that resample and average, in help order, with their metavars.
+BOOTSTRAP_FLAGS = (
+    ("n_resamples", "<n>"),
+    ("seed", "<int>"),
+    ("threshold", "<share>"),
+    ("strict", ""),
+    ("resampling", "subsample|bootstrap"),
+    ("sample_fraction", "<share>"),
+    ("block_length", "<rows>"),
+)
 
-    ``command="bootstrap"`` gives `andrey bootstrap <method> --help`: the same inputs and params,
-    with the bootstrap flags.
+
+def _number(value: float) -> str:
+    return str(int(value)) if float(value).is_integer() else repr(float(value))
+
+
+def bounds_text(p: ParamSpec) -> str:
+    """A parameter's bounds, ``in (0, 1)``, ``>= 0``, or ``""`` when it has none."""
+    lo, hi = p.minimum, p.maximum
+    if lo is not None and hi is not None:
+        left, right = "(" if p.exclusive_minimum else "[", ")" if p.exclusive_maximum else "]"
+        return f"in {left}{_number(lo)}, {_number(hi)}{right}"
+    if lo is not None:
+        return f"{'>' if p.exclusive_minimum else '>='} {_number(lo)}"
+    if hi is not None:
+        return f"{'<' if p.exclusive_maximum else '<='} {_number(hi)}"
+    return ""
+
+
+def type_text(p: ParamSpec) -> str:
+    """A parameter's type line in `key=value` grammar: its type or choices, bounds, and null."""
+    text = TYPE_WORDS[p.type]
+    if p.choices:
+        choices = "{" + ", ".join(p.choices) + "}"
+        text = f"{choices} or a list of them" if p.type == "str_or_list" else choices
+    bounds = bounds_text(p)
+    return " ".join(part for part in (text, bounds, "or null" if p.nullable else "") if part)
+
+
+def _wrap(text: str, indent: str, *, first: str | None = None) -> list[str]:
+    return textwrap.wrap(
+        text,
+        HELP_WIDTH,
+        initial_indent=indent if first is None else first,
+        subsequent_indent=indent,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+
+
+def _pack(items: Sequence[str], indent: str) -> list[str]:
+    """Lay ``items`` out on lines of at most ``HELP_WIDTH`` columns, never splitting one."""
+    lines = [indent]
+    for item in items:
+        if lines[-1].strip() and len(lines[-1]) + 3 + len(item) > HELP_WIDTH:
+            lines.append(indent)
+        lines[-1] += f"   {item}" if lines[-1].strip() else item
+    return lines
+
+
+def _bootstrap_flag(name: str, metavar: str) -> str:
+    flag = "--" + name.replace("_", "-") + (f" {metavar}" if metavar else "")
+    default = BOOTSTRAP_DEFAULTS[name]
+    notes = [] if default is None or default is False else [f"default {default}"]
+    if name in BOOTSTRAP_PARAMS and (bounds := bounds_text(BOOTSTRAP_PARAMS[name])):
+        notes.append(bounds)
+    return f"{flag} ({', '.join(notes)})" if notes else flag
+
+
+def render_method_help(spec: MethodSpec, *, command: str = "run") -> str:
+    """Return what `andrey run <method> --help` prints: each argument's default, type, and summary.
+
+    The summary of each input and parameter is the first sentence of its entry in the method's
+    docstring. ``command="bootstrap"`` gives `andrey bootstrap <method> --help`: the same inputs
+    and parameters, with the bootstrap flags.
+
+    Raises
+    ------
+    MissingDocstringError
+        If the method has no docstring (``python -OO``).
     """
-    lines = [f"andrey {command} {spec.name} -- {spec.summary}", ""]
+    texts = docstrings.entries(getattr(andrey, spec.name))
+    name = f"andrey {command} {spec.name}"
+    lines = [*_wrap(f"{name} -- {spec.summary}", "  ", first=""), ""]
     if spec.status == "experimental":
         lines += [
             "Experimental: not supported (see its Limitations); the API may change without "
@@ -1487,42 +1529,76 @@ def render_method_help(spec: MethodSpec, *, command: str = "run") -> str:
         ]
     lines.append("Inputs:")
     for inp in spec.data.inputs:
-        rep = "  (repeatable, >= 2)" if inp.kind == "panel" else ""
-        lines.append(f"  {inp.flag} <path>{rep}   {inp.doc}")
+        rep = " (repeat, >= 2)" if inp.kind == "panel" else ""
+        lines += [f"  {inp.flag} <path>{rep}", SUMMARY_INDENT + texts[inp.name].summary]
     lines += [
         "  Files: CSV, TSV, or whitespace-separated text (a header row names the nodes), or .npy.",
         '  A first row of numbers is data; quote a header name that is a number ("1").',
-        "  An empty field, NA, N/A, or nan is a missing value.",
-        "  A path of - reads text from stdin.",
+        "  An empty field, NA, N/A, or nan is a missing value. A path of - reads text from stdin.",
+        "  Name a column by its header name or its 0-based position.",
     ]
     if spec.params:
         lines += ["", "Params (key=value):"]
         for p in spec.params:
-            choices = f"  [{', '.join(p.choices)}]" if p.choices else ""
-            lines.append(f"  {p.name}={grammar_default(p)}{choices}   {p.doc}")
-    flags = "--config <file> (YAML/JSON base), -o <file>, --json, --full"
+            lines += _wrap(f"{p.name}={grammar_default(p)}   {type_text(p)}", " " * 6, first="  ")
+            lines.append(SUMMARY_INDENT + texts[p.name].summary)
     if command == "bootstrap":
-        default = BOOTSTRAP_DEFAULTS
-        lines += [
-            "",
-            f"Bootstrap flags: --n-resamples <n> (default {default['n_resamples']}), --seed <int>, "
-            f"--threshold <share> (default {default['threshold']}, in [0.5, 1]), --strict,",
-            f"  --resampling subsample|bootstrap (default {default['resampling']}), "
-            f"--sample-fraction <share> (default {default['sample_fraction']}, a subsample's "
-            "rows),",
-            "  --block-length <rows> (--resampling bootstrap of a time-series method on one "
-            "series). Workers follow ANDREY_N_JOBS.",
-        ]
+        flags = [_bootstrap_flag(name, metavar) for name, metavar in BOOTSTRAP_FLAGS]
+        lines += ["", "Bootstrap flags (each one: andrey bootstrap --help):", *_pack(flags, "  ")]
+        lines.append("  Workers follow ANDREY_N_JOBS.")
+    reference = f"andrey run {spec.name} --doc"
+    if command == "bootstrap":
+        reference += ", andrey bootstrap --doc"
     lines += [
         "",
-        f"Run flags: {flags}",
-        "",
-        "Example:",
-        f"  {cli_example(spec, command, files=True)}",
-        "",
-        f"Full schema: andrey {command} {spec.name} --help --json",
+        "Run flags: --config <file> (YAML/JSON base), -o <file>, --json, --full",
+        f"Example:   {cli_example(spec, command, files=True)}",
+        f"Reference: {reference}",
+        f"JSON:      {name} --help --json",
     ]
     return "\n".join(lines)
+
+
+def doc_text(name: str, *, method: str | None = None) -> str:
+    """Return what `--doc` prints: ``andrey.<name>``'s signature and docstring, as ``help()`` does.
+
+    ``method`` names the method of `andrey bootstrap <method> --doc`; the text then ends with the
+    command that prints that method's own.
+
+    Raises
+    ------
+    MissingDocstringError
+        If the function has no docstring (``python -OO``).
+    """
+    obj = getattr(andrey, name)
+    doc = docstrings.getdoc(obj)
+    signature = inspect.signature(obj)
+    signature = signature.replace(
+        parameters=[p.replace(annotation=p.empty) for p in signature.parameters.values()],
+        return_annotation=signature.empty,
+    )
+    signature = _wrap(f"andrey.{name}{signature}", " " * 4, first="")
+    lines = [
+        "On the command line, the None, True, and False of the Python API are null, true, and "
+        "false.",
+        "",
+        *signature,
+        "",
+        doc,
+    ]
+    if method is not None:
+        lines += ["", f"The arguments of {method}: andrey run {method} --doc"]
+    return "\n".join(lines)
+
+
+def echo_doc(text: str) -> None:
+    """Print ``text``, through a pager on a terminal, as ``help()`` does."""
+    if sys.stdout.isatty():
+        import pydoc
+
+        pydoc.pager(text)
+    else:
+        typer.echo(text)
 
 
 def check_environment() -> None:
@@ -1950,12 +2026,37 @@ def render_calibration(report: dict) -> str:
     return "\n".join(lines)
 
 
+def check_doc_flags(show_doc: bool, show_help: bool, as_json: bool) -> None:
+    """Raise a usage error when ``--doc`` comes with ``--help`` or ``--json``."""
+    if show_doc and (show_help or as_json):
+        raise CliError(
+            "usage_error",
+            "--doc prints the reference as text; choose one of --doc or --help [--json].",
+            EXIT_USAGE,
+        )
+
+
 def method_or_help(
-    ctx: typer.Context, method: str | None, show_help: bool, as_json: bool
+    ctx: typer.Context, method: str | None, show_help: bool, as_json: bool, show_doc: bool
 ) -> MethodSpec | None:
-    """Return the method's spec, or ``None`` after printing its help (or the command's)."""
+    """Return the method's spec, or ``None`` after printing its help, its reference, or usage.
+
+    `--doc` prints the reference of the command it is on: `andrey run <method> --doc` the
+    method's docstring, and `andrey bootstrap [<method>] --doc` that of ``andrey.bootstrap``.
+    """
     command = ctx.command.name or "run"
+    check_doc_flags(show_doc, show_help, as_json)
     if method is None:
+        if show_doc and command == "bootstrap":
+            echo_doc(doc_text("bootstrap"))
+            return None
+        if show_doc:
+            raise CliError(
+                "missing_method",
+                f"Choose a method: andrey {command} <method> --doc (see: andrey list).",
+                EXIT_USAGE,
+                next=["andrey list"],
+            )
         if show_help:
             if as_json:
                 raise CliError(
@@ -1964,6 +2065,8 @@ def method_or_help(
                     EXIT_USAGE,
                     next=["andrey --help --json"],
                 )
+            if command == "bootstrap":  # its flags' help is andrey.bootstrap's docstring
+                docstrings.getdoc(andrey.bootstrap)
             typer.echo(ctx.get_help())
             return None
         raise CliError(
@@ -1981,11 +2084,34 @@ def method_or_help(
             next=["andrey list"],
         )
     spec = get_spec(method)
+    if show_doc:
+        echo_doc(
+            doc_text("bootstrap", method=method) if command == "bootstrap" else doc_text(method)
+        )
+        return None
     if show_help:
-        text = render_method_help(spec, command=command)
-        typer.echo(json.dumps(help_schema(method), indent=2) if as_json else text)
+        if as_json:
+            typer.echo(json.dumps(help_schema(method), indent=2))
+        else:
+            typer.echo(render_method_help(spec, command=command))
         return None
     return spec
+
+
+def _summaries(name: str) -> dict[str, str]:
+    """Each argument's summary from ``andrey.<name>``'s docstring; none under ``python -OO``."""
+    try:
+        return {
+            arg: entry.summary for arg, entry in docstrings.entries(getattr(andrey, name)).items()
+        }
+    except docstrings.MissingDocstringError:
+        return {}
+
+
+#: The help of the `bootstrap` and `markov-check` flags that are arguments of ``andrey.bootstrap``
+#: and ``andrey.markov_check``: the summaries of their docstring entries.
+BOOTSTRAP_HELP = _summaries("bootstrap")
+MARKOV_CHECK_HELP = _summaries("markov_check")
 
 
 # The options `run` and `bootstrap` share.
@@ -2059,9 +2185,12 @@ def cmd_run(
         f"edges, and JSON output at most {EDGE_LIMIT}.",
     ),
     show_help: HelpOption = False,
+    show_doc: bool = typer.Option(
+        False, "--doc", help="Print the method's reference: its signature and docstring."
+    ),
 ) -> None:
     r"""Run a method on a data file: andrey run <method> --data <path|-> \[key=value ...]."""
-    spec = method_or_help(ctx, method, show_help, as_json)
+    spec = method_or_help(ctx, method, show_help, as_json, show_doc)
     if spec is None:
         return
     provided = {"data": data, "env": env}
@@ -2093,42 +2222,39 @@ def cmd_bootstrap(
         BOOTSTRAP_DEFAULTS["n_resamples"],
         "--n-resamples",
         metavar="N",
-        help="Number of resamples and fits.",
+        help=BOOTSTRAP_HELP.get("n_resamples", ""),
     ),
     seed: int | None = typer.Option(
         None,
         "--seed",
-        help="Seed of the resamples. Without it, ANDREY_SEED, else 0.",
+        help=BOOTSTRAP_HELP.get("seed", ""),
+        show_default="ANDREY_SEED, else 0",
     ),
     threshold: float = typer.Option(
-        BOOTSTRAP_DEFAULTS["threshold"], "--threshold", help=BOOTSTRAP_PARAMS["threshold"].doc
+        BOOTSTRAP_DEFAULTS["threshold"], "--threshold", help=BOOTSTRAP_HELP.get("threshold", "")
     ),
     strict: bool = typer.Option(
         BOOTSTRAP_DEFAULTS["strict"],
         "--strict",
-        help="Fail when the vote of the fits has no valid graph of the method's kind, instead of "
-        "returning the resample graph nearest the others with a warning.",
+        help=BOOTSTRAP_HELP.get("strict", ""),
     ),
     resampling: str = typer.Option(
         BOOTSTRAP_DEFAULTS["resampling"],
         "--resampling",
         metavar="subsample|bootstrap",
-        help="How a resample is drawn: a subsample (without replacement; one stretch of rows for a "
-        "time-series method on one series or jpcmciplus) or a bootstrap resample (with "
-        "replacement; blocks of rows for such a method).",
+        help=BOOTSTRAP_HELP.get("resampling", ""),
     ),
     sample_fraction: float = typer.Option(
         BOOTSTRAP_DEFAULTS["sample_fraction"],
         "--sample-fraction",
         metavar="SHARE",
-        help="Share of the rows in a subsample, in (0, 1]. Not used by bootstrap resampling.",
+        help=BOOTSTRAP_HELP.get("sample_fraction", ""),
     ),
     block_length: int | None = typer.Option(
         None,
         "--block-length",
         metavar="ROWS",
-        help="Block bootstrap of a time-series method on one series or jpcmciplus: rows per block. "
-        "Default max(ceil(rows ** (1/3)), 10 * tau_max), at most the rows.",
+        help=BOOTSTRAP_HELP.get("block_length", ""),
     ),
     config: ConfigOption = None,
     output: OutputOption = None,
@@ -2140,9 +2266,12 @@ def cmd_bootstrap(
         f"{SUMMARY_EDGES} edges, and JSON output at most {EDGE_LIMIT} of each list.",
     ),
     show_help: HelpOption = False,
+    show_doc: bool = typer.Option(
+        False, "--doc", help="Print the reference of andrey.bootstrap: its signature and docstring."
+    ),
 ) -> None:
     r"""Refit a method on resamples: andrey bootstrap <method> --data <path|-> \[key=value ...]."""
-    spec = method_or_help(ctx, method, show_help, as_json)
+    spec = method_or_help(ctx, method, show_help, as_json, show_doc)
     if spec is None:
         return
     provided = {"data": data, "env": env}
@@ -2153,21 +2282,31 @@ def cmd_bootstrap(
         fkwargs,
         resolved,
         labels=labels,
-        n_resamples=n_resamples,
-        seed=seed,
-        threshold=threshold,
-        strict=strict,
-        resampling=resampling,
-        sample_fraction=sample_fraction,
-        block_length=block_length,
+        options={
+            "n_resamples": n_resamples,
+            "seed": seed,
+            "threshold": threshold,
+            "strict": strict,
+            "resampling": resampling,
+            "sample_fraction": sample_fraction,
+            "block_length": block_length,
+        },
         output=output,
         as_json=as_json,
         full=full,
     )
 
 
-@app.command("markov-check")
+def _introspection(ctx: typer.Context, value: bool) -> bool:
+    """Let `--help` or `--doc` run without the required arguments, which then read ``None``."""
+    if value:
+        ctx.resilient_parsing = True
+    return value
+
+
+@app.command("markov-check", add_help_option=False)
 def cmd_markov_check(
+    ctx: typer.Context,
     graph: str = typer.Argument(
         ...,
         metavar="GRAPH",
@@ -2179,31 +2318,32 @@ def cmd_markov_check(
     indep_test: str | None = typer.Option(
         None,
         "--indep-test",
-        help="The conditional-independence test, as the methods take it. Default: from the "
-        "declared column types.",
+        help=MARKOV_CHECK_HELP.get("indep_test", ""),
     ),
     alpha: float = typer.Option(
         MARKOV_CHECK_DEFAULTS["alpha"],
         "--alpha",
-        help="The level of the uniformity test, in (0, 1). "
-        f"Default {MARKOV_CHECK_DEFAULTS['alpha']}.",
+        help=MARKOV_CHECK_HELP.get("alpha", ""),
     ),
     categorical: list[str] | None = typer.Option(
         None,
         "--categorical",
         metavar="COLUMN",
-        help="A categorical column, by name or 0-based position; repeatable.",
+        help=" ".join(
+            [MARKOV_CHECK_HELP.get("categorical", ""), "Repeat the flag for each column."]
+        ),
     ),
     sample_fraction: float = typer.Option(
         MARKOV_CHECK_DEFAULTS["sample_fraction"],
         "--sample-fraction",
         metavar="SHARE",
-        help="Share of the rows each test reads, in (0, 1]; 1 reads every row in every test.",
+        help=MARKOV_CHECK_HELP.get("sample_fraction", ""),
     ),
     seed: int | None = typer.Option(
         None,
         "--seed",
-        help="Seed of the row draws and randomized tests. Without it, ANDREY_SEED, else 0.",
+        help=MARKOV_CHECK_HELP.get("seed", ""),
+        show_default="ANDREY_SEED, else 0",
     ),
     output: OutputOption = None,
     as_json: JsonOption = False,
@@ -2213,17 +2353,39 @@ def cmd_markov_check(
         help=f"Print every tested independence. Without it, a terminal shows the {SUMMARY_EDGES} "
         f"with the smallest p-values, and JSON output at most {EDGE_LIMIT}.",
     ),
+    show_doc: bool = typer.Option(
+        False,
+        "--doc",
+        is_eager=True,
+        callback=_introspection,
+        help="Print the reference of andrey.markov_check: its signature and docstring.",
+    ),
+    show_help: bool = typer.Option(
+        False,
+        "--help",
+        "-h",
+        is_eager=True,
+        callback=_introspection,
+        help="Show this message and exit.",
+    ),
 ) -> None:
     """Check a DAG or CPDAG against data: the p-values of the independences it implies."""
+    check_doc_flags(show_doc, show_help, as_json)
+    if show_doc:
+        echo_doc(doc_text("markov_check"))
+        return
+    if show_help:
+        docstrings.getdoc(andrey.markov_check)  # its flags' help is andrey.markov_check's docstring
+        typer.echo(ctx.get_help())
+        return
     check_environment()
     execute_markov_check(
         graph,
         data,
-        indep_test=indep_test,
-        alpha=alpha,
+        options=dict(
+            indep_test=indep_test, alpha=alpha, sample_fraction=sample_fraction, seed=seed
+        ),
         categorical=categorical,
-        sample_fraction=sample_fraction,
-        seed=seed,
         output=output,
         as_json=as_json,
         full=full,
@@ -2249,6 +2411,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return int(exc.code) if isinstance(exc.code, int) else EXIT_OK
     except BrokenPipeError:  # a downstream `| head` closed the pipe
         return EXIT_OK
+    except docstrings.MissingDocstringError as exc:  # python -OO: no argument text to show
+        return emit_error(CliError("missing_docstrings", str(exc), EXIT_USAGE))
     except Exception as exc:
         # A Click UsageError (bad flag, unknown value/command) exposes format_message(); re-emit it
         # as the error envelope. A stale `--param` flag gets a did_you_mean toward `param=value`.

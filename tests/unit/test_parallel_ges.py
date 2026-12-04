@@ -21,6 +21,8 @@ from andrey.search import _parallel as par
 from andrey.search import _parallel_ges as pg
 from andrey.search import operators as ops
 from andrey.search.ges import ges
+from tests.recovery.helpers.cases import gaussian_sem as _gaussian_sem
+from tests.recovery.helpers.references import max_parents_in_class
 from tests.unit.ges_chunks import backward_inprocess, forward_inprocess, ges_inprocess
 
 # Random linear-Gaussian datasets spanning sparse/dense and small/large graphs (the test_pc_ges
@@ -30,21 +32,6 @@ _SWEEP = [
     for seed in range(6)
     for (d, n, p) in [(5, 400, 0.4), (8, 600, 0.4), (10, 600, 0.4)]
 ]
-
-
-def _gaussian_sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
-    """A random strictly-lower-triangular linear-Gaussian SEM (edge density ``p``)."""
-    rng = np.random.default_rng(seed)
-    b = np.zeros((d, d))
-    for i in range(d):
-        for j in range(i + 1, d):
-            if rng.random() < p:
-                b[j, i] = rng.uniform(0.4, 1.2) * rng.choice([-1.0, 1.0])
-    e = rng.standard_normal((n, d))
-    x = np.zeros((n, d))
-    for j in range(d):
-        x[:, j] = e[:, j] + x @ b[j]
-    return x
 
 
 @pytest.mark.parametrize("seed,d,n,p", _SWEEP)
@@ -132,7 +119,6 @@ def test_chunk_count_invariance_on_move_sequence(seed, d, n, p):
 def test_objective_is_self_consistent(seed, d, n, p, ebic_gamma):
     """GES returns the score recomputed from its emitted CPDAG."""
     from andrey.core.orient import pdag2dag
-    from andrey.search import operators as ops
 
     x = _gaussian_sem(seed, n, d, p)
     struct, total = ges(x, ebic_gamma=ebic_gamma)
@@ -218,7 +204,7 @@ def test_pool_parallel_matches_serial_under_a_cap():
     x = _gaussian_sem(0, 400, 30, 0.2)
     serial_struct, serial_score = ges(x, max_parents=2)
     par_struct, par_score = _parallel(x, 4, 2)
-    assert ops.max_parents_in_class(ges(x)[0].to_numpy()).max() > 2, "the cap does not bind"
+    assert max_parents_in_class(ges(x)[0].to_numpy()).max() > 2, "the cap does not bind"
     assert not ops.exceeds_parent_cap(par_struct.to_numpy(), 2)
     assert np.array_equal(serial_struct.to_numpy(), par_struct.to_numpy())
     assert serial_score == par_score
@@ -290,7 +276,6 @@ def test_spawn_context_parity(monkeypatch):
 
 def test_local_score_bic_thread_pinned_is_stable():
     """Under a 1-thread BLAS pin the score is identical whatever the ambient thread cap was."""
-    from threadpoolctl import threadpool_limits
 
     from andrey.core.score import local_score_bic
 
@@ -306,7 +291,6 @@ def test_local_score_bic_thread_pinned_is_stable():
 
 def test_ges_result_independent_of_ambient_blas_threads():
     """``ges`` pins BLAS internally, so its result does not depend on the caller's thread cap."""
-    from threadpoolctl import threadpool_limits
 
     x = _gaussian_sem(0, 600, 10, 0.4)
     with threadpool_limits(limits=1):
@@ -847,7 +831,6 @@ def test_kept_reach_sets_match_a_fresh_traversal(seed):
 
     The graphs reach past 64 nodes. An entry none of whose nodes changed successors is always kept.
     """
-    from andrey.core import _bitset
 
     rng = np.random.default_rng(seed)
     d = int(rng.integers(2, 150))

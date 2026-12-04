@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import functools
 import logging
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -33,7 +32,7 @@ from andrey.search.em import (
     observed_copies,
     structural_em,
 )
-from andrey.spec import REGISTRY
+from andrey.spec import REGISTRY, docstrings
 from tests.unit.methods import SHORT
 
 nan = np.nan
@@ -41,14 +40,7 @@ nan = np.nan
 CORE = [m for m in EM_METHODS if m != "calm"]
 
 
-@pytest.fixture(autouse=True)
-def _quiet():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
-        warnings.simplefilter("ignore", andrey.DataTypeWarning)
-        warnings.simplefilter("ignore", andrey.SampleSizeWarning)
-        warnings.simplefilter("ignore", andrey.SearchLimitWarning)  # the short schedule
-        yield
+pytestmark = pytest.mark.usefixtures("quiet_fits")
 
 
 def _method(name: str):
@@ -297,7 +289,7 @@ def test_without_em_a_missing_value_raises_naming_em(name):
     # The message and the schema mark "em" experimental exactly where it is not supported.
     marked = name not in EM_SUPPORTED
     assert ("experimental" in str(error.value)) is marked
-    doc = next(p.doc for p in REGISTRY[name].params if p.name == "missing")
+    doc = docstrings.entries(getattr(andrey, name))["missing"].description
     assert ("experimental" in doc) is marked
 
 

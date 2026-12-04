@@ -120,7 +120,7 @@ def ges(
         (:class:`~andrey.core.score.BDeuScore`); positive. The other scores ignore it.
     max_parents : float or None
         A cap on the most parents any DAG of the class gives a node, in the returned CPDAG and in
-        the CPDAG after each move (:func:`~andrey.search.operators.max_parents_in_class`): an Insert
+        the CPDAG after each move (:func:`~andrey.search.operators.exceeds_parent_cap`): an Insert
         or Delete whose CPDAG breaks it is skipped for the next best move. ``None`` sets no cap and
         keeps the forward phase's gate on a node that already holds more than ``n_features / 2``
         directed parents, which the backward phase lacks. With a cap, ``constraints`` may not
@@ -146,7 +146,7 @@ def ges(
         (:mod:`andrey.search.em`); ``data`` then sets only the rows and the tie-break ranks
         (:func:`~andrey.core.ties.tie_ranks`), and may hold ``NaN``. ``None`` reads the data's.
     one_edge : bool
-        One-edge faithfulness, the search of :func:`~andrey.search.fges.fges`: the first forward
+        One-edge faithfulness, the search of :func:`~andrey.fges`: the first forward
         phase adds an edge only between variables whose one-edge graph scores better than the empty
         graph under the plain BIC, without the extended-BIC term
         (:func:`~andrey.search._parallel_ges.one_edge_screen`); a second forward and backward pass

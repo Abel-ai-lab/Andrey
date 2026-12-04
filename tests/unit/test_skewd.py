@@ -19,6 +19,7 @@ from andrey.api.irregular import _pair_matrix
 from andrey.core.orient import ARROW, NULL, TAIL, dag2cpdag
 from andrey.data import sample_scm
 from andrey.fcm import skewd as native
+from tests.recovery.helpers.cases import marks as _marks
 from tests.release import release_cases
 
 SHORT_PAIR = {"tuning_iter": 1, "max_iter": 5}
@@ -37,15 +38,6 @@ def default_backend(monkeypatch):
     ``andrey.config``."""
     monkeypatch.delenv("ANDREY_BACKEND", raising=False)
     monkeypatch.delenv("ANDREY_DEVICE", raising=False)
-
-
-def _marks(d: int, lines=(), arrows=()) -> np.ndarray:
-    marks = np.full((d, d), NULL, dtype=np.int8)
-    for i, j in lines:
-        marks[i, j] = marks[j, i] = TAIL
-    for i, j in arrows:
-        marks[i, j], marks[j, i] = TAIL, ARROW
-    return marks
 
 
 def _acyclic(adjacency: np.ndarray) -> bool:
@@ -544,7 +536,8 @@ def test_a_fit_with_two_parents_stops_on_the_rule(optimizer):
     effect = np.sin(parents[:, 0]) + 0.5 * parents[:, 1] ** 2 + np.exp(0.3 * parents[:, 0]) * noise
     effect = (effect - effect.mean()) / effect.std()
     design = native._design(parents, 8)
-    theta, _ = native._heuristic(design, np.arange(200), effect, np.zeros(4), [], rng, optimizer)
+    searches = native._searches(design, np.arange(200), effect, np.zeros(4), [], rng, optimizer)
+    theta, _ = native._best(native._serial(searches))
     refined, converged = native._ecm(design, effect, theta, np.zeros(4), 3000)
     assert converged
     blocks = refined[: design.location.shape[1]].reshape(2, -1)
@@ -1030,9 +1023,7 @@ def test_the_searches_on_the_torch_cpu_run_on_one_torch_thread(monkeypatch, meth
 
 
 def test_calls_load_torchs_linalg_one_thread_at_a_time(monkeypatch):
-    import time
     import types
-    from concurrent.futures import ThreadPoolExecutor
 
     from andrey.core import backend
 

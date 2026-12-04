@@ -1212,7 +1212,6 @@ def test_the_covers_move_only_without_reduced_motion_and_only_by_transform_and_o
 
 
 def test_every_raster_is_srgb_with_no_profile_and_meets_the_css_ground(cards):
-    import numpy as np
     from PIL import Image
 
     # Browsers color-manage a JPEG with an embedded profile and leave one without it as sRGB, so
@@ -1234,7 +1233,6 @@ def test_every_raster_is_srgb_with_no_profile_and_meets_the_css_ground(cards):
 
 
 def test_every_hero_and_tile_art_is_stored_in_the_brand_tones_at_its_size(placeholder_page, cards):
-    import numpy as np
     from PIL import Image
 
     brand = ROOT / "site" / "brand"
@@ -1406,7 +1404,6 @@ def test_the_hero_grain_is_small_and_the_same_on_every_build(cards):
 def test_the_sweep_follows_the_streak_in_the_art():
     # The traced path lies on the art's amber pixels from its foot to its tip, so the light runs
     # up the streak, the trail's dots, or the arm, and nowhere else.
-    import numpy as np
 
     Image = pytest.importorskip("PIL.Image")
 
@@ -1495,7 +1492,6 @@ def test_the_readme_banner_is_the_committed_rounded_svg_the_readme_links(cards):
     import base64
     import io
 
-    import numpy as np
     from PIL import Image
 
     pytest.importorskip("resvg_py")  # the docs group's renderer; CI's extras jobs lack it
@@ -1554,7 +1550,6 @@ def test_a_post_cover_preview_and_thumbnail_are_small_jpegs_drawn_the_same_every
 
 
 def test_every_published_art_is_stored_in_the_brand_tones(cards):
-    import numpy as np
     from PIL import Image
 
     pytest.importorskip("resvg_py")
