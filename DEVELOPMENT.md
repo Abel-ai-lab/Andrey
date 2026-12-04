@@ -427,10 +427,10 @@ them):
   card);
 - an example notebook in `examples/` that calls it;
 - a row in `SIMULATIONS` in `tests/unit/test_data_covers_methods.py`: the `andrey.data` call that
-  simulates the method's input at a small size and the arguments the facade takes from it. The test fails for
-  any supported method without a row, so `andrey.data` draws the input for every supported method.
-  A method whose input no simulator draws requires a simulator first, in the setting of its paper,
-  with the truth the method can identify;
+  simulates the method's input at a small size and the arguments the facade takes from it. The test
+  fails for any supported method without a row, so `andrey.data` simulates the input for every
+  supported method. A method whose input no simulator produces requires a simulator first, in the
+  setting of its paper, with the truth the method can identify;
 - the entries from steps 2 and 4.
 
 ## Releases, labels, and the changelog

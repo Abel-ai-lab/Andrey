@@ -26,11 +26,23 @@ names its pull request.
   or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
   direction on most of them. ([#1510])
 
+### Added
+
+- `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
+  it: whether it is measured or simulated on a published network, the kind of data, source URLs,
+  license, and citation. Loaded datasets expose the same record on `info`. ([#1527])
+
 ### Changed
 
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- For contributors, the quality gate and identity check load datasets through `qa/datasets.py`,
+  with calls modeled on Hugging Face's datasets: `load_dataset(name, config)` or
+  `load_dataset(id)`, `list_datasets`, and `dataset_info`. `draws` and `Draw` are replaced by
+  `load_dataset` and `Dataset`, `qa.identity`'s `--seeds` is replaced by `--count`, and its
+  manifest records a digest of each dataset to distinguish changed data from changed fits. All
+  dataset ids, baselines, and datasets are unchanged. ([#1527])
 
 ### Fixed
 
@@ -3868,3 +3880,4 @@ First alpha release.
 [#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
 [#1518]: https://github.com/Abel-ai-lab/Andrey/pull/1518
+[#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
