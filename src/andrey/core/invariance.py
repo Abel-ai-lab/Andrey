@@ -113,7 +113,7 @@ def make_invariance_test(
     ``X`` is the checked ``(n_samples, n_variables)`` data and ``groups[i]`` the group of row ``i``,
     ``0..G-1``, or ``-1`` for a row the test does not read. ``indep_test`` is the fit's
     conditional-independence test, ``categorical`` its mask of the categorical columns (for the
-    mixed-data tests), ``seed`` reaches its random draws, and ``degrees_of_freedom`` a categorical
+    mixed-data tests), ``seed`` reaches its random numbers, and ``degrees_of_freedom`` a categorical
     test, as for :func:`~andrey.core.ci.make_indep_test`. A factory reads what its test needs and
     ignores the rest. Raises ``ValueError`` when ``name`` is not in :data:`INVARIANCE_TESTS`, when a
     two-group test is given other groups than ``0`` and ``1``, and when a ``K``-group test is given

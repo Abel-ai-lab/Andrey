@@ -103,7 +103,7 @@ def check(X, mean, precision) -> None:
 @pytest.mark.parametrize("d", [4, 5, 6, 8, 12])
 @pytest.mark.parametrize("rows", [2, 3])
 def test_two_or_three_one_row_patterns_match_the_loop_term_by_term(observed, d, rows):
-    # Each draw has two or three patterns of one row with the same number of observed columns, so
+    # Each generated dataset has two or three patterns of one row with the same number of observed columns, so
     # they form one stack when they observe and miss two or more columns, and a total of two or
     # three terms moves when a term moves.
     for seed in range(40):

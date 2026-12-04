@@ -17,11 +17,11 @@ import andrey.data as data
 from andrey.core import ARROW, TAIL, TemporalStructure
 from andrey.data.interventions import domain_cpdag, domain_pag, essential_graph, hard, soft
 
-N_DRAWS = 150
+N_SEEDS = 150
 
 
 def _model(seed: int) -> tuple[data.SCM, int, np.random.Generator]:
-    """A linear Gaussian model on 3 to 5 columns, their number, and the generator that drew it."""
+    """A linear Gaussian model on 3 to 5 columns, their number, and the random number generator used."""
     rng = np.random.default_rng([seed, 21])
     d = int(rng.integers(3, 6))
     scm = data.SCM(
@@ -32,9 +32,9 @@ def _model(seed: int) -> tuple[data.SCM, int, np.random.Generator]:
     return scm, d, rng
 
 
-def _draw(seed: int, *, observational: bool | None = None):
+def _generate(seed: int, *, observational: bool | None = None):
     """A dataset of 3 to 5 columns under one to three environments with random targets, each
-    column left alone in some environment; ``None`` when the draw has no such family."""
+    column left alone in some environment; ``None`` when the generated data have no such family."""
     scm, d, rng = _model(seed)
     with_observational = bool(rng.random() < 0.5) if observational is None else observational
     envs: list[dict] = [{}] if with_observational else []
@@ -46,9 +46,9 @@ def _draw(seed: int, *, observational: bool | None = None):
     return scm.sample(n=2, seed=seed, envs=envs)
 
 
-def _draws(**kwargs) -> list:
-    found = [ds for ds in (_draw(seed, **kwargs) for seed in range(N_DRAWS)) if ds is not None]
-    assert len(found) >= N_DRAWS // 3
+def _datasets(**kwargs) -> list:
+    found = [ds for ds in (_generate(seed, **kwargs) for seed in range(N_SEEDS)) if ds is not None]
+    assert len(found) >= N_SEEDS // 3
     return found
 
 
@@ -107,7 +107,7 @@ def _cut_skeleton(parents: np.ndarray, targets: list[int]) -> np.ndarray:
 def test_the_environments_class_is_the_union_of_theorem_10():
     """Hauser and Buhlmann (2012), Theorem 10 (iv): the DAGs with the true skeleton and
     v-structures whose skeleton stays the true one after each environment cuts its targets."""
-    for ds in _draws():
+    for ds in _datasets():
         true = _parents(ds.graph)
         members = [
             m
@@ -124,7 +124,7 @@ def test_the_singletons_class_is_the_union_of_definition_2():
     """Gamella et al. (2022), Definition 2: the DAGs with the true skeleton and v-structures that
     give every target its true parents."""
     differ = 0
-    for ds in _draws():
+    for ds in _datasets():
         true = _parents(ds.graph)
         union = sorted({j for t in ds.targets.values() for j in t})
         members = [
@@ -139,7 +139,7 @@ def test_the_singletons_class_is_the_union_of_definition_2():
 def test_the_domain_cpdag_is_the_union_of_the_graphs_with_the_index_a_source():
     """The DAGs over the columns and the index, Markov equivalent to the true DAG with the index
     into every changed column, in which the index is a cause of each neighbor."""
-    for ds in _draws():
+    for ds in _datasets():
         d = ds.data.shape[1]
         changed = sorted({j for t in ds.targets.values() for j in t})
         true = np.zeros((d + 1, d + 1), dtype=bool)
@@ -152,7 +152,7 @@ def test_the_domain_cpdag_is_the_union_of_the_graphs_with_the_index_a_source():
 def test_the_domain_cpdag_is_the_essential_graph_of_one_environment_on_every_changed_column():
     """Yang et al. (2018), Theorem 3.9, for the settings ``{}`` and the changed columns."""
     for seed in range(40):
-        ds = _draw(seed, observational=True)
+        ds = _generate(seed, observational=True)
         if ds is None:
             continue
         changed = sorted({j for t in ds.targets.values() for j in t})
@@ -164,7 +164,7 @@ def test_the_domain_cpdag_is_the_essential_graph_of_one_environment_on_every_cha
 
 
 def test_the_domain_pag_without_hidden_variables_keeps_what_the_domain_cpdag_directs():
-    for ds in _draws():
+    for ds in _datasets():
         cpdag = domain_cpdag(ds).to_numpy()
         for confounded in (True, False):
             pag = domain_pag(ds, confounded_index=confounded).to_numpy()
@@ -175,7 +175,7 @@ def test_the_domain_pag_without_hidden_variables_keeps_what_the_domain_cpdag_dir
 
 
 def test_the_domain_pag_puts_the_index_last_with_an_edge_into_each_changed_column():
-    for ds in _draws():
+    for ds in _datasets():
         d = ds.data.shape[1]
         changed = sorted({j for t in ds.targets.values() for j in t})
         for confounded in (True, False):
@@ -189,7 +189,7 @@ def test_the_domain_pag_puts_the_index_last_with_an_edge_into_each_changed_colum
                 assert (full[d, changed] == TAIL).all()
 
 
-def test_a_truth_is_a_function_of_the_draw_and_follows_its_columns():
+def test_a_truth_is_a_function_of_the_generated_dataset_and_follows_its_columns():
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=7, avg_degree=2.0),
         functional=data.functional.linear(),
@@ -207,7 +207,7 @@ def test_a_truth_is_a_function_of_the_draw_and_follows_its_columns():
     again = scm.sample(n=[30, 20, 20], seed=3, envs=envs)
     order = np.asarray(ds.provenance["column_order"])
     assert not np.array_equal(order, np.arange(7))
-    # Column ``j`` of the shuffled draw is column ``order[j]`` of the draw in the model's order,
+    # Column ``j`` of the shuffled dataset is column ``order[j]`` of the dataset in the model's order,
     # where the same interventions fall on the columns ``order[target]``.
     moved = [{int(order[j]): iv for j, iv in env.items()} for env in envs]
     plain = scm.sample(n=[30, 20, 20], seed=3, envs=moved, shuffle=False)
@@ -220,7 +220,7 @@ def test_a_truth_is_a_function_of_the_draw_and_follows_its_columns():
 
 
 def test_the_kinds_are_those_the_methods_return():
-    ds = _draws(observational=True)[0]
+    ds = _datasets(observational=True)[0]
     assert essential_graph(ds).kind == "cpdag"
     assert domain_cpdag(ds).kind == "cpdag"
     assert domain_pag(ds).kind == "pag"
@@ -233,7 +233,7 @@ def test_a_dataset_without_envs_or_with_a_column_never_left_alone_raises(form):
         functional=data.functional.linear(),
         noise=data.noise.gaussian(),
     )
-    with pytest.raises(ValueError, match="drawn with envs"):
+    with pytest.raises(ValueError, match="generated with envs"):
         form(scm.sample(n=20, seed=0))
     with pytest.raises(ValueError, match=r"every environment intervenes on column\(s\) \[1\]"):
         form(scm.sample(n=20, seed=0, envs=[{1: hard(0.0)}, {1: hard(1.0), 2: hard(0.0)}]))
@@ -281,7 +281,7 @@ def test_a_context_series_graph_holds_its_links():
         )
 
 
-def test_a_context_series_graph_leaves_the_fields_and_the_draw_as_they_were():
+def test_a_context_series_graph_leaves_the_fields_and_the_data_as_they_were():
     series = data.sample_context_series(n_system=3, n_time=1, n_space=1, n_steps=40, seed=4)
     assert [f for f in series.__dataclass_fields__] == [
         "datasets",

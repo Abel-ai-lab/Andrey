@@ -226,7 +226,7 @@ ART = {
     )
 }
 CENTERED = {kind: BRAND / f"art-{kind}-center.jpg" for kind in ("tide",)}
-# Each art's description, and the alt text drawn from it (covers.py, which needs no Pillow).
+# Each art's description, and the alt text derived from it (covers.py, which needs no Pillow).
 _covers = runpy.run_path(str(HERE / "covers.py"))
 COVERS, cover_alt = _covers["COVERS"], _covers["cover_alt"]
 BANNER_LEFT = 104  # the text column's left edge, at the cover's height

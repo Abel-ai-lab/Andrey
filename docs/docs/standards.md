@@ -22,9 +22,9 @@ docstring states that setting in a **When to use.** paragraph, and where it stop
 
 **Check.** `tests/unit/test_spec_registry.py` fails when a docstring lacks either paragraph. The
 recovery tests (`tests/recovery/`), the quality gate (`qa/quality_gate.py`), and the benchmark
-campaigns draw their data from the claimed setting; review, not a test, checks that they do.
+campaigns generate their data from the claimed setting; review, not a test, checks that they do.
 `tests/unit/test_data_covers_methods.py` fails when a supported method has no call in `andrey.data`
-that draws its input.
+that generates its input.
 
 **Exceptions.** A benchmark row measured outside the claim carries `"claim": "out"` in its
 published summary: its release card reports it, and no gate judges it.
@@ -109,7 +109,7 @@ mirrored, and skewed columns on many seeds, offsets from `1e3` to `1e9`, and all
 catches the search reading an offset; it does not show that no other step does.
 
 **Benchmark data.** A benchmark must not reward a method for reading the simulation's units: in
-linear data drawn with the usual weights, a variable's variance, and the share of it the other
+linear data generated with the usual weights, a variable's variance, and the share of it the other
 variables explain, its $R^2$, grow along the causal order. The benchmarks' linear and nonlinear
 regimes z-score every column, which sets var-sortability to 0.5, and the `_unitless` regimes, like
 `andrey.data.sample_scm(scale="unitless")`, bring $R^2$-sortability close to 0.5 as well

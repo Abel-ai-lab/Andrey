@@ -15,7 +15,7 @@ regression, not causal graphs. [Graph types](graph-types.md) draws each kind of 
 
 ## The data and the model
 
-The data are a sample $\mathcal{D} = \{x^{(1)}, \dots, x^{(n)}\}$ of $n$ rows, drawn i.i.d. from a
+The data are a sample $\mathcal{D} = \{x^{(1)}, \dots, x^{(n)}\}$ of $n$ rows, sampled i.i.d. from a
 distribution $P$ over the variables $V = \{X_1, \dots, X_d\}$, one column each. A column may be
 continuous, categorical, or mixed. For a set of indices $S \subseteq \{1, \dots, d\}$, $X_S$ is the
 vector of the variables $X_i$ with $i \in S$.

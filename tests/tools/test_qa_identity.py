@@ -368,8 +368,8 @@ def test_a_documented_exception_is_not_a_failure_under_a_column_order(monkeypatc
     monkeypatch.setitem(
         identity.DOCUMENTED, "PCMCIplus", (frozenset({"metadata.p_values"}), "a documented reason")
     )
-    draw = iter([("PCMCIplus", "d", 0, np.zeros((3, 2)))])
-    monkeypatch.setattr(identity, "corpus", lambda methods, seeds: draw)
+    corpus = iter([("PCMCIplus", "d", 0, np.zeros((3, 2)))])
+    monkeypatch.setattr(identity, "corpus", lambda methods, seeds: corpus)
     _, findings = identity.run(["PCMCIplus"], 1, shuffle=1)
     assert [kind for kind, _ in findings] == ["documented"]
     assert "a documented reason" in findings[0][1]
@@ -790,24 +790,24 @@ def test_each_option_fit_names_a_supported_method_and_its_own_data() -> None:
     assert {n.split("-")[1] for n in nonempty} == {"chisq", "gsq"}
 
 
-def test_no_row_of_the_cohort_draws_measures_both_ends_of_the_cohorts() -> None:
+def test_no_row_of_the_cohort_datasets_measures_both_ends_of_the_cohorts() -> None:
     """No row observes a column of 4-6 with one of 10-13: those pairs stay undecided."""
-    for draw in identity.load("cohorts_d14_n2000", None):
-        observed = ~np.isnan(draw.data)
+    for generated in identity.load("cohorts_d14_n2000", None):
+        observed = ~np.isnan(generated.data)
         assert observed[:, :4].all()
         assert not (observed[:, 4:7].any(axis=1) & observed[:, 10:14].any(axis=1)).any()
         assert observed.any(axis=1).all() and (~observed).any(axis=1).all()
 
 
 @pytest.mark.parametrize("name", list(identity.OPTIONS))
-def test_each_option_changes_the_answer_on_a_draw_of_its_data(name: str) -> None:
+def test_each_option_changes_the_answer_on_a_generated_dataset_of_its_setting(name: str) -> None:
     """The option is fitted where it matters: the same call at the option's default returns a
-    different answer on at least one of the first two draws."""
+    different answer on at least one of the first two generated datasets."""
     option = identity.OPTIONS[name]
     with andrey.config(backend="numpy", n_jobs=1):
         differs = []
-        for draw in identity.load(option.dataset):
-            x = np.ascontiguousarray(draw.data)
+        for generated in identity.load(option.dataset):
+            x = np.ascontiguousarray(generated.data)
             differs.append(
                 identity.digest(option.call(x)) != identity.digest(option.call(x, **option.options))
             )
@@ -1541,7 +1541,7 @@ def test_one_planted_change_on_two_datasets_gives_two_fingerprints_and_one_stage
     assert "by stage 2 rows: pc.meek cpdag value -- PC (asia_gauss, linear_gauss_er_d20)" in out
 
 
-def test_one_planted_change_on_two_fits_of_one_draw_gives_one_fingerprint(
+def test_one_planted_change_on_two_fits_of_one_dataset_gives_one_fingerprint(
     monkeypatch, capsys
 ) -> None:
     monkeypatch.setitem(identity.LARGER_DATASETS, "again", ("asia", {"noise": "gaussian"}))
@@ -1731,7 +1731,7 @@ def test_the_full_graph_searches_are_refitted_on_workers_through_the_pool(
 
 
 def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypatch) -> None:
-    """Both draws of LPCMCI's path dataset build a lattice at the constants as shipped, and the
+    """Both generated datasets of LPCMCI's path dataset build a lattice at the constants as shipped, and the
     lattice's answers are counted and hashed as the inversion's are: the fit equals the batched
     one in bits and in queries."""
     (dataset,) = identity.PATH_DATASETS["LPCMCI"]
@@ -1748,11 +1748,11 @@ def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypat
     with andrey.config(backend="numpy", n_jobs=1):
         x0, x1 = (np.ascontiguousarray(d.data) for d in identity.load(dataset, None))
         fit.call(x0)
-        assert builds  # draw 0 reaches the lattice
+        assert builds  # the first generated dataset reaches the lattice
         builds.clear()
         with identity.counting(fit.alpha) as lattice_counts:
             on_lattice = fit.call(x1)
-        assert builds  # draw 1 reaches it too
+        assert builds  # the second reaches it too
         monkeypatch.setattr(lpcmci_lattice, "MIN_SUBSETS", 10**9)
         with identity.counting(fit.alpha) as batched_counts:
             batched = fit.call(x1)
@@ -1762,7 +1762,7 @@ def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypat
 
 
 def test_regime_pcmci_is_fitted_on_series_that_switch_between_regimes() -> None:
-    """Beside the gate's series, the corpus draws two of its own: its fit has failed starts and
+    """Beside the gate's series, the corpus generates two of its own: its fit has failed starts and
     ties on both, and the second has variable ranks that differ from its positions."""
     assert identity.datasets("RPCMCI") == (
         *qg.SUPPORTED["RPCMCI"].datasets,
@@ -1771,7 +1771,7 @@ def test_regime_pcmci_is_fitted_on_series_that_switch_between_regimes() -> None:
     )
     *_, (_, _, _, wide), (_, _, _, x) = [
         c for c in identity.corpus(["RPCMCI"], count=1)
-    ]  # one draw of each series
+    ]  # one dataset of each series
     assert x.shape == (600, 2) and wide.shape == (600, 3)
     assert not identity.FITS["RPCMCI"].shuffled
 

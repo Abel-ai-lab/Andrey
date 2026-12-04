@@ -1,6 +1,6 @@
 """Check that a change returns the same answers, bit for bit, by hashing each method's full output.
 
-Every supported method of the quality gate (:mod:`qa.quality_gate`) is fitted on the first draws of
+Every supported method of the quality gate (:mod:`qa.quality_gate`) is fitted on the first generated datasets of
 its gate datasets and of one larger dataset (:data:`LARGER`), and UT-IGSP and GnIES on the gate's
 smaller interventional dataset (:data:`UNKNOWN_TARGETS`), on the numpy backend with one worker and
 one BLAS thread. Regime-PCMCI is also fitted on two series of its own, with failed starts and ties
@@ -22,7 +22,7 @@ queries a CI test or a local score also records two deterministic counts (:class
 compare names every row where one changed and fails on any change, a fall as well as a rise, unless
 ``--allow-fewer-queries`` accepts a fall.
 
-``--shuffle K`` refits each draw (:class:`Fit`) on ``K`` seeded column orders, moving the targets
+``--shuffle K`` refits each generated dataset (:class:`Fit`) on ``K`` seeded column orders, moving the targets
 of ICP and IGSP and the contexts of J-PCMCI+ with the columns, and maps each answer back to the
 original columns before hashing it;
 ``--workers N`` refits the methods that run worker processes or threads (:data:`WORKER_METHODS`) on
@@ -36,7 +36,7 @@ metadata value differs by more than rounding (:data:`RTOL`, or :data:`ATOL` near
 bits of such values, such as p-values, depend on the order a sum runs in, so a refit that differs
 only by rounding is reported as information.
 
-``--checkpoints`` (with ``-o``) also records, for each draw's first fit, a digest of the
+``--checkpoints`` (with ``-o``) also records, for each generated dataset's first fit, a digest of the
 algorithm's state at its stages (:class:`Checkpoints`), the stages the package passes to its
 private sink, ``andrey.core._checkpoint.TAKE``, which :func:`checkpointing` sets for the fit. The
 manifest row gains two fields, the pieces' bytes go to a sidecar file next to the manifest, and
@@ -100,15 +100,15 @@ ALPHA = 0.05
 
 @dataclass(frozen=True)
 class Fit:
-    """A method's public call on one draw, returning its full output.
+    """A method's public call on one generated dataset, returning its full output.
 
-    ``blocks`` is the number of side-by-side copies of the variables in the data: GIES's samples
+    ``blocks`` is the number of side-by-side copies of the variables in the data: GIES's data
     and intervention indicators, MultiGroupDirectLiNGAM's groups; a column order moves each copy
-    the same way. ``refit`` is set for the methods whose draws hold more than the variables, ICP,
-    IGSP, FCI-JCI, and J-PCMCI+: ``refit(x, rng)`` draws a column order from ``rng``, fits the draw
+    the same way. ``refit`` is set for the methods whose generated datasets hold more than the variables, ICP,
+    IGSP, FCI-JCI, and J-PCMCI+: ``refit(x, rng)`` takes a random column order from ``rng``, fits the dataset
     with its columns in that order, moving the targets and contexts the call names along with them
     while each row's environment stays, and returns the answer mapped back to the original columns
-    (:func:`unpermute`). ``shuffled`` is ``False`` for a method whose draws a column order does not
+    (:func:`unpermute`). ``shuffled`` is ``False`` for a method whose generated datasets a column order does not
     apply to. ``alpha`` is the significance level of a CI-test method.
     """
 
@@ -134,7 +134,7 @@ def _domains(x: np.ndarray) -> Any:
 
 
 def _environments(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
-    """The samples of a GIES draw, each row's environment, and the observational one's label.
+    """The data from a GIES dataset, each row's environment, and the observational one's label.
 
     An environment is the rows of one target set, labeled ``0, 1, ...`` in the order of its first
     row, so the labels do not depend on the column order.
@@ -146,7 +146,7 @@ def _environments(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
 
 
 def _fci_jci(x: np.ndarray) -> StructureOutput:
-    """FCI-JCI with the draw's last column as the environment, as the gate fits it."""
+    """FCI-JCI with the dataset's last column as the environment, as the gate fits it."""
     return andrey.fci_jci(x[:, :-1], x[:, -1], alpha=ALPHA)
 
 
@@ -178,7 +178,7 @@ def _pcmci(x: np.ndarray) -> StructureOutput:
 
 
 def _jpcmciplus(x: np.ndarray) -> StructureOutput:
-    """J-PCMCI+ at the gate's settings on a draw of its datasets, the contexts at the gate's
+    """J-PCMCI+ at the gate's settings on one of its generated datasets, the contexts at the gate's
     positions."""
     contexts = qg.context_columns(x)
     return andrey.jpcmciplus(
@@ -192,7 +192,7 @@ def _jpcmciplus(x: np.ndarray) -> StructureOutput:
 
 
 def _icp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """ICP on a draw with its variables in a drawn order: each row's environment (the first column)
+    """ICP on a generated dataset with its variables in a random order: each row's environment (the first column)
     stays, and the target, the last variable, moves to where the order puts it."""
     n = x.shape[1] - 1
     order = rng.permutation(n)
@@ -203,7 +203,7 @@ def _icp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
 
 def _igsp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
     """IGSP on a stacked dataset (:func:`qa.datasets.known_target_stack`) with its variables in a
-    drawn order: the samples and the matrix marking each setting's targets move alike, and each
+    random order: the data and the matrix marking each setting's targets move alike, and each
     row's environment, the column between them, stays."""
     p = (x.shape[1] - 1) // 2
     order = rng.permutation(p)
@@ -212,7 +212,7 @@ def _igsp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
 
 
 def _fci_jci_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """FCI-JCI on a draw with its variables in a drawn order; each row's environment, the last
+    """FCI-JCI on a generated dataset with its variables in a random order; each row's environment, the last
     column, stays."""
     order = rng.permutation(x.shape[1] - 1)
     moved = np.ascontiguousarray(x[:, [*order, x.shape[1] - 1]])
@@ -220,7 +220,7 @@ def _fci_jci_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
 
 
 def _jpcmciplus_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """J-PCMCI+ on a draw with its columns, contexts among them, in a drawn order: the context lists
+    """J-PCMCI+ on a generated dataset with its columns, contexts among them, in a random order: the context lists
     name the contexts' new columns, and the answer's system variables follow their order among
     the columns."""
     contexts = qg.context_columns(x)
@@ -379,7 +379,7 @@ def cohort_datasets(n: int, count: int | None = None) -> tuple[qd.Dataset, ...]:
 
 
 def cohort_index(n: int) -> np.ndarray:
-    """Return the ``(n, 1)`` cohort of each row of a dataset of :func:`cohort_datasets`."""
+    """Return the ``(n, 1)`` cohort of each row of a dataset from :func:`cohort_datasets`."""
     return qd.regime_models.domain_index(n, len(COHORT_COLUMNS))
 
 
@@ -473,7 +473,7 @@ PATH_DATASETS: dict[str, tuple[str, ...]] = {
 class OptionFit:
     """A supported method's call with one of the options 0.19.0 added, on data where it matters.
 
-    ``call(x, **options)`` fits a draw of ``dataset``; ``call(x)`` is the same fit at the option's
+    ``call(x, **options)`` fits data generated from ``dataset``; ``call(x)`` is the same fit at the option's
     default. ``method`` names the supported method it is a call of, and ``alpha`` is the
     significance level of a CI-test method.
     """
@@ -570,11 +570,11 @@ FITS |= {name: option.fit for name, option in OPTIONS.items()}
 # --------------------------------------------------------------------------------------------------
 
 #: The gate dataset of the structural-EM fits, and the share of its values removed completely at
-#: random (:func:`andrey.data.missingness.mcar`) with the draw's seed 0, the rate the EM tests use.
+#: random (:func:`andrey.data.missingness.mcar`) with the generated dataset's seed 0, the rate the EM tests use.
 EM_DATASET, EM_RATE = "linear_gauss_er_d10", 0.3
 #: The structural-EM fits, one with a search over graphs and one with a search over weights: each
-#: method's ``missing="em"`` on a draw of :data:`EM_DATASET` with values removed. A column order
-#: moves the draw's missing values, so they are not refitted under ``--shuffle``.
+#: method's ``missing="em"`` on a generated dataset from :data:`EM_DATASET` with values removed. A column order
+#: moves the generated dataset's missing values, so they are not refitted under ``--shuffle``.
 EM_FITS: dict[str, Callable[..., StructureOutput]] = {
     "GES-em": andrey.ges,
     "NOTEARS-em": andrey.notears,
@@ -585,7 +585,7 @@ def _with_missing(
     search: Callable[..., StructureOutput],
 ) -> Callable[[np.ndarray], StructureOutput]:
     def fit(x: np.ndarray) -> StructureOutput:
-        mask = missingness.draw(x, missingness.mcar(EM_RATE), seed=0).mask
+        mask = missingness.generate(x, missingness.mcar(EM_RATE), seed=0).mask
         return search(np.where(mask, np.nan, x), missing="em")
 
     return fit
@@ -1787,8 +1787,8 @@ def run(
 ) -> tuple[list[dict], list[tuple[str, str]]]:
     """Fit ``methods`` on the corpus; return the manifest's rows and the refits that differ.
 
-    Each draw is fitted once with its queries counted. ``shuffle`` refits it on that many column
-    orders, the k-th drawn from ``(seed, k)``, unless its :class:`Fit` is not ``shuffled``, and
+    Each generated dataset is fitted once with its queries counted. ``shuffle`` refits it on that many column
+    orders, the k-th set by ``(seed, k)``, unless its :class:`Fit` is not ``shuffled``, and
     hashes each answer mapped back (:func:`unpermute`). ``workers`` above 1 refits
     :data:`WORKER_METHODS` on that many workers, with every GES pass, every skeleton pass of
     conditioning size two or more, every possible-d-sep search, every full-graph fit of IAMB,
@@ -1799,7 +1799,7 @@ def run(
     difference is reported as ``(kind, description)``, naming the parts that changed, with the kind
     of :func:`classify`.
 
-    With a dict as ``checkpoints``, each draw's first fit, one worker and no column order, also
+    With a dict as ``checkpoints``, each generated dataset's first fit, one worker and no column order, also
     records the stages of the algorithm (:func:`checkpointing`): the dict gets the records by the
     row's :data:`KEY` values, and the row the two fields of :func:`checkpoint_fields`. The refits
     run with the sink unset.

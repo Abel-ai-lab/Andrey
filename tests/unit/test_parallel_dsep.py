@@ -29,8 +29,8 @@ from tests.recovery.helpers.jci import random_dag, sample_pooled
 
 fci = importlib.import_module("andrey.constraint.fci")
 
-# Draws whose possible-d-sep step removes edges (test_fci_possible_dsep).
-DRAWS = [
+# Settings whose possible-d-sep step removes edges (test_fci_possible_dsep).
+SETTINGS = [
     {"d": 10, "n": 500, "density": 4.0, "latents": 1, "seed": 9},
     {"d": 15, "n": 500, "density": 4.0, "latents": 2, "seed": 7},
 ]
@@ -115,8 +115,8 @@ def test_an_array_search_asks_the_tuple_search_s_subsets_in_its_order(seed: int)
         assert found.asked == every.asked[: at + 1]
 
 
-def _before_the_step(draw: dict, ranked: bool):
-    x = sample_scm(graph="erdos_renyi", scale="standardize", **draw).data
+def _before_the_step(setting: dict, ranked: bool):
+    x = sample_scm(graph="erdos_renyi", scale="standardize", **setting).data
     test = make_indep_test("fisherz", x)
     support, sepsets, _ = adjacency_search(test, x.shape[1], 0.05)
     marks = fci.circle_pag(support)
@@ -128,16 +128,16 @@ def _before_the_step(draw: dict, ranked: bool):
 @pytest.mark.parametrize(
     ("most", "max_depth", "ranked"), [(7, None, False), (7, None, True), (1, 2, True)]
 )
-@pytest.mark.parametrize("draw", DRAWS)
+@pytest.mark.parametrize("setting", SETTINGS)
 def test_a_pooled_step_removes_the_serial_pairs(
     pools: list[int],
     monkeypatch: pytest.MonkeyPatch,
-    draw: dict,
+    setting: dict,
     most: int,
     max_depth: int | None,
     ranked: bool,
 ) -> None:
-    marks, sepsets, test, by_rank = _before_the_step(draw, ranked)
+    marks, sepsets, test, by_rank = _before_the_step(setting, ranked)
     serial, serial_sepsets = marks.copy(), dict(sepsets)
     fci._remove_by_possible_dsep(serial, test, 0.05, serial_sepsets, by_rank, max_depth=max_depth)
     monkeypatch.setenv(GATE, "0")
@@ -147,14 +147,14 @@ def test_a_pooled_step_removes_the_serial_pairs(
         pooled, test, 0.05, pooled_sepsets, by_rank, max_depth=max_depth, workers=3
     )
 
-    assert np.count_nonzero(serial) < np.count_nonzero(marks), "the draw must remove edges"
+    assert np.count_nonzero(serial) < np.count_nonzero(marks), "the search must remove edges on this generated dataset"
     np.testing.assert_array_equal(pooled, serial)
     assert list(pooled_sepsets.items()) == list(serial_sepsets.items())
     assert pools == [3]
 
 
 def test_a_search_below_the_cutoff_runs_in_process(pools: list[int]) -> None:
-    marks, sepsets, test, by_rank = _before_the_step(DRAWS[1], True)
+    marks, sepsets, test, by_rank = _before_the_step(SETTINGS[1], True)
     serial, serial_sepsets = marks.copy(), dict(sepsets)
     fci._remove_by_possible_dsep(serial, test, 0.05, serial_sepsets, by_rank)
     gated, gated_sepsets = marks.copy(), dict(sepsets)
@@ -272,7 +272,7 @@ def test_the_pag_is_the_same_on_every_path_and_worker_count(
 def test_skipping_the_tested_subsets_never_changes_the_pag(
     monkeypatch: pytest.MonkeyPatch, method: str, seed: int, d: int, least: int
 ) -> None:
-    """GFCI runs the same step; on these draws its second searches skip nothing."""
+    """GFCI runs the same step; on these generated datasets its second searches skip nothing."""
     monkeypatch.setattr(fci, "_ARRAY_MIN_SUBSETS", least)
     x, index = _pooled_data(seed, d)
     answered = [0]
@@ -290,4 +290,4 @@ def test_skipping_the_tested_subsets_never_changes_the_pag(
     monkeypatch.setattr(fci, "_try_remove_by_dsep", lambda *args: real(*args[:-1], ()))
     every = _fitted(monkeypatch, method, x, index), answered[0]
     assert skipping[0] == every[0]
-    assert skipping[1] < every[1], "the draw must skip some subsets"
+    assert skipping[1] < every[1], "the search must skip some subsets on this generated dataset"

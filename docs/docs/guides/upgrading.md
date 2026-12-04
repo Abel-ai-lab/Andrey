@@ -19,7 +19,7 @@ changed defaults, and changed outputs under **Breaking**.
 
 `andrey.data.generate` and `andrey.data.Ensemble` are gone: they warned with
 `andrey.DeprecatedArgumentWarning` from 0.15, and `andrey.data` no longer has either name. A loop
-over `SCM.sample` draws the same datasets:
+over `SCM.sample` generates the same datasets:
 
 ```python
 # 0.19

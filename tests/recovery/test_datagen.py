@@ -46,7 +46,7 @@ def test_confounder_is_dropped():
 
 # --- column order ------------------------------------------------------------------------------
 
-#: Replicates whose column orders the test draws; only the permutations are drawn, not the data.
+#: Replicates whose column orders the test generates; only the permutations are generated, not the data.
 _REPLICATES = 500
 
 
@@ -66,22 +66,22 @@ _ORDERED = [
 
 @pytest.mark.parametrize("case_id", _ORDERED)
 def test_a_fixture_column_order_says_nothing_of_the_causal_order(case_id):
-    """Each case defines its variables in causal order; its columns come in an order drawn from its
+    """Each case defines its variables in causal order; its columns come in a random order set by its
     seed. Under a uniform order the rank correlation of column index and causal depth has mean 0
     and variance ``1 / (k - 1)`` on ``k`` columns, so over the replicates' orders its mean stays
     within four standard deviations of 0. The order the case defines, the positive control, is
     outside that bound."""
     k = datagen.defined_edges(case_id)[0]
     bound = 4 / np.sqrt(_REPLICATES * (k - 1))
-    drawn = [
+    correlations = [
         _correlation(case_id, datagen.column_order(case_id, replicate=r))
         for r in range(_REPLICATES)
     ]
-    assert abs(np.mean(drawn)) < bound
+    assert abs(np.mean(correlations)) < bound
     assert abs(_correlation(case_id, np.arange(k))) > bound
 
 
-def test_the_input_lists_the_variables_in_the_drawn_order():
+def test_the_input_lists_the_variables_in_the_shuffled_order():
     """The shuffle moves whole columns: column ``j`` is the defined order's ``column_order[j]``."""
     for case_id in ("gauss_5v", "var_6v_hidden", "measurement_6v"):
         order = datagen.column_order(case_id)

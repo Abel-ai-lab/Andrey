@@ -5,7 +5,7 @@ interpreter ``ANDREY_BENCH_GNIES_PYTHON`` names, built by ``benchmarks/start_gni
 ``--summarize`` prints the counts of one or more saved runs. The grid is the lane's A design
 (``benchmarks/gnies_cpu.py``: an observational environment and three single-target noise
 interventions) at 6, 8, 10, and 12 variables, 100 and 1000 rows per environment, seeds 0-9; at 10
-variables the data are the lane's A100 and A1000 draws. Each model is fitted in its original order,
+variables the data are the lane's A100 and A1000 generated datasets. Each model is fitted in its original order,
 on three seeded column orders, and on three seeded row shuffles that carry each row's environment
 with it. Each result is mapped back to the original columns, and a refit counts as changed when
 an endpoint mark or a learned target differs. Andrey's fits run at the defaults through the lane's

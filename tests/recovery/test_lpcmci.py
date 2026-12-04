@@ -94,18 +94,18 @@ def test_independent_autocorrelated_series_give_only_autodependencies():
 
 # The linear simulation of Gerhardus and Runge (2020), Sect. 4, at the setting of their Figure 2B
 # with autocorrelation a = 0.95: seven series, five of them observed and two, chosen at random,
-# hidden; three links within a time step and four at lags drawn from 1 to 3, with coefficients of
+# hidden; three links within a time step and four at lags sampled from 1 to 3, with coefficients of
 # magnitude 0.2 to 0.8; autodependencies from 0.65 to 0.95; noise scales from 0.5 to 2; 500 steps;
 # a fit with ``tau_max=5``, ``alpha=0.01``, partial correlation and four preliminary iterations.
 # The authors' run also caps the conditioning sets of the last removal phase at three, to limit
 # its runtime; ``lpcmci`` has no cap for that phase alone, and the fit here runs without one.
 # With ``max_p_global=3``, which caps that phase and the others, every count below is the same.
-# The measures are the figure's, pooled over the draws: the share of true links found and of
+# The measures are the figure's, pooled over the generated datasets: the share of true links found and of
 # absent links reported, and the edge marks of the links present in both graphs that agree, as a
 # share of the true links' marks (recall) and of the found links' marks (precision).
 # Each bar lies a little below (for the false positive rate, above) the value the figure shows
 # for LPCMCI with four preliminary iterations, given beside it.
-PAPER_DRAWS = 100
+N_PAPER_DATASETS = 100
 PAPER_BARS = {
     "contemporaneous": {"tpr": 0.58, "fpr": 0.02, "recall": 0.42, "precision": 0.64},
     "auto": {"tpr": 0.45, "fpr": 0.02, "recall": 0.35, "precision": 0.68},
@@ -133,7 +133,7 @@ def _entries(links):
 
 @pytest.fixture(scope="module")
 def paper_setting():
-    """The true and the fitted links of every draw in the paper's setting, as ``(group, link)``."""
+    """The true and the fitted links of every generated dataset in the paper's setting, as ``(group, link)``."""
     scm = andrey.data.SCM(
         graph=andrey.data.graphs.erdos_renyi(d=7, avg_degree=6 / 7),
         functional=andrey.data.functional.var(
@@ -144,7 +144,7 @@ def paper_setting():
         latent_choice="random",
     )
     true, found = [], []
-    for seed in range(PAPER_DRAWS):
+    for seed in range(N_PAPER_DATASETS):
         ds = scm.sample(n=500, seed=seed)
         out = andrey.lpcmci(ds.data, tau_max=5, alpha=0.01, n_preliminary_iterations=4)
         true += _entries(latent.window_links(ds.graph, n_observed=5, tau_max=5))

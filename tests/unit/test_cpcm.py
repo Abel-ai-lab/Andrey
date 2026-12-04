@@ -494,7 +494,7 @@ def test_the_negative_binomial_size_bound_follows_the_counts():
 
 
 def test_the_negative_binomial_size_follows_the_cause():
-    # The paper's draw: size |x| + 1 for a cause x.
+    # The paper's simulation: size |x| + 1 for a cause x.
     pair = sample_cpcm(family="negative_binomial", n=4000, seed=0)
     ((cause, effect, _),) = pair.graph.oriented_edges()
     x, y = pair.data[:, cause], pair.data[:, effect]
@@ -584,7 +584,7 @@ def test_a_count_family_repeats_under_its_seed_and_follows_it():
     assert cpcm(_pair(), seed=5).metadata["p_values"] == cpcm(_pair(), seed=6).metadata["p_values"]
 
 
-def test_a_count_column_with_a_negative_zero_draws_the_uniforms_of_its_zero():
+def test_a_count_column_with_a_negative_zero_samples_the_uniforms_of_its_zero():
     rng = np.random.default_rng(3)
     x = rng.normal(size=200)
     y = rng.poisson(np.exp(np.sin(2 * x))).astype(float)

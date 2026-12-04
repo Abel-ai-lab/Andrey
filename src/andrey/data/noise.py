@@ -1,6 +1,6 @@
 """Exogenous-noise families for structural causal models.
 
-A noise spec draws per-node scales and then a unit-variance innovation array; both from an explicit
+A noise spec samples per-node scales and then a unit-variance innovation array; both from an explicit
 RNG so a dataset is regenerable from its seed. Gaussian is the causally-sufficient default;
 non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM identifiability,
 :func:`student_t` and :func:`gaussian_mixture` add heavy tails and two modes, and
@@ -50,9 +50,9 @@ class Noise:
     Parameters
     ----------
     heteroscedastic : bool, default=False
-        If ``True``, draw per-node scales from ``U[0.5, 2.0]``; otherwise every scale is ``1.0``.
+        If ``True``, sample per-node scales from ``U[0.5, 2.0]``; otherwise every scale is ``1.0``.
     variance_range : tuple of float or None, default=None
-        The bounds ``(lo, hi)`` of the per-node noise variances: each node draws its variance from
+        The bounds ``(lo, hi)`` of the per-node noise variances: each node's variance is sampled from
         ``U[lo, hi]``, and its scale is the square root. Takes ``0 < lo <= hi`` and
         ``heteroscedastic=False``.
 
@@ -85,7 +85,7 @@ class Noise:
         """The family's own parameters, as a dataset's provenance records them; empty without."""
         return {}
 
-    def draw_scales(self, d: int, rng: np.random.Generator) -> np.ndarray:
+    def sample_scales(self, d: int, rng: np.random.Generator) -> np.ndarray:
         """Per-node noise standard deviations, shape ``(d,)``."""
         if self.variance_range is not None:
             return np.sqrt(_uniform(rng, *self.variance_range, d))
@@ -94,11 +94,11 @@ class Noise:
         return np.ones(d, dtype=np.float64)
 
     def _standard(self, shape: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
-        """Draw a unit-variance, zero-mean iid innovation array of the given shape."""
+        """Sample a unit-variance, zero-mean iid innovation array of the given shape."""
         raise NotImplementedError
 
-    def draw(self, n: int, scales: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-        """Draw an ``(n, d)`` innovation array with column ``j`` scaled by ``scales[j]``."""
+    def sample(self, n: int, scales: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Sample an ``(n, d)`` innovation array with column ``j`` scaled by ``scales[j]``."""
         return self._standard((n, scales.shape[0]), rng) * scales
 
 
@@ -157,7 +157,7 @@ class StudentT(Noise):
     """Student-t exogenous noise with ``df`` degrees of freedom, scaled to unit variance.
 
     A Student-t variable with ``df > 2`` degrees of freedom has variance ``df / (df - 2)``, so
-    each draw is multiplied by ``sqrt((df - 2) / df)``. The tails are heavier the smaller ``df``
+    each value is multiplied by ``sqrt((df - 2) / df)``. The tails are heavier the smaller ``df``
     is: the excess kurtosis is ``6 / (df - 4)`` for ``df > 4`` and infinite for ``df <= 4``, and
     the family approaches the Gaussian as ``df`` grows.
 
@@ -203,7 +203,7 @@ class StudentT(Noise):
 class GaussianMixture(Noise):
     """Two-component Gaussian-mixture exogenous noise, centered and scaled to unit variance.
 
-    A draw comes from ``N(means[0], sds[0]**2)`` with probability ``weight`` and from
+    A value comes from ``N(means[0], sds[0]**2)`` with probability ``weight`` and from
     ``N(means[1], sds[1]**2)`` otherwise; the mixture's mean is then subtracted and the result
     divided by the mixture's standard deviation, so only the shape of the mixture reaches the data.
     The default is the bimodal density of Marron and Wand (1992, density 6):
@@ -278,7 +278,7 @@ class SkewNormal(Noise):
     ``delta = shape / sqrt(1 + shape**2)`` and ``b = sqrt(2 / pi)``, its mean is ``b * delta``, its
     variance ``1 - b**2 * delta**2``, and its skewness
     ``(4 - pi) / 2 * (b * delta)**3 / (1 - b**2 * delta**2)**1.5`` (Klippert and Marx 2026,
-    Appendix A.1). Each draw is ``delta * |u| + sqrt(1 - delta**2) * v`` for independent standard
+    Appendix A.1). Each value is ``delta * |u| + sqrt(1 - delta**2) * v`` for independent standard
     normal ``u`` and ``v``, minus the mean and divided by the standard deviation, so only the
     shape of the density reaches the data. The noise is skewed to the right for a positive
     ``shape`` and to the left for a negative one, Gaussian at ``0``, and its skewness stays
@@ -325,8 +325,8 @@ class SkewNormal(Noise):
         delta = self.shape / np.hypot(1.0, self.shape)  # no overflow at a large finite shape
         mean = np.sqrt(2.0 / np.pi) * delta
         half_normal = np.abs(rng.standard_normal(shape))
-        draw = delta * half_normal + np.sqrt(1.0 - delta**2) * rng.standard_normal(shape)
-        return (draw - mean) / np.sqrt(1.0 - mean**2)
+        values = delta * half_normal + np.sqrt(1.0 - delta**2) * rng.standard_normal(shape)
+        return (values - mean) / np.sqrt(1.0 - mean**2)
 
 
 def gaussian(
@@ -379,7 +379,7 @@ def student_t(
     df : float, default=5.0
         The degrees of freedom, finite and greater than 2.
     heteroscedastic : bool, default=False
-        Draw per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
+        Sample per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
     variance_range : tuple of float or None, default=None
         The bounds of the per-node noise variances; see :class:`Noise`.
 
@@ -414,7 +414,7 @@ def gaussian_mixture(
     sds : tuple of float, default=(2/3, 2/3)
         The two component standard deviations, positive.
     heteroscedastic : bool, default=False
-        Draw per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
+        Sample per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
     variance_range : tuple of float or None, default=None
         The bounds of the per-node noise variances; see :class:`Noise`.
 
@@ -460,7 +460,7 @@ def skew_normal(
         ``0`` is the Gaussian. The default is the strongly skewed setting of Klippert and Marx
         (2026), of skewness 0.985; their other setting is ``-2``.
     heteroscedastic : bool, default=False
-        Draw per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
+        Sample per-node scales from ``U[0.5, 2.0]``; see :class:`Noise`.
     variance_range : tuple of float or None, default=None
         The bounds of the per-node noise variances; see :class:`Noise`.
 

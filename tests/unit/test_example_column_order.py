@@ -1,8 +1,8 @@
-"""The example notebooks' hand-built data list their columns in an order drawn from the seed.
+"""The example notebooks' hand-built data list their columns in a random order set by the seed.
 
-Each hand-built example draws its data with a function of the seed that takes ``shuffle`` and names
+Each hand-built example generates its data with a function of the seed that takes ``shuffle`` and names
 its true edges, cause first, in a constant; hidden causes are names with no column. The test runs
-only those definitions, not the notebook. Notebooks that draw from ``andrey.data`` take its column
+only those definitions, not the notebook. Notebooks that generate data with ``andrey.data`` take its column
 shuffle, which ``test_data_scm.py`` checks.
 """
 
@@ -20,8 +20,8 @@ from andrey.data.sortability import index_correlation
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
-#: Each notebook's hand-built examples: the function that draws one, and the name of its edges.
-DRAWS = {
+#: Each notebook's hand-built examples: the function that generates one, and the name of its edges.
+HAND_BUILT = {
     "bottom_up_parce_lingam": {"sample": "EDGES"},
     "constraint_based": {
         "sample_chain": "CHAIN",
@@ -60,7 +60,7 @@ def _definitions(notebook: str) -> dict:
         keep = [
             node
             for node in tree.body
-            if isinstance(node, ast.FunctionDef) or _assigns(node, set(DRAWS[notebook].values()))
+            if isinstance(node, ast.FunctionDef) or _assigns(node, set(HAND_BUILT[notebook].values()))
         ]
         exec(compile(ast.Module(body=keep, type_ignores=[]), notebook, "exec"), namespace)
     return namespace
@@ -83,32 +83,32 @@ def _correlation(frame: pd.DataFrame, edges: list[tuple[str, str]]) -> tuple[flo
     return index_correlation(pairs, len(names), n_observed=frame.shape[1]), frame.shape[1]
 
 
-def _frame(drawn) -> pd.DataFrame:
-    """The data of a draw: the frame itself, or the first of several frames or of a pair."""
-    return drawn if isinstance(drawn, pd.DataFrame) else drawn[0]
+def _frame(generated) -> pd.DataFrame:
+    """The data of an example: the frame itself, or the first of several frames or of a pair."""
+    return generated if isinstance(generated, pd.DataFrame) else generated[0]
 
 
 @pytest.mark.parametrize(
-    ("notebook", "draw"), [(nb, draw) for nb, draws in DRAWS.items() for draw in draws]
+    ("notebook", "builder"), [(nb, builder) for nb, builders in HAND_BUILT.items() for builder in builders]
 )
-def test_an_examples_column_order_says_nothing_of_the_causal_order(notebook, draw):
-    """Across seeds the mean rank correlation of column index and causal depth is near zero.
+def test_an_examples_column_order_says_nothing_of_the_causal_order(notebook, builder):
+    """Across runs the mean rank correlation of column index and causal depth is near zero.
 
     Under a uniform column order the correlation on ``k`` columns has mean 0 and variance
-    ``1 / (k - 1)``, so over 200 seeds its mean stays within four standard deviations,
+    ``1 / (k - 1)``, so over 200 runs its mean stays within four standard deviations,
     ``4 / sqrt(200 (k - 1))``. The order the variables are written in, the positive control, is
     outside that bound.
     """
     namespace = _definitions(notebook)
-    sample, edges = namespace[draw], namespace[DRAWS[notebook][draw]]
-    drawn = [_correlation(_frame(sample(seed)), edges) for seed in SEEDS]
-    k = drawn[0][1]
+    sample, edges = namespace[builder], namespace[HAND_BUILT[notebook][builder]]
+    correlations = [_correlation(_frame(sample(seed)), edges) for seed in SEEDS]
+    k = correlations[0][1]
     bound = 4 / np.sqrt(len(SEEDS) * (k - 1))
-    assert abs(np.mean([rho for rho, _ in drawn])) < bound
+    assert abs(np.mean([rho for rho, _ in correlations])) < bound
     assert abs(_correlation(_frame(sample(0, shuffle=False)), edges)[0]) > bound
 
 
-def test_every_frame_of_a_draw_lists_one_column_order():
+def test_every_frame_of_an_example_lists_one_column_order():
     """Groups, panels, and an intervention mask follow the same order as the first frame."""
     groups = _definitions("lingam")["sample_groups"](1)
     assert all(list(g.columns) == list(groups[0].columns) for g in groups)

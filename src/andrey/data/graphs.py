@@ -1,7 +1,7 @@
 """Causal-graph topology specs and sparse DAG-truth construction.
 
 A graph builder is a **lazy spec** (:class:`GraphSpec`): ``graphs.erdos_renyi(d, avg_degree)``
-returns a description, and the draw happens only inside ``SCM.sample`` from an explicit RNG, so a
+returns a description, and the graph is generated only inside ``SCM.sample`` from an explicit RNG, so a
 dataset is regenerable from its recorded seed alone. Truth is assembled straight into the
 endpoint-mark CSR via :func:`dag_truth` -- never through a dense ``(d, d)`` matrix -- so generation
 scales to ``d`` in the tens of thousands.
@@ -21,7 +21,7 @@ from andrey.core.structure import ARROW, TAIL, GraphStructure, Kind
 #: Reported on their own beside ``params``, so no knob appears twice.
 _GENERAL_FIELDS = frozenset({"name", "d"})
 
-#: ``model -> (d -> (min, max))`` mean degree the builder can draw. Erdos-Renyi is continuous;
+#: ``model -> (d -> (min, max))`` range of attainable mean degrees. Erdos-Renyi is continuous;
 #: the rest step in twos off their sparsest legal graph, and hub is bounded by its hub count.
 _DENSITY_RANGE: dict[str, Any] = {
     "erdos_renyi": lambda d: (0.0, float(max(0, d - 1))),
@@ -53,20 +53,20 @@ class DAGDraw:
 
 @dataclass(frozen=True, kw_only=True)
 class GraphSpec:
-    """A lazy causal-graph specification; :meth:`materialize` performs the seeded draw."""
+    """A lazy causal-graph specification; :meth:`materialize` generates a graph using a seeded RNG."""
 
     name: str
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Draw a DAG from ``rng``; return its truth ``GraphStructure`` and a :class:`DAGDraw`."""
+        """Generate a DAG from ``rng``; return its truth ``GraphStructure`` and a :class:`DAGDraw`."""
         raise NotImplementedError
 
     @property
     def density(self) -> float:
-        """How dense the draw this spec describes is, as **mean total degree** (``2 * |E| / d``).
+        """The graph's specified density, as **mean total degree** (``2 * |E| / d``).
 
         The one axis every generator answers, whatever its own knob spells it as. Nominal, because
-        the realized degree does not exist until the graph is drawn: rounding and the builders' own
+        the realized degree does not exist until the graph is generated: rounding and the builders' own
         clamps move it.
         """
         raise NotImplementedError
@@ -102,7 +102,7 @@ class ErdosRenyi(GraphSpec):
         return float(self.avg_degree)
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Draw an Erdos-Renyi DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate an Erdos-Renyi DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
         r, c = _er_position_edges(self.d, self.avg_degree, rng)  # positions, r < c (topological)
         perm = rng.permutation(self.d)  # relabel so index order != causal order
         parents, children = perm[r], perm[c]
@@ -115,9 +115,9 @@ def params_for_density(model: str, d: int, density: float) -> dict[str, Any]:
 
     ``d`` and ``density`` are the two axes every generator answers; this is where the second one
     becomes whatever that generator actually takes. Rough by nature — a knob that moves in steps of
-    two cannot express an odd degree, so the result is the nearest density the topology can draw.
+    two cannot express an odd degree, so the result is the nearest density the topology supports.
 
-    Raises ``ValueError`` when the target is outside what the topology can draw at all, rather than
+    Raises ``ValueError`` when the target is outside what the topology supports at all, rather than
     clamping to its nearest legal graph and recording a density that was never requested.
     """
     if model not in _DENSITY_RANGE:
@@ -125,7 +125,7 @@ def params_for_density(model: str, d: int, density: float) -> dict[str, Any]:
     lo, hi = _DENSITY_RANGE[model](d)
     if not lo <= density <= hi:
         raise ValueError(
-            f"{model} on {d} nodes draws mean degree {lo:g} to {hi:g}; "
+            f"{model} on {d} nodes supports mean degrees from {lo:g} to {hi:g}; "
             f"{density:g} is outside that. Change the density, the node count, or the graph."
         )
     if model == "erdos_renyi":
@@ -169,7 +169,7 @@ class ScaleFree(GraphSpec):
         return 2.0 * self.m
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Draw a scale-free DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate a scale-free DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
         if self.d < 2:  # barabasi_albert needs n >= 2
             return _dag_from_undirected(nx.empty_graph(self.d), self.d, rng)
         m = max(1, min(self.m, self.d - 1))
@@ -202,7 +202,7 @@ class SmallWorld(GraphSpec):
         return float(self.k - (self.k % 2))
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Draw a small-world DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate a small-world DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
         if self.d < 3:  # watts_strogatz needs a ring of degree k >= 2 with k < d
             return _dag_from_undirected(nx.empty_graph(self.d), self.d, rng)
         k = min(self.k - (self.k % 2), self.d - 1 - ((self.d - 1) % 2))
@@ -239,7 +239,7 @@ class Hub(GraphSpec):
         return 2.0 * per_spoke * (self.d - n_hubs) / self.d
 
     def materialize(self, rng: np.random.Generator) -> tuple[GraphStructure, DAGDraw]:
-        """Draw a hub DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
+        """Generate a hub DAG from ``rng``; return its truth and a :class:`DAGDraw`."""
         n_hubs = max(1, min(self.n_hubs, self.d - 1))
         per_spoke = max(1, min(self.edges_per_spoke, n_hubs))
         perm = rng.permutation(self.d)
@@ -247,7 +247,7 @@ class Hub(GraphSpec):
         if per_spoke == 1:
             u, v = rng.choice(hubs, size=spokes.shape[0]), spokes
         else:
-            # argsort of a uniform row draws ``per_spoke`` *distinct* hubs per spoke at once.
+            # argsort of a uniform row samples ``per_spoke`` *distinct* hubs per spoke at once.
             pick = rng.random((spokes.shape[0], n_hubs)).argsort(axis=1)[:, :per_spoke]
             u, v = hubs[pick].ravel(), np.repeat(spokes, per_spoke)
         parents, children, topo = _orient_undirected_as_dag(u, v, self.d, rng)
@@ -258,15 +258,15 @@ class Hub(GraphSpec):
 
 @dataclass(frozen=True, kw_only=True)
 class FixedDAG(GraphSpec):
-    """A published DAG: every draw returns the same graph; the seed varies weights and noise.
+    """A published DAG: every call returns the same graph; the seed varies weights and noise.
 
     Parameters
     ----------
     nodes : tuple of str
         The variables, in column order.
     arcs : tuple of (str, str)
-        Each ``(parent, child)`` arc. Their order fixes which weight each arc draws, so the same
-        arcs in another order sample different data.
+        Each ``(parent, child)`` arc. Their order fixes which weight each arc gets, so the same
+        arcs in another order generate different data.
     """
 
     name: str = "fixed"
@@ -307,7 +307,7 @@ def hub(d: int, n_hubs: int = 3, edges_per_spoke: int = 1) -> Hub:
 
 
 def _nx_seed(rng: np.random.Generator) -> int:
-    """Draw a 31-bit int seed for a networkx generator from the Generator (keeps one RNG root)."""
+    """Sample a 31-bit int seed for a networkx generator from the Generator (keeps one RNG root)."""
     return int(rng.integers(0, 2**31 - 1))
 
 
@@ -412,7 +412,7 @@ def _er_position_edges(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Sample ``round(avg_degree * d / 2)`` upper-triangular position edges (``r < c``).
 
-    No dense grid: draws unique linear indices into the ``C(d, 2)`` condensed upper triangle by
+    No dense grid: samples unique linear indices into the ``C(d, 2)`` condensed upper triangle by
     with-replacement sampling + dedup (never ``choice(replace=False)`` on the full population,
     which is ``O(d^2)`` memory), then inverts each index to an ``(r, c)`` pair. ``r < c`` makes
     position order a valid topological order before relabeling.

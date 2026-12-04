@@ -394,7 +394,7 @@ def separating_unions(
 ) -> dict[int, tuple[int, ...]] | None:
     """The separating set of each non-adjacent pair ``(xs[k], ys[k])``, ``xs[k] < ys[k]``, keyed by
     ``k``: the union of the subsets of the first size that separate it (``p > alpha``), by
-    increasing size from 1, drawn from the other nodes of ``adjacent[x] | adjacent[y]`` and at most
+    increasing size from 1, taken from the other nodes of ``adjacent[x] | adjacent[y]`` and at most
     ``max_depth`` members when one is given. A pair no size separates has no entry. ``separated``
     marks the pairs the empty set separates, whose set is ``()``.
 

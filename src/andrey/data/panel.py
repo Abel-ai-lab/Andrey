@@ -1,6 +1,6 @@
 """Panel data: the same units measured at several time points, with effects that change over time.
 
-:func:`sample_panel` draws the model :func:`~andrey.longitudinal_lingam` fits [1]_: at every time
+:func:`sample_panel` generates the model :func:`~andrey.longitudinal_lingam` fits [1]_: at every time
 point each variable is a linear function of the other variables at that time point and of the
 variables one time point earlier, plus non-Gaussian noise, and every time point has weights of its
 own. The returned :class:`Panel` holds the values and the true weights of every time point.
@@ -65,7 +65,7 @@ class Panel:
         first time point has no past, so its lag-1 block is ``NaN`` and its lag-1 graph empty.
     provenance : dict
         Regeneration record: the seed, the column order, the settings, and the package versions.
-        ``config["noise_family"]`` is the given family's name, ``None`` for the default draw.
+        ``config["noise_family"]`` is the given family's name, ``None`` for the default noise.
         ``config["noise"][j]`` holds the family of the noise of column ``j`` and its standard
         deviation as generated, ``scale``.
     """
@@ -107,14 +107,14 @@ def sample_panel(
     scale: str = "standardize",
     shuffle: bool = True,
 ) -> Panel:
-    """Sample units measured at several time points, with effects that change over time.
+    """Generate data for units measured at several time points, with effects that change over time.
 
     The model is the longitudinal linear non-Gaussian model of Kadowaki et al. [1]_, with the
     values of its simulation. At time point ``t`` each variable is a weighted sum of the
     variables before it in one causal order at ``t``, of every variable at ``t - 1``, and of its
     own noise. Every pair of variables has a same-time effect, with a weight uniform in magnitude
     on ``[0.5, 1.5]`` and a random sign, and every lagged weight is uniform on ``[-0.5, 0.5]``.
-    Each time point draws its weights anew, so the effects change over time while the causal
+    Each time point samples its weights anew, so the effects change over time while the causal
     order stays. At the first time point a hidden variable, uniform on ``[0, 1]``, enters every
     variable with a weight uniform on ``[0, 1]``.
 
@@ -128,20 +128,20 @@ def sample_panel(
         The number of units, the rows of each time point, at least 2. The paper's simulation has
         100 to 1,000.
     seed : int
-        The seed of every draw. The same arguments and seed give the same panel.
+        The seed of every random choice. The same arguments and seed give the same panel.
     noise : Noise or None, default=None
         The family of every variable's noise, from :mod:`andrey.data.noise`. ``None`` follows
-        the paper: each variable draws one of five non-Gaussian families and a variance uniform
+        the paper: each variable takes one of five non-Gaussian families at random and a variance uniform
         on ``[1, 2]``, the same at every time point. The families are the Student t with 3 and
         with 5 degrees of freedom, the Laplace, the uniform, and the exponential; the paper
-        draws from 18 densities [2]_, of which these five are single families. A given family
+        samples from 18 densities [2]_, of which these five are single families. A given family
         applies to every variable with the scales it sets, a variance of 1 unless it says
         otherwise.
         The model is identified with non-Gaussian noise, so Gaussian noise gives a panel whose
         same-time effects a method cannot orient.
     lag_norm : float or None, default=None
         The largest spectral norm of the matrix that takes one time point's values to the next.
-        It is positive. ``None`` keeps the lagged weights as drawn, as the paper does. A value
+        It is positive. ``None`` keeps the lagged weights as sampled, as the paper does. A value
         scales down the lagged weights of each time point above it, before any standardizing;
         below 1, such as 0.95, the values no longer grow with ``n_times``. See Notes.
     scale : {"standardize", "raw"}, default="standardize"
@@ -149,7 +149,7 @@ def sample_panel(
         over the units, so its variance says nothing of the causal order; ``"raw"`` keeps the
         values as generated.
     shuffle : bool, default=True
-        Whether the variables come in an order drawn from the seed, the same at every time
+        Whether the variables come in a random order set by the seed, the same at every time
         point. With ``False`` they come in causal order.
 
     Returns
@@ -161,7 +161,7 @@ def sample_panel(
         lags 0 and 1, the kind the method returns for time points ``1`` on:
         ``graph.time_weights[t, k, i, j]`` is the weight of variable ``i`` at ``t - k`` on
         variable ``j`` at ``t``, in the units of ``data``. Under ``"standardize"`` it is the
-        drawn weight times the standard deviation of the cause's column over that of the
+        sampled weight times the standard deviation of the cause's column over that of the
         effect's. The lag-1 block of time point ``0`` is ``NaN``. The hidden variable of the
         first time point is not in the graph. ``provenance["column_order"][j]`` is the index
         column ``j`` has with ``shuffle=False``.
@@ -175,7 +175,7 @@ def sample_panel(
 
     Notes
     -----
-    **When to use.** Draw data for :func:`~andrey.longitudinal_lingam`, or for another method
+    **When to use.** Generate data for :func:`~andrey.longitudinal_lingam`, or for another method
     that learns from the same units measured at a few time points: every time point has
     same-time and lagged weights of its own, and the result holds them all [1]_. The first time
     point has a hidden common cause, so a method cannot learn its same-time effects without
@@ -186,7 +186,7 @@ def sample_panel(
     paper does not bound it. With the paper's 2 and 3 variables the values stay small. With its
     5 variables they grow by orders of magnitude over its 50 time points, and with more
     variables at every time point, until the noise of a late time point is lost to rounding.
-    A draw whose values pass ``1e8``, as some seeds do with 5 variables at 50 time points and
+    A generated dataset whose values pass ``1e8``, as some seeds do with 5 variables at 50 time points and
     most do with 8 variables or more at 20, raises ``ValueError`` and names
     ``lag_norm``, whose values below 1 make every step a contraction of the values as
     generated. A scaled time point keeps every link and every same-time weight. The same-time
@@ -239,12 +239,12 @@ def sample_panel(
         scales = np.sqrt(model_rng.uniform(*_NOISE_VARIANCE, d))
     else:
         chosen = [noise] * d
-        scales = noise.draw_scales(d, model_rng)
+        scales = noise.sample_scales(d, model_rng)
 
     noise_rng = component_rng(root, NOISE)
     innovations = np.stack(
         [
-            family.draw(n_times * n, scales[v : v + 1], noise_rng).reshape(n_times, n)
+            family.sample(n_times * n, scales[v : v + 1], noise_rng).reshape(n_times, n)
             for v, family in enumerate(chosen)
         ],
         axis=-1,
@@ -262,7 +262,7 @@ def sample_panel(
             "points"
         )
 
-    order = column_order(root, d, shuffle)  # the drawn variable of each column
+    order = column_order(root, d, shuffle)  # the original variable of each column
     values = np.ascontiguousarray(values[:, :, order])
     stack = stack[:, :, order][:, :, :, order]
     if scale == "standardize":

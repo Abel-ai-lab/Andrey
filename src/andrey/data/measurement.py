@@ -1,11 +1,11 @@
 """Measurement columns on simulated data, and a model of hidden variables with pure indicators.
 
-:func:`sample_measurement_model` draws hidden variables that cause one another, each observed
+:func:`sample_measurement_model` generates hidden variables that cause one another, each observed
 only through indicators of its own, the model :func:`~andrey.gin` learns [3]_; its docstring
-describes the draw. The rest of this page is about measurement columns added to a sample.
+describes the generated data. The rest of this page is about measurement columns added to a generated dataset.
 
 :func:`noisy_children` describes measurement columns, and ``measurements=`` on
-:meth:`~andrey.data.SCM.sample` and :func:`~andrey.data.sample_scm` adds them to the sampled
+:meth:`~andrey.data.SCM.sample` and :func:`~andrey.data.sample_scm` adds them to the generated
 data: each is a selected variable plus independent noise, the random measurement error model
 [1]_ [2]_, and a child of that variable in the true graph. The returned
 :class:`~andrey.data.dataset.Measurements` records which column each one measures:
@@ -17,19 +17,19 @@ data: each is a selected variable plus independent noise, the random measurement
 >>> ds.data.shape, len(ds.measurements.parents)
 ((500, 7), 2)
 
-A measurement column has no position of its own. When the sample shuffles its columns, the
+A measurement column has no position of its own. When the columns are shuffled, the
 measurement columns are shuffled with all the others, so ``measurements.parents`` is the only
 record of which columns they are; with ``shuffle=False`` they follow the other columns, in the
-order of the columns they measure. The other columns hold the values of the same sample without
+order of the columns they measure. The other columns hold the values of the same dataset generated without
 measurements, and ``provenance["column_order"]`` matches them: a column has the same entry there
-in the two samples, and a measurement column has an entry of ``n_obs`` or more, ``n_obs`` being
+in the two datasets, and a measurement column has an entry of ``n_obs`` or more, ``n_obs`` being
 the number of columns without measurements.
 
 A measurement of column ``i`` is ``X_i + noise_scale * sd(X_i) * e`` with ``e`` of mean 0 and
 variance 1, independent of every variable and of the other measurement noises, and ``sd(X_i)`` the
 standard deviation of the returned column over the rows. The share of a measurement's variance
 that comes from its variable, its reliability, is therefore ``1 / (1 + noise_scale**2)`` whatever
-the units of the data. The measurement is then scaled as the sample's ``scale`` scales a
+the units of the data. The measurement is then scaled as ``scale`` scales a
 variable: z-scored under ``"standardize"``, divided by its standard deviation under ``"rescale"``,
 divided by ``sqrt(1 + noise_scale**2)`` under ``"unitless"``, and kept under ``"raw"``.
 
@@ -76,7 +76,7 @@ _CHOICE, _NOISE, _ORDER = 0, 1, 2
 class NoisyChildren:
     """Which variables get a measurement column, and its noise.
 
-    Built by :func:`noisy_children` and drawn by ``measurements=`` on
+    Built by :func:`noisy_children` and applied by ``measurements=`` on
     :meth:`~andrey.data.SCM.sample`.
     """
 
@@ -98,13 +98,13 @@ def noisy_children(
     Parameters
     ----------
     columns : sequence of int or None, default=None
-        The measured columns, as columns of the sample without measurements, after its column
-        shuffle. A sample that shuffles its columns moves them again with the measurement
+        The measured columns, as columns of the dataset generated without measurements, after its column
+        shuffle. Shuffling the columns moves them again with the measurement
         columns, and ``measurements.parents`` names where each one is. ``None`` measures the
         ``share`` of the columns, or every column when ``share`` is ``None`` too.
     share : float or None, default=None
         The share of the columns to measure, in ``(0, 1]``, rounded to a whole number of at least
-        one column; which ones is drawn from the model's seed. Given without ``columns``.
+        one column; the columns are chosen at random using the model's seed. Given without ``columns``.
     noise_scale : float, default=0.5
         The standard deviation of the measurement noise as a multiple of the standard deviation
         of the measured column, finite and positive. The default gives each measurement a
@@ -175,7 +175,7 @@ def append(
     """Return ``ds`` with the measurement columns of ``spec`` among its columns.
 
     The measured columns and the column order come from the measurement streams of ``model`` and
-    the noise from that of ``root``, so no other draw depends on them. The measurement columns
+    the noise from that of ``root``, so no other random value depends on them. The measurement columns
     are first placed after the columns of ``ds``; under ``shuffle`` one permutation then orders
     all of them, and the graph, ``params``, ``targets``, and the record are relabeled by it. The
     latent nodes stay last.
@@ -191,7 +191,7 @@ def append(
             "takes its noise scale from the measured column's standard deviation"
         )
     noise_sd = spec.noise_scale * sd
-    children = values + spec.noise.draw(n, noise_sd, component_rng(root, MEASUREMENT, _NOISE))
+    children = values + spec.noise.sample(n, noise_sd, component_rng(root, MEASUREMENT, _NOISE))
     if scale == "standardize":
         children = standardize(children)
     elif scale == "rescale":
@@ -202,7 +202,7 @@ def append(
 
     # Before the column order, the measurement nodes take the labels n_obs .. n_obs + k - 1 and
     # the latent nodes move up. ``order[j]`` is that label of final node ``j``: the columns in
-    # their drawn order, then the latents, as in ``SCM.sample``.
+    # their output order, then the latents, as in ``SCM.sample``.
     d = ds.graph.n_nodes + k
     edges = np.where(ds.params.edges >= n_obs, ds.params.edges + k, ds.params.edges)
     nodes = n_obs + np.arange(k)
@@ -233,7 +233,7 @@ def append(
     targets = ds.targets
     if targets is not None:
         targets = {env: sorted(int(final[c]) for c in cols) for env, cols in targets.items()}
-    drawn = np.concatenate([np.asarray(ds.provenance["column_order"], dtype=np.int64), nodes])
+    model_index = np.concatenate([np.asarray(ds.provenance["column_order"], dtype=np.int64), nodes])
     options = spec.noise.options
     config = {
         **ds.provenance["config"],
@@ -251,12 +251,12 @@ def append(
         params=params,
         measurements=record,
         targets=targets,
-        provenance={**ds.provenance, "column_order": drawn[columns].tolist(), "config": config},
+        provenance={**ds.provenance, "column_order": model_index[columns].tolist(), "config": config},
     )
 
 
 def _measured(spec: NoisyChildren, n_obs: int, rng: np.random.Generator) -> np.ndarray:
-    """Return the measured columns of ``n_obs``, ascending: the spec's own, or drawn."""
+    """Return the measured columns of ``n_obs``, ascending: the spec's own, or chosen at random."""
     if spec.columns is not None:
         if spec.columns[-1] >= n_obs:
             raise ValueError(
@@ -298,7 +298,7 @@ def sample_measurement_model(
     scale: str = "standardize",
     shuffle: bool = True,
 ) -> CausalDataset:
-    """Sample hidden variables that cause one another, each observed through pure indicators.
+    """Generate hidden variables that cause one another, each observed through pure indicators.
 
     The model is linear with non-Gaussian noise, the latent-variable model of Xie et al. [1]_.
     Every hidden variable, a latent, is a cause of every later one, as in the paper's simulations
@@ -317,7 +317,7 @@ def sample_measurement_model(
     n : int
         The number of rows, at least 2.
     seed : int
-        The seed of every draw. The same arguments and seed give the same dataset.
+        The seed of every random choice. The same arguments and seed give the same dataset.
     indicators : int, default=3
         The number of observed indicators of each latent, at least 2. The paper's simulations
         give each latent two or three. Two is the fewest with which its method can find a
@@ -332,7 +332,7 @@ def sample_measurement_model(
         How the columns are scaled. ``"standardize"`` z-scores each column, so its variance
         says nothing of the model; ``"raw"`` keeps the values as generated.
     shuffle : bool, default=True
-        Whether the columns come in an order drawn from the seed. With ``False`` the indicators
+        Whether the columns come in a random order set by the seed. With ``False`` the indicators
         of the first latent come first, then those of the second, and so on.
 
     Returns
@@ -342,7 +342,7 @@ def sample_measurement_model(
         the DAG over the indicators and, after them, the latents in causal order, flagged in
         ``graph.node_types``: each latent points to its indicators and to every later latent.
         It is the graph :func:`~andrey.gin` returns when it finds every cluster and the
-        latents' order. ``params`` holds the model as drawn, before any scaling: each edge's
+        latents' order. ``params`` holds the model as generated, before any scaling: each edge's
         weight and each node's noise standard deviation. ``provenance["column_order"][j]`` is
         the index column ``j`` has with ``shuffle=False``.
 
@@ -357,7 +357,7 @@ def sample_measurement_model(
 
     Notes
     -----
-    **When to use.** Draw data for :func:`~andrey.gin`, or for another method that learns hidden
+    **When to use.** Generate data for :func:`~andrey.gin`, or for another method that learns hidden
     variables from their indicators: the graph is the one GIN can identify, the clusters of
     indicators and the causal order of their latents [1]_. The latents have no column. For
     hidden common causes of variables that also cause one another, use ``latents=`` on
@@ -402,8 +402,8 @@ def sample_measurement_model(
     causes, effects = np.triu_indices(n_latents, k=1)
     latent_weights = _signed_weights(causes.size, model_rng)
     loadings = _signed_weights(n_obs, model_rng)
-    noise_scales = family.draw_scales(d, model_rng)
-    innovations = family.draw(n, noise_scales, component_rng(root, NOISE))
+    noise_scales = family.sample_scales(d, model_rng)
+    innovations = family.sample(n, noise_scales, component_rng(root, NOISE))
 
     between = np.zeros((n_latents, n_latents))  # [cause, effect]
     between[causes, effects] = latent_weights

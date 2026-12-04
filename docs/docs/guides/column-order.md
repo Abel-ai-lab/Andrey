@@ -51,11 +51,11 @@ the rank order of their possible-d-separation step.
 ```
 
 The table omits the CI tests `kci`, `rcot`, `cmiknn`, `gpdc`, `gcm`, `wgcm`, and `pcm`, which are
-not methods. They seed their random draws and order their variables by the same rank, so a p-value
+not methods. They seed their random numbers and order their variables by the same rank, so a p-value
 depends on neither the argument order nor the column order, and `tie_break="position"` ranks their
 columns by position instead. Every method using one through `indep_test` follows the setting.
 
-`bootstrap` is not a method either. Its resamples draw the same rows whatever the column order, so
+`bootstrap` is not a method either. Its resamples take the same rows whatever the column order, so
 its edge frequencies relabel like the method's. The averaged graph of a DAG method relabels too:
 when the fits split evenly between the two directions of an edge, the columns' ranks point it, or
 their positions under `tie_break="position"`. A CPDAG or a PAG needs no rank, as every order of the

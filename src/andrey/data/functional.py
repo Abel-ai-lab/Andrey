@@ -1,13 +1,13 @@
 """Functional forms for the structural equations (the ``f`` in ``X_j = f(pa_j, noise_j)``).
 
-A functional spec draws per-edge parameters and then evaluates the SCM in topological order over the
+A functional spec samples per-edge parameters and then evaluates the SCM in topological order over the
 sparse edge list -- no dense adjacency. ``linear`` is the causally-sufficient default;
 ``additive_noise`` (ANM) and ``post_nonlinear`` (PNL) are the nonlinear identifiable families,
 ``nonmonotone`` an additive-noise family whose effects partial correlation does not see, and
 ``location_scale`` (LSNM) a family whose noise scale is a function of the parents, and
 ``random_features`` an additive-noise family whose functions are approximate Gaussian-process
-draws. All six share one topological-evaluation loop and differ only in the per-node combine rule.
-:meth:`Linear.draw_unitless` draws the weights and noise scales of ``scale="unitless"``.
+samples. All six share one topological-evaluation loop and differ only in the per-node combine rule.
+:meth:`Linear.sample_unitless` samples the weights and noise scales of ``scale="unitless"``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from scipy.special import expit
 from .graphs import DAGDraw
 from .noise import _uniform
 
-#: The most nodes :meth:`Linear.draw_unitless` takes. It keeps the dense ``(d, d)`` correlation
+#: The most nodes :meth:`Linear.sample_unitless` takes. It keeps the dense ``(d, d)`` correlation
 #: matrix of the nodes, 8 MB in float64 at this size, and its time grows with ``d`` times the edges.
 UNITLESS_MAX_NODES = 1000
 
@@ -41,19 +41,19 @@ class Functional:
     positive: bool = False
     is_temporal: ClassVar[bool] = False  # temporal families set this and provide generate_temporal
 
-    def draw_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
+    def sample_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
         """Per-edge weights, magnitude ``U[weight_range]`` with a random sign (``(m,)``).
 
-        Under ``positive``, each weight is the magnitude alone: the signs are drawn and dropped,
-        so the weights are those of the signed draw on the same stream, made positive.
+        Under ``positive``, each weight is the magnitude alone: the signs are sampled and dropped,
+        so the weights are the signed weights from the same stream, made positive.
         """
         m = draw.parents.shape[0]
         lo, hi = self.weight_range
         weights = _uniform(rng, lo, hi, m) * rng.choice(np.array([-1.0, 1.0]), size=m)
         return np.abs(weights) if self.positive else weights
 
-    def draw_scale_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
-        """Per-edge weights of the noise scale; empty, with no draws, unless a subclass has one."""
+    def sample_scale_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
+        """Per-edge weights of the noise scale; empty, with nothing sampled, unless a subclass has one."""
         return np.empty(0)
 
     @property
@@ -96,7 +96,7 @@ class Functional:
             accumulating down the causal order, so varsortability sits at ~0.5 by construction; the
             recovered *structure* is unchanged (a per-column scaling of a DAG).
         scale_weights : np.ndarray of shape (m,) or None, default=None
-            The per-edge weights of the noise scale, from :meth:`draw_scale_weights`. When not
+            The per-edge weights of the noise scale, from :meth:`sample_scale_weights`. When not
             empty, :meth:`_node` receives each child's ``(k, 2)`` block of location and scale
             weights.
         """
@@ -165,25 +165,25 @@ class Linear(Functional):
     def _node(self, parent_values, weights, noise_c):
         return noise_c + parent_values @ weights
 
-    def draw_unitless(
+    def sample_unitless(
         self, draw: DAGDraw, rng: np.random.Generator
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Draw edge weights and noise scales that give every node unit variance.
+        """Sample edge weights and noise scales that give every node unit variance.
 
         Algorithm 1 of Herman et al. (2025). In topological order, a node with ``k`` parents
-        draws a uniform point of the unit ``k``-ball: a direction ``a ~ N(0, I_k)`` and a radius
+        samples a point uniformly from the unit ``k``-ball: a direction ``a ~ N(0, I_k)`` and a radius
         ``r = u ** (1 / k)`` with ``u ~ U(0, 1)``. Its weights start as ``r * a / ||a||`` and its
         noise scale as ``sqrt(1 - r**2)``; both are then divided by the node's standard deviation
         under the correlation matrix of its parents, so the node has variance 1 however its
-        parents are correlated. The draw of a node depends only on its number of parents. A node
+        parents are correlated. The values sampled for a node depend only on its number of parents. A node
         without parents has noise scale 1. ``weight_range`` is not used.
 
         Parameters
         ----------
         draw : DAGDraw
-            The drawn graph.
+            The generated graph.
         rng : np.random.Generator
-            The stream of the draws: one normal per edge, then one uniform per node.
+            The random stream: one normal per edge, then one uniform per node.
 
         Returns
         -------
@@ -230,7 +230,7 @@ class Linear(Functional):
             weights[edge] = a / sd
             scales[c] = s / sd
             # Cov(X_c, X_j) = sum_p w_p Cov(X_p, X_j) for every node j before c. The entries of the
-            # nodes after c are still zero here and are set when those nodes are drawn.
+            # nodes after c are still zero here and are set when those nodes are processed.
             row = weights[edge] @ corr[pa, :]
             corr[c, :] = row
             corr[:, c] = row
@@ -264,7 +264,7 @@ class PostNonlinear(Functional):
     - ``"cube"``: ``g2(z) = z**3``, the transform of the post-nonlinear data of Montagna et al.
       (2023). It triples the exponent at every generation, so under ``scale="standardize"`` and
       ``scale="raw"``, which evaluate the model on raw values, a path of more than a few edges
-      overflows and the sample raises; ``scale="rescale"`` bounds it.
+      overflows and data generation raises; ``scale="rescale"`` bounds it.
     - ``"cube_root"``: ``g2(z) = z**(1/3)``, the inverse of ``"cube"``, which compresses large
       values and has an unbounded slope at 0.
     - ``"sigmoid"``: ``g2(z) = 1 / (1 + exp(-z))``, the logistic transform of the post-nonlinear
@@ -275,9 +275,9 @@ class PostNonlinear(Functional):
     Parameters
     ----------
     weight_range : tuple of float, default=(0.5, 2.0)
-        Magnitude range of the edge weights, each drawn with a random sign.
+        Magnitude range of the edge weights, each sampled with a random sign.
     outer : {"tanh", "cube", "cube_root", "sigmoid"}, default="tanh"
-        The outer transform ``g2``. It draws nothing, so the weights and the noise are those of
+        The outer transform ``g2``. It samples nothing, so the weights and the noise are those of
         the default on the same seed.
 
     Raises
@@ -339,7 +339,7 @@ class LocationScale(Functional):
     the parents, ``s(pa_c) = lo + (hi - lo) sigmoid(sum_p v_{p,c} X_p)`` with
     ``(lo, hi) = scale_range``, so it is strictly positive and bounded, and the conditional variance
     of a child given its parents changes with them (Immer et al. 2023, Definition 1). The scale
-    weights ``v`` are drawn independently of the location weights ``w``, from the same range, after
+    weights ``v`` are sampled independently of the location weights ``w``, from the same range, after
     them in the weight stream, so the location weights are those of :class:`AdditiveNoise` on the
     same seed; ``params.scale_weights`` records them. The default ``scale_range`` is the range of
     the noise scale ``0.1 (4 pi - |x|) + 0.2`` over ``x ~ U[-4 pi, 4 pi]`` in the location-scale
@@ -357,7 +357,7 @@ class LocationScale(Functional):
     Parameters
     ----------
     weight_range : tuple of float, default=(0.5, 2.0)
-        Magnitude range of the edge weights, each drawn with a random sign.
+        Magnitude range of the edge weights, each sampled with a random sign.
     scale_range : tuple of float, default=(0.2, 0.2 + 0.4 * pi)
         The bounds ``(lo, hi)`` of the scale, with ``0 < lo <= hi``
         (:data:`LOCATION_SCALE_RANGE`).
@@ -385,9 +385,9 @@ class LocationScale(Functional):
                 f"scale_range must be finite with 0 < lo <= hi, got {self.scale_range!r}"
             )
 
-    def draw_scale_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
-        """Per-edge weights of the scale, drawn as the location weights are (``(m,)``)."""
-        return self.draw_weights(draw, rng)
+    def sample_scale_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
+        """Per-edge weights of the scale, sampled as the location weights are (``(m,)``)."""
+        return self.sample_weights(draw, rng)
 
     def _node(self, parent_values, weights, noise_c):
         lo, hi = self.scale_range
@@ -402,21 +402,21 @@ class LocationScale(Functional):
 class RandomFeatures(Functional):
     """Additive-noise model ``X_c = sum_p f_{p,c}(X_p) + noise_c`` with Gaussian-process links.
 
-    Each ``f_{p,c}`` is one approximate draw of a Gaussian process with mean 0 and the kernel
+    Each ``f_{p,c}`` is one approximate sample from a Gaussian process with mean 0 and the kernel
     ``exp(-(u - v)**2 / (2 length_scale**2))``, built from ``n_features`` random Fourier features
     (Rahimi and Recht 2007):
     ``f(u) = sqrt(2 / n_features) sum_k a_k cos(omega_k u + b_k)`` with frequencies
     ``omega_k ~ N(0, 1 / length_scale**2)``, phases ``b_k ~ U[0, 2 pi]``, and amplitudes
-    ``a_k ~ N(0, 1)``. Over the draws, ``f`` has mean 0, variance 1 at every point, and that
+    ``a_k ~ N(0, 1)``. Across samples, ``f`` has mean 0, variance 1 at every point, and that
     kernel as its covariance, and it approaches a Gaussian process as ``n_features`` grows. One
     function per parent, summed, is the additive model of the simulations of Buhlmann, Peters,
-    and Ernest (2014), which draw each function from a Gaussian process of bandwidth 1; the cost is
-    ``n * n_features`` per edge where an exact draw costs ``n**3``. Each function is bounded, so no
+    and Ernest (2014), which sample each function from a Gaussian process of bandwidth 1; the cost is
+    ``n * n_features`` per edge where an exact sample costs ``n**3``. Each function is bounded, so no
     variance accumulates down the causal order.
 
     ``params.weights`` has shape ``(m, 3, n_features)``: for each edge its frequencies, phases,
     and amplitudes. ``weight_range`` is not used. ``soft(weight_scale=...)`` multiplies the
-    amplitudes of the edges into its target, and ``soft(weights="redraw")`` draws their functions
+    amplitudes of the edges into its target, and ``soft(weights="new")`` samples their functions
     anew. The length scale is in the units the parents have when their children read them: raw
     values under ``scale="standardize"`` and ``scale="raw"``, unit variance under
     ``scale="rescale"``.
@@ -464,7 +464,7 @@ class RandomFeatures(Functional):
         """The number of features and the length scale."""
         return {"n_features": self.n_features, "length_scale": self.length_scale}
 
-    def draw_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
+    def sample_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
         """Per-edge frequencies, phases, and amplitudes, shape ``(m, 3, n_features)``."""
         shape = (draw.parents.shape[0], self.n_features)
         frequencies = rng.standard_normal(shape) / self.length_scale
@@ -489,18 +489,18 @@ class RandomFeatures(Functional):
 class VAR(Functional):
     """Vector-autoregressive temporal model: instantaneous DAG mixing ``B0`` plus lag matrices.
 
-    ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t``. The sampled DAG is the instantaneous ``B0``;
-    ``n_lags`` autoregressive matrices ``A_k`` are drawn in one of two ways. By default every
+    ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t``. The generated DAG is the instantaneous ``B0``;
+    ``n_lags`` autoregressive matrices ``A_k`` are sampled in one of two ways. By default every
     ``A_k`` has a full diagonal and each other entry with probability ``lag_density``, and the
     matrices are scaled down when the reduced-form spectral radius is above 0.6, to that value.
-    With ``autocorrelation`` the coefficients stay as drawn, which gives the strongly
+    With ``autocorrelation`` the coefficients stay as sampled, which gives the strongly
     autocorrelated series of the linear simulation of Gerhardus and Runge (2020), Sect. 4.
     A modest-d subsystem (dense weight-stack truth) -- see :mod:`andrey.data.temporal`.
 
     Parameters
     ----------
     weight_range : tuple of float, default=(0.5, 2.0)
-        The magnitude of each coefficient is drawn uniformly from it, at lag 0 and in the lag
+        The magnitude of each coefficient is sampled uniformly from it, at lag 0 and in the lag
         matrices, before the default scaling. With ``autocorrelation``, the autodependencies come
         from that range instead.
     n_lags : int, default=1
@@ -510,11 +510,11 @@ class VAR(Functional):
         each ordered pair at each lag. With ``autocorrelation``, the share of the ``d * (d - 1)``
         ordered pairs that get a link, ``round(lag_density * d * (d - 1))`` of them.
     autocorrelation : tuple of float or None, default=None
-        The range of each series' coefficient on its own value one step back. ``None`` draws the
+        The range of each series' coefficient on its own value one step back. ``None`` samples the
         default matrices. With a range ``(low, high)``, ``-1 < low <= high < 1``, every series
-        has that one autodependency, drawn uniformly, and every lagged link between two series
+        has that one autodependency, sampled uniformly, and every lagged link between two series
         sits at one lag, uniform on ``1..n_lags``, between a pair without a lag-0 link in the
-        same direction. A draw that is not stationary is drawn again, so no coefficient is
+        same direction. Lag matrices that give a nonstationary model are generated again, so no coefficient is
         rescaled.
 
     References
@@ -550,14 +550,14 @@ class VAR(Functional):
         return {"autocorrelation": list(self.autocorrelation)}
 
     def _lag_stack(self, b0: np.ndarray, d: int, lag_rng: np.random.Generator):
-        """Draw the stationary autoregressive stack; return it and ``(I - B0)^-1``."""
+        """Sample the stationary autoregressive stack; return it and ``(I - B0)^-1``."""
         from . import temporal
 
         if self.autocorrelation is not None:
-            return temporal.draw_autocorrelated_stack(
+            return temporal.sample_autocorrelated_stack(
                 b0, self.n_lags, self.lag_density, self.weight_range, self.autocorrelation, lag_rng
             )
-        a_stack = temporal.draw_lag_stack(
+        a_stack = temporal.sample_lag_stack(
             d, self.n_lags, self.lag_density, self.weight_range, lag_rng
         )
         return temporal.stabilize(b0, a_stack)
@@ -578,7 +578,7 @@ class VARMA(VAR):
     """Vector ARMA temporal model: VAR plus ``ma_lags`` moving-average matrices on the innovations.
 
     ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t + sum_q M_q e_{t-q}``. The autoregressive part is
-    drawn as :class:`VAR` draws it.
+    generated as :class:`VAR` generates it.
     """
 
     name: str = "varma"
@@ -592,7 +592,7 @@ class VARMA(VAR):
         temporal.check_size(draw.d)
         b0 = temporal.build_b0(draw, weights)
         a_stack, ib_inv = self._lag_stack(b0, draw.d, lag_rng)
-        m_stack = temporal.draw_lag_stack(
+        m_stack = temporal.sample_lag_stack(
             draw.d, self.ma_lags, self.ma_density, (0.1, 0.4), lag_rng
         )
         data = temporal.generate(ib_inv, a_stack, m_stack, innovations, burn_in)
@@ -605,11 +605,11 @@ def linear(weight_range: tuple[float, float] = (0.5, 2.0), *, positive: bool = F
     Parameters
     ----------
     weight_range : tuple of float, default=(0.5, 2.0)
-        Magnitude range of the edge weights, each drawn with a random sign.
+        Magnitude range of the edge weights, each sampled with a random sign.
     positive : bool, default=False
-        Make every weight positive: its magnitude, with the sign dropped. A sample then has the
-        weights of the signed model on the same seed, in absolute value, and every other draw
-        unchanged. ``scale="unitless"`` draws its own weights and does not take it.
+        Make every weight positive: its magnitude, with the sign dropped. A generated dataset then has the
+        weights of the signed model on the same seed, in absolute value, and every other sampled value
+        unchanged. ``scale="unitless"`` samples its own weights and does not take it.
 
     Returns
     -------
@@ -633,7 +633,7 @@ def post_nonlinear(
     Parameters
     ----------
     weight_range : tuple of float, default=(0.5, 2.0)
-        Magnitude range of the edge weights, each drawn with a random sign.
+        Magnitude range of the edge weights, each sampled with a random sign.
     outer : {"tanh", "cube", "cube_root", "sigmoid"}, default="tanh"
         The outer transform, strictly increasing on the real line; see :class:`PostNonlinear` for
         each one and its source.
@@ -667,7 +667,7 @@ def location_scale(
 
 
 def random_features(n_features: int = 100, length_scale: float = 1.0) -> RandomFeatures:
-    """Build an additive-noise spec whose functions are approximate Gaussian-process draws.
+    """Build an additive-noise spec whose functions are approximate Gaussian-process samples.
 
     Parameters
     ----------
@@ -706,10 +706,10 @@ def var(
     lag_density : float, default=0.3
         How many lagged links between distinct series there are; see :class:`VAR`.
     weight_range : tuple of float, default=(0.5, 2.0)
-        The magnitude of each coefficient is drawn uniformly from it; see :class:`VAR`.
+        The magnitude of each coefficient is sampled uniformly from it; see :class:`VAR`.
     autocorrelation : tuple of float or None, default=None
         The range of each series' coefficient on its own value one step back. With it the
-        coefficients stay as drawn and each lagged link sits at one lag; see :class:`VAR`.
+        coefficients stay as sampled and each lagged link sits at one lag; see :class:`VAR`.
 
     Returns
     -------

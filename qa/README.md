@@ -71,7 +71,7 @@ the rows in one manifest only, and every count that changed; it exits 1 when a r
 one manifest only, or has a count that rose. Record both manifests with one version of
 `qa/identity.py`: a manifest from a gate that did not count the tests that delete rows per test has
 no counts for a fit on data with missing values, and the compare lists each as a rise. Two more
-options refit each draw and list every refit whose answer differs from the first fit, with the
+options refit each generated dataset and list every refit whose answer differs from the first fit, with the
 parts that differ. `--workers` exits 1 on any difference and `--shuffle` on a difference beyond
 rounding:
 
@@ -95,7 +95,7 @@ Method names select methods, as in `uv run python -m qa.identity PC GES --worker
 sets the datasets per id.
 
 A compare names the fit that differs, not where inside it the two builds parted. `--checkpoints`
-(with `-o`) records, for each draw's first fit, one worker and no column order, a digest of the
+(with `-o`) records, for each generated dataset's first fit, one worker and no column order, a digest of the
 algorithm's state at each of its stages, and the compare names the first stage and piece where the
 builds part. The stages are the skeleton search of PC, FCI, FCI-JCI, CD-NOD, GFCI, BOSS-FCI,
 GRaSP-FCI, and RSMAX2 by conditioning size, then its collider, Meek, conflict, possible-d-sep, and
@@ -128,11 +128,11 @@ after its last stage, such as the conversion of a DAG to its CPDAG, are not stag
 fit whose output is equal and whose checkpoints differ is listed as information: the contract is
 the output. The exit status
 stays the one the output hashes and counts decide. A match of every checkpoint is necessary, not
-sufficient: the corpus is public and fixed, so a change that special-cases its draws matches every
+sufficient: the corpus is public and fixed, so a change that special-cases its generated datasets matches every
 stage, and review stays the check.
 
 Two more fits, `GES-em` and `NOTEARS-em`, cover structural EM, `missing="em"` with a search over
-graphs and one over weights, on draws of `linear_gauss_er_d10` with 30% of the values removed
+graphs and one over weights, on generated datasets of `linear_gauss_er_d10` with 30% of the values removed
 completely at random. A column order moves the removed values, so they are not refitted under
 `--shuffle`. Record both manifests of a compare with one version of `qa/identity.py`: the older
 one has no rows for them, and the compare lists each as in one manifest only.
@@ -152,8 +152,8 @@ runs PC, FCI, IAMB, Inter-IAMB, and MMPC with `chisq` and with `gsq`, as `PC-chi
 on, on a discrete network of 12 variables with 3 to 5 categories and 250 rows, whose tables are
 sparse, the case where the two rules differ. They are refitted under `--shuffle` and, for PC, FCI,
 CD-NOD, and FCI-JCI, under `--workers`. SkewD and SkewD-MV run with the quality gate's search
-budget; their larger fits, two draws each, took 362 s (`lsnm_pair_n1500`, 161 and 201 s) and 712 s
-(`anm_er_n1000_d6`, 644 and 68 s) on one AMD EPYC 7713 core, on top of their gate datasets' draws.
+budget; their larger fits, two generated datasets each, took 362 s (`lsnm_pair_n1500`, 161 and 201 s) and 712 s
+(`anm_er_n1000_d6`, 644 and 68 s) on one AMD EPYC 7713 core, in addition to the fits on their gate datasets.
 
 LPCMCI has one more dataset, `lpcmci_var_d10_n1000`, on top of the gate's and its larger one: two
 series (seeds 0 and 7) of a vector autoregression of 10 variables and 1,000 steps, on which its
@@ -164,7 +164,7 @@ as it counts the others.
 
 ## Profile
 
-A speed change starts from where a fit spends its time. `profiler.py` fits one method on one draw
+A speed change starts from where a fit spends its time. `profiler.py` fits one method on one generated dataset
 of one of its identity datasets, with the identity check's call, on the numpy backend with one
 worker and one BLAS thread. After the warm-up fits, it prints the fastest of the timed plain fits
 with the host: the CPU, the Python, NumPy, and SciPy versions, the loaded BLAS, and the thread
@@ -190,7 +190,7 @@ file records them.
 `column_order.py` measures how often reordering the columns changes FCI's and GFCI's endpoint
 marks, for the column-order sentence in the 0.1.0 benchmark report. It fits both methods on 237
 latent-confounded models (Erdos-Renyi and scale-free graphs with one hidden confounder, 6-12 nodes,
-500-5000 samples, seeds 0-9), refits each on three seeded column orders, maps the answers back, and
+500-5000 rows, seeds 0-9), refits each on three seeded column orders, maps the answers back, and
 counts the relabelings that change any endpoint mark. With the default
 `possible_dsep="order_free"`, a reordering relabels the marks and changes nothing else, unless two
 columns are identical; with `"fast"`, the possible-d-separation step can change them. It is a
@@ -203,7 +203,7 @@ uv run python -m qa.column_order
 ## GnIES order
 
 `gnies_order.py` measures how often reordering the columns or shuffling the rows changes GnIES's
-graph or learned targets. It draws the GnIES lane's A design (`benchmarks/gnies_cpu.py`) at 6, 8,
+graph or learned targets. It generates data from the GnIES lane's A design (`benchmarks/gnies_cpu.py`) at 6, 8,
 10, and 12 variables, 100 and 1000 rows per environment, seeds 0-9 (80 models), fits each at the
 defaults, refits it on three seeded column orders and three seeded row shuffles that keep each
 row's environment, and maps the answers back. A tie the tie ranks decide is logged at DEBUG level
@@ -223,7 +223,7 @@ uv run python -m qa.gnies_order --summarize order-*.json
 
 A conditional-independence test is calibrated when it rejects a true independence at the rate
 `alpha`. `ci_calibration.py` measures that rate, and the rate with a dependence (the power), for
-KCI, RCoT, CMIknn, and GPDC at their default settings. Each draw makes `x` and `y` different
+KCI, RCoT, CMIknn, and GPDC at their default settings. In each generated dataset, `x` and `y` are different
 nonlinear functions of 0 to 3 conditioning variables plus noise; a noise term shared by `x` and
 `y` makes them dependent. It is a measurement with no passing threshold: a rate is a property of
 the test on this data, not a pass or fail of the build.
@@ -270,43 +270,43 @@ the datasets whose assumptions each method needs, PC with each supported nonline
 conditional-independence test, KCI, RCoT, CMIknn, GPDC, wGCM, and PCM, on nonlinear data, and the
 targets UT-IGSP learns:
 
-| Dataset | Draws | Methods |
+| Dataset | Runs | Methods |
 |---|---|---|
-| `linear_gauss_er` at `d = 20, 50` | 10 seeds each | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP |
-| `linear_gauss_er` at `d = 10, 15` | 10 seeds each | exact search; CALM at `d = 10` |
-| `notears_paper_standardized` at `d = 50`, `notears_paper_raw` at `d = 10`, `n = 1000` | 10 seeds each | NOTEARS; DAGMA on the raw cell |
-| `ages_paper` with strong and weak shares `(0.1, 0.3)` and `(0.3, 0.3)`, `d = 10`, `n = 10000` | 10 seeds each | AGES |
-| `latent_gauss_er` at `d = 20, 50` | 10 seeds each | FCI, GFCI, BOSS-FCI, GRaSP-FCI |
-| `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 seeds each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
-| `interventional_gauss_er` at `d = 20, 50` | 10 seeds each | GIES |
-| `noise_interventional_gauss_er` at `d = 10, 20`, four environments of `n = 1000` | 10 seeds each | GnIES |
-| `unknown_target_shift_gauss_er`, `unknown_target_variance_gauss_er` at `d = 20`, six environments of `n = 1000` | 10 seeds each | UT-IGSP, its graph and its targets |
-| `icp_do` at `d = 6, 10`, `n = 200` per environment, every other variable intervened | 10 seeds each | ICP |
-| `known_targets_one_setting_gauss_er`, `known_targets_two_settings_gauss_er` at `d = 20`, `n = 1000` per environment | 10 seeds each | IGSP |
-| `domain_shift_er` at `d = 20, 50`, `n = 2000` | 10 seeds each | CD-NOD |
-| `fci_jci_s4`, `fci_jci_l10`: 4 and 10 variables, two regimes of `n = 500` | 10 seeds each | FCI-JCI |
-| `multi_group_er` at `d = 10, 20`, three groups of `n = 1000` | 10 seeds each | MultiGroupDirectLiNGAM |
-| `latent_measurement` at `d = 8, 12`, `n = 1000` | 10 seeds each | GIN |
-| `lingam_sf` at `d = 20, 50` | 10 seeds each | DirectLiNGAM, ICA-LiNGAM |
-| `latent_lingam_er` at `d = 10, 15` | 10 seeds each | RCD, BottomUpParceLiNGAM |
-| `score_paper_standardized` at `d = 10` with `d` edges and at `d = 20` with `4 d`, `n = 1000` | 10 seeds each | SCORE, DAS |
-| `score_paper_laplace_standardized` at `d = 10` with `d` edges, `score_paper_gumbel_standardized` at `d = 10` with `4 d`, `n = 1000` | 10 seeds each | NoGAM |
-| `camuv_paper` at `d = 14`, `latent_anm_er_tenth` at `d = 22`, `n = 1000` | 10 seeds each | CAM-UV |
-| `anm_pair` at `n = 1000` | 10 seeds | ANM |
-| `pnl_pair` at `n = 1000` | 10 seeds | PNL |
-| `lsnm_pair` at `n = 1000` | 10 seeds | LOCI, CPCM (`family="gaussian"`), SkewD (`tuning_iter=2`, `max_iter=200`) |
-| `anm_er_n1000` at `d = 5` | 10 seeds | CPCM's graph search (`family="gaussian_fixed_scale"`), SkewD-MV (`tuning_iter=2`, `max_iter=200`) |
-| `pcmci_paper` at `d = 10`, `n = 500, 1000` | 10 seeds each | PCMCI |
-| `pcmciplus_paper` at `(d, n) = (10, 500), (20, 1000)` | 10 seeds each | PCMCI+ |
-| `lpcmci_paper` at `(d, n) = (5, 500), (10, 1000)` | 10 seeds each | LPCMCI |
-| `jpcmciplus_all_m10_t100`, `jpcmciplus_half_m10_t100`: 5 system variables, 10 datasets of 100 steps | 10 seeds each | J-PCMCI+ |
-| `varma_lingam_paper` at `d = 3, 5`, `n = 300` | 10 seeds each | VARMA-LiNGAM |
-| `longitudinal_lingam_paper` at `(d, n, m) = (3, 20, 200), (5, 20, 500)` | 10 seeds each | LongitudinalLiNGAM |
-| `var2_lagged` at `d = 5`, `n = 1000, 2000` | 10 seeds each | Granger |
-| `dynotears_paper` at `d = 10, 20`, `n = 500` | 10 seeds each | DYNOTEARS |
-| `rpcmci_paper`, the five two-variable models of its paper, `n = 1000` | 10 seeds each | Regime-PCMCI |
-| ASIA, linear-Gaussian | 10 seeds | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, CALM, FCI, GFCI, BOSS-FCI, GRaSP-FCI |
-| ASIA, linear with uniform noise | 10 seeds | DirectLiNGAM, ICA-LiNGAM |
+| `linear_gauss_er` at `d = 20, 50` | 10 runs each | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP |
+| `linear_gauss_er` at `d = 10, 15` | 10 runs each | exact search; CALM at `d = 10` |
+| `notears_paper_standardized` at `d = 50`, `notears_paper_raw` at `d = 10`, `n = 1000` | 10 runs each | NOTEARS; DAGMA on the raw cell |
+| `ages_paper` with strong and weak shares `(0.1, 0.3)` and `(0.3, 0.3)`, `d = 10`, `n = 10000` | 10 runs each | AGES |
+| `latent_gauss_er` at `d = 20, 50` | 10 runs each | FCI, GFCI, BOSS-FCI, GRaSP-FCI |
+| `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 runs each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
+| `interventional_gauss_er` at `d = 20, 50` | 10 runs each | GIES |
+| `noise_interventional_gauss_er` at `d = 10, 20`, four environments of `n = 1000` | 10 runs each | GnIES |
+| `unknown_target_shift_gauss_er`, `unknown_target_variance_gauss_er` at `d = 20`, six environments of `n = 1000` | 10 runs each | UT-IGSP, its graph and its targets |
+| `icp_do` at `d = 6, 10`, `n = 200` per environment, every other variable intervened | 10 runs each | ICP |
+| `known_targets_one_setting_gauss_er`, `known_targets_two_settings_gauss_er` at `d = 20`, `n = 1000` per environment | 10 runs each | IGSP |
+| `domain_shift_er` at `d = 20, 50`, `n = 2000` | 10 runs each | CD-NOD |
+| `fci_jci_s4`, `fci_jci_l10`: 4 and 10 variables, two regimes of `n = 500` | 10 runs each | FCI-JCI |
+| `multi_group_er` at `d = 10, 20`, three groups of `n = 1000` | 10 runs each | MultiGroupDirectLiNGAM |
+| `latent_measurement` at `d = 8, 12`, `n = 1000` | 10 runs each | GIN |
+| `lingam_sf` at `d = 20, 50` | 10 runs each | DirectLiNGAM, ICA-LiNGAM |
+| `latent_lingam_er` at `d = 10, 15` | 10 runs each | RCD, BottomUpParceLiNGAM |
+| `score_paper_standardized` at `d = 10` with `d` edges and at `d = 20` with `4 d`, `n = 1000` | 10 runs each | SCORE, DAS |
+| `score_paper_laplace_standardized` at `d = 10` with `d` edges, `score_paper_gumbel_standardized` at `d = 10` with `4 d`, `n = 1000` | 10 runs each | NoGAM |
+| `camuv_paper` at `d = 14`, `latent_anm_er_tenth` at `d = 22`, `n = 1000` | 10 runs each | CAM-UV |
+| `anm_pair` at `n = 1000` | 10 runs | ANM |
+| `pnl_pair` at `n = 1000` | 10 runs | PNL |
+| `lsnm_pair` at `n = 1000` | 10 runs | LOCI, CPCM (`family="gaussian"`), SkewD (`tuning_iter=2`, `max_iter=200`) |
+| `anm_er_n1000` at `d = 5` | 10 runs | CPCM's graph search (`family="gaussian_fixed_scale"`), SkewD-MV (`tuning_iter=2`, `max_iter=200`) |
+| `pcmci_paper` at `d = 10`, `n = 500, 1000` | 10 runs each | PCMCI |
+| `pcmciplus_paper` at `(d, n) = (10, 500), (20, 1000)` | 10 runs each | PCMCI+ |
+| `lpcmci_paper` at `(d, n) = (5, 500), (10, 1000)` | 10 runs each | LPCMCI |
+| `jpcmciplus_all_m10_t100`, `jpcmciplus_half_m10_t100`: 5 system variables, 10 datasets of 100 steps | 10 runs each | J-PCMCI+ |
+| `varma_lingam_paper` at `d = 3, 5`, `n = 300` | 10 runs each | VARMA-LiNGAM |
+| `longitudinal_lingam_paper` at `(d, n, m) = (3, 20, 200), (5, 20, 500)` | 10 runs each | LongitudinalLiNGAM |
+| `var2_lagged` at `d = 5`, `n = 1000, 2000` | 10 runs each | Granger |
+| `dynotears_paper` at `d = 10, 20`, `n = 500` | 10 runs each | DYNOTEARS |
+| `rpcmci_paper`, the five two-variable models of its paper, `n = 1000` | 10 runs each | Regime-PCMCI |
+| ASIA, linear-Gaussian | 10 runs | PC, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, CALM, FCI, GFCI, BOSS-FCI, GRaSP-FCI |
+| ASIA, linear with uniform noise | 10 runs | DirectLiNGAM, ICA-LiNGAM |
 | Sachs, measured | 1 | PC, FCI, GFCI, BOSS-FCI, GRaSP-FCI, IAMB, Inter-IAMB, MMPC, GES, XGES, LGES, HC, Tabu, MMHC, RSMAX2, BOSS, GRaSP, exact search, DirectLiNGAM, ICA-LiNGAM |
 
 - **Regimes.** `andrey.data` generates the published benchmark regimes with the benchmarks'
@@ -316,9 +316,9 @@ targets UT-IGSP learns:
   the hidden nodes. From `d = 20`, BottomUpParceLiNGAM's median SHD is no lower than the empty
   graph's, and on ASIA's 1,000 rows RCD's is higher, so RCD and BottomUpParceLiNGAM run on this
   regime only.
-- **Additive-noise orders.** SCORE's and NoGAM's published regime, drawn by their benchmark driver
+- **Additive-noise orders.** Data from SCORE's and NoGAM's published regime, generated by their benchmark driver
   (`benchmarks/stein_cpu.py`) as cells of its comparison in their claims: the papers' simulation,
-  Erdos-Renyi graphs with `d` edges or `4 d`, each link one draw of a Gaussian process over the
+  Erdos-Renyi graphs with `d` edges or `4 d`, each link one sample of a Gaussian process over the
   node's parents, noise variances uniform on [0.4, 0.8], 1,000 rows, every column z-scored. SCORE's
   claim is Gaussian noise (`score_paper_standardized`), run at `d = 10` with `d` edges and at
   `d = 20` with `4 d`. NoGAM's is additive noise of any distribution, run with Laplace noise
@@ -326,13 +326,13 @@ targets UT-IGSP learns:
   (`score_paper_gumbel_standardized`) at `d = 10` with `4 d`; its fit time grows with `d`, so
   `d = 20` is left out. DAS fits SCORE's model and runs on SCORE's cells. All three run at their
   defaults.
-- **Hidden variables, nonlinear.** CAM-UV's published regimes, drawn by its benchmark driver
+- **Hidden variables, nonlinear.** Data from CAM-UV's published regimes, generated by its benchmark driver
   (`benchmarks/camuv_cpu.py`) at two cells in its claim where its errors are below the empty
   graph's: `camuv_paper`, the paper's simulation, 10 observed variables, two hidden common causes,
   and two hidden intermediates; and `latent_anm_er_tenth`, `anm_er`'s additive noise with one node
   in ten hidden, 20 observed. Both have 1,000 rows, and `d` counts the hidden nodes. A seed whose
   graph cannot hide its nodes is skipped and the next one taken, as the driver does.
-- **Environments with hidden common causes.** FCI-JCI's published regimes, drawn by its benchmark
+- **Environments with hidden common causes.** Data from FCI-JCI's published regimes, generated by its benchmark
   driver (`benchmarks/fci_jci_cpu.py`) as its comparison's two in-claim cells of mechanism changes,
   the simulation of Mooij, Magliacane, and Claassen (2020): `fci_jci_s4`, 4 variables with edge and
   hidden-confounder probabilities 0.5, and `fci_jci_l10`, 10 variables with 0.25, each with one
@@ -351,7 +351,7 @@ targets UT-IGSP learns:
 - **Smaller graphs.** Exact search scores every parent set, so its run time at least doubles with
   each variable, and the cost of a CALM optimizer step grows with the cube of the variable count;
   they run on `linear_gauss_er` at `d = 10` and `15`, and CALM on the smaller one only.
-- **Linear models in the data's units.** NOTEARS's published regime, drawn by its benchmark driver
+- **Linear models in the data's units.** Data from NOTEARS's published regime, generated by its benchmark driver
   (`benchmarks/notears_cpu.py`) as two of its comparison's cells: the simulation of Zheng et al.
   (2018), a linear model on an Erdos-Renyi graph with `2d` edges, weights from +/-[0.5, 2], Gaussian
   noise of unit variance, and 1,000 rows. NOTEARS's least-squares fit reads the columns' units, so
@@ -365,7 +365,7 @@ targets UT-IGSP learns:
   20 at 10 variables, 41 against 40 at 20, and 114.5 against 100 at 50, so a standardized cell could
   not tell a broken build from a correct one. A fit at 10 variables takes about 3 seconds on one
   core.
-- **Linear Gaussian models with weak edges.** AGES's published regime, drawn by its benchmark
+- **Linear Gaussian models with weak edges.** Data from AGES's published regime, generated by its benchmark
   driver (`benchmarks/ages_cpu.py`) as two of its comparison's cells: the simulation of Eigenmann,
   Nandy, and Maathuis (2017) on 10 variables with 10,000 rows, where each pair of variables holds a
   strong edge (weight magnitude 0.8 to 1.2) or a weak one (0.1 to 0.3). One cell has 10%
@@ -373,64 +373,64 @@ targets UT-IGSP learns:
   CPDAG, so the gate scores its graph against the true DAG, where an edge left undirected counts
   one.
 - **Interventions, domains, groups, and indicators.** The published regimes of GIES, GnIES, CD-NOD,
-  MultiGroupDirectLiNGAM, and GIN, drawn by the benchmark harness (`benchmarks/andrey_bench` and the
+  MultiGroupDirectLiNGAM, and GIN, with data generated by the benchmark harness (`benchmarks/andrey_bench` and the
   benchmark drivers of GIES and GnIES): `interventional_gauss_er` at `n = 50d`, with intervention
   targets on four variables in ten and the rows split evenly between no intervention and each
   target; `noise_interventional_gauss_er`, the comparison's cell A1000 at 10 variables and its first
   ladder rung at 20, an observational environment and three that each multiply the noise variance of
-  one variable, 1,000 rows each, with each row's environment beside the samples and the targets left
+  one variable, 1,000 rows each, with each row's environment beside the data and the targets left
   for GnIES to learn; `domain_shift_er`, 2,000 rows from four domains, in which one variable in
   three shifts its mean; `multi_group_er`, three groups of 1,000 rows over one graph with weights
-  drawn for each group; and `latent_measurement`, latents that each cause every later one, with
+  generated for each group; and `latent_measurement`, latents that each cause every later one, with
   three indicators each, where `d` counts the latents and the indicators. CD-NOD and
   MultiGroupDirectLiNGAM run through their benchmark adapters, which build the domain index and
   split the groups. GIN's number of tests grows combinatorially with the indicator count, so it runs
-  at the two smaller sizes. A test keeps the domain, group, and measurement draws in step with the
+  at the two smaller sizes. A test keeps the domain, group, and measurement data in step with the
   harness.
-- **Several datasets with contexts.** J-PCMCI+'s published cells, drawn by its benchmark driver
+- **Several datasets with contexts.** Data from J-PCMCI+'s published cells, generated by its benchmark driver
   (`benchmarks/jpcmciplus_cpu.py`) from the model of the J-PCMCI+ authors' experiment script
   (Gunther, Ninad, and Runge 2023): 5 system variables with lagged links, 2 time and 2 space
   contexts, and 10 datasets of 100 steps, with every context observed and with one of each kind
-  observed. A draw where a hidden context confounds an observed context and a system variable
+  observed. A generated dataset where a hidden context confounds an observed context and a system variable
   (Assumption 3 broken) is skipped and the next seed taken, as the driver's claimed rows leave it
   out. J-PCMCI+ runs with both dummies at the benchmark's claimed setting, `tau_max=2` and
   `alpha=0.05`.
-- **Unknown targets.** UT-IGSP's published regime, drawn by its benchmark driver
+- **Unknown targets.** Data from UT-IGSP's published regime, generated by its benchmark driver
   (`benchmarks/ut_igsp_cpu.py`) as two of its comparison's cells: 20 variables at mean degree 1.5,
   an observational environment and five settings of 1,000 rows, each setting with one target it is
   given and more it is not, a mean shift with one more per setting (`unknown_target_shift_gauss_er`)
   and a doubled noise standard deviation with three (`unknown_target_variance_gauss_er`). Each row's
-  environment and the targets its setting is given sit beside the samples.
-- **Known targets.** IGSP's published regime, drawn by its benchmark driver
+  environment and the targets its setting is given sit beside the data.
+- **Known targets.** Data from IGSP's published regime, generated by its benchmark driver
   (`benchmarks/igsp_cpu.py`) as two of its comparison's cells, Wang et al. (2017), Figure 2, at 20
   variables: an observational environment and one setting of 10 targets
   (`known_targets_one_setting_gauss_er`) or two disjoint settings of 8
   (`known_targets_two_settings_gauss_er`), 1,000 rows each, every target cut from its causes and
-  given. Each row's environment and its setting's targets sit beside the samples. IGSP runs at its
+  given. Each row's environment and its setting's targets sit beside the data. IGSP runs at its
   defaults, where alpha, one over the observational rows, is `1e-3`, the level of the comparison's
   rows in these cells.
 - **Pairs.** `anm_pair`, `pnl_pair`, and `lsnm_pair` are the published cause-effect pairs: two
-  variables and one edge, in a direction the seed draws, at the benchmarks' 1,000-row size; a test
+  variables and one edge, in a direction the seed chooses, at the benchmarks' 1,000-row size; a test
   keeps them in step with the benchmark drivers. The empty graph's SHD on a pair is 1, so ANM, PNL,
-  LOCI, and CPCM pass only when they name the true direction on most draws. CPCM runs with the
+  LOCI, and CPCM pass only when they name the true direction on most generated datasets. CPCM runs with the
   Gaussian location-scale family, the family its benchmark gives it on location-scale pairs, and
   its graph search with the fixed-scale Gaussian family, an additive-noise model. SkewD and
-  SkewD-MV run with the search budget of their recovery tests, since at the defaults ten draws
-  take hours. At that budget the SkewD cell's ten draws took 1,034 s and the SkewD-MV cell's
+  SkewD-MV run with the search budget of their recovery tests, since at the defaults ten generated datasets
+  take hours. At that budget the SkewD cell's ten generated datasets took 1,034 s and the SkewD-MV cell's
   2,915 s on one AMD EPYC (Zen 3) core, the two slowest cells of the gate.
-- **Time series.** The published time-series regimes, drawn by the benchmark harness
+- **Time series.** Data from the published time-series regimes, generated by the benchmark harness
   (`benchmarks/andrey_bench`), which the gate imports; each method runs through its benchmark
   adapter with the published settings. The sizes are published sizes at which the method's median
   error is below the empty graph's: PCMCI's only at `d = 10`, and VARMA-LiNGAM's the two smallest,
-  as its fit takes seconds. `longitudinal_lingam_paper` draws `m` units at `n` time points.
+  as its fit takes seconds. `longitudinal_lingam_paper` generates observations of `m` units at `n` time points.
   Granger's published median error is above the empty graph's at every published size, so its
-  gate draws 5 variables, where it is below. PCMCI and Granger run at their default
+  gate generates data for 5 variables, where it is below. PCMCI and Granger run at their default
   `fdr_method`, `"fdr_bh"`. DYNOTEARS runs at its defaults, the paper's settings for 500 steps.
-  Regime-PCMCI runs on each of the five two-variable models of Table 1 of its paper, drawn by
+  Regime-PCMCI runs on data from each of the five two-variable models of Table 1 of its paper, generated by
   `benchmarks/rpcmci_agreement.py` (two regimes of 70 to 100 steps in turn), at 1,000 steps and its
   paper's settings: two regimes, a largest lag of 3, and 13 switches allowed, the paper's 40 for
   3,000 steps scaled to the length, with 5 starts from a fixed seed in place of the paper's 50. A
-  test keeps the Granger draws in step with the benchmark driver and the regime names with the
+  test keeps the Granger data in step with the benchmark driver and the regime names with the
   harness.
 - **Environments.** `icp_do` follows ICP's published regime of that name: an observational
   environment and environments of do-interventions `N(2, 0.2^2)`, at 6 or 10 variables and 200
@@ -438,11 +438,11 @@ targets UT-IGSP learns:
   standardized, as in the regimes above. The published regime intervenes on 2 or 3 variables
   other than the target, where ICP's median error equals the empty set's; the gate intervenes on
   every variable but the target, which identifies the target's parents (Peters, Buhlmann and
-  Meinshausen 2016, Theorem 2), so the check has power. Each seed draws its target among the
+  Meinshausen 2016, Theorem 2), so the check has power. Each dataset's target is chosen at random among the
   variables with parents, and ICP runs at its defaults.
-- **ASIA.** The 8-arc network of Lauritzen and Spiegelhalter (1988), sampled as a linear SCM with
-  1,000 rows per seed. Its arcs are bnlearn's (`andrey.data.load_dataset("asia")`); the gate lists
-  them in its own order, which fixes each seed's weights, and a test checks the two agree.
+- **ASIA.** The 8-arc network of Lauritzen and Spiegelhalter (1988), simulated as a linear SCM with
+  1,000 rows per run. Its arcs are bnlearn's (`andrey.data.load_dataset("asia")`); the gate lists
+  them in its own order, which fixes each run's weights, and a test checks the two agree.
 - **Sachs.** The 853 observational rows of Sachs et al. (2005), scored against the 17-arc consensus
   network, from `andrey.data.load_dataset("sachs")`. It downloads
   [`sachs.2005.continuous.txt`](https://github.com/cmu-phil/example-causal-datasets/blob/4ba0565b8164b46063daf0f6fba6b94e5a99baf6/real/sachs/data/sachs.2005.continuous.txt)
@@ -475,7 +475,7 @@ between observed variables that no hidden causal or backdoor path joins, the edg
 as direct: an edge in one set and not the other counts 1, a reversed one 2. A method that estimates
 a set of variables is scored by the set's false members plus its missed ones, where the empty set
 makes as many errors as the true set has members: ICP by the target's parents. On each dataset, a
-method passes when its median SHD over the draws is:
+method passes when its median SHD over the generated datasets is:
 
 - below the empty graph's median SHD;
 - within the method's tolerance of its baseline, in either direction.
@@ -520,11 +520,11 @@ to supported also uses. A row with at least 10 paired datasets fails only when t
 entirely above 0, so a difference within the noise of 20 datasets passes. A row with fewer than 10
 paired datasets is reported, with its counts, and not gated. A randomized test's row is judged by
 its `multi_draw` fields where it has them: each dataset fit several times per package (`draws`),
-and D per dataset the mean over the draws.
+and D per dataset the mean over the runs.
 
 A setting whose first run is worse is a candidate, not a finding: judging a hundred settings at a
 one-sided 2.5% gives about two or three worse ones even for identical methods. A row may therefore
-hold a `replication`, the same setting rerun once on fresh seeds with the same build, with the
+hold a `replication`, the same setting rerun once on new datasets with the same build, with the
 `seeds` it ran and the fields of a judged row (`paired`, `andrey_shd_mean`, `comparator_shd_mean`,
 `mean_D`, `bootstrap_95`, `above_zero`). A row with a replication is judged by the replication's own
 interval alone, so the setting counts as worse only if the rerun is worse as well. A replication

@@ -1,12 +1,12 @@
-"""CPCM recovers the direction of pairs and small graphs drawn from each family's own model.
+"""CPCM recovers the direction of pairs and small graphs generated from each family's own model.
 
-Each pair has a Gaussian cause and an effect drawn from one family whose parameters are smooth
-functions of the cause; the direction is drawn per seed, so a fixed answer scores one in two. The
+Each pair has a Gaussian cause and an effect sampled from one family whose parameters are smooth
+functions of the cause; the direction is chosen at random per dataset, so a fixed answer scores one in two. The
 cause's column takes a Gaussian family with as many parameters as the effect's, as the paper
 advises. Twelve pairs per family with at least ten right put the 95% Wilson interval of the
 accuracy above one half.
 
-The first tests write their draws by hand. The last two draw from ``andrey.data.sample_cpcm``, at
+The first tests write their data generators by hand. The last two generate data with ``andrey.data.sample_cpcm``, at
 the paper's 1,000 rows, and run at the release gates: pairs with the parameter function of the
 paper's Appendix B.2, and the exponential graphs of its Section 6.4.
 """
@@ -24,7 +24,7 @@ from andrey.metrics import shd
 
 
 def _effect(family: str, x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """One draw of the effect given the cause ``x`` under ``family``."""
+    """One sample of the effect given the cause ``x`` under ``family``."""
     wave = np.sin(2 * x) + 0.5 * x
     if family == "gaussian":
         return wave + (0.3 + 0.25 * np.tanh(x)) * rng.standard_normal(x.size)
@@ -174,13 +174,13 @@ def test_cpcm_graph_recovers_exponential_graphs_better_than_the_empty_graph():
     assert errors <= edges / 2
 
 
-#: The parameter each of these families holds constant, as the hand-written draws above set it.
+#: The parameter each of these families holds constant, as the hand-written data generators above set it.
 CONSTANTS = {"gumbel_fixed_scale": 0.3, "gamma_fixed_shape": 3.0}
 
 
 @pytest.mark.release
 @pytest.mark.parametrize("family", FAMILIES)
-def test_cpcm_names_the_direction_of_pairs_drawn_by_andrey_data(family):
+def test_cpcm_names_the_direction_of_pairs_generated_by_andrey_data(family):
     cause_family = "gaussian" if family in TWO_PARAMETERS else "gaussian_fixed_scale"
     right, causes = 0, set()
     for seed in range(12):
@@ -191,7 +191,7 @@ def test_cpcm_names_the_direction_of_pairs_drawn_by_andrey_data(family):
         families[effect] = family
         out = cpcm(pair.data, family=families)
         right += out.structure.oriented_edges() == [(cause, effect, "directed")]
-    assert causes == {0, 1}  # the seed draws the direction
+    assert causes == {0, 1}  # the seed chooses the direction
     assert right >= 10
 
 
@@ -209,7 +209,7 @@ def _random_dag(seed: int, d: int) -> GraphStructure:
 
 
 @pytest.mark.release
-def test_cpcm_graph_recovers_the_exponential_graphs_of_the_paper_drawn_by_andrey_data():
+def test_cpcm_graph_recovers_the_exponential_graphs_of_the_paper_generated_by_andrey_data():
     # Section 6.4's setting: 5 variables, 5 edges, 1,000 rows, each rate one over the sum of the
     # parents' absolute values. Five variables take the greedy search. The paper's errors there
     # are under half of a random graph's and of the edge count; here they are 7 against 64 and 50.

@@ -31,7 +31,7 @@ The choices Algorithm 1 leaves open:
   order, so they are tried by rank. Each removal changes the fits after it, so another order can
   keep other parents.
 
-The fit draws no random numbers.
+The fit uses no random numbers.
 
 References
 ----------

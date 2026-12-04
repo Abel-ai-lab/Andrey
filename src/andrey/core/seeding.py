@@ -1,6 +1,6 @@
 """Unified seeding for reproducible stochastic runs, across every backend.
 
-Some algorithms draw randomness from more than one place -- stdlib ``random`` (the permutation
+Some algorithms take random numbers from more than one place -- stdlib ``random`` (the permutation
 searches BOSS / GRaSP and the later starts of hill climbing and tabu search, each start from
 :func:`start_rng`), numpy's global RNG, and torch (CALM's optimizer). :func:`seed_all` seeds all
 of them from one number, torch-style: one call, everything reproducible on a fixed machine. The
@@ -39,7 +39,7 @@ def resolve_seed(seed: int | None = None) -> int:
 def seed_all(seed: int | None = None) -> int:
     """Seed Python's ``random``, NumPy's global generator, and torch from one number.
 
-    Use it to make random draws outside Andrey repeatable, like data simulated with ``np.random``.
+    Use it to make random numbers outside Andrey repeatable, like data simulated with ``np.random``.
     Andrey's methods with a ``seed`` argument seed their own generator from it (else
     ``ANDREY_SEED``, else ``0``), so ``seed_all`` does not change their results. torch is
     seeded only when installed, on the CPU and on every CUDA device.
@@ -74,8 +74,8 @@ def seed_all(seed: int | None = None) -> int:
 def start_rng(seed: int, start: int) -> random.Random:
     """The private RNG of start ``start`` of a search with several starts, seeded by ``seed``.
 
-    Start ``0`` draws from ``seed`` itself, so a one-start search draws what it drew before starts
-    existed. Start ``k > 0`` draws from a child seed of ``SeedSequence(seed, spawn_key=(k,))``, so
+    Start ``0`` takes its random numbers from ``seed`` itself, so a one-start search gets the numbers it got before starts
+    existed. Start ``k > 0`` takes its random numbers from a child seed of ``SeedSequence(seed, spawn_key=(k,))``, so
     each start depends on ``seed`` and ``k`` only.
     """
     if start == 0:
@@ -87,7 +87,7 @@ def start_rng(seed: int, start: int) -> random.Random:
 def start_generator(seed: int, start: int) -> np.random.Generator:
     """The NumPy generator of start ``start`` of a search with several starts, seeded by ``seed``.
 
-    The rule of :func:`start_rng`: start ``0`` draws from ``seed`` itself, start ``k > 0`` from
+    The rule of :func:`start_rng`: start ``0`` takes its random numbers from ``seed`` itself, start ``k > 0`` from
     ``SeedSequence(seed, spawn_key=(k,))``.
     """
     if start == 0:

@@ -17,8 +17,8 @@ from tests.recovery.helpers import datagen
 
 # --- confounder recovery ----------------------------------------------------------------------
 #
-# Linear cases (2000 rows, uniform noise) serve RCD and BottomUpParceLiNGAM. Each test draws three
-# independent samples of its case (replicates 0-2).
+# Linear cases (2000 rows, uniform noise) serve RCD and BottomUpParceLiNGAM. Each test generates three
+# independent datasets of its case (replicates 0-2).
 
 _REPLICATES = (0, 1, 2)
 _FORK = "confounded_fork_4v"
@@ -107,7 +107,7 @@ def test_a_planted_pair_has_no_direct_edge():
 
 
 def _confounded_sem(seed: int, n: int = 250, d: int = 5) -> np.ndarray:
-    """Sample a linear non-Gaussian SEM with one latent confounder.
+    """Generate data from a linear non-Gaussian SEM with one latent confounder.
 
     Uniform noise makes the model LiNGAM-identifiable.
     """
@@ -161,7 +161,7 @@ def test_bottom_up_parce_is_order_invariant():
     """
     from andrey.irregular.bottom_up_parce import bottom_up_parce_lingam
 
-    for seed in (0, 1, 2, 3, 4, 5, 20):  # draw 20 leaves one pair unordered
+    for seed in (0, 1, 2, 3, 4, 5, 20):  # seed 20 leaves one pair unordered
         x = _confounded_sem(seed)
         first = bottom_up_parce_lingam(x).adjacency_matrix_
         assert first.shape == (x.shape[1], x.shape[1])

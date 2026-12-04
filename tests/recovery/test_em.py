@@ -50,7 +50,7 @@ def selected_collider(seed: int = 0, n: int = 1000, rate: float = 0.3) -> np.nda
     rng = np.random.default_rng(seed)
     x, y = rng.standard_normal(n), rng.standard_normal(n)
     X = np.column_stack([x, y, x + y + 0.5 * rng.standard_normal(n)])
-    mask = missingness.draw(X, missingness.mar(rate, form="quantile", parents={1: [2]}), seed=seed)
+    mask = missingness.generate(X, missingness.mar(rate, form="quantile", parents={1: [2]}), seed=seed)
     return np.where(mask.mask, np.nan, X)
 
 
@@ -143,7 +143,7 @@ def test_parameter_steps_keep_out_the_extra_edges_that_one_fit_per_round_leaves(
 
 
 def _errors(fit, mechanism, *, d: int = 10, seeds: int = 8) -> np.ndarray:
-    """Each seed's SHD of EM, the complete rows, mean imputation, and the empty graph."""
+    """Each dataset's SHD of EM, the complete rows, mean imputation, and the empty graph."""
     rows = []
     for seed in range(seeds):
         sample = data.sample_scm(d=d, n=500, density=2.0, seed=seed, missing=mechanism)
@@ -186,7 +186,7 @@ def test_notears_by_em_beats_the_complete_rows_and_is_within_spread_of_mean_impu
     em, rows, mean, empty = _errors(andrey.notears, missingness.mar(0.3)).sum(axis=0)
     # NOTEARS's graph moves with the last bits of its input: a relative change of 1e-12 in the data
     # changed 16 of 80 fits by EM and 13 of 80 on the complete rows, none with mean imputation. Over
-    # ten such draws EM's sum ran from 59 to 63 (61 undisturbed, 64 on another machine), the
+    # ten such perturbations EM's sum ran from 59 to 63 (61 undisturbed, 64 on another machine), the
     # complete rows' from 67 to 69; mean imputation's stayed 62 and the empty graph's is 80. EM's
     # lead over the complete rows ran from 4 to 9 errors; EM minus mean imputation, from -3 to 2, so
     # the two are not separable here, and EM may make up to 4 more.

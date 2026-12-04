@@ -506,7 +506,7 @@ class _GSTNode:
 class GrowShrinkTree:
     """A variable's grow-shrink tree: caches the best parent set per allowed prefix.
 
-    :meth:`trace` returns the :class:`_Leaf` of ``vertex``'s best-scoring parent set drawn from
+    :meth:`trace` returns the :class:`_Leaf` of ``vertex``'s best-scoring parent set taken from
     ``prefix`` (writing the set into the caller's list), one per distinct parent set (``leaves``).
     Repeated traces reuse the grow/shrink work cached in the shared node tree.
 
@@ -553,7 +553,7 @@ class GrowShrinkTree:
         self.leaves: dict[tuple[int, ...], _Leaf] = {}
 
     def trace(self, prefix: set[int], parents: list[int] | None = None) -> _Leaf:
-        """Return the leaf of ``vertex``'s best parents drawn from ``prefix``; fill ``parents``.
+        """Return the leaf of ``vertex``'s best parents taken from ``prefix``; fill ``parents``.
 
         ``prefix`` is the set of variables allowed as parents; the trace only reads it.
         """

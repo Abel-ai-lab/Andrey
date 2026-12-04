@@ -145,7 +145,7 @@ def tabu(
     n_perturbations : int
         Random changes to the best DAG so far before each start after the first, at least ``1``.
     seed : int
-        Seed of the changes; start ``k`` draws from :func:`~andrey.core.seeding.start_rng`.
+        Seed of the changes; start ``k`` takes its random numbers from :func:`~andrey.core.seeding.start_rng`.
     sources : tuple of int
         Columns no other column may cause, such as an environment index, as for
         :func:`~andrey.search.hc.hc`.

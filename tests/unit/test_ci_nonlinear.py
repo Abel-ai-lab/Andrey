@@ -3,9 +3,9 @@
 Each test is checked on fixed seeded inputs with one certain answer (a dependence Fisher-Z misses,
 an independence given the common cause, a dependence through shared noise), on closed forms its
 parts must reproduce, and on the ``CITest`` contract: argument order, determinism, and input
-validation. The permutation tests run with fewer draws than their defaults to keep the suite fast;
-a permutation p-value ``(b + 1) / (B + 1)`` keeps its level at any number of draws ``B``. Their
-rejection rates over many draws are a measurement, made by ``qa/ci_calibration.py``.
+validation. The permutation tests run with fewer permutations than their defaults to keep the suite fast;
+a permutation p-value ``(b + 1) / (B + 1)`` keeps its level at any number of permutations ``B``. Their
+rejection rates over many generated datasets are a measurement, made by ``qa/ci_calibration.py``.
 """
 
 from __future__ import annotations
@@ -110,13 +110,13 @@ def test_rejects_a_conditional_dependence(name, n_cond):
     assert _build(name, data)(0, 1, tuple(range(2, 2 + n_cond))) <= 0.01
 
 
-@pytest.mark.parametrize(("cls", "draws"), [(CMIknn, "n_permutations"), (GPDC, "n_null")])
-def test_permutation_pvalue_counts_the_observed_statistic(cls, draws):
-    """A dependence no null draw reaches gets ``1 / (B + 1)``, never zero."""
+@pytest.mark.parametrize(("cls", "count_keyword"), [(CMIknn, "n_permutations"), (GPDC, "n_null")])
+def test_permutation_pvalue_counts_the_observed_statistic(cls, count_keyword):
+    """A dependence no null statistic reaches gets ``1 / (B + 1)``, never zero."""
     rng = np.random.default_rng(0)
     x = rng.standard_normal(200)
     data = np.column_stack([x, x + 0.1 * rng.standard_normal(200)])
-    assert cls(data, **{draws: 49})(0, 1) == pytest.approx(1.0 / 50)
+    assert cls(data, **{count_keyword: 49})(0, 1) == pytest.approx(1.0 / 50)
 
 
 @pytest.mark.parametrize("name", TESTS)
@@ -144,7 +144,7 @@ def test_hsic_gamma_separates_dependence_from_independence():
         _stat, p_independent = hsic_gamma_test(a, independent)
         _stat, p_dependent = hsic_gamma_test(a, dependent)
         # One seeded null p-value falls below 0.05; the dependent p-values are zero.
-        assert p_independent > 0.01, f"independent draws rejected at p={p_independent}"
+        assert p_independent > 0.01, f"independence rejected at p={p_independent}"
         assert p_dependent < 0.01, f"quadratic dependence missed at p={p_dependent}"
     assert hsic_gamma_test(a, dependent) == hsic_gamma_test(a, dependent)
 
@@ -375,7 +375,7 @@ def test_cmiknn_local_shuffle_stays_near_in_z():
 
 
 class _EqualKeys:
-    """A generator whose draws are all equal, so every row at the same distance has the same key."""
+    """A generator whose values are all equal, so every row at the same distance has the same key."""
 
     @staticmethod
     def random(shape):
@@ -671,7 +671,7 @@ def test_rcot_grouped_pvalues_equal_its_queries_in_any_order(monkeypatch, size):
 def test_rcot_queries_of_one_pair_sample_independent_features():
     """PC removes an edge when any conditioning set accepts, so one pair's queries over different
     conditioning sets sample their own features: given each of 40 independent columns, the
-    p-values of two independent columns spread as much as one query's p-values over 40 seeds."""
+    p-values of two independent columns spread as much as one query's p-values over 40 datasets."""
     spread_sets, spread_seeds = [], []
     for data_seed in range(5):
         data = np.random.default_rng(data_seed).standard_normal((500, 42))
@@ -693,19 +693,19 @@ def test_rcot_rejects_a_true_independence_near_alpha_and_a_dependence_nearly_alw
     assert np.mean(np.array(dependent) <= ALPHA) >= 0.95
 
 
-def test_cmiknn_draws_the_shuffles_of_each_conditioning_set_once(monkeypatch):
+def test_cmiknn_computes_the_shuffles_of_each_conditioning_set_once(monkeypatch):
     """Queries with the same conditioning set share its shuffles, and the p-values equal those of a
-    test that draws every query's shuffles afresh."""
-    draws = []
+    test that computes every query's shuffles afresh."""
+    shuffles = []
     shuffle = ci_cmiknn._local_permutation
     monkeypatch.setattr(
-        ci_cmiknn, "_local_permutation", lambda *args: draws.append(1) or shuffle(*args)
+        ci_cmiknn, "_local_permutation", lambda *args: shuffles.append(1) or shuffle(*args)
     )
     data = _common_cause(seed=3, n=120, n_cond=2)
     queries = [(0, 1, (2,)), (0, 3, (2,)), (1, 3, (2,)), (0, 1, (2, 3))]
     test = CMIknn(data, n_permutations=20)
     pvalues = [test(*query) for query in queries]
-    assert len(draws) == 2 * 20  # sets {2} and {2, 3}
+    assert len(shuffles) == 2 * 20  # sets {2} and {2, 3}
     assert [CMIknn(data, n_permutations=20)(*query) for query in queries] == pvalues
 
 
@@ -830,7 +830,7 @@ def test_seed_reproduces_the_pvalue(name, monkeypatch):
 @pytest.mark.parametrize("name", TESTS)
 def test_constant_column_is_independent(name, constant):
     """A constant column has no variation to depend on, nor do two. CMIknn's random tie-breaking
-    turns it into random ranks, so its p-value is a draw from the null rather than exactly 1."""
+    turns it into random ranks, so its p-value follows the null distribution rather than being exactly 1."""
     data = _common_cause(seed=3, n=100, n_cond=1)
     data[:, constant] = 0.1
     test = _build(name, data)

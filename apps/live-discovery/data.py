@@ -71,7 +71,7 @@ def integer(value, name, low, high):
 
 
 def new_seed():
-    """Draw a fresh displayed seed without global RNG state."""
+    """Generate a fresh displayed seed without global RNG state."""
     return secrets.randbelow(2**32)
 
 

@@ -108,7 +108,7 @@ def sample(
     rng = np.random.default_rng(seed)
     _, graph = erdos_renyi(d, **params_for_density("erdos_renyi", d, density)).materialize(rng)
     family = getattr(noise_families, noise)(variance_range=spec.noise_variance)
-    innovations = family.draw(n, family.draw_scales(d, rng), rng)
+    innovations = family.sample(n, family.sample_scales(d, rng), rng)
     x = np.zeros((n, d))
     for j in graph.topo_order:
         parents = graph.parents[graph.children == j]

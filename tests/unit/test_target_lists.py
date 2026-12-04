@@ -152,7 +152,7 @@ def test_an_unordered_or_other_collection_raises(method, target):
 
 @pytest.mark.parametrize("n_jobs", [1, 4])
 def test_a_randomized_test_with_a_seed_answers_as_separate_calls(n_jobs):
-    """GCM draws from the seed, so each listed answer is the one a call with that seed gives."""
+    """GCM takes random numbers from the seed, so each listed answer is the one a call with that seed gives."""
     rng = np.random.default_rng(4)
     a = rng.standard_normal(100)
     b = 0.9 * a + rng.standard_normal(100)

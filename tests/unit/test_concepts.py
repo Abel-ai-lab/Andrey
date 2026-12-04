@@ -381,7 +381,7 @@ UNIT_CASES = {
     "icp": "gauss_5v",
 }
 UNIT_ROWS = 1000
-#: Two draws of units: variable ``j`` of every case is multiplied by ``2**k[j]``, an exact product.
+#: Two random choices of units: variable ``j`` of every case is multiplied by ``2**k[j]``, an exact product.
 UNIT_EXPONENTS = [np.random.default_rng(seed).integers(-20, 21, size=16) for seed in (9, 22)]
 
 
@@ -756,7 +756,7 @@ def test_the_utilities_refuse_a_bad_value_with_one_message_shape(utility, key, v
 
 
 SEEDED = [m for m, spec in REGISTRY.items() if spec.seeded]
-#: The settings that make a fit draw random numbers: a randomized test, or a later start of a search
+#: The settings that make a fit use random numbers: a randomized test, or a later start of a search
 #: that changes the best DAG at random.
 RANDOMIZED = {
     **{m: {"indep_test": "rcot"} for m in (*CI_SEARCHES, *PCMCI_FAMILY, "jpcmciplus")},
@@ -764,7 +764,7 @@ RANDOMIZED = {
 }
 
 
-#: The seeded methods that draw random numbers only under a family of counts, which the shared
+#: The seeded methods that use random numbers only under a family of counts, which the shared
 #: frame cannot hold; ``tests/unit/test_cpcm.py`` checks their seeds.
 COUNT_SEEDED = ("cpcm", "cpcm_graph")
 
@@ -786,7 +786,7 @@ ORDER_SEARCH_FIRST = ("boss_fci", "grasp_fci")
 CONTINUOUS_ONLY = CONTINUOUS_TESTED
 
 
-def test_a_fit_that_draws_no_random_numbers_records_no_seed():
+def test_a_fit_that_uses_no_random_numbers_records_no_seed():
     """A method without a seed, a CI search under a deterministic test, and a search that changes
     the best DAG at random only before a later start, run with one start, record none."""
     assert all("seed" not in coded_fit(m)[0].metadata for m in REGISTRY if m not in SEEDED)
@@ -974,15 +974,15 @@ def test_the_stochastic_tests_give_other_p_values_for_another_seed():
     data = inputs("pc", codes=False)[0].to_numpy()
     queries = [(0, 2, ()), (0, 1, ()), (0, 2, (1,)), (1, 2, (0,))]
     for name in STOCHASTIC:
-        # The least-squares regressions of GCM draw nothing; its folds draw under boosting.
+        # The least-squares regressions of GCM use no random numbers; its folds use them under boosting.
         options = {} if name == "gcm" else FAST_SETTINGS.get(name, {})
-        draws = {
+        p_values = {
             seed: [ci.make_indep_test(name, data, seed=seed, **options)(*q) for q in queries]
             for seed in (7, 8)
         }
         again = [ci.make_indep_test(name, data, seed=7, **options)(*q) for q in queries]
-        assert draws[7] == again, name
-        assert draws[7] != draws[8], name
+        assert p_values[7] == again, name
+        assert p_values[7] != p_values[8], name
 
 
 #: Settings that make a CI search build each test it has: the one over the data, the one in rank

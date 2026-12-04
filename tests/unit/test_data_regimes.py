@@ -83,7 +83,7 @@ def test_d_adds_variables_without_links():
     assert series.data.shape == (50, 4)
     assert series.graphs[0].n_nodes == 4
     two = data.sample_regime_series(links=LINKS, n=50, seed=0)
-    assert not np.array_equal(series.data[:, :2], two.data)  # the noise is drawn for 4 columns
+    assert not np.array_equal(series.data[:, :2], two.data)  # the noise is sampled for 4 columns
     for d in (1, 2.5, True):
         with pytest.raises(ValueError, match="d is an integer of at least 2"):
             data.sample_regime_series(links=LINKS, n=50, seed=0, d=d)

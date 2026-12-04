@@ -1,7 +1,7 @@
-"""Interventions in ``andrey.data``: ``SCM.do``, ``envs=`` pooling, and the discrete sampler.
+"""Interventions in ``andrey.data``: ``SCM.do``, ``envs=`` pooling, and ``sample_discrete``.
 
-The checks that compare one sample with another are exact: ``SCM.do(...).sample(n, seed)`` draws
-the noise ``sample(n, seed)`` draws, so a column an intervention does not reach is equal in the two.
+The checks that compare one dataset with another are exact: ``SCM.do(...).sample(n, seed)`` samples
+the noise ``sample(n, seed)`` samples, so a column an intervention does not reach is equal in the two.
 The checks on distributions use fixed seeds, large samples, and a level of ``1e-3`` split over
 the columns tested.
 """
@@ -48,8 +48,8 @@ def test_values_and_shifts_are_in_the_units_of_the_returned_data(scale):
     scm = _scm()
     fixed = scm.do({4: hard(2.0)}).sample(n=500, seed=3, scale=scale)
     assert np.all(fixed.data[:, 4] == 2.0)
-    drawn = scm.do({4: hard(1.5, sd=0.3)}).sample(n=3000, seed=3, scale=scale).data[:, 4]
-    assert stats.kstest(drawn, stats.norm(1.5, 0.3).cdf).pvalue > ALPHA
+    sampled = scm.do({4: hard(1.5, sd=0.3)}).sample(n=3000, seed=3, scale=scale).data[:, 4]
+    assert stats.kstest(sampled, stats.norm(1.5, 0.3).cdf).pvalue > ALPHA
     plain = scm.sample(n=500, seed=3, scale=scale)
     shifted = scm.do({4: soft(shift=0.7)}).sample(n=500, seed=3, scale=scale)
     assert np.allclose(shifted.data[:, 4] - plain.data[:, 4], 0.7)
@@ -63,7 +63,7 @@ def test_values_and_shifts_are_in_the_units_of_the_returned_data(scale):
         hard(1.0, sd=0.5),
         soft(shift=1.0, noise_scale=2.0),
         soft(noise_scale=(0.5, 3.0)),
-        soft(weights="redraw"),
+        soft(weights="new"),
     ],
 )
 def test_an_intervention_changes_only_its_column_and_descendants(functional, scale, intervention):
@@ -85,7 +85,7 @@ def test_descendants_move_by_the_total_effect(scale, intervention):
     """In linear data, a change at the target moves column ``j`` by the target's total effect on it.
 
     The change is in the units of the returned data, so under ``"standardize"`` it is converted to
-    the model's units with the standard deviations of the sample without interventions.
+    the model's units with the standard deviations of the dataset generated without interventions.
     """
     scm = _scm(d=12)
     raw = scm.sample(n=200, seed=5, scale="raw")
@@ -169,7 +169,7 @@ def _coefficients(ds, k, parents, target):
 
 
 @pytest.mark.parametrize("positive", [False, True])
-def test_redraw_draws_each_parent_weight_on_its_own(positive):
+def test_weights_new_samples_each_parent_weight_on_its_own(positive):
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=12, avg_degree=4.0),
         functional=data.functional.linear(weight_range=(0.5, 1.0), positive=positive),
@@ -179,7 +179,7 @@ def test_redraw_draws_each_parent_weight_on_its_own(positive):
     target = max(range(12), key=lambda j: int(np.sum(probe.params.edges[:, 1] == j)))
     parents, weights = _parent_weights(probe, target)
     assert len(parents) >= 3
-    envs = [{}, {target: soft(weights="redraw")}, {target: soft(weights="redraw")}]
+    envs = [{}, {target: soft(weights="new")}, {target: soft(weights="new")}]
     pooled = scm.sample(n=20000, seed=2, scale="raw", envs=envs)
     assert np.allclose(_coefficients(pooled, 0, parents, target), weights, atol=0.05)
     new = [_coefficients(pooled, k, parents, target) for k in (1, 2)]
@@ -187,15 +187,15 @@ def test_redraw_draws_each_parent_weight_on_its_own(positive):
         assert np.all((np.abs(w) > 0.45) & (np.abs(w) < 1.05))
         assert np.ptp(w / weights) > 0.2  # not one factor on every weight
         assert not positive or np.all(w > 0)
-    assert not np.allclose(new[0], new[1], atol=0.1)  # each environment draws its own
+    assert not np.allclose(new[0], new[1], atol=0.1)  # each environment samples its own
 
 
-def test_redrawn_weights_are_part_of_the_model():
+def test_new_weights_are_part_of_the_model():
     scm = _scm(d=12, density=4.0)
     probe = scm.sample(n=10, seed=7, scale="raw")
     target = _with_parents_and_children(probe)
     parents, weights = _parent_weights(probe, target)
-    envs = [{}, {target: soft(weights="redraw")}]
+    envs = [{}, {target: soft(weights="new")}]
     fits = [
         _coefficients(
             scm.sample(n=20000, seed=seed, model_seed=7, scale="raw", envs=envs), 1, parents, target
@@ -206,8 +206,8 @@ def test_redrawn_weights_are_part_of_the_model():
     assert not np.allclose(fits[0], weights, atol=0.1)
 
 
-def test_a_noise_scale_range_multiplies_each_row_by_its_own_draw():
-    """The target's noise is its Gaussian noise times a ``U[1, 3]`` draw per row: a scale mixture
+def test_a_noise_scale_range_multiplies_each_row_by_its_own_sampled_factor():
+    """The target's noise is its Gaussian noise times a value sampled from ``U[1, 3]`` per row: a scale mixture
     with variance ``13 / 3``, not a Gaussian of that variance."""
     scm = _scm(d=10)
     probe = scm.sample(n=10, seed=6, scale="raw")
@@ -244,7 +244,7 @@ def test_pooled_env_and_targets_match_the_rows():
 
 
 def test_targets_name_the_shuffled_columns():
-    """Column ``j`` of a shuffled sample is node ``column_order[j]`` of the unshuffled one."""
+    """Column ``j`` of a shuffled dataset is node ``column_order[j]`` of the unshuffled one."""
     scm = _scm(d=9)
     shuffled = scm.sample(n=100, seed=8, envs=[{}, {2: hard(1.0)}, {5: soft(shift=1.0)}])
     order = shuffled.provenance["column_order"]
@@ -275,7 +275,7 @@ def test_samples_repeat_with_the_seed():
     )
 
 
-def test_an_environment_draws_its_own_noise():
+def test_an_environment_samples_its_own_noise():
     """In raw units, an environment's rows depend on the seed, its place, and its row count only."""
     scm = _scm()
     envs = [{}, {3: hard(1.0, sd=0.2)}, {6: soft(noise_scale=3.0)}]
@@ -288,9 +288,9 @@ def test_an_environment_draws_its_own_noise():
 
 @pytest.mark.parametrize("sizes", [[7, 3], [5, 5, 5, 5], [200, 1, 33], [513, 64, 129, 2]])
 @pytest.mark.parametrize("functional", FUNCTIONALS)
-def test_an_environment_starting_at_any_row_is_its_own_draw(functional, sizes):
-    """In raw units, environment 0 is the plain draw and each environment's rows are those of a
-    draw where every other environment has one row, wherever the environments start."""
+def test_an_environment_starting_at_any_row_is_its_own_dataset(functional, sizes):
+    """In raw units, environment 0 is the plain generated dataset and each environment's rows are those of a
+    dataset generated where every other environment has one row, wherever the environments start."""
     scm = _scm(functional)
     kwargs = {"seed": 4, "envs": [{}, {}, {3: hard(1.0, sd=0.2)}, {}][: len(sizes)], "scale": "raw"}
     ds = scm.sample(n=sizes, **kwargs)
@@ -329,7 +329,7 @@ def test_discrete_hard_soft_and_untouched_columns():
 
     assert dependence(plain.data) < 1e-6 and dependence(rows[2]) < 1e-6
     assert dependence(rows[1]) > ALPHA
-    # Environment 0 draws the samples of a sample without envs.
+    # Environment 0 has the rows generated without envs.
     reached = nx.descendants(graph, target) | {target}
     for j in range(10):
         if j not in reached:
@@ -390,7 +390,7 @@ def test_bad_sample_arguments_raise():
     with pytest.raises(ValueError, match="model_seed"):
         scm.sample(n=10, seed=0, model_seed=1, screen=data.FaithfulnessScreen(min_abs_corr=0.1))
     with pytest.raises(ValueError, match="unitless"):
-        scm.sample(n=10, seed=0, scale="unitless", envs=[{1: soft(weights="redraw")}])
+        scm.sample(n=10, seed=0, scale="unitless", envs=[{1: soft(weights="new")}])
 
 
 @pytest.mark.parametrize(
@@ -421,8 +421,8 @@ def test_bad_discrete_interventions_raise(intervention, match):
         (lambda: soft(noise_scale=(1.0, 1.0)), "pair 0 <= low < high"),
         (lambda: soft(noise_scale=(1.0, 2.0, 3.0)), "pair 0 <= low < high"),
         (lambda: soft(noise_scale=np.ones((1, 2))), "pair 0 <= low < high"),
-        (lambda: soft(weights="new"), "'keep' or 'redraw'"),
-        (lambda: soft(weights="redraw", weight_scale=2.0), "not both"),
+        (lambda: soft(weights="fresh"), "'keep' or 'new'"),
+        (lambda: soft(weights="new", weight_scale=2.0), "not both"),
     ],
 )
 def test_bad_specs_raise(build, match):

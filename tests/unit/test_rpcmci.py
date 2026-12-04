@@ -205,14 +205,14 @@ def test_fit_repeats(fitted, series):
 
 
 def test_nearby_seeds_share_no_start():
-    """Start 0 draws from the seed itself, and no start of seed 0 repeats one of seed 1."""
+    """Start 0 takes its random numbers from the seed itself, and no start of seed 0 repeats one of seed 1."""
     np.testing.assert_array_equal(
         start_generator(3, 0).uniform(size=8), np.random.default_rng(3).uniform(size=8)
     )
-    draws = {
+    start_sequences = {
         (s, a): start_generator(s, a).uniform(size=8).tobytes() for s in (0, 1) for a in range(8)
     }
-    assert len(set(draws.values())) == len(draws)
+    assert len(set(start_sequences.values())) == len(start_sequences)
 
 
 def test_column_order_relabels_the_result(fitted, series):

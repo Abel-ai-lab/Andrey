@@ -21,7 +21,7 @@ from andrey.data import sample_discrete, sample_mixed, sample_scm
 fci = importlib.import_module("andrey.constraint.fci")
 
 # Recorded PAGs of the fast mode. Row i holds ``to_numpy()``'s marks at node i: 0 none, 1 tail,
-# 2 arrowhead, 3 circle. On these draws the order-free mode removes one more edge, the pair in
+# 2 arrowhead, 3 circle. On these generated datasets the order-free mode removes one more edge, the pair in
 # ``ORDER_FREE_REMOVES``.
 RECORDED = {
     "fci": (
@@ -42,8 +42,8 @@ ORDER_FREE_REMOVES = {"fci": (9, 10), "gfci": (3, 4)}
 @pytest.mark.parametrize("possible_dsep", ["order_free", "fast"])
 @pytest.mark.parametrize("method", sorted(RECORDED))
 def test_keeps_the_recorded_pag(method, possible_dsep):
-    draw, rows = RECORDED[method]
-    x = sample_scm(graph="erdos_renyi", latents=1, scale="standardize", **draw).data
+    setting, rows = RECORDED[method]
+    x = sample_scm(graph="erdos_renyi", latents=1, scale="standardize", **setting).data
     recorded = np.array([[int(mark) for mark in row] for row in rows])
     if possible_dsep == "order_free":
         i, j = ORDER_FREE_REMOVES[method]
@@ -92,16 +92,16 @@ def _rebuilt_per_call(marks, test, alpha, sepsets):
 
 
 @pytest.mark.parametrize(
-    "draw",
+    "setting",
     [
         {"d": 10, "n": 500, "density": 4.0, "latents": 1, "seed": 9},
         {"d": 15, "n": 500, "density": 4.0, "latents": 2, "seed": 7},
         {"d": 15, "n": 1000, "density": 3.0, "latents": 1, "seed": 3},
     ],
 )
-def test_the_lists_are_built_once_per_version_of_the_marks(monkeypatch, draw):
+def test_the_lists_are_built_once_per_version_of_the_marks(monkeypatch, setting):
     alpha = 0.05
-    x = sample_scm(graph="erdos_renyi", scale="standardize", **draw).data
+    x = sample_scm(graph="erdos_renyi", scale="standardize", **setting).data
     test = make_indep_test("fisherz", x)
     support, sepsets, _ = adjacency_search(test, x.shape[1], alpha)
     marks = fci.circle_pag(support)
@@ -115,7 +115,7 @@ def test_the_lists_are_built_once_per_version_of_the_marks(monkeypatch, draw):
     fci._remove_in_node_order(marks, test, alpha, sepsets, None, None)
 
     removed = (np.count_nonzero(support) - np.count_nonzero(marks != NULL)) // 2
-    assert removed >= 2, "the draw must remove edges, so that a stale list would show"
+    assert removed >= 2, "the search must remove edges on this generated dataset, so that a stale list would show"
     np.testing.assert_array_equal(marks, reference)
     assert sepsets == reference_sepsets
     assert builds == {"lists": removed + 1, "reach": removed + 1}

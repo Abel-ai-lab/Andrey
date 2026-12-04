@@ -118,7 +118,7 @@ def gfci(
     threshold; ``None`` reads ``andrey.config.n_jobs``. ``collider_rule`` ``"conservative"`` or
     ``"majority"`` decides the triples the pattern shields by the vote of
     :func:`~andrey.constraint._skeleton.vote_triples` after the possible-d-sep step. ``seed`` fixes
-    the draws of a stochastic ``indep_test`` (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`);
+    the random numbers of a stochastic ``indep_test`` (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`);
     ``None`` uses ``ANDREY_SEED``; ``degrees_of_freedom`` reaches a categorical ``indep_test``
     (:class:`~andrey.core.ci.ChiSquare`). ``context``, the column of an environment index, is a
     source of the GES phase (:func:`~andrey.search.ges.ges`), whose passes then run in this process,

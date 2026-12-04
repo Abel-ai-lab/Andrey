@@ -126,8 +126,8 @@ def test_rules_ignore_node_labels():
             skeleton |= skeleton.T
             sepsets = {}
             for x, y in zip(*np.nonzero(np.triu(~skeleton, 1))):
-                drawn = tuple(v for v in range(d) if v not in (x, y) and rng.random() < 0.4)
-                sepsets[(int(x), int(y))] = sepsets[(int(y), int(x))] = drawn
+                subset = tuple(v for v in range(d) if v not in (x, y) and rng.random() < 0.4)
+                sepsets[(int(x), int(y))] = sepsets[(int(y), int(x))] = subset
             names = np.arange(d)
             want = _orient(skeleton, sepsets, names, False)
             want_in_order = _orient(skeleton, sepsets, names, True)

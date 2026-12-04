@@ -218,7 +218,7 @@ def test_dependence_and_independence_are_told_apart():
     x = _codes(n=2000)
     test = ChiSquare(x)
     assert test(0, 1) < 1e-10  # column 1 copies column 0
-    assert test(2, 3) > 0.01  # independent draws
+    assert test(2, 3) > 0.01  # independent columns
 
 
 def test_p_values_do_not_depend_on_codes_or_argument_order():
@@ -937,15 +937,15 @@ def test_the_cell_mean_table_is_bounded():
 @pytest.mark.parametrize("g_square", [False, True], ids=["chisq", "gsq"])
 @pytest.mark.parametrize("categories", [3, 4, 5])
 def test_a_true_independence_is_rejected_at_the_level_it_is_tested_at(g_square, categories):
-    """Given two conditioning variables, ``x`` and ``y`` are drawn independently from their own
+    """Given two conditioning variables, ``x`` and ``y`` are sampled independently from their own
     random tables, in tables sparse enough that the chi-square law of the statistic is poor
     (``n`` over ``categories ** 4`` cells is 8 to 1.6). The rate at which ``alpha = 0.05``
     rejects stays inside the binomial band of 0.05; a test that over-rejects fails the upper
     bound, and one that never rejects fails the lower."""
-    k, n, draws, alpha = categories, 1000, 300, 0.05
+    k, n, n_datasets, alpha = categories, 1000, 300, 0.05
     rng = np.random.default_rng(100 * categories + g_square)
     rejected = 0
-    for _ in range(draws):
+    for _ in range(n_datasets):
         z = rng.integers(0, k * k, n)
         px = rng.dirichlet(np.ones(k), size=k * k)
         py = rng.dirichlet(np.ones(k), size=k * k)
@@ -954,8 +954,8 @@ def test_a_true_independence_is_rejected_at_the_level_it_is_tested_at(g_square, 
         ys = (v[:, None] > np.cumsum(py[z], axis=1)).sum(axis=1)
         data = np.column_stack([xs, ys, z // k, z % k]).astype(np.float64)
         rejected += ChiSquare(data, g_square=g_square)(0, 1, (2, 3)) < alpha
-    sd = math.sqrt(alpha * (1 - alpha) / draws)
-    assert alpha - 3.5 * sd < rejected / draws < alpha + 3.5 * sd
+    sd = math.sqrt(alpha * (1 - alpha) / n_datasets)
+    assert alpha - 3.5 * sd < rejected / n_datasets < alpha + 3.5 * sd
 
 
 @pytest.mark.parametrize("g_square", [False, True], ids=["chisq", "gsq"])

@@ -191,8 +191,8 @@ lose; `missing="testwise"` names this handling, the default, and PC also takes `
 correction for missingness that depends on the variables. Test-wise deletion is valid when values
 are missing completely at random; when whether a value is missing depends on the variables, a test
 can be biased. A test with too few rows, as for two columns never observed together in merged
-cohorts, is not tested and decides nothing; a pair it leaves undecided is not drawn and is listed in
-`metadata["undecided_pairs"]`, and a drawn edge that a conditioning set no row could test might have
+cohorts, is not tested and decides nothing; a pair it leaves undecided gets no edge and is listed in
+`metadata["undecided_pairs"]`, and an edge in the result that a conditioning set no row could test might have
 removed is listed in `metadata["possibly_separable"]`. The [release cards](benchmarks.md) measure it
 against dropping incomplete samples. Searches that read the data only through their covariance,
 {{ em_methods }}, take `missing="em"`: structural EM over the expected covariance of the data, which
@@ -225,7 +225,7 @@ path claim says less than an edge, so when you know the edge itself, state it as
 each edge appears. It returns each edge's frequency, a table of the edges, and an averaged graph:
 each pair takes the state it has most often, no edge included, and the result is made a valid
 graph of the method's kind; `andrey bootstrap <method>` does the same from the command line. Each
-resample is half of the rows, drawn without replacement; `resampling="bootstrap"` draws all the
+resample is half of the rows, sampled without replacement; `resampling="bootstrap"` samples the same number of
 rows with replacement instead. Read the frequencies as a ranking: in the 0.11.0
 release card's simulations, which used that bootstrap resampling, edges seen in more than nine fits
 in ten were almost always true. A frequency is not the probability that an edge is true: a method

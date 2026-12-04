@@ -41,7 +41,7 @@ RECORDING = Path(__file__).with_name("compare-causal-learn.json")
 CAUSAL_LEARN = "0.1.4.8"
 
 # Node order is topological and sets each layout column's top-to-bottom order. The data list the
-# variables in an order drawn from the seed, so their order says nothing about the causal order.
+# variables in a random order set by the seed, so their order says nothing about the causal order.
 LABELS = (
     "sunlight",
     "rain",
@@ -54,7 +54,7 @@ LABELS = (
     "growth",
     "yield",
 )
-# Edge order fixes which weight each edge draws from the seed.
+# Edge order determines which weight is generated for each edge using the seed.
 EDGES = (
     ("rain", "moisture"),
     ("irrigation", "moisture"),
@@ -96,7 +96,7 @@ FONT = 16
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
 class FixedDAG(GraphSpec):
-    """A hand-written DAG listed in topological order, so sampling draws no graph."""
+    """A hand-written DAG listed in topological order, reused when generating data."""
 
     name: str = "fixed"
     d: int
@@ -130,7 +130,7 @@ def labeled(marks, kind="cpdag"):
 
 @functools.cache
 def sample():
-    """The model's sample at the seed, its columns in an order drawn from the seed."""
+    """The data the model generates at the seed, its columns in a random order set by the seed."""
     return MODEL.sample(n=N_SAMPLES, seed=SEED, scale="standardize")
 
 
@@ -557,7 +557,7 @@ def compare_page(heading=True):
     body = (
         f"<main>{intro if heading else ''}"
         f'<p class="note">{n:,} samples of {d} variables from a linear-Gaussian model, '
-        f"standardized and rounded to six decimals, seed {SEED}, the columns in an order drawn "
+        f"standardized and rounded to six decimals, seed {SEED}, the columns in a random order derived "
         "from the seed. causal-learn's graphs were "
         "recorded with causal-learn "
         f"{escape(version)} on the same data.</p>"

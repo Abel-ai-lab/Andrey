@@ -1,14 +1,14 @@
 """Conditionally parametric causal models: each variable's law given its parents is in one family.
 
-:func:`sample_cpcm` draws a DAG whose roots are standard Gaussian and whose other variables follow
+:func:`sample_cpcm` generates a DAG whose roots are standard Gaussian and whose other variables follow
 one parametric family (Gaussian, Gumbel, exponential, Pareto, Poisson, Gamma, or negative binomial)
 with parameters that are smooth functions of the parents: the conditionally parametric causal model
 of Bodik and Chavez-Demoulin (2025), which :func:`~andrey.cpcm` and :func:`~andrey.cpcm_graph` fit.
 The values are raw, so positive and count variables keep their support. ``parameters`` returns
-the parameters each value was drawn with.
+the parameters each value was sampled with.
 
-As in :mod:`andrey.data.scm`, the graph, the coefficients, and the samples each come from their own
-stream of the seed, so a change to one leaves the others' draws unchanged.
+As in :mod:`andrey.data.scm`, the graph, the coefficients, and the data each come from their own
+stream of the seed, so a change to one leaves the others' random numbers unchanged.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ __all__ = ["sample_cpcm"]
 # from spline coefficients uniform on (-2, 2).
 _THETA_RANGE = (0.5, 5.0)
 _COEFFICIENT_RANGE = (-2.0, 2.0)
-# The least rate of the exponential graphs of the same paper's Section 6.4, as its code draws them.
+# The least rate of the exponential graphs of the same paper's Section 6.4, as its code generates them.
 _LEAST_RATE = 0.1
 _PARAMETERS = ("spline", "inverse_sum")
 _ROOT = "gaussian_fixed_scale"
@@ -171,25 +171,25 @@ def sample_cpcm(
     parameter: str = "spline",
     shuffle: bool = True,
 ) -> CausalDataset:
-    """Sample a conditionally parametric causal model: each effect given its causes is in a family.
+    """Generate data from a conditionally parametric causal model: each effect given its causes is in a family.
 
     Parameters
     ----------
     family : str
         The family of each variable that has parents, given them; one of the ten in Notes.
     graph : {"erdos_renyi", "scale_free", "small_world", "hub"}, default="erdos_renyi"
-        The random graph the DAG is drawn from, as for :func:`~andrey.data.sample_scm`.
+        The random graph model used to generate the DAG, as for :func:`~andrey.data.sample_scm`.
     d : int, default=2
         Node count. The default is a cause and its effect.
     n : int
-        Sample count.
+        Number of rows.
     seed : int
         Root seed.
     density : float or None, default=None
         Mean total degree (``2 * |E| / d``) of the graph. ``None`` takes ``min(2, d - 1)``: the
         one edge of a pair, and ``d`` edges on more variables, the number the random graphs of
         Bodik and Chavez-Demoulin (2025, Section 6.4) have on average. A ``graph`` that cannot
-        draw that degree on ``d`` nodes, as ``"scale_free"`` on a pair, needs ``density``.
+        generate graphs with that degree on ``d`` nodes, as ``"scale_free"`` on a pair, needs ``density``.
     constant : float or None, default=None
         The value of the parameter a family holds constant, positive. It is the standard
         deviation of ``"gaussian_fixed_scale"``, where ``None`` takes 1, the scale of
@@ -224,7 +224,7 @@ def sample_cpcm(
     ------
     ValueError
         If ``family`` or ``graph`` names none, ``d`` is less than 2, ``density`` is outside what
-        the graph can draw, ``constant`` is missing for a family that needs it, given for one that
+        the graph model supports, ``constant`` is missing for a family that needs it, given for one that
         has none, or not positive, ``parameter`` names none or is ``"inverse_sum"`` under a family
         other than ``"exponential"``, or the terciles of a parent both equal its least or its
         greatest value, so that it has no spline basis.
@@ -234,22 +234,22 @@ def sample_cpcm(
 
     Notes
     -----
-    **When to use.** The sample scores :func:`~andrey.cpcm` on a pair (``d=2``) and
+    **When to use.** Scoring :func:`~andrey.cpcm` on a pair (``d=2``) and
     :func:`~andrey.cpcm_graph` on a graph: data from the model the two fit, with a known
     direction or DAG. ``provenance["config"]["families"]`` is the ``family`` argument that names
     each column's own family. :func:`~andrey.data.sample_scm` standardizes by default, which moves
     a positive or count variable off its support; these values are raw.
 
     A root is standard Gaussian. A variable with parents ``x_1, ..., x_p`` is the quantile function
-    of its family at a uniform draw (Bodik and Chavez-Demoulin, 2025, Definition 2), with the
+    of its family at a uniformly sampled value (Bodik and Chavez-Demoulin, 2025, Definition 2), with the
     parameter function of the paper's Appendix B.2,
     ``theta = 0.5 + 4.5 * (tanh(sum_k b(x_k) @ u_k) + 1) / 2``, between 0.5 and 5. ``b`` is the
     natural cubic spline basis with three degrees of freedom of
     ``andrey.data.cpcm.natural_spline_basis``, and each of the three coefficients ``u_k`` of
     an edge is uniform on ``(-2, 2)``. With one parent this is the paper's function. The sum over
     several parents, and ``s = 1 + sum_k |x_k|`` below for more than one parent, extend it. The
-    knots of ``b`` are quantiles of the sampled parent, so ``theta`` at a given value depends on
-    the sample, as in the paper's simulations.
+    knots of ``b`` are quantiles of the parent values, so ``theta`` at a given value depends on
+    the generated data, as in the paper's simulations.
 
     ================================  ==============================================
     ``family``                        Law of a variable given its parents
@@ -274,14 +274,14 @@ def sample_cpcm(
     Under ``parameter="inverse_sum"`` the rate of an exponential variable is
     ``theta = max(0.1, 1 / sum_k |x_k|)``, so that its mean is the sum of its parents' absolute
     values, up to 10: the exponential graphs of the paper's Section 6.4 and Appendix B.1.1, as
-    the code published with the paper draws them. No coefficient is drawn. The default
-    ``graph`` and ``density`` on three or more variables draw exactly ``d`` edges, where each of
+    the code published with the paper generates them. No coefficient is sampled. The default
+    ``graph`` and ``density`` on three or more variables generate exactly ``d`` edges, where each of
     the paper's graphs has ``d`` on average.
 
     **Limitations.** One family serves every variable with parents. The ``"spline"`` parameter
     function is bounded, so an effect depends on a parent with very large values, as a Pareto
     one, mostly through that parent's central values. Its sum over several parents is not a
-    setting of the paper: :func:`~andrey.cpcm_graph` misses edges of exponential graphs drawn
+    setting of the paper: :func:`~andrey.cpcm_graph` misses edges of exponential graphs generated
     with it, and recovers the same graphs under ``parameter="inverse_sum"``. On negative binomial
     pairs :func:`~andrey.cpcm` rejects neither direction for most.
 
@@ -315,7 +315,7 @@ def sample_cpcm(
         coefficients = component_rng(root, WEIGHTS).uniform(
             *_COEFFICIENT_RANGE, size=(draw.parents.shape[0], 3)
         )
-    # A uniform draw of exactly 0 has an infinite Gaussian or Gumbel quantile.
+    # A uniform sample of exactly 0 has an infinite Gaussian or Gumbel quantile.
     uniforms = np.maximum(component_rng(root, NOISE).random((n, draw.d)), np.finfo(float).tiny)
     values = np.empty((n, draw.d))
     has_parents = np.zeros(draw.d, dtype=bool)
@@ -340,7 +340,7 @@ def sample_cpcm(
             )
         values[:, c] = column
 
-    order = column_order(root, draw.d, shuffle)  # the drawn node of each column
+    order = column_order(root, draw.d, shuffle)  # the original node index of each column
     edges = np.argsort(order)[np.stack([draw.parents, draw.children], axis=1)]
     data = np.take(values, order, axis=1)
     has_parents = has_parents[order]
@@ -377,7 +377,7 @@ def sample_cpcm(
 
 
 def parameters(dataset: CausalDataset) -> tuple[np.ndarray, np.ndarray]:
-    """Return the parameters each value of a :func:`sample_cpcm` dataset was drawn with.
+    """Return the parameters each value of a :func:`sample_cpcm` dataset was sampled with.
 
     Parameters
     ----------

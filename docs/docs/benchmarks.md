@@ -36,9 +36,9 @@ width="190" height="40"></p>
 
 ::::{div} release-tldr
 
-0.21.0 is here. It adds no methods and changes no defaults. `andrey.data` now draws the input for
+0.21.0 is here. It adds no methods and changes no defaults. `andrey.data` now generates the input for
 every supported method, along with the graph that the method can identify as the truth to score it
-against, and the card reports how well methods recover that graph on the new draws. Command-line
+against, and the card reports how well methods recover that graph on the newly generated datasets. Command-line
 help is short, with each method's full reference one flag away, and help, the reference, and the
 JSON schema that agents read all come from the docstrings. The package and its tests are smaller,
 with each change to method code checked for the same output, and Andrey now needs SciPy 1.15 or

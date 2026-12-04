@@ -26,7 +26,7 @@ def _standardize(x: np.ndarray) -> np.ndarray:
 
 
 def _chain(noise, n: int, seed: int, rho: float = 0.7, d: int = 3) -> np.ndarray:
-    """The chain ``x0 -> x1 -> ...`` with ``x_{k+1} = rho x_k + e_{k+1}``; ``noise`` draws ``e``."""
+    """The chain ``x0 -> x1 -> ...`` with ``x_{k+1} = rho x_k + e_{k+1}``; ``noise`` samples ``e``."""
     rng = np.random.default_rng(seed)
     e = noise(rng, (n, d))
     x = np.empty((n, d))

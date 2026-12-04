@@ -105,7 +105,7 @@ def fci(
     ``ValueError`` (:func:`possible_dsep_step`). ``workers`` worker processes
     share the adjacency search's larger conditioning-size passes
     (:func:`~andrey.constraint.pc.adjacency_search`) and the larger possible-d-sep searches
-    (:func:`possible_dsep_step`); ``None`` reads ``andrey.config.n_jobs``. ``seed`` fixes the draws
+    (:func:`possible_dsep_step`); ``None`` reads ``andrey.config.n_jobs``. ``seed`` fixes the random numbers
     of a stochastic ``indep_test`` (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`); ``None`` uses
     ``ANDREY_SEED``. ``degrees_of_freedom`` reaches a categorical ``indep_test``
     (:class:`~andrey.core.ci.ChiSquare`). Returns the PAG as a ``GraphStructure`` of kind ``"pag"``
@@ -382,7 +382,7 @@ def _into(marks: np.ndarray, b: int, mark: int) -> list[int]:
 
 
 def _largest_size(candidates: int, max_depth: int | None) -> int:
-    """The largest conditioning-set size drawn from ``candidates`` nodes under ``max_depth``."""
+    """The largest conditioning-set size taken from ``candidates`` nodes under ``max_depth``."""
     return candidates if max_depth is None else min(candidates, max_depth)
 
 

@@ -9,7 +9,7 @@ when given, else ``ANDREY_DATA_DIR``, else ``$XDG_CACHE_HOME/andrey`` (``~/.cach
 with its reference direction. ``asia``, ``child``, ``insurance``, ``alarm``, ``hepar2``, ``andes``,
 and ``diabetes`` are published Bayesian-network structures from the bnlearn repository; their data
 are simulated on the graph by a seeded linear-Gaussian model or, with ``discrete=True``, sampled
-from the networks' own conditional probability tables, and their columns come in an order drawn
+from the networks' own conditional probability tables, and their columns come in a random order derived
 from the seed.
 
 >>> from andrey.data import list_datasets
@@ -112,7 +112,7 @@ class RealDataset:
     Attributes
     ----------
     data : pandas.DataFrame or numpy.ndarray of shape (n_samples, n_variables)
-        The observations, one row per sample and one column per variable. A DataFrame's column
+        One row per observation and one column per variable. A DataFrame's column
         names become the node labels of a graph learned from it. With ``as_frame=False``,
         :func:`load_dataset` gives a float64 array in the same column order.
     graph : GraphStructure
@@ -471,7 +471,7 @@ class Tables:
     tables: tuple[np.ndarray, ...]
 
     def sample(self, n: int, rng: np.random.Generator) -> np.ndarray:
-        """Draw ``n`` rows in causal order; return each variable's category codes as float64."""
+        """Generate ``n`` rows in causal order; return each variable's category codes as float64."""
         order = _causal_order(self.parents)
         cards = np.array([len(s) for s in self.states], dtype=np.int64)
         parents = [np.array(p, dtype=np.int64) for p in self.parents]
@@ -964,8 +964,8 @@ def load_dataset(
         Seed of the simulation's weights and noise, and of the column order; ``None`` gives 0.
         The same seed and ``n`` give the same rows. Measured data take no ``seed``.
     discrete : bool, default=False
-        Sample a published network from its own conditional probability tables instead of a
-        linear-Gaussian model: each variable is drawn from its table's row for its parents'
+        Generate data from a published network's own conditional probability tables instead of a
+        linear-Gaussian model: each variable is sampled from its table's row for its parents'
         categories, in causal order. A DataFrame column holds the network's category names as a
         pandas ``category``, in the file's order; an array holds the codes ``0..r-1`` in that
         order. Measured data take no ``discrete``.
@@ -978,7 +978,7 @@ def load_dataset(
         whose targets are known, for :func:`~andrey.gies` and :func:`~andrey.igsp`, which need
         every condition's targets. The other datasets take no ``conditions``.
     shuffle : bool, default=True
-        List a published network's variables in an order drawn from the seed, with
+        List a published network's variables in a random order set by the seed, with
         ``feature_names`` and the graph's labels in the same order. A network file lists its
         variables in its authors' order, which often follows the causal order, and a method whose
         result depends on the column order would gain or lose accuracy from it. The rows are the
@@ -1018,7 +1018,7 @@ def load_dataset(
     -----
     Each dataset's ``description`` gives its source, license, and citation.
 
-    **Limitations.** A sample from a network's own tables can leave a category unseen, or a
+    **Limitations.** Data generated from a network's own tables can leave a category unseen, or a
     variable with one category, in few rows: some of these networks' table rows put almost all
     their mass on one category. The categorical settings then read that variable as having fewer
     categories, and refuse a column that holds one value.
@@ -1087,7 +1087,7 @@ def load_dataset(
     states = None
     if values is None:
         n, seed = SIMULATED_ROWS if n is None else n, 0 if seed is None else seed
-        # ``columns[j]`` is the file's index of the variable in column ``j``: the SCM's draw from
+        # ``columns[j]`` is the file's index of the variable in column ``j``: the SCM's permutation from
         # the seed's column stream, the same permutation for both kinds of rows.
         root = np.random.SeedSequence(seed)
         if discrete:
@@ -1112,7 +1112,7 @@ def load_dataset(
                 f"linear-Gaussian structural causal model on the graph (n={n}, seed={seed})."
             )
         order = (
-            "The columns are listed in an order drawn from the seed, not the file's order."
+            "The columns are listed in a random order set by the seed, not the file's order."
             if shuffle
             else "The columns keep the file's variable order."
         )

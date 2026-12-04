@@ -1,13 +1,13 @@
 """Discrete Bayesian networks: random conditional probability tables on a random DAG.
 
-:func:`sample_discrete` draws a DAG, gives each node a number of categories and a conditional
+:func:`sample_discrete` generates a DAG, gives each node a number of categories and a conditional
 probability table with one Dirichlet-distributed row per configuration of its parents, and samples
 the network forward in causal order. The data hold each variable's category code, ``0..k-1``, as
 ``float64``, the input the discrete tests and scores read (``indep_test="chisq"`` or ``"gsq"``,
 ``score_func="bdeu"``).
 
-As in :mod:`andrey.data.scm`, the graph, the tables, and the samples each come from their own
-stream of the seed, so a change to one leaves the others' draws unchanged.
+As in :mod:`andrey.data.scm`, the graph, the tables, and the data each come from their own
+stream of the seed, so a change to one leaves the others' random numbers unchanged.
 """
 
 from __future__ import annotations
@@ -55,32 +55,32 @@ def sample_discrete(
     shuffle: bool = True,
     envs: Sequence[Mapping[int, Intervention | float]] | None = None,
 ) -> CausalDataset:
-    """Sample a discrete Bayesian network with random conditional probability tables.
+    """Generate data from a discrete Bayesian network with random conditional probability tables.
 
     Parameters
     ----------
     graph : {"erdos_renyi", "scale_free", "small_world", "hub"}, default="erdos_renyi"
-        The random graph the DAG is drawn from, as for :func:`~andrey.data.sample_scm`.
+        The random graph model used to generate the DAG, as for :func:`~andrey.data.sample_scm`.
     d : int
         Node count.
     n : int or sequence of int
-        Sample count. With ``envs``, the rows of each environment: ``n`` each, or ``n[k]`` for
+        Number of rows. With ``envs``, the rows of each environment: ``n`` each, or ``n[k]`` for
         environment ``k``.
     seed : int
         Root seed.
     model_seed : int or None, default=None
         The seed of the model: the graph, the categories, the tables, the column order, and the
-        tables ``soft()`` draws anew. ``seed`` then draws only the rows. Samples with one
+        tables ``soft()`` samples anew. ``seed`` then generates only the rows. Data generated with one
         ``model_seed`` and different seeds are datasets of one network. ``None`` takes ``seed``,
         as ``model_seed=seed`` does.
     density : float, default=2.0
         Mean total degree (``2 * |E| / d``) of the graph.
     categories : tuple of int, default=(2, 3)
-        The least and the most categories a node has; each node's count is drawn uniformly
+        The least and the most categories a node has; each node's count is sampled uniformly
         between them, both included. The least is at least 2.
     concentration : float, default=1.0
-        Concentration of the symmetric Dirichlet each table row is drawn from. ``1.0`` draws rows
-        uniformly over the probability simplex; a smaller value draws peakier rows, so the
+        Concentration of the symmetric Dirichlet each table row is sampled from. ``1.0`` samples rows
+        uniformly over the probability simplex; a smaller value samples more peaked rows, so the
         variables depend on their parents more strongly.
     shuffle : bool, default=True
         Shuffle the columns with a permutation from the seed's own column stream, and relabel the
@@ -90,11 +90,11 @@ def sample_discrete(
         One mapping per environment, ``{column: intervention}``, as for
         :meth:`SCM.sample <andrey.data.SCM.sample>`; ``{}`` is an environment without
         interventions. ``hard(category)`` sets a column to one category, ``hard(probs=...)``
-        draws it from one distribution for every configuration of its parents, and ``hard()``
-        from the uniform one; a whole number stands for ``hard(number)``. ``soft()`` draws every
+        samples it from one distribution for every configuration of its parents, and ``hard()``
+        from the uniform one; a whole number stands for ``hard(number)``. ``soft()`` samples every
         row of the column's table anew, from the same Dirichlet. Every environment shares the
-        graph and the tables, and draws its own samples; environment 0 draws those a sample
-        without ``envs`` draws. The rows come pooled, environment 0 first, with ``env`` and
+        graph and the tables, and generates its own rows; environment 0 has the rows generated
+        without ``envs``. The rows come pooled, environment 0 first, with ``env`` and
         ``targets`` set.
 
     Returns
@@ -136,7 +136,7 @@ def sample_discrete(
         )
         for c in range(draw.d)
     ]
-    order = column_order(model, draw.d, shuffle)  # the drawn node of each column
+    order = column_order(model, draw.d, shuffle)  # the original node index of each column
     if pooled is None:
         values = forward_sample(
             draw.topo_order.tolist(), parents, cards, tables, rows, component_rng(root, NOISE)
@@ -242,14 +242,14 @@ def intervened_table(
 ) -> np.ndarray:
     """Return a node's conditional probability table under an intervention on its ``column``.
 
-    A ``hard`` intervention gives every configuration of the parents one row; ``soft()`` draws
+    A ``hard`` intervention gives every configuration of the parents one row; ``soft()`` samples
     every row anew from ``rng``, from the symmetric Dirichlet of ``concentration``.
     """
     rows, k = table.shape
     if isinstance(intervention, SoftIntervention):
         if intervention != SoftIntervention():
             raise ValueError(
-                f"column {column}: soft() on a discrete variable takes no arguments; it draws "
+                f"column {column}: soft() on a discrete variable takes no arguments; it samples "
                 "the variable's table anew"
             )
         return rng.dirichlet(np.full(k, float(concentration)), size=rows)
@@ -288,7 +288,7 @@ def forward_sample(
     n: int,
     rng: np.random.Generator,
 ) -> np.ndarray:
-    """Sample ``n`` rows in causal ``order``: each node by inverse CDF from its table row.
+    """Generate ``n`` rows in causal ``order``: each node by inverse CDF from its table row.
 
     Row ``i`` of a node's table is its parents' configuration ``i`` in mixed radix, the first parent
     in ``parents`` the most significant digit.
@@ -297,19 +297,19 @@ def forward_sample(
     uniforms = rng.random((n, len(order)))
     for c in order:
         own = parents[c]
-        values[:, c] = draw_categories(
+        values[:, c] = sample_categories(
             tables[c], [values[:, p] for p in own.tolist()], cards[own], uniforms[:, c]
         )
     return values.astype(np.float64)
 
 
-def draw_categories(
+def sample_categories(
     table: np.ndarray,
     parents: Sequence[np.ndarray],
     cards: Sequence[int] | np.ndarray,
     uniform: np.ndarray,
 ) -> np.ndarray:
-    """Draw one node's category in each row by inverse CDF of ``uniform`` from its table row.
+    """Sample one node's category in each row by inverse CDF of ``uniform`` from its table row.
 
     ``parents`` holds the parents' category codes and ``cards`` their numbers of categories. Row
     ``i`` of ``table`` is the parents' configuration ``i`` in mixed radix, the first parent the most

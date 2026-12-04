@@ -2,7 +2,7 @@
 
 The ground-truth cases are toy models of Saggioro et al. (2020, Table 1): two variables, each
 autocorrelated at lag 1, whose lagged link changes sign, direction, or lag between two regimes of
-70 to 100 steps in turn, here over 1,000 steps (the paper's 3,000) with 10 starts (its 50), drawn
+70 to 100 steps in turn, here over 1,000 steps (the paper's 3,000) with 10 starts (its 50), generated
 with :func:`andrey.data.sample_regime_series`.
 """
 

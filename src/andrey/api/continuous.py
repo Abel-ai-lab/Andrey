@@ -212,7 +212,7 @@ def notears(
     Ties between equal weights go to the column whose rank, computed from the data, comes
     first, as for :func:`~andrey.hc`, so the result does not depend on the column order unless two
     columns are identical. The :doc:`column-order guide </docs/guides/column-order>` lists what
-    reordering the columns does to each method. The fit draws no random numbers and runs on one BLAS
+    reordering the columns does to each method. The fit uses no random numbers and runs on one BLAS
     thread, so the host's thread count does not change it.
 
     **Missing values.** With ``missing=None``, a ``NaN`` in ``data`` raises ``ValueError``: the loss
@@ -496,7 +496,7 @@ def dagma(
     Ties between equal weights go to the column whose rank, computed from the data, comes
     first, as for :func:`~andrey.hc`, so the result does not depend on the column order unless two
     columns are identical. The :doc:`column-order guide </docs/guides/column-order>` lists what
-    reordering the columns does to each method. The fit draws no random numbers and runs on one BLAS
+    reordering the columns does to each method. The fit uses no random numbers and runs on one BLAS
     thread, so the host's thread count does not change it.
 
     **Missing values.** With ``missing=None``, a ``NaN`` in ``data`` raises ``ValueError``: the loss

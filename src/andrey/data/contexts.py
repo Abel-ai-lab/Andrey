@@ -1,6 +1,6 @@
 """Time series from several datasets with shared contexts, and their true links.
 
-:func:`sample_context_series` draws the linear model that Gunther, Ninad, and Runge (2023) describe:
+:func:`sample_context_series` generates the linear model that Gunther, Ninad, and Runge (2023) describe:
 each system variable depends on its own past, on other system variables at lag ``0`` or a positive
 lag, and on at most one context. A time context varies over time and is the same in every dataset; a
 space context is fixed within a dataset. Contexts are standard normal and have no parents. Each
@@ -20,7 +20,7 @@ from .temporal import _lag_digraph
 
 __all__ = ["ContextSeries", "sample_context_series"]
 
-_DRAWS = 1000  # draws of the weights before giving up on a stationary model
+_ATTEMPTS = 1000  # attempts to sample the weights before giving up on a stationary model
 _BURN_IN = 100  # steps dropped from the start of each series
 
 
@@ -142,7 +142,7 @@ def sample_context_series(
     observed: float = 1.0,
     seed: int = 0,
 ) -> ContextSeries:
-    """Draw linear time series from ``n_datasets`` datasets with shared contexts.
+    """Generate linear time series from ``n_datasets`` datasets with shared contexts.
 
     Each system variable has a link to its own past with weight in ``[0.3, 0.8]``. ``n_links``
     further links, ``n_system`` by default, and one link from each context, into distinct system
@@ -153,7 +153,7 @@ def sample_context_series(
     chosen at random.
 
     Raises :class:`ValueError` when there are more contexts than system variables or more links
-    than pairs of them, or when no draw of the weights is stationary.
+    than pairs of them, or when no set of sampled weights yields a stationary model.
     """
     n_contexts = n_time + n_space
     if n_contexts > n_system:
@@ -163,12 +163,12 @@ def sample_context_series(
     if n_links > pairs:
         raise ValueError(f"at most {pairs} links between {n_system} variables, got {n_links}")
     rng = np.random.default_rng(seed)
-    for _ in range(_DRAWS):
+    for _ in range(_ATTEMPTS):
         weights = _system_weights(n_system, n_links, tau_max, rng)
         if _stationary(weights):
             break
     else:
-        raise ValueError(f"no stationary model in {_DRAWS} draws; lower n_links or tau_max")
+        raise ValueError(f"no stationary model in {_ATTEMPTS} attempts; lower n_links or tau_max")
 
     targets = rng.permutation(n_system)[:n_contexts].tolist()
     lags = [_lag(rng, tau_max) for _ in range(n_time)] + [0] * n_space

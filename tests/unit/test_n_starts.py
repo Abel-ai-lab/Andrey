@@ -52,7 +52,7 @@ def test_more_starts_never_end_on_a_worse_score(method, kwargs):
 
 
 @pytest.mark.parametrize("method", RESTARTED)
-def test_one_start_draws_nothing_and_records_no_seed(method):
+def test_one_start_uses_no_random_numbers_and_records_no_seed(method):
     fit = getattr(andrey, method)
     x = DATASETS[0]
     plain = fit(x)
@@ -112,14 +112,14 @@ def test_random_changes_keep_every_rule_of_a_move(max_parents):
     parents_of: dict[int, list[int]] = {v: [] for v in range(d)}
     for v, u in zip(*np.nonzero(required)):
         hc_engine.apply_move(adj_int, parents_of, ("add", int(u), int(v)))
-    draws = random.Random(0)
+    stdlib_rng = random.Random(0)
     seen = set()
     for _ in range(300):
         PERTURB(
             adj_int,
             parents_of,
             3,
-            draws,
+            stdlib_rng,
             ranks=rng.permutation(d),
             forbidden=forbidden,
             required=required,
@@ -140,8 +140,8 @@ def test_every_later_start_begins_from_a_dag_that_keeps_the_knowledge(
     does the result."""
     starts = []
 
-    def recorded(adj_int, parents_of, changes, draws, **rules):
-        PERTURB(adj_int, parents_of, changes, draws, **rules)
+    def recorded(adj_int, parents_of, changes, stdlib_rng, **rules):
+        PERTURB(adj_int, parents_of, changes, stdlib_rng, **rules)
         starts.append(({v: list(pa) for v, pa in parents_of.items()}, rules))
 
     monkeypatch.setattr(hc_engine, "perturb", recorded)
@@ -166,8 +166,8 @@ def test_random_changes_keep_the_mixed_data_rule(method, monkeypatch):
     """Under a mixed-data score no start's DAG gives a categorical column a continuous parent."""
     starts = []
 
-    def recorded(adj_int, parents_of, changes, draws, **rules):
-        PERTURB(adj_int, parents_of, changes, draws, **rules)
+    def recorded(adj_int, parents_of, changes, stdlib_rng, **rules):
+        PERTURB(adj_int, parents_of, changes, stdlib_rng, **rules)
         starts.append({v: list(pa) for v, pa in parents_of.items()})
 
     monkeypatch.setattr(hc_engine, "perturb", recorded)

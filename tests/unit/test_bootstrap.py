@@ -25,7 +25,7 @@ from andrey.core._convert import _canonical_dag, _observed_ancestors_of, mag_of_
 from andrey.core.knowledge import Knowledge, resolve
 from andrey.core.orient import cpdag_of_pdag, dag2cpdag, pdag2dag
 from andrey.data.latent import DSepOracle, _AncestorSepsets, observed_ancestors
-from andrey.resample import EDGES, Job, _default_block_length, _draw
+from andrey.resample import EDGES, Job, _default_block_length, _resample_rows
 from andrey.spec import REGISTRY
 
 
@@ -506,7 +506,7 @@ def test_the_bootstrap_refuses_a_name_the_method_no_longer_takes():
 
 @pytest.mark.parametrize("method", ["pc", "fci", "ges", "boss", "direct_lingam"])
 def test_the_frequencies_do_not_depend_on_the_column_order(method):
-    """Reordering the columns permutes the table and leaves the draws of rows unchanged."""
+    """Reordering the columns permutes the table and leaves the resampled row indices unchanged."""
     rng = np.random.default_rng(1)
     n = 400
     x1, x2 = rng.uniform(-1, 1, (2, n))
@@ -598,7 +598,7 @@ def test_a_time_series_method_resamples_blocks_and_counts_every_lag():
 
 
 def job_of(name, data, unit, resampling, fraction=0.5, *, seed=0, block_length=None):
-    """The job a worker draws a resample from, without the call that builds it."""
+    """The job a worker takes a resample from, without the call that builds it."""
     return Job(
         name,
         data,
@@ -619,12 +619,12 @@ def job_of(name, data, unit, resampling, fraction=0.5, *, seed=0, block_length=N
 def test_the_blocks_are_consecutive_rows_of_the_series():
     job = job_of("pcmci", np.zeros((50, 2)), "blocks", "bootstrap", block_length=8)
     for b in range(5):
-        (idx,) = _draw(job, b)
+        (idx,) = _resample_rows(job, b)
         assert len(idx) == 50 and idx.min() >= 0 and idx.max() < 50
         for start in range(0, 48, 8):  # six whole blocks and a cut one
             assert np.array_equal(np.diff(idx[start : start + 8]), np.ones(7, dtype=int))
-    assert not np.array_equal(_draw(job, 0)[0], _draw(job, 1)[0])
-    assert np.array_equal(_draw(job, 3)[0], _draw(job, 3)[0])
+    assert not np.array_equal(_resample_rows(job, 0)[0], _resample_rows(job, 1)[0])
+    assert np.array_equal(_resample_rows(job, 3)[0], _resample_rows(job, 3)[0])
     with pytest.raises(ValueError, match="block_length must be an int from 1 to 50"):
         bootstrap("pcmci", series(50), n_resamples=2, resampling="bootstrap", block_length=51)
 
@@ -647,21 +647,21 @@ def test_a_panel_of_time_points_resamples_the_units():
 @pytest.mark.parametrize(
     ("n", "fraction"), [(100, 0.5), (101, 0.5), (7, 0.5), (240, 0.9), (60, 0.35), (50, 1.0)]
 )
-def test_a_subsample_draws_the_rounded_share_of_distinct_rows_in_their_order(n, fraction):
+def test_a_subsample_takes_the_rounded_share_of_distinct_rows_in_their_order(n, fraction):
     job = job_of("pc", np.zeros((n, 2)), "rows", "subsample", fraction, seed=3)
-    draws = [_draw(job, b)[0] for b in range(20)]
-    for idx in draws:
+    resample_indices = [_resample_rows(job, b)[0] for b in range(20)]
+    for idx in resample_indices:
         assert len(idx) == round(fraction * n) and len(set(idx.tolist())) == len(idx)
         assert idx.min() >= 0 and idx.max() < n and np.all(np.diff(idx) > 0)
-    assert (len({tuple(idx) for idx in draws}) == 1) == (fraction == 1)  # the resamples differ
-    assert all(np.array_equal(_draw(job, b)[0], draws[b]) for b in range(20))  # (seed, b) alone
+    assert (len({tuple(idx) for idx in resample_indices}) == 1) == (fraction == 1)  # the resamples differ
+    assert all(np.array_equal(_resample_rows(job, b)[0], resample_indices[b]) for b in range(20))  # (seed, b) alone
 
 
-def test_a_bootstrap_resample_is_n_rows_drawn_with_replacement_from_the_seed():
+def test_a_bootstrap_resample_is_n_rows_sampled_with_replacement_using_the_seed():
     job = job_of("pc", np.zeros((80, 2)), "rows", "bootstrap", seed=3)
     for b in range(5):
         rng = np.random.default_rng(np.random.SeedSequence(3, spawn_key=(b, 0)))
-        assert np.array_equal(_draw(job, b)[0], rng.integers(0, 80, size=80))
+        assert np.array_equal(_resample_rows(job, b)[0], rng.integers(0, 80, size=80))
 
 
 #: Each method's row-aligned arguments for 150 rows: none, a domain index, and a targets matrix.
@@ -674,7 +674,7 @@ ROW_ALIGNED = {
 
 @pytest.mark.parametrize("resampling", ["bootstrap", "subsample"])
 @pytest.mark.parametrize("method", list(ROW_ALIGNED))
-def test_each_fit_is_the_method_on_the_rows_its_resample_draws(method, resampling):
+def test_each_fit_is_the_method_on_the_rows_of_its_resample(method, resampling):
     """Each fit is the method on its resample's rows, with those rows' environments or targets."""
     data, aligned = lingam_data(150), ROW_ALIGNED[method]
     out = bootstrap(
@@ -683,20 +683,20 @@ def test_each_fit_is_the_method_on_the_rows_its_resample_draws(method, resamplin
     job = job_of(method, data, "rows", resampling, seed=5)
     assert out.fits is not None
     for b, fit in enumerate(out.fits):
-        idx = _draw(job, b)[0]
+        idx = _resample_rows(job, b)[0]
         rows = {key: value[idx] for key, value in aligned.items()}
         assert fit == getattr(andrey, method)(data.iloc[idx].reset_index(drop=True), **rows)
     if resampling == "bootstrap":  # the scheme of every release before sample_fraction
         for b in range(4):
             rng = np.random.default_rng(np.random.SeedSequence(5, spawn_key=(b, 0)))
-            assert np.array_equal(_draw(job, b)[0], rng.integers(0, 150, size=150))
+            assert np.array_equal(_resample_rows(job, b)[0], rng.integers(0, 150, size=150))
 
 
 def test_a_series_subsample_is_one_stretch_of_consecutive_rows():
     job = job_of("pcmci", np.zeros((50, 2)), "blocks", "subsample", 0.4, seed=1)
     starts = set()
     for b in range(20):
-        (idx,) = _draw(job, b)
+        (idx,) = _resample_rows(job, b)
         assert len(idx) == 20 and np.array_equal(np.diff(idx), np.ones(19, dtype=int))
         assert idx.min() >= 0 and idx.max() < 50
         starts.add(int(idx[0]))
@@ -705,23 +705,23 @@ def test_a_series_subsample_is_one_stretch_of_consecutive_rows():
 
 def test_a_panel_subsample_keeps_the_same_units_in_every_dataset_and_each_groups_own_rows():
     units = job_of("longitudinal_lingam", [np.zeros((30, 2))] * 4, "units", "subsample", 0.5)
-    idx = _draw(units, 0)
+    idx = _resample_rows(units, 0)
     assert len(idx) == 4 and all(np.array_equal(ix, idx[0]) for ix in idx)
     assert len(idx[0]) == 15 and len(set(idx[0].tolist())) == 15
     groups = job_of(
         "multi_group_direct_lingam", [np.zeros((120, 2)), np.zeros((180, 2))], "groups", "subsample"
     )
-    first, second = _draw(groups, 0)
+    first, second = _resample_rows(groups, 0)
     assert (len(first), len(second)) == (60, 90) and len(set(second.tolist())) == 90
 
 
 def test_a_panel_of_series_takes_the_same_consecutive_rows_from_every_dataset():
     stretch = job_of("jpcmciplus", [np.zeros((50, 2))] * 3, "steps", "subsample", 0.4)
-    idx = _draw(stretch, 0)
+    idx = _resample_rows(stretch, 0)
     assert len(idx) == 3 and all(np.array_equal(ix, idx[0]) for ix in idx)
     assert np.array_equal(np.diff(idx[0]), np.ones(19, dtype=int))
     blocks = job_of("jpcmciplus", [np.zeros((50, 2))] * 3, "steps", "bootstrap", block_length=10)
-    idx = _draw(blocks, 0)
+    idx = _resample_rows(blocks, 0)
     assert len(idx) == 3 and all(np.array_equal(ix, idx[0]) for ix in idx)
     assert all((np.diff(block) == 1).all() for block in idx[0].reshape(5, 10))
 
@@ -750,8 +750,8 @@ def test_resampling_defaults_to_a_subsample_for_every_method():
         "subsample",
         0.5,
     )
-    drawn = bootstrap("hc", data, n_resamples=2, resampling="bootstrap", sample_fraction=0.2)
-    assert drawn.metadata["resampling"] == "bootstrap" and drawn.metadata["sample_fraction"] is None
+    bootstrapped = bootstrap("hc", data, n_resamples=2, resampling="bootstrap", sample_fraction=0.2)
+    assert bootstrapped.metadata["resampling"] == "bootstrap" and bootstrapped.metadata["sample_fraction"] is None
     assert (
         bootstrap("hc", data, n_resamples=2, sample_fraction=0.2).metadata["sample_fraction"] == 0.2
     )

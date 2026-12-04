@@ -48,16 +48,16 @@ class GPDC:
     Each query regresses ``x`` and ``y`` on the conditioning set with a Gaussian process, ranks the
     two residuals, and tests their distance correlation, which is zero only when they are
     independent. The null distribution of the ranked statistic depends only on the number of rows,
-    so it is drawn once and reused by every query.
+    so it is simulated once and reused by every query.
 
     Parameters
     ----------
     data : ndarray of shape (n_samples, n_variables)
         Observed data, one row per sample. Each column is standardized to unit variance.
     n_null : int, default=1000
-        Draws of the null distribution of the distance correlation.
+        Permutations for the null distribution of the distance correlation.
     seed : int or None, default=None
-        Seed for the null draws and the tie-breaking. ``None`` uses ``ANDREY_SEED``, or ``0`` when
+        Seed for the null permutations and the tie-breaking. ``None`` uses ``ANDREY_SEED``, or ``0`` when
         it is unset.
 
     Raises
@@ -75,15 +75,15 @@ class GPDC:
     A fit depends only on the variable and the conditioning set, so its residuals are kept on the
     test object and reused by every later query on the same pair of them.
     The residuals are replaced by their ranks, which gives them uniform marginals; tied values
-    are ordered by a random key per row and variable, drawn once from ``seed``, so that every
+    are ordered by a random key per row and variable, sampled once from ``seed``, so that every
     ranking stays equally likely under the null. Each variable takes its keys, and its place among
     the regressors of a conditioning set, by its :func:`~andrey.core.ties.tie_ranks` rank, a rank
     computed from the data, so a p-value does not depend on the column order. The
     statistic is their squared distance correlation, from the doubly centered matrices of their
     pairwise distances [3]_. After ranking, the null is the same statistic between the ranks and a
-    random permutation of them, drawn ``n_null`` times [1]_. With ``b`` of the ``n_null`` draws at
+    random permutation of them, computed ``n_null`` times [1]_. With ``b`` of the ``n_null`` null statistics at
     least as large as the statistic, the p-value is ``(b + 1) / (n_null + 1)``: the observed
-    statistic counts as one more draw, so the p-value is never zero [4]_.
+    statistic counts as one more null statistic, so the p-value is never zero [4]_.
 
     **Limitations.** Measured in PC on simulated data from sparse random graphs (mean degree 2),
     each variable a weighted sum of ``z + sin(z)``, or of ``cos(z)``, over its parents plus Gaussian
@@ -192,9 +192,9 @@ class GPDC:
         if self._null is None:
             rng = np.random.default_rng([self._seed, self._n])
             a = _centered_distances(np.arange(self._n))
-            draws = np.empty(self._n_null)
+            null_statistics = np.empty(self._n_null)
             for i in range(self._n_null):
                 perm = rng.permutation(self._n)
-                draws[i] = _squared_distance_correlation(a, a[np.ix_(perm, perm)])
-            self._null = draws
+                null_statistics[i] = _squared_distance_correlation(a, a[np.ix_(perm, perm)])
+            self._null = null_statistics
         return self._null

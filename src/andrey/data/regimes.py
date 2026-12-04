@@ -1,6 +1,6 @@
 """A time series whose lagged causal links switch between regimes, and its truth.
 
-:func:`sample_regime_series` draws the linear model of Saggioro et al. (2020), Eq. 19: every time
+:func:`sample_regime_series` generates data from the linear model of Saggioro et al. (2020), Eq. 19: every time
 step belongs to one regime, and the step's value is the weighted sum of lagged values over that
 regime's links plus standard normal noise. The regimes take turns, each for a random number of
 steps. The truth is the regime of each time step and one lagged graph per regime, the two things
@@ -100,12 +100,12 @@ def sample_regime_series(
     d: int | None = None,
     regime_length: tuple[int, int] = (70, 100),
 ) -> RegimeSeries:
-    """Draw a linear time series whose lagged links switch between regimes.
+    """Generate a linear time series whose lagged links switch between regimes.
 
     The series follows the model of Saggioro et al. [1]_ (Eq. 19): at a time step ``t`` of regime
     ``k``, ``x_t[effect]`` is the sum of ``weight * x_{t - lag}[cause]`` over the links of regime
     ``k``, plus standard normal noise. The series starts in regime ``0`` and the regimes take
-    turns, ``0, 1, ..., len(links) - 1, 0, ...``; each stay lasts a number of time steps drawn
+    turns, ``0, 1, ..., len(links) - 1, 0, ...``; each stay lasts a number of time steps sampled
     uniformly from ``regime_length``. The first time steps read no value from before the series
     starts.
 
@@ -145,7 +145,7 @@ def sample_regime_series(
 
     Notes
     -----
-    **When to use.** This draws the data :func:`~andrey.rpcmci` (Regime-PCMCI) takes, with the truth
+    **When to use.** This generates the data :func:`~andrey.rpcmci` (Regime-PCMCI) takes, with the truth
     it estimates: one series whose lagged links, linear in the variables, change between a few
     regimes that each last many time steps. The method finds the regimes only up to their order, so
     its regimes agree with ``regimes`` only under the best relabeling. In the paper's

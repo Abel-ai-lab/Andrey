@@ -735,7 +735,7 @@ def test_parity_reports_a_row_under_ten_pairs_without_gating_it():
     assert _paired_failures(*rows) == []
 
 
-def test_parity_judges_a_randomized_test_by_its_draws():
+def test_parity_judges_a_randomized_test_by_its_runs():
     multi = {
         "draws": 4,
         "paired": 20,
@@ -745,18 +745,18 @@ def test_parity_judges_a_randomized_test_by_its_draws():
         "bootstrap_95": [-0.5, 0.1],
         "above_zero": False,
     }
-    # One draw: the interval lies above 0; four draws per dataset: it reaches below 0.
+    # One run: the interval lies above 0; four runs per dataset: it reaches below 0.
     row = _paired_row([0.05, 0.95], multi_draw=multi)
     [parsed] = _paired(row)
-    assert (parsed.draws, parsed.mean_d, parsed.interval) == (4, -0.2, (-0.5, 0.1))
+    assert (parsed.n_runs, parsed.mean_d, parsed.interval) == (4, -0.2, (-0.5, 0.1))
     assert _paired_failures(row) == []
     above = {**multi, "bootstrap_95": [0.1, 0.4], "above_zero": True}
     [failure] = _paired_failures(_paired_row([-0.5, 0.95], multi_draw=above))
-    assert "the mean of 4 draws each" in failure
+    assert "the mean of 4 runs each" in failure
 
 
 def _replication(interval: list, **changes) -> dict:
-    """A rerun on fresh seeds: 10 paired datasets, with the fields of a judged row."""
+    """A rerun on 10 new paired datasets, with the fields of a judged row."""
     rerun = {
         "seeds": "20-29",
         "paired": 10,
@@ -778,7 +778,7 @@ def test_parity_judges_a_row_by_its_replication_on_fresh_seeds():
     # ... and when the rerun is also worse, it fails with the rerun's numbers.
     row = _paired_row([0.05, 0.95], replication=_replication([0.2, 0.9], mean_D=0.5))
     [failure] = _paired_failures(row)
-    assert failure.startswith("FAIL") and "replication on fresh seeds" in failure
+    assert failure.startswith("FAIL") and "replication on new datasets" in failure
     assert "[+0.20, +0.90]" in failure and "10 paired" in failure
     # A replication is the whole verdict: a row that was not worse can fail by it as well.
     assert _paired_failures(

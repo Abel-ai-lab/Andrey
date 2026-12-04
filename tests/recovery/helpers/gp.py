@@ -1,9 +1,9 @@
 """The simulation of the SCORE and NoGAM papers, at test size.
 
-Rolland et al. (2022, Section 4.1) and Montagna et al. (2023, Section 6) draw a nonlinear additive
-noise model ``x_j = f_j(parents) + e_j`` on an Erdos-Renyi graph: each ``f_j`` is one draw of a
+Rolland et al. (2022, Section 4.1) and Montagna et al. (2023, Section 6) generate a nonlinear additive
+noise model ``x_j = f_j(parents) + e_j`` on an Erdos-Renyi graph: each ``f_j`` is one sample of a
 Gaussian process over the vector of ``j``'s parents, with the RBF kernel
-``exp(-||u - u'||^2 / 2)``, and each noise has a variance drawn uniformly from ``[0.4, 0.8]``.
+``exp(-||u - u'||^2 / 2)``, and each noise has a variance sampled uniformly from ``[0.4, 0.8]``.
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ JITTER = 1e-6
 def sample(
     d: int, n: int, n_edges: int, seed: int, *, noise: str = "gaussian"
 ) -> tuple[np.ndarray, GraphStructure]:
-    """Draw ``n`` rows over ``d`` variables with ``n_edges`` edges; return ``(data, dag)``.
+    """Generate ``n`` rows over ``d`` variables with ``n_edges`` edges; return ``(data, dag)``.
 
-    The columns come in an order drawn from the seed, not the causal one. ``noise`` is
-    ``"gaussian"`` or ``"laplace"``, each scaled to its drawn variance.
+    The columns come in a random order set by the seed, not the causal one. ``noise`` is
+    ``"gaussian"`` or ``"laplace"``, each scaled to its sampled variance.
     """
     rng = np.random.default_rng(seed)
     causal = rng.permutation(d)

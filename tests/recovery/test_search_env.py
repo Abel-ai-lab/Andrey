@@ -177,7 +177,7 @@ def test_hybrid_marks_a_hidden_common_cause_the_index_reveals(name):
 @pytest.mark.parametrize(("name", "settings"), restarted(SEARCHES))
 def test_search_recovers_the_interventional_essential_graph(name, settings):
     """On 10 random models, the graph equals the essential graph of the observational environment
-    and the shifted one, and ``changing_variables`` the shifted variables, on most draws."""
+    and the shifted one, and ``changing_variables`` the shifted variables, on most generated datasets."""
     exact, found = 0, 0
     for seed in range(10):
         ds = shifted(seed)

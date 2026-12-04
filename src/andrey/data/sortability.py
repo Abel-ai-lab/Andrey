@@ -41,7 +41,7 @@ def varsortability(x: np.ndarray, adjacency: np.ndarray, *, tol: float = 1e-9) -
     Parameters
     ----------
     x : np.ndarray of shape (n, d)
-        Data, one row per sample.
+        Data, one row per observation.
     adjacency : np.ndarray of shape (d, d)
         ``adjacency[i, j] != 0`` iff edge ``i -> j``.
     tol : float, default=1e-9

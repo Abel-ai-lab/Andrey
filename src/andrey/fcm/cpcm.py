@@ -263,7 +263,7 @@ def _negative_binomial_dispersion_derivs(y: np.ndarray, etas: list[np.ndarray]) 
 
 def _randomized(lower: np.ndarray, mass: np.ndarray, u: np.ndarray | None) -> np.ndarray:
     if u is None:
-        raise ValueError("a count family's distribution function needs uniform draws")
+        raise ValueError("a count family's distribution function needs uniform samples")
     return lower + u * mass
 
 
@@ -445,8 +445,8 @@ class Residuals:
 
     ``X`` is the ``(n, d)`` table and ``families`` one :class:`Family` per column. A residual is
     the probability transform of a column under its family fitted on a parent set; a variable
-    without parents is its own residual. A count family's uniforms are drawn once per column from
-    ``seed`` and the column's values, so the draws follow the column whatever its position.
+    without parents is its own residual. A count family's uniforms are sampled once per column from
+    ``seed`` and the column's values, so the uniforms follow the column whatever its position.
     ``method`` and ``name(j)`` name the method and column ``j`` in messages. A fit that fails, or
     a residual that is the same on every row, raises ``ValueError`` with both.
     """

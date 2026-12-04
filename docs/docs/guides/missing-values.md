@@ -80,9 +80,9 @@ Choosing an option, by what each favors and what it gives up:
 
 | Option | Favors | Gives up | Measured |
 |---|---|---|---|
-| `missing="testwise"` | Every row each test can read, with no model of why values are missing; in PC, accuracy on large graphs where an indicator has many weak parents or parents with missing values | Its guarantee outside values missing completely at random | With PC at 20 variables and 1,000 rows, 10 to 30% missing completely at random, median errors of 6.5 to 7.5 where dropping the incomplete rows made 8.5 and 20.0 on 124 and 10 complete rows and had no complete row at 30% (complete data: 4.0; [0.11.0 release card](../benchmarks/0.11.0.md#missing-values)); fewer errors than `"mvpc"` in the 12 settings where `"mvpc"` was behind again on fresh seeds (50 or 100 variables, 20 or 30% missing) |
+| `missing="testwise"` | Every row each test can read, with no model of why values are missing; in PC, accuracy on large graphs where an indicator has many weak parents or parents with missing values | Its guarantee outside values missing completely at random | With PC at 20 variables and 1,000 rows, 10 to 30% missing completely at random, median errors of 6.5 to 7.5 where dropping the incomplete rows made 8.5 and 20.0 on 124 and 10 complete rows and had no complete row at 30% (complete data: 4.0; [0.11.0 release card](../benchmarks/0.11.0.md#missing-values)); fewer errors than `"mvpc"` in the 12 settings where `"mvpc"` was behind again on new datasets (50 or 100 variables, 20 or 30% missing) |
 | A test without enough rows, under `"testwise"` | No pair separated or kept on rows that cannot test it | The test: it never separates a pair, and a pair that no test with rows could decide is undecided and left out of the graph | Not measured against another rule |
-| `missing="mvpc"` | Values missing for a reason that other variables carry | Every test but `fisherz` and `student_t`; accuracy on large graphs where an indicator has many weak parents or parents with missing values | On Erdos-Renyi graphs of 10 to 100 variables (mean degree 2 or 4; 500 to 10,000 rows; 10 to 30% missing) with one observed parent per indicator, fewer errors than `"testwise"` in 14 of 72 settings at `alpha=0.01` and 28 at the default 0.05, and more in none. Over both levels together (144 settings): tied in 136 with values missing completely at random; behind in 12 of the 141 judged with many weak parents per indicator (3 again on fresh seeds); with a parent that has missing values, ahead in 12 and behind in 24 (9 again); the repeated ones all had 50 or 100 variables and 20 or 30% missing ({py:func}`~andrey.pc`, [0.16.0 release card](../benchmarks/0.16.0.md#what-we-measured-on-missing-data)) |
+| `missing="mvpc"` | Values missing for a reason that other variables carry | Every test but `fisherz` and `student_t`; accuracy on large graphs where an indicator has many weak parents or parents with missing values | On Erdos-Renyi graphs of 10 to 100 variables (mean degree 2 or 4; 500 to 10,000 rows; 10 to 30% missing) with one observed parent per indicator, fewer errors than `"testwise"` in 14 of 72 settings at `alpha=0.01` and 28 at the default 0.05, and more in none. Over both levels together (144 settings): tied in 136 with values missing completely at random; behind in 12 of the 141 judged with many weak parents per indicator (3 again on new datasets); with a parent that has missing values, ahead in 12 and behind in 24 (9 again); the repeated ones all had 50 or 100 variables and 20 or 30% missing ({py:func}`~andrey.pc`, [0.16.0 release card](../benchmarks/0.16.0.md#what-we-measured-on-missing-data)) |
 | `missing="em"` | The partly observed rows, under a linear model with Gaussian noise | Time: each of the 10 rounds runs the search again | In GES, BOSS, GRaSP, and NOTEARS (10 to 50 variables, 100 to 2,000 rows, 10 to 50% missing), fewer errors than dropping the incomplete rows in 186 of the 225 settings judged, as many in 39, and more in none, and in 204 more dropping the rows left too few to fit most datasets; HC and Tabu not compared with it. In XGES, exact search, and DAGMA, as accurate as the same search inside the EM of Gao et al. in every setting measured and more accurate than mean imputation; CALM, which has no such reference, better than the empty graph ([0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html#missing-data)). With 10 rounds, a setting's median fit in GES, HC, Tabu, BOSS, GRaSP, and NOTEARS took 2 to 72 times as long as the same search on the complete data ([0.17.0 missing-data records][em-records]) |
 | `possibly_separable="orient"` | Arrowheads, and accuracy in PC and FCI, where it was measured | Protection from false colliders | The runs of `"ambiguous"` |
 | `possibly_separable="ambiguous"` | No false collider | The true arrowheads beside them | Fewer false colliders on merged cohorts that no row bridges ([Test-wise deletion](#test-wise-deletion) has the numbers); on bridged cohorts and complete data, the same graphs as `"orient"` |
@@ -144,14 +144,14 @@ first, that leave enough rows for the test, so its rows do not mix cohorts that 
 together; LPCMCI conditions no test on a node whose link to either end of the tested pair is
 undecided.
 
-An edge is drawn if no test with enough rows separated its pair, though an untested conditioning set
+An edge is kept if no test with enough rows separated its pair, though an untested conditioning set
 might have. PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches, PCMCI, PCMCI+, and LPCMCI list
 such edges in `metadata["possibly_separable"]`. In data merged from cohorts, this includes edges
 whose true separating set is never observed with their pair. In PCMCI, PCMCI+, and LPCMCI, a link is
 flagged when a test omitted a candidate for lack of rows, or when it shares an end with an undecided
 link whose other node no test conditions on; a Markov-blanket search flags every edge of its target
 when it leaves an undecided candidate out. The flag says what the data could not check, not that the
-edge is false: in the smallest merged cohorts, every drawn edge is flagged, since another cohort's
+edge is false: in the smallest merged cohorts, every edge in the result is flagged, since another cohort's
 variable could have separated it. A flagged edge may be absent, and so may the triple it forms. With
 `possibly_separable="ambiguous"`, PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches' CPDAG, and
 PCMCI+ read a triple with a flagged side as neither a collider nor a non-collider, as for a triple
@@ -162,7 +162,7 @@ separating sets can lie beyond the adjacencies, and PCMCI+ every flagged link. L
 links but does not read them. The default, `"orient"`, reads it as any other triple.
 
 On merged cohorts of three graph sizes, with about 29 to 76 true edges, that no row bridges (20
-seeds each, conditioning sets of up to 3), nearly every drawn edge is flagged. `"ambiguous"` took
+seeds each, conditioning sets of up to 3), nearly every edge in the result is flagged. `"ambiguous"` took
 PC's false colliders per fit from 12.8-90.0 to at most 0.2 and the share of true arrowheads it found
 from 0.54-0.72 to 0, and PC's graph was then farther from the truth, counted by the structural
 Hamming distance, than the empty graph in all 6 settings. FCI's false colliders fell from 21.5-165.4

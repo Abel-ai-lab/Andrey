@@ -130,7 +130,7 @@ def fit(
     **settings,
 ):
     """The method's fit on its inputs, each data matrix passed through ``change``: a series for a
-    time-series method, a pair of columns for a pairwise one, and the DAG otherwise, each drawn
+    time-series method, a pair of columns for a pairwise one, and the DAG otherwise, each generated
     with ``seed``. With ``env``, or when the method always reads them, the fit also reads the
     environments."""
     env = env or always_env(spec)
@@ -233,7 +233,7 @@ def accepts_score(spec, score: str) -> bool:
 
 
 #: The methods that take the rank-based score. Each is fitted with it, and with the rank-based test
-#: where it takes a test, on ten seeds of the DAG, which hold every seed on which a hybrid's graph
+#: where it takes a test, on ten datasets of the DAG, which hold every one on which a hybrid's graph
 #: changed under a monotone transform with the rank-based test and the default score.
 RANK_SCORED = [spec for spec in TABLE_SPECS if accepts_score(spec, "normal_scores")]
 

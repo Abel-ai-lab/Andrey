@@ -6,10 +6,10 @@ So temporal generation is a modest-``d`` subsystem -- gated at :data:`MAX_TEMPOR
 scaling to the tens of thousands the static generators reach.
 
 The process is ``x_t = B0 x_t + sum_k A_k x_{t-k} + e_t (+ sum_q M_q e_{t-q})``: instantaneous
-lower-triangular LiNGAM mixing ``B0`` (the sampled DAG), autoregressive matrices ``A_k``, and for
+lower-triangular LiNGAM mixing ``B0`` (the generated DAG), autoregressive matrices ``A_k``, and for
 VARMA a moving-average stack ``M_q``. Lag matrices are scaled so the reduced-form spectral
-radius is below one (stationary); with stated autodependencies they are kept as drawn and a
-stack that is not stationary is drawn again. A burn-in prefix is discarded.
+radius is below one (stationary); with stated autodependencies they are kept as sampled and a
+stack that is not stationary is generated again. A burn-in prefix is discarded.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from .noise import _uniform
 
 MAX_TEMPORAL_D = 1000
 _STABLE_TARGET = 0.6  # scale lag matrices so the reduced-form spectral radius sits at this
-_MAX_STATIONARY_DRAWS = 1000  # draws of an autocorrelated lag stack before giving up
+_MAX_STATIONARY_ATTEMPTS = 1000  # maximum attempts to generate a stationary lag stack
 
 
 def check_size(d: int) -> None:
@@ -44,10 +44,10 @@ def build_b0(draw: DAGDraw, weights: np.ndarray) -> np.ndarray:
     return b0
 
 
-def draw_lag_stack(
+def sample_lag_stack(
     d: int, n_lags: int, density: float, weight_range: tuple[float, float], rng: np.random.Generator
 ) -> np.ndarray:
-    """Draw ``n_lags`` dense random lag matrices ``(n_lags, d, d)``, each with a full diagonal.
+    """Generate ``n_lags`` dense random lag matrices ``(n_lags, d, d)``, each with a full diagonal.
 
     The diagonal (a node's own lagged value) is always present so every series has memory rather
     than reducing to white noise; off-diagonal entries appear with probability ``density``.
@@ -62,7 +62,7 @@ def draw_lag_stack(
     return stack
 
 
-def draw_autocorrelated_stack(
+def sample_autocorrelated_stack(
     b0: np.ndarray,
     n_lags: int,
     density: float,
@@ -70,20 +70,20 @@ def draw_autocorrelated_stack(
     autocorrelation: tuple[float, float],
     rng: np.random.Generator,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Draw a stationary lag stack with stated autodependencies; return it and ``(I-B0)^-1``.
+    """Generate a stationary lag stack with stated autodependencies; return it and ``(I-B0)^-1``.
 
     Every series depends on its own value one step back, with a coefficient uniform on
     ``autocorrelation``, and on no earlier value of its own. ``round(density * d * (d - 1))``
     ordered pairs of distinct series, among those without a lag-0 link from the first to the
     second, get one lagged link each: its lag is uniform on ``1..n_lags`` and its coefficient has
-    a magnitude uniform on ``weight_range`` and a random sign. The coefficients are kept as drawn:
-    a stack whose reduced-form process is not stationary is drawn again, as in the linear
+    a magnitude uniform on ``weight_range`` and a random sign. The coefficients are kept as sampled:
+    a stack whose reduced-form process is not stationary is generated again, as in the linear
     simulation of Gerhardus and Runge (2020, Sect. 4).
 
     Raises
     ------
     ValueError
-        If there are fewer free ordered pairs than lagged links, or none of the draws is
+        If there are fewer free ordered pairs than lagged links, or none of the generated processes is
         stationary.
 
     References
@@ -102,7 +102,7 @@ def draw_autocorrelated_stack(
         )
     ib_inv = np.linalg.inv(np.eye(d) - b0)
     lo, hi = weight_range
-    for _ in range(_MAX_STATIONARY_DRAWS):
+    for _ in range(_MAX_STATIONARY_ATTEMPTS):
         stack = np.zeros((n_lags, d, d), dtype=np.float64)
         np.fill_diagonal(stack[0], rng.uniform(*autocorrelation, size=d))
         effects, causes = np.divmod(rng.choice(free, size=n_links, replace=False), d)
@@ -112,7 +112,7 @@ def draw_autocorrelated_stack(
         if _spectral_radius(ib_inv, stack) < 1.0:
             return stack, ib_inv
     raise ValueError(
-        f"none of {_MAX_STATIONARY_DRAWS} draws of the lagged links is stationary; lower "
+        f"none of {_MAX_STATIONARY_ATTEMPTS} generated processes is stationary; lower "
         f"autocorrelation, lag_density, or the weight range"
     )
 

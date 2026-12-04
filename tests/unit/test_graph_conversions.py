@@ -98,8 +98,8 @@ def test_to_dag_keeps_each_directed_edge():
 def test_to_dag_lands_in_the_equivalence_class(seed):
     cpdag = _labeled_cpdag(seed)
     assert _in_class(cpdag.to_dag(tie_break="label"), cpdag)
-    for draw in range(3):
-        assert _in_class(cpdag.to_dag(seed=draw), cpdag)
+    for dag_seed in range(3):
+        assert _in_class(cpdag.to_dag(seed=dag_seed), cpdag)
 
 
 @pytest.mark.parametrize("seed", range(4))

@@ -1,4 +1,4 @@
-"""Each art's description in a sentence fragment, and the alt text drawn from it. Kept apart from
+"""Each art's description in a sentence fragment, and the alt text derived from it. Kept apart from
 ``cards.py``, which draws with Pillow, so pages that only name an art need no image library."""
 
 from __future__ import annotations

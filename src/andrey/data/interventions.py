@@ -3,7 +3,7 @@
 :func:`hard` cuts a variable from its parents and sets it from outside; :func:`soft` changes its
 mechanism and keeps its parents. :meth:`~andrey.data.SCM.do` applies them to a model, and
 ``envs=`` on :meth:`~andrey.data.SCM.sample`, :func:`~andrey.data.sample_discrete`, and
-:func:`~andrey.data.sample_mixed` draws several environments, each with its own interventions, into
+:func:`~andrey.data.sample_mixed` generates data for several environments, each with its own interventions, in
 one dataset:
 
 >>> import andrey.data as data
@@ -18,7 +18,7 @@ one dataset:
 A variable is named by its column in the returned data, after the column shuffle.
 
 A method that reads the environments cannot tell the true DAG from every other DAG, so its result
-is scored against the graph it can identify, computed from the drawn dataset:
+is scored against the graph it can identify, computed from the generated dataset:
 :func:`essential_graph` for :func:`~andrey.gies`, :func:`~andrey.igsp`, :func:`~andrey.ut_igsp`,
 and :func:`~andrey.gnies`, :func:`domain_cpdag` for :func:`~andrey.cdnod`, and :func:`domain_pag`
 for :func:`~andrey.fci_jci`.
@@ -86,7 +86,7 @@ def hard(
         the units of the returned data, whatever the ``scale``. A discrete variable: the category
         every row takes. ``None`` takes ``probs`` for a discrete variable.
     sd : float, default=0.0
-        A continuous variable: the standard deviation of a Gaussian the values are drawn from,
+        A continuous variable: the standard deviation of a Gaussian the values are sampled from,
         in the units of the returned data. ``0`` sets every row to ``value``.
     probs : sequence of float or None, default=None
         A discrete variable: the probability of each category, the same for every row. ``None``
@@ -132,9 +132,9 @@ def soft(
     """Build a soft intervention: the variable's mechanism changes, and its parents still act.
 
     On a continuous variable, its noise is multiplied by ``noise_scale`` and moved by ``shift``,
-    and the weights of its parents are multiplied by ``weight_scale`` or drawn anew. On a discrete
+    and the weights of its parents are multiplied by ``weight_scale`` or sampled anew. On a discrete
     variable, ``soft()`` takes no arguments: every row of its conditional probability table is
-    drawn anew, from the Dirichlet the sampler drew it from.
+    sampled anew, from the Dirichlet the original table came from.
 
     Parameters
     ----------
@@ -148,21 +148,21 @@ def soft(
         parent's shifts. A variable without parents has no weights to change.
     noise_scale : float or (float, float), default=1.0
         Multiplies the variable's noise, so its noise standard deviation. A pair ``(low, high)``,
-        ``low < high``, multiplies the noise of each row by its own draw from ``U[low, high]``, so
+        ``low < high``, multiplies the noise of each row by its own value sampled from ``U[low, high]``, so
         the noise follows a new distribution, a scale mixture of the one it had (Peters et al.
         2016, Appendix G).
-    weights : {"keep", "redraw"}, default="keep"
-        ``"redraw"`` draws the weight of each of the variable's parents anew, each on its own, from
+    weights : {"keep", "new"}, default="keep"
+        ``"new"`` samples the weight of each of the variable's parents anew, each on its own, from
         the functional's own weight distribution: magnitude ``U[weight_range]``, with a random sign,
-        or positive when the functional draws positive weights. The new weights come from that
+        or positive when the functional samples positive weights. The new weights come from that
         ``weight_range``, not from a range of their own as in Peters et al. (2016, Appendix G).
-        Under the location-scale functional, the weights in the location and in the scale are drawn
+        Under the location-scale functional, the weights in the location and in the scale are sampled
         anew, and in mixed data, each continuous parent's weight and categorical parent's shifts, as
-        :func:`~andrey.data.sample_mixed` draws them. A variable without parents has no weights to
-        draw anew. The new weights are part of the model: samples with the same model seed draw the
-        same ones. Each environment draws its own: the sample under :meth:`~andrey.data.SCM.do` and
-        each environment of ``envs=`` draw different new weights for the same intervention, and the
-        dataset's ``params`` holds the weights without interventions. ``"redraw"`` takes
+        :func:`~andrey.data.sample_mixed` samples them. A variable without parents has no weights to
+        sample anew. The new weights are part of the model: datasets generated with the same model seed have the
+        same ones. Each environment samples its own: the dataset generated under :meth:`~andrey.data.SCM.do` and
+        each environment of ``envs=`` get different new weights for the same intervention, and the
+        dataset's ``params`` holds the weights without interventions. ``"new"`` takes
         ``weight_scale=1``.
 
     Returns
@@ -173,7 +173,7 @@ def soft(
     ------
     ValueError
         If an argument is not finite, ``noise_scale`` is negative or a pair not ordered
-        ``0 <= low < high``, ``weights`` is not ``"keep"`` or ``"redraw"``, or ``"redraw"`` is
+        ``0 <= low < high``, ``weights`` is not ``"keep"`` or ``"new"``, or ``"new"`` is
         given with a ``weight_scale`` other than 1.
 
     References
@@ -187,8 +187,8 @@ def soft(
     >>> from andrey.data.interventions import soft
     >>> soft(shift=1.0)
     SoftIntervention(shift=1.0, weight_scale=1.0, noise_scale=1.0, weights='keep')
-    >>> soft(noise_scale=(1.0, 3.0), weights="redraw")
-    SoftIntervention(shift=0.0, weight_scale=1.0, noise_scale=(1.0, 3.0), weights='redraw')
+    >>> soft(noise_scale=(1.0, 3.0), weights="new")
+    SoftIntervention(shift=0.0, weight_scale=1.0, noise_scale=(1.0, 3.0), weights='new')
     """
     values = np.asarray(noise_scale, dtype=float)
     if values.ndim == 0:
@@ -205,10 +205,10 @@ def soft(
         raise ValueError(
             f"soft() takes finite arguments, got shift={shift}, weight_scale={weight_scale}"
         )
-    if weights not in ("keep", "redraw"):
-        raise ValueError(f"soft() takes weights 'keep' or 'redraw', got {weights!r}")
-    if weights == "redraw" and weight_scale != 1:
-        raise ValueError("soft() takes weights='redraw' or a weight_scale, not both")
+    if weights not in ("keep", "new"):
+        raise ValueError(f"soft() takes weights 'keep' or 'new', got {weights!r}")
+    if weights == "new" and weight_scale != 1:
+        raise ValueError("soft() takes weights='new' or a weight_scale, not both")
     return SoftIntervention(
         shift=float(shift), weight_scale=float(weight_scale), noise_scale=noise, weights=weights
     )
@@ -274,7 +274,7 @@ def environments(envs: Sequence[Mapping], n: int | Sequence[int]) -> list[Enviro
 def pooled_rows(
     envs: Sequence[Mapping] | None, n: int | Sequence[int]
 ) -> tuple[int, list[Environment] | None]:
-    """Return the rows of a sample and its :func:`environments`, ``None`` without ``envs``.
+    """Return the rows of a generated dataset and its :func:`environments`, ``None`` without ``envs``.
 
     Without ``envs``, ``n`` is one row count; with them, the rows are those of every environment.
     """
@@ -293,9 +293,9 @@ def check_columns(envs: Sequence[Environment], n_columns: int) -> None:
 
 
 def continuous_hard_values(
-    intervention: HardIntervention, column: int, size: int, draws: np.random.Generator
+    intervention: HardIntervention, column: int, size: int, intervention_rng: np.random.Generator
 ) -> np.ndarray:
-    """Return the ``size`` values ``hard`` sets a continuous variable to, with ``draws`` for ``sd``.
+    """Return the ``size`` values ``hard`` sets a continuous variable to, with ``intervention_rng`` for ``sd``.
 
     Raise when it has no value: a continuous variable takes one.
     """
@@ -303,7 +303,7 @@ def continuous_hard_values(
         raise ValueError(f"column {column}: hard() on a continuous variable takes a value")
     values = np.full(size, intervention.value)
     if intervention.sd > 0:
-        values += intervention.sd * draws.standard_normal(size)
+        values += intervention.sd * intervention_rng.standard_normal(size)
     return values
 
 
@@ -343,14 +343,14 @@ def record(envs: Sequence[Environment]) -> list[dict]:
 def _target_rows(dataset: CausalDataset, name: str, *, latents: bool = False) -> np.ndarray:
     """Return the boolean ``(environments, columns)`` matrix of the dataset's targets.
 
-    Raise unless ``dataset`` was drawn with ``envs``, without hidden variables unless ``latents``,
+    Raise unless ``dataset`` was generated with ``envs``, without hidden variables unless ``latents``,
     and every column has an environment that leaves it alone.
     """
     from andrey.core.structure import LATENT
 
     targets = dataset.targets
     if targets is None:
-        raise ValueError(f"{name} takes a dataset drawn with envs=, and this one has no targets")
+        raise ValueError(f"{name} takes a dataset generated with envs=, and this one has no targets")
     types = dataset.graph.node_types
     if not latents and types is not None and bool(np.any(types == LATENT)):
         raise ValueError(
@@ -369,7 +369,7 @@ def _target_rows(dataset: CausalDataset, name: str, *, latents: bool = False) ->
 
 
 def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> GraphStructure:
-    """Return the interventional essential graph of a dataset drawn with ``envs``.
+    """Return the interventional essential graph of a dataset generated with ``envs``.
 
     The environments cannot tell the true DAG from every other DAG. The DAGs they leave are an
     interventional Markov equivalence class, and its essential graph is their union: an edge is
@@ -380,7 +380,7 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
     Parameters
     ----------
     dataset : CausalDataset
-        A dataset drawn with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
+        A dataset generated with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
         each environment's intervened columns. Every column needs an environment that leaves it
         alone, and one environment without interventions is enough for that.
     family : {"environments", "singletons"}, default="environments"
@@ -403,7 +403,7 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
     Raises
     ------
     ValueError
-        If the dataset was drawn without ``envs``, has hidden variables, or has a column that
+        If the dataset was generated without ``envs``, has hidden variables, or has a column that
         every environment intervenes on; or if ``family`` is not one of its choices.
 
     Notes
@@ -436,7 +436,7 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
 
     The graph is a function of the true DAG and the targets alone. It assumes that every
     intervention changes the distribution of its target given its parents: one that does not,
-    such as a hard intervention that draws a variable without parents from the distribution it
+    such as a hard intervention that samples a variable without parents from the distribution it
     already had, directs nothing in the data.
 
     References
@@ -481,7 +481,7 @@ def essential_graph(dataset: CausalDataset, *, family: str = "environments") -> 
 
 
 def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
-    """Return the graph the environment index identifies in a dataset drawn with ``envs``.
+    """Return the graph the environment index identifies in a dataset generated with ``envs``.
 
     The environment index joins the true DAG as one more node, a cause of every changed variable,
     the union of the dataset's targets, and of nothing else. The result holds what every DAG
@@ -493,7 +493,7 @@ def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
     Parameters
     ----------
     dataset : CausalDataset
-        A dataset drawn with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
+        A dataset generated with ``envs=``, whose ``graph`` is the true DAG and whose ``targets`` give
         each environment's intervened columns. Every column needs an environment that leaves it
         alone, and one environment without interventions is enough for that.
 
@@ -507,7 +507,7 @@ def domain_cpdag(dataset: CausalDataset) -> GraphStructure:
     Raises
     ------
     ValueError
-        If the dataset was drawn without ``envs``, has hidden variables, or has a column that
+        If the dataset was generated without ``envs``, has hidden variables, or has a column that
         every environment intervenes on.
 
     Notes
@@ -567,7 +567,7 @@ def domain_pag(
     index: bool = False,
     max_nodes: int = 500,
 ) -> GraphStructure:
-    """Return the PAG the environment index identifies in a dataset drawn with ``envs``.
+    """Return the PAG the environment index identifies in a dataset generated with ``envs``.
 
     The environment index joins the true DAG, hidden variables included, as one more observed
     node, a cause of every changed variable, the union of the dataset's targets, and of nothing
@@ -579,7 +579,7 @@ def domain_pag(
     Parameters
     ----------
     dataset : CausalDataset
-        A dataset drawn with ``envs=``, whose ``graph`` is the true DAG, with or without hidden
+        A dataset generated with ``envs=``, whose ``graph`` is the true DAG, with or without hidden
         variables, and whose ``targets`` give each environment's intervened columns. Every column
         needs an environment that leaves it alone, and one environment without interventions is
         enough for that.
@@ -588,7 +588,7 @@ def domain_pag(
         variable causes the index (Mooij et al. 2020, JCI Assumption 1): each of its edges gets an
         arrowhead at the variable. ``False`` also assumes that no hidden variable causes both the
         index and a variable (JCI Assumptions 1 to 3): each of its edges also gets a tail at the
-        index, which can direct more edges. Both hold in a dataset drawn with ``envs``, so
+        index, which can direct more edges. Both hold in a dataset generated with ``envs``, so
         ``False`` favors more directed marks and gives up nothing here; pass the value the fit
         ran with.
     index : bool, default=False
@@ -609,7 +609,7 @@ def domain_pag(
     Raises
     ------
     ValueError
-        If the dataset was drawn without ``envs``, has a column that every environment
+        If the dataset was generated without ``envs``, has a column that every environment
         intervenes on, or has more than ``max_nodes`` columns.
 
     Notes

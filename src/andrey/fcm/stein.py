@@ -1,6 +1,6 @@
 """Stein estimators of a density's score and of the score's Jacobian.
 
-The score of a density ``p`` on ``R^d`` is ``grad log p``. Both estimators read ``n`` rows drawn
+The score of a density ``p`` on ``R^d`` is ``grad log p``. Both estimators read ``n`` rows sampled
 from ``p`` and return their estimate at those rows. NoGAM (:mod:`andrey.fcm.nogam`) reads the
 score, and SCORE (:mod:`andrey.fcm.score_matching`) the diagonal of its Jacobian.
 
@@ -48,7 +48,7 @@ The choices the papers leave open:
   result should not depend on them passes standardized columns.
 
 Each call factors one ``(n, n)`` matrix by Cholesky, so its time grows as ``n^3`` and its memory
-as ``n^2``. Neither estimator draws random numbers.
+as ``n^2``. Neither estimator uses random numbers.
 
 References
 ----------
@@ -124,7 +124,7 @@ def score(X: np.ndarray, *, eta: float = ETA, method: str = "stein") -> np.ndarr
     Parameters
     ----------
     X : np.ndarray
-        ``(n, d)`` rows drawn from the density.
+        ``(n, d)`` rows sampled from the density.
     eta : float, default :data:`ETA`
         Ridge term, positive.
     method : str, default "stein"
@@ -184,7 +184,7 @@ def jacobian(X: np.ndarray, *, eta: float = ETA, method: str = "stein") -> Jacob
     Parameters
     ----------
     X : np.ndarray
-        ``(n, d)`` rows drawn from the density.
+        ``(n, d)`` rows sampled from the density.
     eta : float, default :data:`ETA`
         Ridge term of the regressions, positive.
     method : str, default "stein"
@@ -213,7 +213,7 @@ def jacobian_diagonal(X: np.ndarray, *, eta: float = ETA, method: str = "stein")
     Parameters
     ----------
     X : np.ndarray
-        ``(n, d)`` rows drawn from the density.
+        ``(n, d)`` rows sampled from the density.
     eta : float, default :data:`ETA`
         Ridge term of both regressions, positive.
     method : str, default "stein"

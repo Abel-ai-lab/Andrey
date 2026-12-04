@@ -403,14 +403,14 @@ def _deletion(test: object) -> TestwiseDeletion | None:
 
 def flagged_links(
     rows: RowCounts | None,
-    drawn: np.ndarray,
+    output_adjacency: np.ndarray,
     undecided: np.ndarray | None,
     required: np.ndarray | None = None,
 ) -> np.ndarray:
-    """The links of ``drawn[lag, i, j]`` a conditioning set not tested might have separated, as a
-    boolean array shaped as ``drawn``, a lag-0 link at both ``[0, i, j]`` and ``[0, j, i]``.
+    """The links of ``output_adjacency[lag, i, j]`` a conditioning set not tested might have separated, as a
+    boolean array shaped as ``output_adjacency``, a lag-0 link at both ``[0, i, j]`` and ``[0, j, i]``.
 
-    A drawn link is flagged when a query of its ends, the design columns ``lag * n + i`` and ``j``,
+    A link in the result is flagged when a query of its ends, the design columns ``lag * n + i`` and ``j``,
     was not tested in ``rows`` and another was
     (:meth:`~andrey.core.ci_missing.RowCounts.possibly_separable`), or when an end shares its
     variable with an end of a link ``undecided[lag, i, j]`` marks: no test conditions on a node an
@@ -418,15 +418,15 @@ def flagged_links(
     ``required`` marks is never tested, so no set could separate it, and it is not flagged. None is
     flagged without ``rows`` or when every query was tested, as on complete data.
     """
-    flagged = np.zeros(drawn.shape, dtype=bool)
+    flagged = np.zeros(output_adjacency.shape, dtype=bool)
     if rows is None or not rows.total_not_tested():
         return flagged
-    n = drawn.shape[1]
+    n = output_adjacency.shape[1]
     joined: set[int] = set()
     if undecided is not None and undecided.any():
         _, sources, targets = np.nonzero(undecided)
         joined = set(sources.tolist()) | set(targets.tolist())
-    for lag, i, j in zip(*np.nonzero(drawn)):
+    for lag, i, j in zip(*np.nonzero(output_adjacency)):
         lag, i, j = int(lag), int(i), int(j)
         a, b = sorted((lag * n + i, j))
         if (a, b) in rows.not_tested and (a, b) in rows.largest:

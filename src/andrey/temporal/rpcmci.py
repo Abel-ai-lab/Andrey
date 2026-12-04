@@ -2,7 +2,7 @@
 
 The series ``x_t``, ``t = 0 .. T - 1``, is assumed to switch between ``K`` persistent regimes, each
 with its own lagged causal graph. A regime-assigning process ``Gamma``, a ``(K, T)`` matrix,
-weights the regimes at each step. Each start draws its first ``Gamma`` entry by entry, uniformly in
+weights the regimes at each step. Each start samples its first ``Gamma`` entry by entry, uniformly in
 ``[0, 1)`` and not normalized, and alternates two steps up to ``max_iter`` times:
 
 1. **Causal discovery and model estimation.** For each regime ``k``, PCMCI runs on the steps ``t``
@@ -499,7 +499,7 @@ def rpcmci(
 ) -> RPCMCIResult:
     """Run Regime-PCMCI on a ``(T, n)`` series: ``n_starts`` starts, the best one returned.
 
-    Start ``a`` draws its first ``Gamma`` from :func:`~andrey.core.seeding.start_generator`,
+    Start ``a`` takes its first ``Gamma`` from :func:`~andrey.core.seeding.start_generator`,
     uniform in ``[0, 1)``. ``pc_alpha``, ``alpha_level``, ``fdr_method``, and ``indep_test`` reach
     each regime's PCMCI. Raises :class:`RegimeFitError` when every start fails.
 

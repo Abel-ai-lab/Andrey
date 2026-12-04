@@ -248,7 +248,7 @@ guide's tables and the CHANGELOG table of that release list the same row, which
 `tests/unit/test_concepts.py` checks. Bounds go in the `ParamSpec`, which the wrapper checks; a
 facade checks only what depends on the data or on another parameter.
 
-A method that draws random numbers takes `seed` (`concept_param("seed")`), which makes its spec
+A method that uses random numbers takes `seed` (`concept_param("seed")`), which makes its spec
 `seeded` and `stochastic`, and the wrapper resolves it and records `metadata["seed"]`. A search
 that tests independence passes the seed to `make_indep_test`, which gives it to the tests in
 `STOCHASTIC_INDEP_TESTS` and only to them, at every place the search builds a test. A method takes
@@ -305,7 +305,7 @@ reaching a code path no other test reaches, on the smallest input that reaches i
   mode, the degenerate input); another size or seed on the same branches adds time, not coverage.
 - Two entry points that share a code path need one test: GES and GFCI both call `ges()`.
 - A fixed input with one certain answer is an integrity check; a threshold on a median over random
-  draws is a quality measurement.
+  datasets is a quality measurement.
 - A fit made once per module is shared by the tests that inspect it.
 - The suite runs on every core, a file at a time (`pytest -n logical --dist loadfile`), so a test
   leaves no process-wide setting, environment variable, or file outside `tmp_path` for the tests

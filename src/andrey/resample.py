@@ -4,7 +4,7 @@
 variables, how often each endpoint-mark pair appears. :class:`BootstrapOutput` holds those counts
 and the averaged graph: the vote of the fits, made a valid graph of the method's kind.
 
-Resample ``b`` draws from ``SeedSequence(seed, spawn_key=(b, 0))``, and a seeded method fits with
+Resample ``b`` uses ``SeedSequence(seed, spawn_key=(b, 0))``; a seeded method fits with
 a seed from ``spawn_key=(b, 1)``, so a resample depends on ``seed`` and ``b`` only: the result is
 the same at any worker count, and the first ``k`` resamples of a longer run are the shorter run's.
 """
@@ -155,7 +155,7 @@ class BootstrapOutput:
     ) -> BootstrapOutput:
         """Count the edges of fits and build the averaged graph.
 
-        Use it to summarize fits made elsewhere, such as resamples drawn another way. Every fit
+        Use it to summarize fits made elsewhere, such as resamples taken another way. Every fit
         must be over the same nodes and, for a time-series result, the same lags.
 
         Parameters
@@ -796,8 +796,8 @@ class Job:
     named: dict[str, str]  # row-aligned arguments that name a column of data, by keyword
     kwargs: dict[str, Any]
     seed: int
-    # "rows", "blocks", "units" (one draw for every array), "groups" (one each), or "steps" (one
-    # draw of blocks for every array)
+    # "rows", "blocks", "units" (one resample shared by all arrays), "groups" (one each), or "steps" (one
+    # block resample shared by all arrays)
     unit: str
     block_length: int | None
     seeded: bool  # the method takes a seed, derived per resample
@@ -805,7 +805,7 @@ class Job:
     tie_break: str
     resampling: str  # "subsample" or "bootstrap", resolved
     sample_fraction: float  # a subsample's share of the rows
-    strata: tuple[np.ndarray, ...] | None = None  # each environment's rows, drawn on their own
+    strata: tuple[np.ndarray, ...] | None = None  # each environment's rows, resampled on their own
 
 
 _PANEL_UNITS = ("units", "groups", "steps")  # the data is a list of arrays
@@ -824,8 +824,8 @@ def _kept(n: int, sample_fraction: float) -> int:
     return round(sample_fraction * n)
 
 
-def _draw(job: Job, b: int) -> list[np.ndarray]:
-    """Draw resample ``b``'s row indices, one array per data array."""
+def _resample_rows(job: Job, b: int) -> list[np.ndarray]:
+    """Return resample ``b``'s row indices, one array per data array."""
     rng = np.random.default_rng(np.random.SeedSequence(job.seed, spawn_key=(b, 0)))
     if job.strata is not None:  # the same share of each environment's rows, at least one
         if job.resampling == "subsample":
@@ -893,7 +893,7 @@ def _run_one(job: Job, b: int) -> Fitted:
     :func:`fit_resamples` logs them in the caller. A failed fit carries its records in the error's
     ``_RECORDS`` attribute.
     """
-    idx = _draw(job, b)
+    idx = _resample_rows(job, b)
     if job.unit in _PANEL_UNITS:
         data = [_take(x, ix) for x, ix in zip(job.data, idx)]
     else:
@@ -911,7 +911,7 @@ def _run_one(job: Job, b: int) -> Fitted:
             out = fit(data, **aligned, **kwargs)
     except Exception as exc:
         exc.add_note(
-            f"raised in bootstrap resample {b} of seed {job.seed}; its rows are the draw's"
+            f"raised in bootstrap resample {b} of seed {job.seed}; its rows are the resample's"
         )
         setattr(exc, _RECORDS, _logged(records))
         raise
@@ -1013,17 +1013,17 @@ def bootstrap(
 ) -> BootstrapOutput | list[BootstrapOutput]:
     """Refit a method on resamples of the rows; return each edge's frequency and an averaged graph.
 
-    Each resample is a subsample, ``sample_fraction`` of the rows of ``data`` drawn without
-    replacement, or a bootstrap resample, as many rows drawn with replacement (``resampling``), and
+    Each resample is a subsample, ``sample_fraction`` of the rows of ``data`` sampled without
+    replacement, or a bootstrap resample, as many rows sampled with replacement (``resampling``), and
     ``method`` is fitted on it. The result counts, for every pair of variables, the fits that give
     each endpoint-mark pair (``->``, ``<-``, ``--``, ``<->``, ``o->``, ...) and builds the averaged
     graph: the vote of the fits, made a valid graph of the method's kind [1]_ [2]_ [3]_. A method
     with a row-aligned input (``env``, or ``targets`` as a 0/1 matrix) resamples that input with the
     rows, and a column that ``env`` or ``targets`` names travels with the rows of ``data``. When
     ``env`` holds text labels, or the method takes ``targets`` (``gies``, ``gnies``, ``igsp``,
-    ``ut_igsp``, and ``icp``), a resample is drawn within each environment of ``env``: of an
+    ``ut_igsp``, and ``icp``), a resample is taken within each environment of ``env``: of an
     environment's ``m`` rows, a subsample keeps ``round(sample_fraction * m)``, at least one, and a
-    bootstrap resample draws ``m`` with replacement, so every resample keeps every environment. A
+    bootstrap resample samples ``m`` with replacement, so every resample keeps every environment. A
     numeric ``env`` of a method without ``targets``, which reads it as numbers, such as a domain
     number or a time step, resamples the rows as a whole. For a method that takes ``targets`` and
     returns a CPDAG (``gies``, ``gnies``, ``igsp``, and ``ut_igsp``), the averaged graph is made a
@@ -1061,16 +1061,16 @@ def bootstrap(
         kind. ``False``, the default, returns the valid resample graph nearest the others with a
         warning.
     resampling : {"subsample", "bootstrap"}, default="subsample"
-        How a resample is drawn. ``"subsample"`` draws ``round(sample_fraction * n_samples)``
+        The resampling scheme. ``"subsample"`` samples ``round(sample_fraction * n_samples)``
         distinct rows, kept in their original order; for a time-series method it is one stretch of
-        consecutive rows at a random start [4]_ [5]_. ``"bootstrap"`` draws ``n_samples`` rows with
-        replacement; for a time-series method it draws blocks of ``block_length`` consecutive rows
+        consecutive rows at a random start [4]_ [5]_. ``"bootstrap"`` samples ``n_samples`` rows with
+        replacement; for a time-series method it samples blocks of ``block_length`` consecutive rows
         (a moving block bootstrap). ``longitudinal_lingam``, whose rows are units, is none of these.
     sample_fraction : float, default=0.5
         The share of the rows in a subsample, in ``(0, 1]``. It must make
         ``round(sample_fraction * n_samples)`` at least 2; for ``longitudinal_lingam`` it is the
         share of the units, for ``multi_group_direct_lingam`` the share of each dataset's rows, and
-        for a resample drawn within environments the share of each environment's rows. Not used by
+        for a resample taken within environments the share of each environment's rows. Not used by
         ``"bootstrap"``.
     block_length : int or None, default=None
         The number of consecutive rows in a block, from 1 to ``n_samples``. It applies to
@@ -1097,7 +1097,7 @@ def bootstrap(
         ``"nearest_resample_invalid"`` when no resample is a valid graph of the method's kind.
         On data with missing values, ``never_observed_together``, ``undecided_pairs``, and
         ``possibly_separable``, each present when not empty, list the pairs any fit listed under
-        that key. Undecided pairs leave a fit's graph and count as not drawn in its frequency, like
+        that key. Undecided pairs leave a fit's graph and count as absent in its frequency, like
         separated pairs; the list distinguishes them.
 
     Raises
@@ -1137,8 +1137,8 @@ def bootstrap(
     Andrews, and Kummerfeld [3]_ compared both schemes with two score searches on linear Gaussian
     data: no scheme was best everywhere, the bootstrap at the full size performed poorly, and
     subsampling half of the rows performed about as well as a bootstrap scored at the effective
-    sample size, about half the size. The default draws half of the rows, as stability selection
-    does [4]_, and it changes only the draw, so it means the same for every method.
+    sample size, about half the size. The default takes half of the rows, as stability selection
+    does [4]_, and it changes only the resample, so it means the same for every method.
 
     On linear data with 20 and 50 variables and 1,000 and 5,000 rows (``pc``, ``ges``, and
     ``direct_lingam``; 10 datasets per cell), the averaged graph of half-size subsamples had fewer
@@ -1432,7 +1432,7 @@ def build_job(
     """Check the call against ``spec`` and bundle it for the workers.
 
     Data given as each environment's rows apart become one table and ``env`` first
-    (:func:`~andrey.core.environments.pool_environments`), so the resamples draw from its rows,
+    (:func:`~andrey.core.environments.pool_environments`), so the resamples come from its rows,
     within each environment.
     """
     kwargs = dict(kwargs)
@@ -1526,15 +1526,15 @@ def _strata(
     *,
     apart: bool = False,
 ) -> tuple[np.ndarray, ...] | None:
-    """Return the rows of each environment when a resample is drawn within environments.
+    """Return the rows of each environment when a resample is taken within environments.
 
-    ``None`` when it is not. A resample is drawn within environments when the call gives ``env``
+    ``None`` when it is not. A resample is taken within environments when the call gives ``env``
     as one label per row or as a column of ``data``, and ``env`` holds text labels,
     the method takes ``targets``, or ``apart``: the data came as each environment's rows apart. A
     numeric ``env`` of a method without ``targets`` in one table, such as ``cdnod``'s domain or time
-    index, which the method reads as numbers, leaves the rows drawn as a whole. The environments
+    index, which the method reads as numbers, leaves the rows resampled as a whole. The environments
     are in the order of their codes (:func:`~andrey.core.environments.env_codes`); labels the
-    method cannot read leave the rows drawn as a whole, and the fit raises on them.
+    method cannot read leave the rows resampled as a whole, and the fit raises on them.
     """
     entry = next((i for i in spec.data.inputs[1:] if i.name == "env"), None)
     if entry is None:
