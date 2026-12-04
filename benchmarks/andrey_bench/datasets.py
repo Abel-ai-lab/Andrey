@@ -57,10 +57,11 @@ holds the complete values.
 
 from __future__ import annotations
 
-import fcntl
+import errno
 import hashlib
 import json
 import os
+import sys
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -1049,14 +1050,33 @@ def _recorded_keys(registry_path: Path) -> dict[str, dict]:
 
 @contextmanager
 def _registry_lock(out: Path) -> Iterator[None]:
-    """Hold an exclusive lock on the store in `out`; closing the descriptor releases it.
+    """Hold an exclusive lock on the store in `out` until the block exits.
 
-    Opened read-only, so a writer that did not create the lock file can still take the lock.
+    Opens the lock file read-only so a writer that did not create it can still take the lock. POSIX
+    uses `flock`, which closing releases; Windows, without `fcntl`, locks the first byte with
+    `msvcrt` and unlocks it before closing.
     """
     fd = os.open(out / _LOCK_NAME, os.O_RDONLY | os.O_CREAT, 0o666)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        if sys.platform != "win32":
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+            return
+        import msvcrt
+
+        while True:
+            try:
+                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                break
+            except OSError as exc:  # LK_LOCK gives up after 10 one-second tries; keep waiting
+                if exc.errno != errno.EDEADLOCK:
+                    raise
+        try:
+            yield
+        finally:
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
     finally:
         os.close(fd)
 

@@ -63,5 +63,5 @@ def calibrate(pool, output):
         "probes": evidence,
     }
     Path(output).parent.mkdir(parents=True, exist_ok=True)
-    Path(output).write_text(json.dumps(payload, indent=2) + "\n")
+    Path(output).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return payload

@@ -8,6 +8,7 @@ before any large benchmark fires).
 from __future__ import annotations
 
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -113,6 +114,32 @@ def _materialize_into(args) -> dict:
     for _ in range(times):
         registry = datasets.materialize(keys, out)
     return registry
+
+
+def test_a_second_writer_waits_for_the_store_lock(tmp_path):
+    """The store lock admits one writer at a time, on Windows and POSIX."""
+    held, release, order = threading.Event(), threading.Event(), []
+
+    def first():
+        with datasets._registry_lock(tmp_path):
+            held.set()
+            release.wait(30)
+            order.append("first done")
+
+    def second():
+        with datasets._registry_lock(tmp_path):
+            order.append("second in")
+
+    holder, waiter = threading.Thread(target=first), threading.Thread(target=second)
+    holder.start()
+    assert held.wait(30)
+    waiter.start()
+    waiter.join(0.5)
+    assert waiter.is_alive(), "the second writer took a held lock"
+    release.set()
+    holder.join(30)
+    waiter.join(30)
+    assert order == ["first done", "second in"]
 
 
 def test_a_writer_keeps_the_datasets_a_peer_added_meanwhile(tmp_path, monkeypatch):
