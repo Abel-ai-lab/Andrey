@@ -341,7 +341,7 @@ def test_collect_wraps_broken_pool():
 
 
 def test_submit_to_a_broken_pool_names_the_guard():
-    """A ``submit`` to a pool whose worker died raises the guard message, not ``BrokenProcessPool``."""
+    """A ``submit`` to a pool whose worker died raises the guard message."""
     import os
     from concurrent.futures.process import BrokenProcessPool
 
