@@ -489,8 +489,8 @@ def cpcm_graph(
         parents), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"``
         (scale 1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
         ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
-        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
-        size for all rows). A variable without parents is not modeled. See **Families.** in
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (mean and
+        size). A variable without parents is not modeled. See **Families.** in
         :func:`~andrey.cpcm`.
     edge_penalty : float, default=2.0
         Added to the score per edge, at least ``0``. ``2`` is the paper's value. A larger penalty
@@ -556,11 +556,12 @@ def cpcm_graph(
     The columns are read in rank order, so the result does not depend on their order.
 
     **Workers.** With ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``), the exact search
-    over 3 or 4 variables fits every column under ``"gaussian"``, ``"gamma"``, or ``"gumbel"`` on
-    every set of the others on that many worker processes, each on one BLAS thread, when those
-    fits times the rows, ``n_variables * (2 ** (n_variables - 1) - 1) * n_samples`` with all columns
-    under such families, reach ``ANDREY_CPCM_PARALLEL_MIN_WORK``; the fits under any other family
-    cost less than starting the workers and run in the calling process.
+    over 3 or 4 variables fits every column under ``"gaussian"``, ``"gamma"``, ``"gumbel"``, or
+    ``"negative_binomial"`` on every set of the others on that many worker processes, each on one
+    BLAS thread, when those fits times the rows,
+    ``n_variables * (2 ** (n_variables - 1) - 1) * n_samples`` with all columns under such
+    families, reach ``ANDREY_CPCM_PARALLEL_MIN_WORK``; the fits under any other family cost less
+    than starting the workers and run in the calling process.
     ``andrey calibrate --method cpcm`` measures the value for a machine. The scores and the search
     run in the calling process on the same residuals, so the result is the same bit for bit with any
     number of workers. The greedy search above 4 variables runs in the calling process.

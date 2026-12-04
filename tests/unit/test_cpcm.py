@@ -10,6 +10,7 @@ from andrey.api.fcm import cpcm_graph
 from andrey.api.irregular import cpcm
 from andrey.core.independence import dhsic_gram, dhsic_log_p
 from andrey.core.ties import tie_ranks
+from andrey.data import sample_cpcm
 from andrey.fcm import cpcm as cpcm_module
 from andrey.fcm.cpcm import FAMILIES, LOG_SCALE_FLOOR, _log_size_bound, _term, all_dags, fit
 
@@ -46,25 +47,40 @@ def test_every_family_is_offered_and_tested():
     assert set(FAMILIES) == set(SUPPORT)
 
 
-@pytest.mark.parametrize("name", sorted(SUPPORT))
-def test_each_family_has_the_derivatives_of_its_likelihood(name):
-    family, rng, n, h = FAMILIES[name], np.random.default_rng(1), 7, 1e-6
-    y = _values(SUPPORT[name], rng, n)
-    etas = [rng.normal(0.0, 0.3, n) + 0.5 * (j == 0) for j in range(family.predictors)]
-    _, grad, hess = family.derivs(y, etas)
+def _check_derivatives(derivs, y: np.ndarray, etas: list[np.ndarray]) -> None:
+    """``derivs``' gradient and Hessian per row against central differences, ``h = 1e-6``."""
+    n, h = y.size, 1e-6
+    _, grad, hess = derivs(y, etas)
 
     def per_row(e: list[np.ndarray]) -> np.ndarray:
-        return np.array(
-            [family.derivs(y[i : i + 1], [v[i : i + 1] for v in e])[0] for i in range(n)]
-        )
+        return np.array([derivs(y[i : i + 1], [v[i : i + 1] for v in e])[0] for i in range(n)])
 
-    for j in range(family.predictors):
+    for j in range(len(etas)):
         up = [e + h * (k == j) for k, e in enumerate(etas)]
         down = [e - h * (k == j) for k, e in enumerate(etas)]
         np.testing.assert_allclose((per_row(up) - per_row(down)) / (2 * h), grad[j], atol=1e-6)
-        for k in range(family.predictors):
-            fd = (family.derivs(y, up)[1][k] - family.derivs(y, down)[1][k]) / (2 * h)
+        for k in range(len(etas)):
+            fd = (derivs(y, up)[1][k] - derivs(y, down)[1][k]) / (2 * h)
             np.testing.assert_allclose(fd, hess[k][j], atol=1e-6)
+
+
+@pytest.mark.parametrize("name", sorted(SUPPORT))
+def test_each_family_has_the_derivatives_of_its_likelihood(name):
+    family, rng, n = FAMILIES[name], np.random.default_rng(1), 7
+    y = _values(SUPPORT[name], rng, n)
+    etas = [rng.normal(0.0, 0.3, n) + 0.5 * (j == 0) for j in range(family.predictors)]
+    _check_derivatives(family.derivs, y, etas)
+
+
+def test_the_floored_negative_binomial_dispersion_has_the_derivatives_of_its_likelihood():
+    # The size that varies with the parents is fitted as the log dispersion through a soft floor
+    # at minus the size bound. The bound is 12 or more, where the likelihood's terms cancel below
+    # the precision of a difference quotient; the chain rule is the same at any floor, so this
+    # floor of -2 puts the rows across it with sizes near exp(2).
+    rng = np.random.default_rng(1)
+    y = _values("counts", rng, 7)
+    derivs = cpcm_module._floored(cpcm_module._negative_binomial_dispersion_derivs, lambda y: -2.0)
+    _check_derivatives(derivs, y, [rng.normal(0.5, 0.3, 7), rng.normal(-2.0, 1.0, 7)])
 
 
 @pytest.mark.parametrize(
@@ -475,6 +491,28 @@ def test_the_negative_binomial_size_bound_follows_the_counts():
     assert _log_size_bound(small) == 12.0
     assert _log_size_bound(large) == pytest.approx(math.log(2e6) + 5.0)
     assert _log_size_bound(np.array([1e12])) == 20.0
+
+
+def test_the_negative_binomial_size_follows_the_cause():
+    # The paper's draw: size |x| + 1 for a cause x.
+    pair = sample_cpcm(family="negative_binomial", n=4000, seed=0)
+    ((cause, effect, _),) = pair.graph.oriented_edges()
+    x, y = pair.data[:, cause], pair.data[:, effect]
+    log_size = fit(y, [_term(x)], FAMILIES["negative_binomial"])[1]
+    assert np.median(np.abs(log_size - np.log1p(np.abs(x)))) <= 0.15
+
+
+@pytest.mark.parametrize(("levels", "seed"), [(3, 21), (5, 20), (9, 20)])
+def test_poisson_counts_on_a_few_valued_cause_keep_one_negative_binomial_size(levels, seed):
+    # At the Poisson limit the counts do not identify a size for each cause value, whose fit has
+    # no minimum on these pairs: the fit keeps one size for all rows.
+    rng = np.random.default_rng(seed)
+    x = rng.integers(0, levels, 400).astype(float)
+    y = rng.poisson(np.exp(0.5 + np.sin(1.5 * x / levels * 3))).astype(float)
+    log_size = fit(y, [_term(x)], FAMILIES["negative_binomial"])[1]
+    assert np.ptp(log_size) == 0.0
+    out = cpcm(np.column_stack([x, y]), family=["gaussian", "negative_binomial"], seed=0)
+    assert all(0.0 < p <= 1.0 for p in out.metadata["p_values"].values())
 
 
 def test_the_graph_method_gives_the_same_answer_in_extreme_units():

@@ -109,7 +109,8 @@ class Family:
     read: the family's probability transform is the same on it, so the result does not depend on
     the units and the fit does not depend on their size. ``upper(y)`` bounds a ``"constant"``
     second predictor from above, and ``floor`` is the lower bound of a ``"smooth"`` second
-    predictor's log scale (:data:`LOG_SCALE_FLOOR`).
+    predictor's log scale (:data:`LOG_SCALE_FLOOR`). ``own_fit(y, terms)``, where set, fits the
+    family in place of :func:`fit` (:func:`_negative_binomial_fit`).
 
     Log smoothing parameters minimize ``criterion`` (:meth:`_Model.score`): ``"laml"``, negative
     Laplace approximate marginal likelihood; ``"gcv"``, generalized cross-validation
@@ -133,6 +134,7 @@ class Family:
     floor: float | None = None
     criterion: str = "laml"
     deviance: Callable[[np.ndarray, list[np.ndarray]], float] | None = None
+    own_fit: Callable[[np.ndarray, list[_Term]], list[np.ndarray]] | None = None
 
     @property
     def reads_units(self) -> bool:
@@ -163,13 +165,16 @@ def _gumbel_derivs(y: np.ndarray, etas: list[np.ndarray]) -> Derivs:
     )
 
 
-def _floored(derivs: Callable[[np.ndarray, list[np.ndarray]], Derivs], floor: float) -> Callable:
-    """``derivs`` with its log scale read as ``log(exp(eta) + exp(floor))``, which stays above
-    ``floor`` and nears ``eta`` away from it; the derivatives follow by the chain rule."""
+def _floored(
+    derivs: Callable[[np.ndarray, list[np.ndarray]], Derivs], floor: Callable[[np.ndarray], float]
+) -> Callable:
+    """``derivs`` with its log scale read as ``log(exp(eta) + exp(floor(y)))``, which stays above
+    the floor and nears ``eta`` away from it; the derivatives follow by the chain rule."""
 
     def floored(y: np.ndarray, etas: list[np.ndarray]) -> Derivs:
-        nll, g, h = derivs(y, [etas[0], np.logaddexp(etas[1], floor)])
-        d1 = special.expit(etas[1] - floor)
+        low = floor(y)
+        nll, g, h = derivs(y, [etas[0], np.logaddexp(etas[1], low)])
+        d1 = special.expit(etas[1] - low)
         h12 = h[0][1] * d1
         return (
             nll,
@@ -249,6 +254,13 @@ def _negative_binomial_derivs(y: np.ndarray, etas: list[np.ndarray]) -> Derivs:
     )
 
 
+def _negative_binomial_dispersion_derivs(y: np.ndarray, etas: list[np.ndarray]) -> Derivs:
+    """:func:`_negative_binomial_derivs` in the log mean and the log dispersion, minus the log
+    size."""
+    nll, g, h = _negative_binomial_derivs(y, [etas[0], -etas[1]])
+    return nll, [g[0], -g[1]], [[h[0][0], -h[0][1]], [-h[1][0], h[1][1]]]
+
+
 def _randomized(lower: np.ndarray, mass: np.ndarray, u: np.ndarray | None) -> np.ndarray:
     if u is None:
         raise ValueError("a count family's distribution function needs uniform draws")
@@ -315,6 +327,11 @@ def _count_start(y: np.ndarray) -> list[float]:
     return [math.log(mean), math.log(min(max(size, 1e-3), 1e3))]
 
 
+def _dispersion_start(y: np.ndarray) -> list[float]:
+    log_mean, log_size = _count_start(y)
+    return [log_mean, -log_size]
+
+
 def _gamma_start(y: np.ndarray) -> list[float]:
     mean = float(np.mean(y))
     return [math.log(mean), math.log(max(float(np.var(y)) / mean**2, 1e-6))]
@@ -339,19 +356,35 @@ def _families() -> dict[str, Family]:
     real = "real numbers"
 
     def floored(
-        name: str, start: Callable, derivs: Callable, cdf: Callable
+        floor: str | Callable[[np.ndarray], float], start: Callable, derivs: Callable, cdf: Callable
     ) -> tuple[Callable, Callable, Callable]:
-        floor = LOG_SCALE_FLOOR[name]
+        """The start, derivatives, and distribution function with the second predictor's log
+        scale floored at ``floor(y)``, or at the value :data:`LOG_SCALE_FLOOR` gives a name."""
+        if isinstance(floor, str):
+            floor = lambda y, value=LOG_SCALE_FLOOR[floor]: value  # noqa: E731
 
         def floored_start(y: np.ndarray) -> list[float]:
             first, log_scale = start(y)
-            return [first, math.log(max(math.exp(log_scale) - math.exp(floor), math.exp(floor)))]
+            low = floor(y)
+            return [first, math.log(max(math.exp(log_scale) - math.exp(low), math.exp(low)))]
 
         return (
             floored_start,
             _floored(derivs, floor),
-            lambda y, e, u: cdf(y, [e[0], np.logaddexp(e[1], floor)], u),
+            lambda y, e, u: cdf(y, [e[0], np.logaddexp(e[1], floor(y))], u),
         )
+
+    counts = "counts (whole numbers of at least 0)"
+    one_size = Family("negative_binomial", counts, 2, "constant", _count_start,
+                      _negative_binomial_derivs, _negative_binomial_cdf, _not_whole, counts=True,
+                      upper=_log_size_bound)  # fmt: skip
+    varying_size = Family(
+        "negative_binomial", counts, 2, "smooth",
+        *floored(lambda y: -_log_size_bound(y), _dispersion_start,
+                 _negative_binomial_dispersion_derivs,
+                 lambda y, e, u: _negative_binomial_cdf(y, [e[0], -e[1]], u)),
+        _not_whole, counts=True,
+    )  # fmt: skip
 
     out = [
         Family("gaussian", real, 2, "smooth",
@@ -365,7 +398,7 @@ def _families() -> dict[str, Family]:
         Family("pareto", "numbers greater than 1 (a Pareto law of scale 1)", 1, "",
                lambda y: [math.log(max(float(np.mean(np.log(y))), 1e-8))], _pareto_derivs,
                pareto_cdf, above_one, criterion="gcv", deviance=_pareto_deviance),
-        Family("poisson", "counts (whole numbers of at least 0)", 1, "",
+        Family("poisson", counts, 1, "",
                lambda y: _count_start(y)[:1], _poisson_derivs, _poisson_cdf, _not_whole,
                counts=True, criterion="ubre", deviance=_poisson_deviance),
         Family("gamma", "positive numbers", 2, "smooth",
@@ -378,9 +411,9 @@ def _families() -> dict[str, Family]:
                _not_finite, rescale=_standardized, floor=LOG_SCALE_FLOOR["gumbel"]),
         Family("gumbel_fixed_scale", real, 2, "constant", _gumbel_start, _gumbel_derivs,
                gumbel_cdf, _not_finite, rescale=_standardized),
-        Family("negative_binomial", "counts (whole numbers of at least 0)", 2, "constant",
-               _count_start, _negative_binomial_derivs, _negative_binomial_cdf, _not_whole,
-               counts=True, upper=_log_size_bound),
+        Family("negative_binomial", counts, 2, "smooth", _count_start,
+               _negative_binomial_derivs, _negative_binomial_cdf, _not_whole, counts=True,
+               own_fit=lambda y, terms: _negative_binomial_fit(y, terms, one_size, varying_size)),
     ]  # fmt: skip
     return {f.name: f for f in out}
 
@@ -502,9 +535,14 @@ def fit(y: np.ndarray, terms: list[_Term], family: Family) -> list[np.ndarray]:
     values' indicators. A log scale that falls toward its floor is held at the floor on those rows
     (:meth:`_Model.holding`).
 
+    A family with a fit of its own (:attr:`Family.own_fit`) takes that fit instead.
+
     Raises ``ValueError`` where the fit has no maximum to find: as many unpenalized coefficients
-    as rows, or a search that ends away from a minimum of the penalized likelihood.
+    as rows, or (:class:`NoMinimum`) a search that ends away from a minimum of the penalized
+    likelihood.
     """
+    if family.own_fit is not None:
+        return family.own_fit(y, terms)
     n = y.size
     zero = _zero_levels(terms, y) if family.counts else np.zeros(n, dtype=bool)
     if zero.any():
@@ -546,11 +584,44 @@ def fit(y: np.ndarray, terms: list[_Term], family: Family) -> list[np.ndarray]:
     fitted = _search(model) if penalties else model.score(np.zeros(0))[1]
     if fitted is None:
         fewer = ", or a family with fewer fitted parameters" if family.predictors == 2 else ""
-        raise ValueError(
+        raise NoMinimum(
             f"the fit of family {family.name!r} on the parents stopped away from a minimum of its "
             f"penalized likelihood; use more rows{fewer}"
         )
     return fitted
+
+
+class NoMinimum(ValueError):
+    """A fit whose search ends away from a minimum of its penalized likelihood (:func:`fit`)."""
+
+
+def _negative_binomial_fit(
+    y: np.ndarray, terms: list[_Term], one_size: Family, varying_size: Family
+) -> list[np.ndarray]:
+    """The negative binomial fit of the counts ``y`` on the parents' ``terms``: the log mean and
+    the log size per row, both functions of the parents as in the paper's model, where the counts
+    identify the size.
+
+    The fit first takes one size for all rows (``one_size``), bounded above by
+    :func:`_log_size_bound`. A fit that ends on the bound reads the counts at the family's Poisson
+    limit, where the size has no finite estimate, and is the result. Otherwise the log dispersion,
+    minus the log size, is a smooth function of the parents (``varying_size``), read through a
+    soft floor at minus the bound, so each row's size stays below it. The one-size fit is the
+    result where that fit has no minimum, or where its predictor ends at or below the floor on
+    some row, so that the floor rather than the counts sets the size there (within a factor of 2
+    of the bound): the size is then not identified on those rows, as at the Poisson limit.
+    """
+    one = fit(y, terms, one_size)
+    bound = _log_size_bound(y)
+    if one[1][0] >= bound:
+        return one
+    try:
+        log_mean, log_dispersion = fit(y, terms, varying_size)
+    except NoMinimum:
+        return one
+    if np.any(log_dispersion <= -bound):
+        return one
+    return [log_mean, -np.logaddexp(log_dispersion, -bound)]
 
 
 def _zero_levels(terms: list[_Term], y: np.ndarray) -> np.ndarray:
