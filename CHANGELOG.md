@@ -18,8 +18,10 @@ names its pull request.
   BLAS rounds a row by its place in the matrix, so an environment that started at a row that is not
   a multiple of the BLAS row block differed in the last bits; on macOS, Apple's Accelerate splits
   the rows differently, so environment 0 differed from the draw without `envs`. Draws with such an
-  environment change by about 1e-15 relative under every `scale`, among them the GIES data of 100
-  variables in the identity corpus; GIES returns the same graphs on them. ([#1507])
+  environment change under every `scale`, by about 1e-15 relative with the functionals' default
+  settings, among them the GIES data of 100 variables in the identity corpus, on which GIES returns
+  the same graphs. A functional that magnifies small differences, such as `random_features` with
+  `length_scale=0.01`, can change by more. ([#1507])
 
 ## [0.21.0] - 2026-12-03
 
