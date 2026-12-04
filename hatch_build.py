@@ -43,7 +43,8 @@ class NativeBuildHook(BuildHookInterface):
         if self.target_name != "wheel" or version == "editable":
             return
         workspace = Path(self.root) / "rust"
-        env = {**os.environ, "PYO3_PYTHON": sys.executable}
+        # An extension module takes Python's symbols from the interpreter that loads it.
+        env = {**os.environ, "PYO3_PYTHON": sys.executable, "PYO3_BUILD_EXTENSION_MODULE": "1"}
         if sys.platform == "darwin":
             env["MACOSX_DEPLOYMENT_TARGET"] = _MACOS_TARGET
         subprocess.run(

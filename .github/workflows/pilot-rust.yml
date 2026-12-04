@@ -98,7 +98,7 @@ jobs:
       - name: Build the platform wheel with the build hook on
         run: |
           rustc --version
-          HATCH_BUILD_HOOKS_ENABLE=1 uv build --wheel --out-dir dist
+          HATCH_BUILD_HOOKS_ENABLE=1 uv build --python 3.12 --wheel --out-dir dist
           ls -l dist
       - name: Same metadata as the pure wheel, tag audit, fused multiply-adds
         run: |
