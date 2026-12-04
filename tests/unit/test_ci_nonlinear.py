@@ -673,7 +673,7 @@ def test_rcot_grouped_pvalues_equal_its_queries_in_any_order(monkeypatch, size):
 def test_rcot_queries_of_one_pair_sample_independent_features():
     """PC removes an edge when any conditioning set accepts, so one pair's queries over different
     conditioning sets sample their own features: given each of 40 independent columns, the
-    p-values of two independent columns spread as much as one query's p-values over 40 datasets."""
+    p-values of two independent columns spread as much as one query's p-values over 40 seeds."""
     spread_sets, spread_seeds = [], []
     for data_seed in range(5):
         data = np.random.default_rng(data_seed).standard_normal((500, 42))

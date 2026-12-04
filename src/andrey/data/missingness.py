@@ -60,7 +60,8 @@ from andrey.core.warning_policy import DeprecatedArgumentWarning, warn_each
 from .dataset import Missingness
 from .scm import MISSING, component_rng
 
-__all__ = ["Mechanism", "Missingness", "generate", "mar", "mcar", "mnar", "self_masking"]
+# ``draw``, the name of ``generate`` before 0.22.0, stays importable with ``*`` until 0.23.0.
+__all__ = ["Mechanism", "Missingness", "draw", "generate", "mar", "mcar", "mnar", "self_masking"]
 
 MECHANISMS = ("mcar", "mar", "mnar", "self_masking")
 FORMS = ("logistic", "quantile")
