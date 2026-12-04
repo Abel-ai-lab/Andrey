@@ -53,7 +53,7 @@ names its pull request.
 ### Deprecated
 
 - `andrey.viz.draw` is renamed `andrey.viz.plot`; `draw` still works with an
-  `andrey.DeprecatedArgumentWarning` and is removed in the next release. ([#PRNUM])
+  `andrey.DeprecatedArgumentWarning` and is removed in the next release. ([#1530])
 
 ### Fixed
 
@@ -3906,3 +3906,4 @@ First alpha release.
 [#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
 [#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
+[#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
