@@ -1725,11 +1725,13 @@ def cdnod(
     undetected, and recoding the domains can change the result. A change in a variable's noise
     variance alone, or in the size of an effect whose cause has mean zero, leaves the mean
     unchanged, so the index keeps no edge to that variable. ``"kci"``, the kernel
-    conditional-independence test the paper uses [1]_ [2]_, detects such changes, at a far higher
-    cost per test. ``"chisq"``, ``"gsq"``, ``"degen_gauss"``, and ``"cond_gauss"`` take each index
-    value as a category, so they find a shift in any domain, whatever the coding. With
-    ``"degen_gauss"`` or ``"cond_gauss"``, the index is categorical, so every data column may be
-    continuous.
+    conditional-independence test the paper uses [1]_ [2]_, can detect such changes, at a far higher
+    cost per test. It reads the index through a Gaussian kernel that treats neighboring index values
+    as similar, so its power drops when a change does not follow the order of the index values, as
+    when a noise variance is drawn anew in each domain. ``"chisq"``, ``"gsq"``, ``"degen_gauss"``,
+    and ``"cond_gauss"`` take each index value as a category, so they find a shift in any domain,
+    whatever the coding. With ``"degen_gauss"`` or ``"cond_gauss"``, the index is categorical, so
+    every data column may be continuous.
 
     With ``dependence_threshold`` set, the independent-change step [1]_ orients undirected edges
     between two variables that both keep an edge to the index. For a candidate direction
@@ -1776,10 +1778,14 @@ def cdnod(
     **Limitations.** On linear-Gaussian data whose means shift across domains it made fewer errors
     than the empty graph on sparse graphs, until its fits became too slow. Its partial-correlation
     tests see only a change in a variable's mean, so a change of a variance alone, or of an effect's
-    weight on a mean-zero cause, orients no edge. Where the graph found is wrong, a true path claim
-    can direct an edge against the truth; a known edge belongs in ``required``. The
-    `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
-    the numbers.
+    weight on a mean-zero cause, orients no edge. With ``"kci"``, a change in a variable's noise
+    variance alone, drawn anew in each domain, often goes undetected, as it does with its authors'
+    code; the index then keeps no edge into that variable, and the directions that edge would orient
+    are lost. Where the graph found is wrong, a true path claim can direct an edge against the
+    truth; a known edge belongs in ``required``. The
+    `0.10.0 <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ and
+    `0.21.0 <https://andrey.abel.ai/docs/benchmarks/0.21.0.html#cdnod-variance-changes>`__ release
+    cards have the numbers.
 
     References
     ----------

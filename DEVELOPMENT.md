@@ -314,12 +314,9 @@ reaching a code path no other test reaches, on the smallest input that reaches i
 - Pull-request CI stays fast. A test that is release evidence rather than a correctness check (a
   large-input repeat, a campaign-style recovery cell, anything over about 30 seconds on a CI
   runner) carries `@pytest.mark.release`, on the test or, through `release_cases`
-  (`tests/release.py`), on single cases of a parametrized test. CI deselects it with
-  `-m "not release"` on a pull request into a release or topic branch; the release pull request
-  into `main`, a push to `main`, and a manual run of `ci.yml` run the `release` tests too. A
-  `release` test that takes several minutes on its own also carries `@pytest.mark.gate`: no CI run
-  takes it (`-m "not gate"`), and the release gates run it with the whole suite on a compute
-  node. Every method keeps an unmarked recovery test, so a broken
+  (`tests/release.py`), on single cases of a parametrized test. No CI run takes it
+  (`-m "not release"`); the release gates run the whole suite, marked tests included, on a compute
+  node before each release. Every method keeps an unmarked recovery test, so a broken
   method still fails on its pull request: a method's only recovery test stays unmarked however long
   it takes.
 
@@ -446,13 +443,10 @@ any other branch, or from a release branch whose `pyproject.toml` version is not
 fails one that changes anything under `src/` or whose `main` is not at `<x.y.z>`. The release pull
 request runs the quality gate (`qa/README.md`), also required, once for the whole release.
 
-Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the
-check of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery
-checks, and the fast consistency tests; on a pull request into a
-release or topic branch it deselects the heavy accuracy checks with `-m "not release"`. The release
-pull request into `main` runs the `release`-marked tests too, all but the few also marked `gate`,
-and so do CI's other triggers: a push to `main`, a manual run, and the tag's site deploy. The
-`gate` tests run with the whole suite at each release's freeze, outside CI.
+Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
+of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
+the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
+release"`), on any trigger; they run with the whole suite at each release's freeze, outside CI.
 
 At each release's freeze the test suite also runs, outside CI, on the oldest versions
 `pyproject.toml` allows: Python 3.11 with every direct dependency at its declared floor. It must

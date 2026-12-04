@@ -11,7 +11,6 @@ import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -171,39 +170,14 @@ def test_the_quality_gate_runs_on_pull_requests_into_main():
     assert set(triggers) == {"pull_request", "workflow_dispatch", "workflow_call"}
 
 
-@pytest.mark.parametrize(
-    ("event", "base", "marks"),
-    [
-        ("pull_request", "release/0.19.0", "not release"),
-        ("pull_request", "lcd", "not release"),
-        ("pull_request", "main", "not gate"),  # the release pull request runs the release tests
-        ("push", "", "not gate"),
-        ("workflow_dispatch", "", "not gate"),
-    ],
-)
-def test_only_pull_requests_outside_main_deselect_the_release_tests(event, base, marks):
-    condition = _workflow("ci.yml")["env"]["TEST_MARKS"]
-    github = SimpleNamespace(event_name=event, base_ref=base)
-    assert _evaluate(condition, [], github=github) == marks
-
-
-def test_every_gate_test_is_a_release_test():
-    """``-m "not release"`` must deselect a ``gate`` test too, so each carries both marks."""
-    alone = []
-    for path in sorted((ROOT / "tests").rglob("test_*.py")):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        for number, line in enumerate(lines):
-            if line.strip() != "@pytest.mark.gate":
-                continue
-            block = [line]
-            for step in (-1, 1):  # the decorators above and below, up to the def
-                at = number + step
-                while 0 <= at < len(lines) and lines[at].lstrip().startswith("@"):
-                    block.append(lines[at])
-                    at += step
-            if not any(text.strip() == "@pytest.mark.release" for text in block):
-                alone.append(f"{path.relative_to(ROOT)}:{number + 1}")
-    assert not alone, f"gate without release: {alone}"
+def test_no_ci_run_selects_the_release_tests():
+    """The release gates run the ``release`` tests; every pytest step of CI deselects them."""
+    workflow = _workflow("ci.yml")
+    assert workflow["env"]["TEST_MARKS"] == "not release"
+    steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+    runs = [" ".join(step.get("run", "").split()) for step in steps]
+    testing = [run for run in runs if "-m pytest tests" in run and "--collect-only" not in run]
+    assert testing and all('-m "$TEST_MARKS"' in run for run in testing), testing
 
 
 def test_the_publish_gate_runs_unless_the_lookup_found_a_run():
