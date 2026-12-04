@@ -20,7 +20,7 @@ import numpy as np
 from scipy.special import expit
 
 from .graphs import DAGDraw
-from .noise import _uniform
+from .noise import _refuse_former_names, _uniform
 
 #: The most nodes :meth:`Linear.sample_unitless` takes. It keeps the dense ``(d, d)`` correlation
 #: matrix of the nodes, 8 MB in float64 at this size, and its time grows with ``d`` times the edges.
@@ -40,6 +40,11 @@ class Functional:
     weight_range: tuple[float, float] = (0.5, 2.0)
     positive: bool = False
     is_temporal: ClassVar[bool] = False  # temporal families set this and provide generate_temporal
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        """Refuse a subclass that overrides a method under its name before 0.22.0."""
+        super().__init_subclass__(**kwargs)
+        _refuse_former_names(cls, "Functional")
 
     def sample_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
         """Per-edge weights, magnitude ``U[weight_range]`` with a random sign (``(m,)``).

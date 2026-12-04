@@ -36,6 +36,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from andrey.core.warning_policy import DeprecatedArgumentWarning, warn_each
+
 if TYPE_CHECKING:
     from andrey.core.structure import GraphStructure
 
@@ -205,6 +207,13 @@ def soft(
         raise ValueError(
             f"soft() takes finite arguments, got shift={shift}, weight_scale={weight_scale}"
         )
+    if weights == "redraw":
+        warn_each(
+            "soft(weights='redraw') is named weights='new' since 0.22.0, and 'redraw' is removed in "
+            "0.23.0",
+            DeprecatedArgumentWarning,
+        )
+        weights = "new"
     if weights not in ("keep", "new"):
         raise ValueError(f"soft() takes weights 'keep' or 'new', got {weights!r}")
     if weights == "new" and weight_scale != 1:

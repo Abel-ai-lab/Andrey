@@ -14,6 +14,31 @@ from dataclasses import dataclass
 
 import numpy as np
 
+#: The methods a subclass overrides, under their names before 0.22.0: each base class's former
+#: name -> its name now. A subclass that defines a former name raises, since nothing calls it.
+_FORMER_NAMES = {
+    "Noise": {"draw": "sample", "draw_scales": "sample_scales"},
+    "Functional": {"draw_weights": "sample_weights", "draw_scale_weights": "sample_scale_weights"},
+}
+
+
+def _refuse_former_names(cls: type, base: str) -> None:
+    """Raise when ``cls`` defines a method of ``base`` under its name before 0.22.0.
+
+    Raises
+    ------
+    TypeError
+        If ``cls`` defines one of the former names in :data:`_FORMER_NAMES`; the message gives the name
+        now. The check is removed in 0.23.0.
+    """
+    for former, now in _FORMER_NAMES[base].items():
+        if former in vars(cls):
+            raise TypeError(
+                f"{cls.__name__}.{former} is never called: {base}.{former} is named {now} since "
+                f"0.22.0, so rename the method {now}"
+            )
+
+
 _EULER_GAMMA = 0.5772156649015329
 _GUMBEL_STD = np.pi / np.sqrt(6.0)
 
@@ -79,6 +104,11 @@ class Noise:
         if self.heteroscedastic:
             raise ValueError("noise takes heteroscedastic=True or a variance_range, not both")
         object.__setattr__(self, "variance_range", bounds)
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        """Refuse a subclass that overrides a method under its name before 0.22.0."""
+        super().__init_subclass__(**kwargs)
+        _refuse_former_names(cls, "Noise")
 
     @property
     def options(self) -> dict:

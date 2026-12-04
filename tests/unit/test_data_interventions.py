@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from scipy import stats
 
+import andrey
 import andrey.data as data
 from andrey.data.interventions import HardIntervention, hard, soft
 
@@ -432,3 +433,8 @@ def test_bad_specs_raise(build, match):
 
 def test_a_0d_noise_scale_is_a_number():
     assert soft(noise_scale=np.array(2.0)) == soft(noise_scale=2.0)
+
+
+def test_weights_redraw_warns_and_is_weights_new():
+    with pytest.warns(andrey.DeprecatedArgumentWarning, match="weights='new'"):
+        assert soft(weights="redraw", shift=1.0) == soft(weights="new", shift=1.0)

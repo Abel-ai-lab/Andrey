@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from scipy import stats
 
+import andrey
 import andrey.data as data
 from andrey.data import missingness as m
 
@@ -167,3 +168,10 @@ def test_a_mechanism_outside_its_rules_raises(build, match):
 def test_a_mask_the_data_cannot_hold_raises(X, mechanism, match):
     with pytest.raises(ValueError, match=match):
         m.generate(X, mechanism, seed=0)
+
+
+def test_draw_warns_and_returns_the_mask_of_generate():
+    X = _normal()
+    with pytest.warns(andrey.DeprecatedArgumentWarning, match="named generate"):
+        record = m.draw(X, m.mcar(0.2), seed=3)
+    assert np.array_equal(record.mask, m.generate(X, m.mcar(0.2), seed=3).mask)

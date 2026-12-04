@@ -55,6 +55,8 @@ import numpy.typing as npt
 from scipy.optimize import brentq
 from scipy.special import expit
 
+from andrey.core.warning_policy import DeprecatedArgumentWarning, warn_each
+
 from .dataset import Missingness
 from .scm import MISSING, component_rng
 
@@ -297,6 +299,21 @@ def generate(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missing
     ((200, 3), [0, 1, 2])
     """
     return generate_from(data, mechanism, np.random.SeedSequence(seed))
+
+
+def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness:
+    """The name of :func:`generate` before 0.22.0, which warns and is removed in 0.23.0.
+
+    Raises
+    ------
+    ValueError
+        As :func:`generate` raises.
+    """
+    warn_each(
+        "andrey.data.missingness.draw is named generate since 0.22.0 and is removed in 0.23.0",
+        DeprecatedArgumentWarning,
+    )
+    return generate(data, mechanism, seed=seed)
 
 
 def generate_from(

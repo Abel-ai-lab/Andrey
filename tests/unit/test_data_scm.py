@@ -231,9 +231,9 @@ def _linear_sample(weight_range):
 
 
 def _lag_stack(weight_range):
-    from andrey.data.temporal import draw_lag_stack
+    from andrey.data.temporal import sample_lag_stack
 
-    return draw_lag_stack(4, 1, 0.5, weight_range, np.random.default_rng(0))
+    return sample_lag_stack(4, 1, 0.5, weight_range, np.random.default_rng(0))
 
 
 @pytest.mark.parametrize("generate", [_linear_sample, _lag_stack])

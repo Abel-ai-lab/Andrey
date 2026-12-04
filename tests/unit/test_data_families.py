@@ -592,3 +592,17 @@ def test_outer_transforms_stay_finite_on_a_graph_under_rescale(outer):
 def test_an_unknown_outer_transform_names_the_allowed_ones():
     with pytest.raises(ValueError, match=r"outer must be one of \('tanh', 'cube', 'cube_root'"):
         data.functional.post_nonlinear(outer="exp")
+
+
+@pytest.mark.parametrize(
+    ("base", "former", "now"),
+    [
+        (data.noise.Noise, "draw", "sample"),
+        (data.noise.Noise, "draw_scales", "sample_scales"),
+        (data.functional.Functional, "draw_weights", "sample_weights"),
+        (data.functional.Functional, "draw_scale_weights", "sample_scale_weights"),
+    ],
+)
+def test_a_subclass_overriding_a_former_name_raises_with_the_name_now(base, former, now):
+    with pytest.raises(TypeError, match=f"named {now} since 0.22.0"):
+        type("Custom", (base,), {former: lambda self, *args: None})
