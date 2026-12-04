@@ -21,4 +21,4 @@ sempler==0.2.14
 sympy==1.14.0
 typing-extensions==4.16.0
 tzdata==2026.6
-torch==2.2.2+cpu
+torch==2.13.0
