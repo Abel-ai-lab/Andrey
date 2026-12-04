@@ -72,6 +72,22 @@ class SoftIntervention:
     noise_scale: float | tuple[float, float] = 1.0
     weights: str = "keep"
 
+    def __post_init__(self) -> None:
+        """Read ``weights="redraw"``, the value's name before 0.22.0, as ``"new"``."""
+        object.__setattr__(self, "weights", _weights_now(self.weights))
+
+
+def _weights_now(weights: str) -> str:
+    """Return ``"new"`` for ``"redraw"``, with a warning until 0.23.0, and any other value as is."""
+    if weights != "redraw":
+        return weights
+    warn_each(
+        "soft(weights='redraw') is named weights='new' since 0.22.0, and 'redraw' is removed in "
+        "0.23.0",
+        DeprecatedArgumentWarning,
+    )
+    return "new"
+
 
 Intervention = HardIntervention | SoftIntervention
 
@@ -208,13 +224,7 @@ def soft(
         raise ValueError(
             f"soft() takes finite arguments, got shift={shift}, weight_scale={weight_scale}"
         )
-    if weights == "redraw":
-        warn_each(
-            "soft(weights='redraw') is named weights='new' since 0.22.0, and 'redraw' is removed "
-            "in 0.23.0",
-            DeprecatedArgumentWarning,
-        )
-        weights = "new"
+    weights = _weights_now(weights)
     if weights not in ("keep", "new"):
         raise ValueError(f"soft() takes weights 'keep' or 'new', got {weights!r}")
     if weights == "new" and weight_scale != 1:

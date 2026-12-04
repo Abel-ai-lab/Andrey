@@ -61,7 +61,7 @@ names its pull request.
 - Docs, docstrings, CLI help, notebooks, and error messages use standard terms: `andrey.data`
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
-  schema, only descriptions change. ([#1531])
+  schema, only descriptive text changes. ([#1531])
 
 ### Deprecated
 

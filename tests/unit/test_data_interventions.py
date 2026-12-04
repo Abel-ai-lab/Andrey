@@ -439,3 +439,8 @@ def test_a_0d_noise_scale_is_a_number():
 def test_weights_redraw_warns_and_is_weights_new():
     with pytest.warns(andrey.DeprecatedArgumentWarning, match="weights='new'"):
         assert soft(weights="redraw", shift=1.0) == soft(weights="new", shift=1.0)
+
+
+def test_a_soft_intervention_built_with_weights_redraw_holds_weights_new():
+    with pytest.warns(andrey.DeprecatedArgumentWarning, match="weights='new'"):
+        assert data.interventions.SoftIntervention(weights="redraw").weights == "new"
