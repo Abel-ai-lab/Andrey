@@ -684,7 +684,7 @@ def fetch(url: str) -> bytes:
 def _replace(partial: Path, target: Path, sha256: str) -> None:
     """Move ``partial`` onto ``target``, or keep ``target`` if it matches ``sha256``.
 
-    Windows refuses the move while another process has ``target`` open or is moving a file there.
+    Windows refuses the move while ``target`` is open or another load is moving a file there.
     After each refusal, ``target`` is kept if it matches ``sha256``; otherwise, the move is retried
     for about 1.5 seconds.
     """

@@ -249,7 +249,7 @@ def test_two_processes_loading_at_once_both_get_the_file(tmp_path):
 def test_a_refused_move_keeps_the_same_file_another_load_moved_there(
     offline_datasets, monkeypatch, tmp_path
 ):
-    """Windows refuses the move while another process moves its copy there."""
+    """Windows refuses the move while another load moves its copy there."""
     target = tmp_path / "cache" / "sachs" / "sachs.2005.continuous.txt"
 
     def refused(self, to):
@@ -263,7 +263,7 @@ def test_a_refused_move_keeps_the_same_file_another_load_moved_there(
 
 
 def test_a_move_refused_over_a_changed_file_is_tried_again(offline_datasets, monkeypatch, tmp_path):
-    """Windows refuses the move while another process reads the changed file being replaced."""
+    """Windows refuses the move while another load reads the changed file being replaced."""
     target = tmp_path / "cache" / "sachs" / "sachs.2005.continuous.txt"
     target.parent.mkdir(parents=True)
     target.write_text("raf\tmek\n1\t2\n")
