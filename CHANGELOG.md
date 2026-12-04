@@ -71,6 +71,11 @@ names its pull request.
   it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
   of memory, depending on the Python version. The error for a worker that dies mid-pass also names
   the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
+- On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` to match x86-64 Linux
+  when generating edge weights in `weight_range`, noise scales in `variance_range`, uniform noise,
+  and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
+  the two steps once. Data using these values change in their last bits on macOS and are unchanged
+  on x86-64 Linux. ([#1524])
 
 ## [0.21.0] - 2026-12-03
 
@@ -3894,4 +3899,5 @@ First alpha release.
 [#1518]: https://github.com/Abel-ai-lab/Andrey/pull/1518
 [#1522]: https://github.com/Abel-ai-lab/Andrey/pull/1522
 [#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
+[#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527

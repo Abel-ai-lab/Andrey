@@ -1,9 +1,9 @@
 """Falsification tests for ``andrey.data``.
 
 Each test refutes one claim about the generator: reproducibility, the eager-draw trap,
-component-stream isolation, truth validity, the float64 dtype, no dense allocation at 10k nodes, and
-the CausalDataset contract. All are deterministic (fixed seeds) -- no
-statistical thresholds here.
+component-stream isolation, truth validity, the float64 dtype, no dense allocation at 10k nodes,
+the CausalDataset contract, and the check of a weight range. All are deterministic (fixed seeds) --
+no statistical thresholds here.
 """
 
 from __future__ import annotations
@@ -219,6 +219,37 @@ def test_sample_scm_convenience():
     assert ds.graph.kind == "dag"
     with pytest.raises(ValueError):
         data.sample_scm(graph="nope", d=5, n=5, seed=0, scale="raw")
+
+
+def _linear_sample(weight_range):
+    scm = data.SCM(
+        graph=data.graphs.erdos_renyi(d=6, avg_degree=2.0),
+        functional=data.functional.linear(weight_range=weight_range),
+        noise=data.noise.gaussian(),
+    )
+    return scm.sample(n=20, seed=0, scale="raw")
+
+
+def _lag_stack(weight_range):
+    from andrey.data.temporal import draw_lag_stack
+
+    return draw_lag_stack(4, 1, 0.5, weight_range, np.random.default_rng(0))
+
+
+@pytest.mark.parametrize("generate", [_linear_sample, _lag_stack])
+@pytest.mark.parametrize(
+    ("weight_range", "error", "match"),
+    [
+        ((2.0, 0.5), ValueError, "high - low < 0"),
+        ((0.5, float("inf")), OverflowError, "exceeds valid bounds"),
+        ((0.5, float("-inf")), OverflowError, "exceeds valid bounds"),
+        ((0.5, float("nan")), OverflowError, "exceeds valid bounds"),
+    ],
+)
+def test_a_reversed_or_nonfinite_weight_range_raises(generate, weight_range, error, match):
+    """The weight range is checked as ``Generator.uniform`` checks its bounds."""
+    with pytest.raises(error, match=match):
+        generate(weight_range)
 
 
 # ---- column shuffle -----------------------------------------------------------------------------
