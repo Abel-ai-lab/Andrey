@@ -44,6 +44,12 @@ names its pull request.
   settings, among them the GIES data of 100 variables in the identity corpus, on which GIES returns
   the same graphs. A functional that magnifies small differences, such as `random_features` with
   `length_scale=0.01`, can change by more. ([#1507])
+- A script without the `if __name__ == "__main__":` guard that starts worker processes stops with
+  `RuntimeError: parallel-search workers failed to start`, which names the guard, in every method
+  that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
+  it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
+  of memory, depending on the Python version. A worker that dies mid-pass also names the guard.
+  ([#1522])
 
 ## [0.21.0] - 2026-12-03
 
@@ -3864,3 +3870,4 @@ First alpha release.
 [#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
 [#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
+[#1522]: https://github.com/Abel-ai-lab/Andrey/pull/1522
