@@ -19,6 +19,7 @@ import numpy as np
 from andrey.core.structure import GraphStructure, TemporalStructure, endpoint_marks
 
 from .graphs import DAGDraw, dag_truth
+from .noise import _uniform
 
 MAX_TEMPORAL_D = 1000
 _STABLE_TARGET = 0.6  # scale lag matrices so the reduced-form spectral radius sits at this
@@ -56,10 +57,7 @@ def draw_lag_stack(
     for k in range(n_lags):
         mask = rng.random((d, d)) < density
         np.fill_diagonal(mask, True)  # every node keeps its own lagged (self-AR) term
-        # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's arm64
-        # macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
-        magnitude = lo + (hi - lo) * rng.random((d, d))
-        vals = magnitude * rng.choice(np.array([-1.0, 1.0]), size=(d, d))
+        vals = _uniform(rng, lo, hi, (d, d)) * rng.choice(np.array([-1.0, 1.0]), size=(d, d))
         stack[k] = mask * vals
     return stack
 

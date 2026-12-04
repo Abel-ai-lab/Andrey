@@ -20,6 +20,7 @@ import numpy as np
 from scipy.special import expit
 
 from .graphs import DAGDraw
+from .noise import _uniform
 
 #: The most nodes :meth:`Linear.draw_unitless` takes. It keeps the dense ``(d, d)`` correlation
 #: matrix of the nodes, 8 MB in float64 at this size, and its time grows with ``d`` times the edges.
@@ -48,9 +49,7 @@ class Functional:
         """
         m = draw.parents.shape[0]
         lo, hi = self.weight_range
-        # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's arm64
-        # macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
-        weights = (lo + (hi - lo) * rng.random(m)) * rng.choice(np.array([-1.0, 1.0]), size=m)
+        weights = _uniform(rng, lo, hi, m) * rng.choice(np.array([-1.0, 1.0]), size=m)
         return np.abs(weights) if self.positive else weights
 
     def draw_scale_weights(self, draw: DAGDraw, rng: np.random.Generator) -> np.ndarray:
