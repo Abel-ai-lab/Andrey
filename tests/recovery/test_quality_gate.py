@@ -340,8 +340,8 @@ def test_the_gates_columns_say_nothing_of_the_causal_order(cell, monkeypatch) ->
     random. Sachs is measured data in its file's order, a correlation of -0.08 with the depth of
     its consensus network.
     """
-    monkeypatch.setattr(qg, "SEEDS", _ORDER_SEEDS)
-    monkeypatch.setattr(qg, "ASIA_N", 5)
+    monkeypatch.setattr(qd, "SEEDS", _ORDER_SEEDS)
+    monkeypatch.setattr(qd, "ASIA_N", 5)
     if cell == "asia":
         draws = qd.asia_datasets("gaussian")
         scm = data.SCM(
