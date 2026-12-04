@@ -16,7 +16,6 @@ import logging
 import math
 import warnings
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -55,7 +54,7 @@ from andrey.core.warning_policy import (
     mark_logged,
     warn_once,
 )
-from andrey.search._parallel import pick_context, pin_blas
+from andrey.search._parallel import WORKER_DEATH_HINT, ProcessPool, pick_context, pin_blas
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -977,7 +976,7 @@ def _fit_on_workers(
     job: Job, n_resamples: int, workers: int, results: list[Fitted], seen: set[tuple[str, int, str]]
 ) -> list[Fitted]:
     """:func:`fit_resamples` on ``workers`` worker processes, appending to ``results``."""
-    pool = ProcessPoolExecutor(
+    pool = ProcessPool(
         max_workers=workers,
         mp_context=pick_context(),
         initializer=_init_worker,
@@ -990,9 +989,7 @@ def _fit_on_workers(
             _relog(results[-1][2], seen)
         return results
     except BrokenProcessPool as exc:
-        raise RuntimeError(
-            "a bootstrap worker died, most likely out of memory; rerun with andrey.config(n_jobs=1)"
-        ) from exc
+        raise RuntimeError(f"a bootstrap worker died. {WORKER_DEATH_HINT}") from exc
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
 
