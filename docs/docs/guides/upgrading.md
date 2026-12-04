@@ -15,7 +15,7 @@ changed defaults, and changed outputs under **Breaking**.
 
 ## From 0.21 to 0.22
 
-### Former names from 0.21
+### New names in `andrey.data`
 
 `andrey.data` generates data, so its names say "generate" or "sample" where they said "draw".
 `missingness.draw` and `soft(weights="redraw")` still work in 0.22 with an
