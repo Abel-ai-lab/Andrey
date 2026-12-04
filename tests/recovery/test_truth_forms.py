@@ -7,9 +7,9 @@ against :func:`~andrey.data.interventions.domain_cpdag`, FCI-JCI against
 
 CD-NOD and FCI-JCI are checked twice. With d-separation in place of their tests, each returns
 its truth exactly. On data, each runs in a setting drawn after its paper's simulations: CD-NOD
-is held to the F1 score of its skeleton (Huang et al. 2020, Section 8.1.1), and FCI-JCI, at the
-500 rows per context of Mooij et al. (2020, Sections 5.2 to 5.4), to being closer to its truth
-than the empty graph.
+is held to the F1 score of its skeleton (Huang et al. 2020, Section 8.1.1), with its detection of
+the changing variables recorded, and FCI-JCI, at the 500 rows per context of Mooij et al. (2020,
+Sections 5.2 to 5.4), to being closer to its truth than the empty graph.
 
 References
 ----------
@@ -250,8 +250,8 @@ def test_cdnod_under_d_separation_returns_the_domain_cpdag(monkeypatch):
 
 @pytest.mark.parametrize("confounded_index", [True, False])
 def test_fci_jci_under_d_separation_returns_the_domain_pag(confounded_index, monkeypatch):
-    """On the 8-variable draws with one hidden variable and on the draws of the paper's setting,
-    exactly, the index's edges included."""
+    """On the 8-variable draws with one hidden variable and on the draws adapted from the paper's
+    setting, exactly, the index's edges included."""
     draws = [_domains(seed, latents=1) for seed in SEEDS]
     for ds in (*draws, *_paper_draws(_shifted_context)):
         found = _oracle_fci_jci(ds, monkeypatch, confounded_index)
@@ -290,19 +290,40 @@ def skeleton_counts(found: GraphStructure, truth: GraphStructure) -> tuple[int, 
 
 
 @pytest.mark.release
-def test_cdnod_recovers_the_skeleton_as_in_its_paper():
+def test_cdnod_recovers_the_skeleton_as_in_its_paper(record_property):
     """With the kernel test the paper uses, the F1 score of the skeleton over 20 draws is at
-    least 0.85; Figure 8 of the paper shows about 0.88 at 1,500 rows."""
+    least 0.85; Figure 8 of the paper shows about 0.88 at 1,500 rows.
+
+    The detection of the changing variables is recorded, not held to a bar: the authors' code
+    does not reach the paper's Table 2 on these draws either, as it misses most changes of the
+    noise variance alone.
+    """
     hits = extras = misses = found_total = empty_total = 0
+    detected = {True: 0, False: 0}
+    changed = {True: 0, False: 0}
+    false_detections = 0
     for ds in _paper_draws(_changing_modules):
         truth = domain_cpdag(ds)
-        structure = andrey.cdnod(ds.data, ds.env, indep_test="kci", seed=0).structure
+        out = andrey.cdnod(ds.data, ds.env, indep_test="kci", seed=0)
+        structure = out.structure
+        targets = {int(j) for chosen in ds.targets.values() for j in chosen}
+        effects = {int(effect) for _, effect in ds.params.edges}
+        flagged = {int(j) for j in out.metadata["changing_variables"]}
+        for j in targets:
+            changed[j in effects] += 1
+            detected[j in effects] += j in flagged
+        false_detections += len(flagged - targets)
         counts = skeleton_counts(structure, truth)
         hits, extras, misses = hits + counts[0], extras + counts[1], misses + counts[2]
         found, empty = _errors(structure, truth)
         found_total, empty_total = found_total + found, empty_total + empty
         # A fit's kernel matrices, about 1 GB, stay in reference cycles until a collection.
         gc.collect()
+    true_detections = sum(detected.values())
+    detection = 2 * true_detections / (true_detections + false_detections + sum(changed.values()))
+    record_property("detection_f1", round(detection, 3))
+    record_property("detected_without_causes", f"{detected[False]} of {changed[False]}")
+    record_property("detected_with_causes", f"{detected[True]} of {changed[True]}")
     assert 2 * hits / (2 * hits + extras + misses) >= 0.85
     assert found_total < empty_total
 

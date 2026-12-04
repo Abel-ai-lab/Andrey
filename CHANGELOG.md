@@ -18,6 +18,19 @@ names its pull request.
   or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
   direction on most of them. ([#1510])
 
+### Fixed
+
+- In a draw from `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no longer
+  depend on the row where it starts, so environment 0 equals the draw without `envs` bit for bit.
+  The model without interventions was evaluated over the rows of every environment at once, and
+  BLAS rounds a row by its place in the matrix, so an environment that started at a row that is not
+  a multiple of the BLAS row block differed in the last bits; on macOS, Apple's Accelerate splits
+  the rows differently, so environment 0 differed from the draw without `envs`. Draws with such an
+  environment change under every `scale`, by about 1e-15 relative with the functionals' default
+  settings, among them the GIES data of 100 variables in the identity corpus, on which GIES returns
+  the same graphs. A functional that magnifies small differences, such as `random_features` with
+  `length_scale=0.01`, can change by more. ([#1507])
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
@@ -100,10 +113,14 @@ names its pull request.
 
 ### Changed
 
-- For contributors, a `release` test that takes several minutes on its own also carries the `gate`
-  mark, and no CI run takes it: the release pull request, a push to `main`, and a manual run select
-  `not gate`. The release gates run the whole suite before each release. SkewD's four checks on data
-  drawn by `andrey.data` carry the mark. ([#1491])
+- `cdnod`'s docstring states a limit: with `indep_test="kci"`, a change of a variable's noise
+  variance alone, drawn anew in each domain, often goes undetected, as with its authors' code,
+  because the domain label enters a Gaussian kernel that treats neighboring labels as similar. The
+  0.21.0 release card has the numbers, and the recovery test in the paper's setting records the
+  detection of the changing variables. ([#1502])
+- For contributors, no CI run takes the heavy accuracy checks marked `release`, on any trigger:
+  the release gates run the whole suite before each release, so every CI job stays near its
+  per-pull-request time. ([#1491], [#1504])
 - `cpcm`'s docstring states a limit: with `family="negative_binomial"` the fit uses one size for
   all rows, and on pairs whose size varies with the cause, as in the paper's own simulation, with
   `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
@@ -3827,4 +3844,7 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
+[#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
+[#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
