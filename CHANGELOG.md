@@ -48,8 +48,8 @@ names its pull request.
   `RuntimeError: parallel-search workers failed to start`, which names the guard, in every method
   that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
   it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
-  of memory, depending on the Python version. A worker that dies mid-pass also names the guard.
-  ([#1522])
+  of memory, depending on the Python version. The error for a worker that dies mid-pass also names
+  the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
 
 ## [0.21.0] - 2026-12-03
 

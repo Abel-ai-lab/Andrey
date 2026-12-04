@@ -737,7 +737,9 @@ if __name__ == "__main__":
 Without the guard the re-imported script starts the fit again, the workers fail to start, and the
 fit stops with `RuntimeError: parallel-search workers failed to start`. A fit starts workers only
 when a pass reaches its work cutoff, so an unguarded script runs on small inputs and fails on
-larger ones. `andrey.bootstrap` starts its workers on any input.
+larger ones. `andrey.bootstrap` starts its workers on any input. On Windows, an unguarded script
+with large inputs, such as GES or PC on 120 variables, can hang instead of stopping with this
+error.
 
 ## Known limits
 

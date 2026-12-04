@@ -340,6 +340,23 @@ def test_collect_wraps_broken_pool():
         par.collect([fut])
 
 
+def test_submit_to_a_broken_pool_names_the_guard():
+    """A ``submit`` to a pool whose worker died raises the guard message, not ``BrokenProcessPool``."""
+    import os
+    from concurrent.futures.process import BrokenProcessPool
+
+    pool = par.ProcessPool(1, par.pick_context(), par.pin_blas, ())
+    try:
+        with pytest.raises(BrokenProcessPool):
+            pool.submit(os._exit, 1).result()  # the worker exits, which breaks the pool
+        with pytest.raises(RuntimeError, match="workers failed to start") as failed:
+            pool.submit(abs, 1)
+        assert isinstance(failed.value.__cause__, BrokenProcessPool)
+        assert 'if __name__ == "__main__":' in str(failed.value)
+    finally:
+        pool.shutdown(wait=True)
+
+
 # --- the measured density-aware crossover gate ----------------------------------------------------
 
 
