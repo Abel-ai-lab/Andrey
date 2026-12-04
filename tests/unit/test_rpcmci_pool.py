@@ -122,9 +122,9 @@ def _same(a, b, where: str = "result") -> None:
 def pools(monkeypatch):
     """The pools the fit starts (their keyword arguments), made by the real executor."""
     started: list[dict] = []
-    real = pr.ProcessPoolExecutor
+    real = pr.ProcessPool
     monkeypatch.setattr(
-        pr, "ProcessPoolExecutor", lambda **kwargs: started.append(kwargs) or real(**kwargs)
+        pr, "ProcessPool", lambda **kwargs: started.append(kwargs) or real(**kwargs)
     )
     return started
 
@@ -208,7 +208,7 @@ def in_process(monkeypatch, worker_state):
     """The pool replaced by an :class:`InProcessPool`; the test sets ``reverse`` or ``broken``."""
     InProcessPool.created = []
     InProcessPool.reverse = InProcessPool.broken = False
-    monkeypatch.setattr(pr, "ProcessPoolExecutor", InProcessPool)
+    monkeypatch.setattr(pr, "ProcessPool", InProcessPool)
     return InProcessPool
 
 
@@ -503,7 +503,7 @@ def pool_started(monkeypatch):
         asked.append(kwargs["max_workers"])
         raise Started
 
-    monkeypatch.setattr(pr, "ProcessPoolExecutor", refuse)
+    monkeypatch.setattr(pr, "ProcessPool", refuse)
     return asked
 
 
@@ -646,7 +646,7 @@ class FinishedPool:
 def finished(monkeypatch):
     FinishedPool.made, FinishedPool.fail_submit = [], False
     monkeypatch.setenv(VARIABLE, "0")
-    monkeypatch.setattr(pr, "ProcessPoolExecutor", FinishedPool)
+    monkeypatch.setattr(pr, "ProcessPool", FinishedPool)
     return FinishedPool
 
 

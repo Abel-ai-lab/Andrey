@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Iterable, Iterator, Sequence
-from concurrent.futures import Future, ProcessPoolExecutor
+from concurrent.futures import Future
 from concurrent.futures.process import BrokenProcessPool
 from functools import cached_property
 from typing import TYPE_CHECKING, cast
@@ -65,9 +65,9 @@ from andrey.core import env
 from andrey.core.ci import CITest, PartialCorrelationTest
 from andrey.search import _parallel as par
 from andrey.search import calibrate
+from andrey.search._parallel import ProcessPool, pick_context
 from andrey.search._parallel import balanced_chunks as _balanced_chunks
 from andrey.search._parallel import collect as _collect
-from andrey.search._parallel import pick_context
 
 if TYPE_CHECKING:
     from andrey.core.ci_kernel import RCoT
@@ -180,16 +180,16 @@ class SkeletonWorkerPool:
         # The possible-d-sep cutoff is read at the first search (takes_search), so a PC fit never
         # parses it.
         self._warn_dsep = self._workers > 1
-        self._pool: ProcessPoolExecutor | None = None
+        self._pool: ProcessPool | None = None
         self._shared: par.PoolMatrix | None = None
         self._token: object = None
 
-    def _ensure(self) -> tuple[ProcessPoolExecutor, object]:
+    def _ensure(self) -> tuple[ProcessPool, object]:
         if self._pool is None:
             self._token = par.digest(self._corr)
             context = pick_context()
             self._shared = par.PoolMatrix(self._corr, context)
-            self._pool = ProcessPoolExecutor(
+            self._pool = ProcessPool(
                 max_workers=self._workers,
                 mp_context=context,
                 initializer=_init_worker,
@@ -375,13 +375,13 @@ class RCoTWorkerPool:
         self._workers = max(1, workers)
         self._min_work = par.min_work(env.RCOT_PARALLEL_MIN_WORK, MIN_POOL_RCOT_WORK)
         self._warn = self._workers > 1 and calibrate.cutoff_is_default("rcot")
-        self._pool: ProcessPoolExecutor | None = None
+        self._pool: ProcessPool | None = None
         self._token: object = None
 
-    def _ensure(self) -> tuple[ProcessPoolExecutor, object]:
+    def _ensure(self) -> tuple[ProcessPool, object]:
         if self._pool is None:
             self._token = hash(self._test._data.tobytes())
-            self._pool = ProcessPoolExecutor(
+            self._pool = ProcessPool(
                 max_workers=self._workers,
                 mp_context=pick_context(),
                 initializer=_init_rcot_worker,

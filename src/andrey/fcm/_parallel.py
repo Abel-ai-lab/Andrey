@@ -25,13 +25,13 @@ machine.
 from __future__ import annotations
 
 import itertools
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import AbstractContextManager, nullcontext
 from typing import TYPE_CHECKING, Self
 
 import numpy as np
 
 from andrey.core import backend, env
+from andrey.search._parallel import ProcessPool
 
 if TYPE_CHECKING:
     from andrey.fcm.cpcm import Residuals
@@ -98,10 +98,10 @@ def _uses_workers(method: str, setting: env.Setting[int], default: int, work: in
     return work >= cutoff
 
 
-def _pool(workers: int, initializer, initargs: tuple) -> ProcessPoolExecutor:
+def _pool(workers: int, initializer, initargs: tuple) -> ProcessPool:
     from andrey.search._parallel import pick_context
 
-    return ProcessPoolExecutor(
+    return ProcessPool(
         max_workers=workers, mp_context=pick_context(), initializer=initializer, initargs=initargs
     )
 
