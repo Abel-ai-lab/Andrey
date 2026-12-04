@@ -78,7 +78,7 @@ HOST_SCRIPT = """
 # choice looks the same here as on the documentation site.
 SEGMENTED_CSS = (
     Path(__file__).resolve().parents[2] / "site" / "assets" / "segmented.css"
-).read_text()
+).read_text(encoding="utf-8")
 
 
 def palette_css():

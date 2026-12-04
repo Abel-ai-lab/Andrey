@@ -52,13 +52,14 @@ def benchmarks_page(summary):
     builder = site_builder()
     css = (
         builder.tokens_css()
-        + (ROOT / "site" / "assets" / "figures.css").read_text()
-        + (ROOT / "site" / "assets" / "segmented.css").read_text()
+        + (ROOT / "site" / "assets" / "figures.css").read_text(encoding="utf-8")
+        + (ROOT / "site" / "assets" / "segmented.css").read_text(encoding="utf-8")
         + "body{margin:0;padding:20px;background:var(--andrey-paper);color:var(--andrey-ink);"
         "font:16px/1.6 Inter,system-ui,sans-serif}h1{font-size:1.6rem;font-weight:600}"
         "h2{font-weight:600}details{margin-block:12px}a{color:var(--andrey-accent)}"
         "table{border-collapse:collapse}td,th{padding:4px 10px;text-align:right}"
     )
+    figures_js = (ROOT / "site" / "assets" / "figures.js").read_text(encoding="utf-8")
     body = (
         f"<h1>{escape(summary['headline'])}</h1>"
         "<p>Controlled runs on dedicated hardware. Times are median fit times; ratios "
@@ -103,7 +104,7 @@ def benchmarks_page(summary):
         + body.replace('href="docs/', f'href="{SITE_URL}')
         # figures.js drives the belts, so they can be dragged and swiped here too.
         + f"<script>{FRAME_SCRIPT}</script>"
-        + f"<script>{(ROOT / 'site' / 'assets' / 'figures.js').read_text()}</script></body></html>"
+        + f"<script>{figures_js}</script></body></html>"
     )
 
 
@@ -151,10 +152,10 @@ def build_assets(out):
     data = out / "data"
     data.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(builder.SUMMARY, data / "summary.json")
-    (data / "benchmarks.html").write_text(benchmarks_page(summary))
-    (data / "pc.html").write_text(pc_page())
-    (data / "meek.html").write_text(meek_replay())
-    (data / "d-separation.html").write_text(dsep_document())
+    (data / "benchmarks.html").write_text(benchmarks_page(summary), encoding="utf-8")
+    (data / "pc.html").write_text(pc_page(), encoding="utf-8")
+    (data / "meek.html").write_text(meek_replay(), encoding="utf-8")
+    (data / "d-separation.html").write_text(dsep_document(), encoding="utf-8")
     brand = out / "brand"
     brand.mkdir(exist_ok=True)
     for path in (ROOT / "site" / "brand").glob("wordmark-*.svg"):
@@ -164,7 +165,8 @@ def build_assets(out):
             {"summary": str(builder.SUMMARY.relative_to(ROOT)), "generated": summary["generated"]},
             indent=2,
         )
-        + "\n"
+        + "\n",
+        encoding="utf-8",
     )
 
 

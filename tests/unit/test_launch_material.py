@@ -20,21 +20,21 @@ SUMMARY = ROOT / "benchmarks/published/0.1.0/summary.json"
 POSTS = ROOT / "docs" / "blog"
 CARDS = ROOT / "docs" / "docs" / "benchmarks"
 AI_USE = {"none", "edited", "drafted"}
-CONF = (ROOT / "docs" / "conf.py").read_text()
+CONF = (ROOT / "docs" / "conf.py").read_text(encoding="utf-8")
 
 
 def front_matter(path):
     """A page's front matter as its top-level ``key: value`` lines."""
-    head = path.read_text().split("---\n")[1]
+    head = path.read_text(encoding="utf-8").split("---\n")[1]
     return dict(re.findall(r"^(\w[\w.]*): *(.*)$", head, re.M))
 
 
 def test_readme_blocks_match_summary_and_registry(monkeypatch, offline_datasets):
     monkeypatch.syspath_prepend(str(ROOT / "apps"))
     launch = runpy.run_path(str(ROOT / "apps" / "build_launch.py"))
-    summary = json.loads(SUMMARY.read_text())
+    summary = json.loads(SUMMARY.read_text(encoding="utf-8"))
     launch["update_readme"](summary, check=True)  # raises on drift, including the quick start's run
-    readme = README.read_text()
+    readme = README.read_text(encoding="utf-8")
     _, end = launch["markers"]("PITCH")
     # The claims sit above the fold, before any table or code.
     assert readme.index(end) < readme.index("```")
@@ -48,10 +48,10 @@ def readme_targets(readme):
 
 
 def test_the_package_description_shows_the_images_at_the_release_tag():
-    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     hook = config["tool"]["hatch"]["metadata"]["hooks"]["fancy-pypi-readme"]
     assert [f["path"] for f in hook["fragments"]] == ["README.md"]
-    readme = README.read_text()
+    readme = README.read_text(encoding="utf-8")
     for rule in hook["substitutions"]:
         replacement = rule["replacement"].replace("$HFPR_VERSION", andrey.__version__)
         readme = re.sub(rule["pattern"], replacement, readme)
@@ -68,7 +68,7 @@ def test_the_readme_package_card_counts_the_registry_in_both_themes(monkeypatch)
     # below.
     monkeypatch.syspath_prepend(str(ROOT / "apps"))
     launch = runpy.run_path(str(ROOT / "apps" / "build_launch.py"))
-    readme = README.read_text()
+    readme = README.read_text(encoding="utf-8")
     count = sum(spec.status == "supported" for spec in andrey.spec.list_specs())
     for name, card in launch["readme_cards"]().items():
         assert f'"{IMAGES}/{name}"' in readme
@@ -96,7 +96,7 @@ def test_every_post_is_dated_once_and_names_its_version():
         assert re.fullmatch(r"\d+\.\d+\.\d+", meta.get("version", "")), post.name
         for author in meta["author"].split(", "):
             assert f'"{author}"' in authors, post.name
-        body = post.read_text().split("---\n", 2)[2]
+        body = post.read_text(encoding="utf-8").split("---\n", 2)[2]
         notes = re.findall(r"^```\{update\} (\S+)$", body, re.M)
         assert notes == sorted(notes, reverse=True), post.name
         assert all(datetime.date.fromisoformat(note) > date for note in notes), post.name
@@ -119,12 +119,14 @@ def test_every_post_and_card_states_how_ai_was_used():
         meta = front_matter(page)
         assert meta.get("ai") in AI_USE, page.name
         assert bool(meta.get("ai_tools")) == (meta["ai"] != "none"), page.name
-        text = page.read_text()
+        text = page.read_text(encoding="utf-8")
         assert "ai-statement" not in text and not re.search(r"^\W*AI statement", text, re.M)
 
 
 def test_the_benchmark_explorer_address_redirects_to_the_release_cards():
-    template = (ROOT / "docs" / "_templates" / "benchmark-explorer-redirect.html").read_text()
+    template = (ROOT / "docs" / "_templates" / "benchmark-explorer-redirect.html").read_text(
+        encoding="utf-8"
+    )
     assert 'content="0; url=../benchmarks.html"' in template
     assert '"docs/demos/benchmark-explorer": "benchmark-explorer-redirect.html"' in CONF
 
@@ -134,5 +136,5 @@ def test_the_faq_cites_what_the_readme_cites():
     def bibtex(text):
         return re.search(r"```bibtex\n(.*?)```", text, re.S)[1]
 
-    faq = (ROOT / "docs" / "docs" / "faq.md").read_text()
-    assert bibtex(faq) == bibtex(README.read_text())
+    faq = (ROOT / "docs" / "docs" / "faq.md").read_text(encoding="utf-8")
+    assert bibtex(faq) == bibtex(README.read_text(encoding="utf-8"))

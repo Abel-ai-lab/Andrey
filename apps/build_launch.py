@@ -63,7 +63,7 @@ def package_card(theme: str) -> str:
     palette = andrey.viz.LIGHT if theme == "light" else andrey.viz.DARK
     ink, accent, line = palette.ink, palette.accent, palette.line
     width, height, left, right = 960, 480, 56, 470
-    mark = (ROOT / "site" / "brand" / f"wordmark-{theme}.svg").read_text()
+    mark = (ROOT / "site" / "brand" / f"wordmark-{theme}.svg").read_text(encoding="utf-8")
     view = re.search(r'viewBox="([^"]+)"', mark)[1]
     mark_w = 52 * float(view.split()[2]) / float(view.split()[3])
     paths = mark[mark.index(">") + 1 : mark.rindex("</svg>")]
@@ -109,7 +109,7 @@ def write_banner():
     cards = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cards)
     (ROOT / IMAGES).mkdir(parents=True, exist_ok=True)
-    (ROOT / IMAGES / BANNER).write_text(cards.readme_banner())
+    (ROOT / IMAGES / BANNER).write_text(cards.readme_banner(), encoding="utf-8")
 
 
 def markers(name):
@@ -356,7 +356,7 @@ def update_readme(summary, check=False):
     }
     for file, blocks in files.items():
         path = ROOT / file
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         updated = source
         for name, block in blocks:
             start, end = markers(name)
@@ -369,14 +369,14 @@ def update_readme(summary, check=False):
                 f"{file} generated blocks differ from the summaries, andrey.spec, or a run."
             )
         if not check:
-            path.write_text(updated)
+            path.write_text(updated, encoding="utf-8")
     for name, card in readme_cards().items():
         target = ROOT / IMAGES / name
-        if check and (not target.is_file() or target.read_text() != card):
+        if check and (not target.is_file() or target.read_text(encoding="utf-8") != card):
             raise ValueError(f"{IMAGES}/{name} differs from andrey.spec.")
         if not check:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(card)
+            target.write_text(card, encoding="utf-8")
 
 
 if __name__ == "__main__":

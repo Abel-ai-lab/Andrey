@@ -31,6 +31,10 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- For contributors, the Windows test failures outside the package are fixed: the benchmark harness
+  imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
+  and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
+  demo's workers need POSIX. ([#1523])
 
 ### Fixed
 
@@ -3875,3 +3879,4 @@ First alpha release.
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
 [#1518]: https://github.com/Abel-ai-lab/Andrey/pull/1518
 [#1522]: https://github.com/Abel-ai-lab/Andrey/pull/1522
+[#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
