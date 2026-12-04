@@ -44,6 +44,10 @@ names its pull request.
   settings, among them the GIES data of 100 variables in the identity corpus, on which GIES returns
   the same graphs. A functional that magnifies small differences, such as `random_features` with
   `length_scale=0.01`, can change by more. ([#1507])
+- On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` when generating edge
+  weights in `weight_range`, noise scales in `variance_range`, uniform noise, and time-series lag
+  weights, as on Linux; NumPy's macOS `Generator.uniform` rounds the two steps once. Data using
+  these values change in their last bits on macOS and are unchanged on Linux. ([#1524])
 
 ## [0.21.0] - 2026-12-03
 
@@ -3864,3 +3868,4 @@ First alpha release.
 [#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
 [#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
+[#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
