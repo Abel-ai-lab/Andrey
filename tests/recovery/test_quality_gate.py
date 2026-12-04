@@ -198,16 +198,20 @@ def test_pairs_match_the_benchmark_drivers(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.mark.parametrize("cell", sorted(qg.WEAK_EDGE_CELLS))
-def test_weak_edge_cells_are_settings_of_the_ages_driver(cell: str) -> None:
+def test_weak_edge_cells_are_settings_of_the_ages_driver(
+    cell: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """AGES's cells are settings of its benchmark driver at one of its sample sizes, each dataset
     with its true DAG, which has weak edges."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
+    driver = importlib.import_module("ages_cpu")
     qs, qw, n = qg.WEAK_EDGE_CELLS[cell]
-    assert (qs, qw) in qd.ages_cpu.CELLS and n in qd.ages_cpu.ROWS and qw > 0
+    assert (qs, qw) in driver.CELLS and n in driver.ROWS and qw > 0
     assert cell == f"ages_paper_qs{qs}_qw{qw}_n{n}"
     for seed, generated in zip(qd.SEEDS, qd.load_dataset(cell), strict=True):
-        x, dag = qd.ages_cpu.sample(qs, qw, n, seed)
+        x, dag = driver.sample(qs, qw, n, seed)
         assert generated.truth.kind == "dag" and np.array_equal(generated.truth.to_numpy(), dag)
-        assert np.array_equal(generated.data, x) and x.shape == (n, qd.ages_cpu.D)
+        assert np.array_equal(generated.data, x) and x.shape == (n, driver.D)
 
 
 @pytest.mark.parametrize("cell", sorted(qd.ORDER_CELLS))
@@ -241,13 +245,20 @@ def test_time_series_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch
     assert np.array_equal(generated.data, data) and np.array_equal(generated.truth, truth)
 
 
-def test_regime_series_are_the_agreement_harness_models_and_matched_by_their_best_regimes() -> None:
+def test_regime_series_are_the_agreement_harness_models_and_matched_by_their_best_regimes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Each cell generates data from one model of the agreement harness; a fit that names the
     regimes the other way round, or in a different order, makes the errors of the right one."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
+    harness = importlib.import_module("rpcmci_agreement")
+    assert harness.TAU_MAX == qg.REGIME_TAU_MAX
     for name, model in qg.REGIME_SERIES_MODELS.items():
         generated = qd.load_dataset(f"rpcmci_paper_{name}_n{qg.REGIME_SERIES_STEPS}")[3]
-        series, path = qd.rpcmci_agreement.simulate(model, qg.REGIME_SERIES_STEPS, 3)
+        series, path = harness.simulate(model, qg.REGIME_SERIES_STEPS, 3)
         assert np.array_equal(generated.data, series) and np.array_equal(generated.truth.path, path)
+        graphs = np.stack([harness.truth(model, k, harness.TAU_MAX) for k in range(2)])
+        assert np.array_equal(generated.truth.graphs, graphs)
         assert generated.truth.graphs.shape == (2, qg.REGIME_TAU_MAX, 2, 2)
         swapped = qg.RegimeSeries(1 - generated.truth.path, generated.truth.graphs[::-1])
         assert qg.regime_error(swapped, generated.truth) == 0

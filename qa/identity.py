@@ -140,7 +140,7 @@ def _environments(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
     An environment is the rows of one target set, labeled ``0, 1, ...`` in the order of its first
     row, so the labels do not depend on the column order.
     """
-    samples, mask = qg.unstack(x)
+    samples, mask = qg.intervention_unstack(x)
     _, first, inverse = np.unique(mask, axis=0, return_index=True, return_inverse=True)
     env = np.argsort(np.argsort(first))[inverse.reshape(-1)]
     return samples, env, int(env[np.flatnonzero(~mask.any(axis=1))[0]])
