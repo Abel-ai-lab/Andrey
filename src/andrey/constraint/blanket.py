@@ -1849,7 +1849,7 @@ class LocalSearch:
         """
         start = perf_counter()
         with counting_tests() as computed:
-            pvalues = self.test.pvalues_until_separated(  # ty: ignore[unresolved-attribute]
+            pvalues = self.test.pvalues_until_separated(  # ty: ignore[missing-attribute]
                 np.full(len(xs), target, dtype=np.intp),
                 np.asarray(xs, dtype=np.intp),
                 np.asarray(conds, dtype=np.intp),
