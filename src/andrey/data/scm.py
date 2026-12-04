@@ -707,12 +707,13 @@ class SCM:
     ) -> np.ndarray:
         """Evaluate each environment on its own noise; return the pooled rows, scaled.
 
-        The reference is the model without interventions on every row's noise. Its column means
-        and standard deviations (``"standardize"``) and its divisors (``"rescale"``) scale every
-        environment, and a ``hard`` value or a ``soft`` shift, given in the units of the returned
-        data, is converted to the model's units with them. ``order[j]`` is the node of column ``j``.
-        Redrawn weights come from ``model``'s streams, every other intervention draw from
-        ``root``'s.
+        The reference is the model without interventions, evaluated on each environment's noise
+        separately and stacked, so in raw units environment 0's rows equal those of a sample
+        without ``envs``. Its column means and standard deviations over all rows (``"standardize"``)
+        or the divisors from one evaluation over all rows (``"rescale"``) scale every environment.
+        A ``hard`` value or a ``soft`` shift, given in the units of the returned data, is converted
+        to the model's units with them. ``order[j]`` is the node of column ``j``. Redrawn weights
+        come from ``model``'s streams, every other intervention draw from ``root``'s.
         """
         noise = np.concatenate(
             [
@@ -728,8 +729,25 @@ class SCM:
             ]
         )
         rescale = scale == "rescale"
-        values, divisors = self.functional.propagate(
-            draw, weights, noise, rescale=rescale, scale_weights=scale_weights
+        divisors = np.ones(draw.d)
+        if rescale:
+            divisors = self.functional.propagate(
+                draw, weights, noise, rescale=True, scale_weights=scale_weights
+            )[1]
+        # BLAS rounds a row by its place in the matrix: pooled rows can differ in the last bits.
+        bounds = np.cumsum([0] + [size for _, size in envs])
+        values = np.concatenate(
+            [
+                self.functional.propagate(
+                    draw,
+                    weights,
+                    noise[start:end],
+                    rescale=rescale,
+                    scale_weights=scale_weights,
+                    divisors=divisors,
+                )[0]
+                for start, end in zip(bounds[:-1], bounds[1:], strict=True)
+            ]
         )
         loc, unit = np.zeros(draw.d), np.ones(draw.d)
         if scale == "standardize":

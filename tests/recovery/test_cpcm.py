@@ -179,12 +179,8 @@ CONSTANTS = {"gumbel_fixed_scale": 0.3, "gamma_fixed_shape": 3.0}
 
 
 @pytest.mark.release
-@pytest.mark.parametrize("family", FAMILIES[:-1])
+@pytest.mark.parametrize("family", FAMILIES)
 def test_cpcm_names_the_direction_of_pairs_drawn_by_andrey_data(family):
-    # Every family but the negative binomial, whose pairs with means from 0.5 to 5 leave both
-    # directions unrejected: the forced choice is right on 7 of 12 at one size of 3. At the
-    # paper's size, which follows the cause and which the one-size fit does not model, it is
-    # right on 1 of 12 with this Gaussian for the cause and on 9 with the fixed-scale one.
     cause_family = "gaussian" if family in TWO_PARAMETERS else "gaussian_fixed_scale"
     right, causes = 0, set()
     for seed in range(12):

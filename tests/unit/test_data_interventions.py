@@ -286,6 +286,20 @@ def test_an_environment_draws_its_own_noise():
     assert not np.array_equal(twins[0], twins[1]) and not np.array_equal(twins[1], twins[2])
 
 
+@pytest.mark.parametrize("sizes", [[7, 3], [5, 5, 5, 5], [200, 1, 33], [513, 64, 129, 2]])
+@pytest.mark.parametrize("functional", FUNCTIONALS)
+def test_an_environment_starting_at_any_row_is_its_own_draw(functional, sizes):
+    """In raw units, environment 0 is the plain draw and each environment's rows are those of a
+    draw where every other environment has one row, wherever the environments start."""
+    scm = _scm(functional)
+    kwargs = {"seed": 4, "envs": [{}, {}, {3: hard(1.0, sd=0.2)}, {}][: len(sizes)], "scale": "raw"}
+    ds = scm.sample(n=sizes, **kwargs)
+    assert np.array_equal(ds.data[ds.env == 0], scm.sample(n=sizes[0], seed=4, scale="raw").data)
+    for k, size in enumerate(sizes):
+        alone = scm.sample(n=[size if j == k else 1 for j in range(len(sizes))], **kwargs)
+        assert np.array_equal(ds.data[ds.env == k], alone.data[alone.env == k])
+
+
 def test_do_merges_and_records_its_interventions():
     scm = _scm().do({3: hard(1.0)}).do({3: 2.0, 1: soft(shift=1.0)})
     assert scm.interventions == ((1, soft(shift=1.0)), (3, hard(2.0)))
