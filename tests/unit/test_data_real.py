@@ -710,6 +710,7 @@ def test_dataset_info_states_each_kind_and_license():
     assert dataset_info("tuebingen").license is None  # the collection states none
     assert {dataset_info(name).license for name in list_datasets()[2:]} == {"CC BY-SA 3.0"}
     assert dataset_info("tuebingen").input == "two_variables"
+    assert len({dataset_info(name) for name in list_datasets()}) == len(list_datasets())
     with pytest.raises(ValueError, match="unknown dataset 'nope'"):
         dataset_info("nope")
 

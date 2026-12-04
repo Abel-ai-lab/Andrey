@@ -100,7 +100,7 @@ class DatasetInfo:
     source: tuple[str, ...]
     license: str | None = None
     citation: str | None = None
-    configs: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
+    configs: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict, hash=False)
 
 
 @dataclass(frozen=True, eq=False)
