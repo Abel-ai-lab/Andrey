@@ -161,7 +161,7 @@ class CausalDataset:
         The generated data, ``float64`` by default (see ``SCM.sample(dtype=...)``): observational
         rows, each environment's rows when ``env`` is set, or one row per time step for a
         time-series model. Columns are the **observed** variables, indexed to match the observed
-        nodes of ``graph`` (with observed nodes indexed first: for a causally-sufficient SCM
+        nodes of ``graph`` (with observed nodes indexed first: for a causally sufficient SCM
         ``n_obs == graph.n_nodes`` and column ``j`` is node ``j``).
     graph : GraphStructure or TemporalStructure
         Ground-truth causal graph. For an i.i.d. model, a ``GraphStructure`` over all ``d`` nodes

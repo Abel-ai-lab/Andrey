@@ -1,7 +1,7 @@
 """Functional forms for the structural equations (the ``f`` in ``X_j = f(pa_j, noise_j)``).
 
 A functional spec samples per-edge parameters and then evaluates the SCM in topological order over
-the sparse edge list -- no dense adjacency matrix. ``linear`` is the causally-sufficient default;
+the sparse edge list -- no dense adjacency matrix. ``linear`` is the causally sufficient default;
 ``additive_noise`` (ANM) and ``post_nonlinear`` (PNL) are the nonlinear identifiable families,
 ``nonmonotone`` an additive-noise family whose effects partial correlation does not see, and
 ``location_scale`` (LSNM) a family whose noise scale is a function of the parents, and

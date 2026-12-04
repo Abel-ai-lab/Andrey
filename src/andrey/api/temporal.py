@@ -2605,7 +2605,7 @@ def possibly_separable_links(
     labels: tuple[str, ...] | None,
     constraints: LaggedConstraints | None = None,
 ) -> dict:
-    """Return ``{"possibly_separable": ...}``: the result's links a set not tested might separate.
+    """Return ``{"possibly_separable": ...}``: result links that an untested set might separate.
 
     ``output_adjacency[lag, i, j]`` marks the links in the result, and the flagged ones are those of
     :func:`~andrey.temporal.pcmci.flagged_links`, excluding links required by ``constraints``. Links

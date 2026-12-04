@@ -1,4 +1,4 @@
-"""Sortability diagnostics: avoid unintended artifacts from synthetic DGP.
+"""Sortability diagnostics: avoid unintended synthetic-DGP artifacts.
 
 The module implements two sortability metrics and a column-order check:
 

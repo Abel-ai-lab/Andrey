@@ -13,6 +13,36 @@ former name fails as it does for any unknown argument, and the error gives the c
 release that renamed it. The [changelog](../changelog.md) lists each release's renamed arguments,
 changed defaults, and changed outputs under **Breaking**.
 
+## From 0.21 to 0.22
+
+### Former names from 0.21
+
+`andrey.data` generates data, so its names say "generate" or "sample" where they said "draw".
+`missingness.draw` and `soft(weights="redraw")` still work in 0.22 with an
+`andrey.DeprecatedArgumentWarning`, and they stop working in 0.23. The methods that a custom `Noise`
+or `Functional` overrides have new names, and a subclass that still defines a former name raises
+`TypeError`, since nothing would call it:
+
+```python
+# 0.21
+class Positive(data.functional.Linear):
+    def draw_weights(self, dag, rng):
+        return np.abs(super().draw_weights(dag, rng))
+# 0.22
+class Positive(data.functional.Linear):
+    def sample_weights(self, dag, rng):
+        return np.abs(super().sample_weights(dag, rng))
+```
+
+| Former name | Name now |
+| --- | --- |
+| `andrey.data.missingness.draw` | `andrey.data.missingness.generate` |
+| `soft(weights="redraw")` | `soft(weights="new")` |
+| `Noise.draw`, `Noise.draw_scales` | `Noise.sample`, `Noise.sample_scales` |
+| `Functional.draw_weights`, `Functional.draw_scale_weights` | `Functional.sample_weights`, `Functional.sample_scale_weights` |
+| `Linear.draw_unitless` | `Linear.sample_unitless` |
+| `andrey.data.temporal.draw_lag_stack`, `draw_autocorrelated_stack` | `sample_lag_stack`, `sample_autocorrelated_stack` |
+
 ## From 0.19 to 0.20
 
 ### Ensembles of datasets

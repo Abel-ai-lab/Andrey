@@ -1,7 +1,7 @@
 """Exogenous-noise families for structural causal models.
 
 A noise spec samples per-node scales and then a unit-variance innovation array; both from an
-explicit RNG so a dataset is reproducible from its seed. Gaussian is the causally-sufficient
+explicit RNG so a dataset is reproducible from its seed. Gaussian is the causally sufficient
 default; non-Gaussian families (uniform / Laplace / exponential / Gumbel) drive LiNGAM
 identifiability,
 :func:`student_t` and :func:`gaussian_mixture` add heavy tails and two modes, and
