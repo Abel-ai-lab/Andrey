@@ -1,7 +1,7 @@
 """The steps every public method shares, run around its facade from the method's spec.
 
-:func:`method_spec` wraps a facade so that each call maps a former argument name or value to the
-current one, checks every argument against its :class:`~andrey.spec.models.ParamSpec`, resolves
+:func:`method_spec` wraps a facade so that each call checks every argument against its
+:class:`~andrey.spec.models.ParamSpec`, resolves
 the seed, warns that an experimental method is experimental, checks the parts of its background
 knowledge against the ones the method honors, picks a test or a score the call leaves to the
 method, restricts a CPDAG result by the knowledge's causal paths, and names the method, the seed,
@@ -47,7 +47,6 @@ from andrey.core.score import LINEAR_SCORES, PENALIZED_SCORES, RANK_SCORES
 from andrey.core.seeding import resolve_seed
 from andrey.core.structure import ARROW, TAIL, column_labels
 from andrey.core.warning_policy import (
-    DeprecatedArgumentWarning,
     ExperimentalWarning,
     KnowledgeWarning,
     log_once,
@@ -78,12 +77,11 @@ def spec_of(name: str) -> MethodSpec:
 def method_spec(name: str) -> Callable[[Facade], Facade]:
     """Run the facade of method ``name`` inside the steps its spec defines.
 
-    Before the facade: a former argument name or value becomes the current one, and a dropped
-    argument is removed, each with one :class:`~andrey.DeprecatedArgumentWarning`; an argument or
-    choice that an earlier release removed raises as an unknown one does, and the message gives its
-    current name (:mod:`andrey.core.removed`); every argument the call passes is checked and
-    converted by :meth:`~andrey.spec.models.ParamSpec.check`, which raises ``TypeError`` or
-    ``ValueError``; for a method that takes ``env``, data given as each environment's rows apart
+    Before the facade: an argument or choice that an earlier release renamed or removed raises as
+    an unknown one does, and the message gives its current name (:mod:`andrey.core.removed`); every
+    argument the call passes is checked and converted by
+    :meth:`~andrey.spec.models.ParamSpec.check`, which raises ``TypeError`` or ``ValueError``; for
+    a method that takes ``env``, data given as each environment's rows apart
     become one table and ``env`` (:func:`pool_environments`); a row-aligned argument that names a
     column of the data is taken out of it (:func:`take_columns`); a seeded method's seed is resolved
     (:func:`~andrey.core.seeding.resolve_seed`) and passed on as an int; an experimental method
@@ -114,11 +112,10 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
         @functools.wraps(facade)
         def run(*args: Any, **kwargs: Any) -> Any:
             spec = spec_of(name)
-            current = current_names(spec, kwargs)
             try:
-                bound = signature.bind(*args, **current)
+                bound = signature.bind(*args, **kwargs)
             except TypeError:
-                if (hinted := removed_name_error(name, signature, current)) is None:
+                if (hinted := removed_name_error(name, signature, kwargs)) is None:
                     raise
                 raise hinted from None
             params = {p.name: p for p in spec.params}
@@ -154,7 +151,7 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
                 return dataclasses.replace(out, _outputs=outputs, _metadata=metadata)
             return stamped(out, stamp | missing_used(spec, bound.arguments, out))
 
-        return run  # ty: ignore[invalid-return-type]  # functools.wraps keeps the signature
+        return run  # ty: ignore[invalid-explicit-return]  # functools.wraps keeps the signature
 
     return decorate
 
@@ -611,50 +608,6 @@ def runtime_choices(param: ParamSpec) -> tuple[str, ...] | None:
         return None
     registered = [name for name in available_indep_tests() if name not in SHIPPED_INDEP_TESTS]
     return (*param.choices, *registered)
-
-
-def current_names(spec: MethodSpec, kwargs: dict[str, Any]) -> dict[str, Any]:
-    """Return ``kwargs`` with the former names and values of ``spec``'s arguments made current.
-
-    The arguments are the data inputs and the parameters. Each former name or value warns once at
-    the caller's line, and so does each dropped argument, which is removed. Raises ``ValueError``
-    when a call passes an argument under both its former and its current name.
-    """
-    kwargs = dict(kwargs)
-    for old in spec.dropped_args:
-        if old in kwargs:
-            del kwargs[old]
-            warn_once(
-                f"andrey.{spec.name}: {old} is ignored and stops being accepted in the next "
-                "release; drop it",
-                DeprecatedArgumentWarning,
-            )
-    for argument in (*spec.data.inputs, *spec.params):
-        for old in argument.aliases:
-            if old not in kwargs:
-                continue
-            if argument.name in kwargs:
-                raise ValueError(
-                    f"{spec.name}: {old} is the former name of {argument.name}; pass only "
-                    f"{argument.name}"
-                )
-            kwargs[argument.name] = kwargs.pop(old)
-            warn_once(
-                f"andrey.{spec.name}: {old} is now {argument.name}; the former name stops working "
-                "in the next release",
-                DeprecatedArgumentWarning,
-            )
-    for param in spec.params:
-        value = kwargs.get(param.name)
-        for old, new in param.choice_aliases:
-            if isinstance(value, str) and value == old:
-                kwargs[param.name] = new
-                warn_once(
-                    f"andrey.{spec.name}: {param.name}={old!r} is now {param.name}={new!r}; the "
-                    "former value stops working in the next release",
-                    DeprecatedArgumentWarning,
-                )
-    return kwargs
 
 
 def missing_used(

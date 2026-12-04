@@ -26,13 +26,14 @@ import warnings
 from functools import partial
 
 import numpy as np
-from scipy.linalg import cho_solve, cholesky, get_lapack_funcs
+from scipy.linalg import cholesky, get_lapack_funcs
 from scipy.optimize import minimize
 from scipy.spatial.distance import cdist
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, ConstantKernel, Kernel, WhiteKernel
 
+from andrey.core._solve import cho_solve_placed
 from andrey.core._symmetric import exp_symmetric
 from andrey.core.independence import hsic_statistic_log_p
 
@@ -55,7 +56,9 @@ def _negative_log_marginal_likelihood(
     negated, operation for operation. Its gradient is ``0.5 * tr((a a^T - K^-1) dK)`` for each
     ``dK`` in ``(c * R, c * R * D, w * I)``, with ``a = K^-1 effect``: ``K^-1`` comes from the
     Cholesky factor (LAPACK ``potri``), where scikit-learn solves against the identity, and each
-    trace is a sum over the elementwise product. The two agree up to rounding.
+    trace is a sum over the elementwise product. The two agree up to rounding. ``a`` is solved at a
+    fixed place in memory (:func:`~andrey.core._solve.cho_solve_placed`), so its bits do not depend
+    on where the allocator puts ``effect``'s copy.
 
     The gradient's ``O(n^2)`` sums run in ``np.einsum``, outside BLAS: a multithreaded BLAS call
     this small spends most of its time waiting for the pool's threads when the cores are busy, and
@@ -74,7 +77,7 @@ def _negative_log_marginal_likelihood(
         L = cholesky(K, lower=True, check_finite=False)
     except np.linalg.LinAlgError:
         return np.inf, np.zeros_like(theta)
-    alpha = cho_solve((L, True), effect, check_finite=False)
+    alpha = cho_solve_placed((L, True), effect)
     log_likelihood = -0.5 * np.einsum("ik,ik->k", effect, alpha)
     log_likelihood -= np.log(np.diag(L)).sum()
     log_likelihood -= K.shape[0] / 2 * np.log(2 * np.pi)

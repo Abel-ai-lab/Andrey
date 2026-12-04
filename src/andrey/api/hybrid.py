@@ -123,13 +123,12 @@ def mmhc(
         Significance level of the conditional-independence test, in ``(0, 1)``. Smaller values give
         sparser skeletons, so the score search considers fewer pairs.
     indep_test : str or None, default=None
-        Conditional-independence test of the MMPC phase, any of :func:`~andrey.pc`'s: ``"fisherz"``,
-        ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
-        categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
-        It must read the same kind of data as ``score_func``. ``None`` picks from the declared
-        column types, as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the
-        declared column types when this is ``None``.
+        Conditional-independence test of the MMPC phase, any of :func:`~andrey.pc`'s. It can be
+        ``"fisherz"``, ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or
+        ``"gsq"`` for categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a
+        nonlinear test. It must read the same kind of data as ``score_func``. ``None`` picks from
+        the declared column types, as for :func:`~andrey.pc`. ``metadata["indep_test"]`` names the
+        test the fit used: the one picked from the declared column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -142,8 +141,8 @@ def mmhc(
         independences more often than the nominal rate. Only ``"chisq"`` and ``"gsq"`` read it:
         passing it with another test raises ``ValueError``.
     score_func : str or None, default=None
-        Local score of the hill-climbing phase, any of :func:`~andrey.hc`'s: ``"bic"`` (Gaussian
-        BIC) for continuous data, ``"bdeu"`` or ``"discrete_bic"`` for categorical data,
+        Local score of the hill-climbing phase, any of :func:`~andrey.hc`'s. It can be ``"bic"``
+        (Gaussian BIC) for continuous data, ``"bdeu"`` or ``"discrete_bic"`` for categorical data,
         ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data. ``"normal_scores"`` is ``"bic"`` on
         each column's normal scores, for continuous data that are Gaussian only after an unknown
         increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits.
@@ -156,14 +155,14 @@ def mmhc(
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty, as for :func:`~andrey.hc`. BDeu ignores it.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_iter : int or None, default=None
@@ -172,34 +171,37 @@ def mmhc(
         The categorical columns of ``data``, for a mixed-data test and score, as for
         :func:`~andrey.pc`. A continuous setting raises ``ValueError`` on a declared column.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
-        The maximum conditioning-set size of every conditional-independence test in the MMPC phase,
-        at least ``0``: ``0`` runs only unconditional tests, and ``None`` sets no limit. A smaller
-        cap runs fewer tests and can keep pairs that a larger conditioning set would remove.
+        The maximum conditioning-set size of every conditional-independence test in the MMPC phase.
+        It is at least ``0``: ``0`` runs only unconditional tests, and ``None`` sets no limit. A
+        smaller cap runs fewer tests and can keep pairs that a larger conditioning set would remove.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the score search takes no move that gives a
+        A cap on every node's parents, at least ``0``. The score search takes no move that gives a
         node more than ``max_parents`` parents, so no DAG the returned CPDAG represents does (every
         DAG of a class has the same largest number of parents). A cap can stop the search short of
         the lowest-scoring graph. ``None`` sets no cap.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. Both phases read them. The MMPC
-        phase reads them as :func:`~andrey.mmpc` does: each end of a required edge is in the other's
-        set from the start, so it conditions the tests of the other candidates, and a pair the
-        knowledge makes non-adjacent is never a candidate. The candidate search follows [1]_: it
-        tests each other candidate against every subset of the current members, required ones
-        included. The score search considers the pairs of that skeleton, and then honors the
-        knowledge as :func:`~andrey.hc` does. ``required_paths`` and ``forbidden_paths`` are both
-        supported. The `0.20.0 release card
-        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__ measures both. In a
-        CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. Both
+        phases read them. The MMPC phase reads them as :func:`~andrey.mmpc` does: each end of a
+        required edge is in the other's set from the start, so it conditions the tests of the other
+        candidates, and a pair the knowledge makes non-adjacent is never a candidate. The candidate
+        search follows [1]_: it tests each other candidate against every subset of the current
+        members, required ones included. The score search considers the pairs of that skeleton, and
+        then honors the knowledge as :func:`~andrey.hc` does. ``required_paths`` and
+        ``forbidden_paths`` are both supported. The
+        `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__
+        measures both. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the
+        graph stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
+        describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
+        listed in ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot
+        show is listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each
+        saying that ``x`` is a direct cause of at least one of ``c1, c2, ...``.
 
     Returns
     -------
@@ -208,9 +210,11 @@ def mmhc(
         ``"mmhc"``, ``metadata["score"]`` the score of the DAG found, computed as for
         :func:`andrey.ges` (lower is better). Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names.
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also
+        records the penalties its score used, under their parameter names.
 
     Raises
     ------
@@ -413,48 +417,50 @@ def rsmax2(
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty, as for :func:`~andrey.hc`. BDeu ignores it.
     ebic_gamma : float, default=1.0
-        Weight on the extended-BIC term of the linear-Gaussian BIC: each variable's score adds
+        Weight on the extended-BIC term of the linear-Gaussian BIC. Each variable's score adds
         ``2 * ebic_gamma * log C(n_variables - 1, n_parents)``, which grows with the number of
         parent sets a variable can choose from. Larger values give sparser graphs; ``0.0`` is the
         standard BIC. Must be from 0 to 1. Only ``"bic"`` and ``"normal_scores"`` use it: passing it
         with another score raises ``ValueError``. See Notes.
     equivalent_sample_size : float, default=1.0
-        The equivalent sample size of the BDeu score: how many rows the uniform prior over each
-        variable's conditional distributions is worth. A larger value weighs the prior more
+        The equivalent sample size of the BDeu score. It is how many rows the uniform prior over
+        each variable's conditional distributions is worth. A larger value weighs the prior more
         against the data, and the graph can change with it. Must be finite and positive. Only
         ``"bdeu"`` uses it: passing it with another score raises ``ValueError``.
     max_iter : int or None, default=None
         Most moves of the maximize phase, at least ``1``; ``None`` sets no limit.
     tabu_length : int, default=10
-        With ``maximize="tabu"``, the number of most recently visited DAGs a move may not return
-        to, at least ``1``, as for :func:`~andrey.tabu`; hill climbing ignores it.
+        With ``maximize="tabu"``, the number of most recently visited DAGs a move may not return to.
+        It is at least ``1``, as for :func:`~andrey.tabu`; hill climbing ignores it.
     max_tabu : int or None, default=None
-        With ``maximize="tabu"``, the non-improving moves allowed without a better DAG, from ``1``
-        to ``tabu_length``; ``None`` uses ``tabu_length``. Hill climbing ignores it.
+        With ``maximize="tabu"``, the non-improving moves allowed without a better DAG. It is from
+        ``1`` to ``tabu_length``, and ``None`` uses ``tabu_length``. Hill climbing ignores it.
     categorical : sequence of str or int, or None, default=None
         The categorical columns of ``data``, for a mixed-data test and score, as for
         :func:`~andrey.pc`. A continuous setting raises ``ValueError`` on a declared column.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the
-        other tests ignore it. With those tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
+        tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test in the restrict
-        phase, at least ``0``: ``0`` runs only unconditional tests, and ``None`` sets no limit. A
-        smaller cap runs fewer tests and can keep pairs that a larger conditioning set would remove.
+        phase. It is at least ``0``: ``0`` runs only unconditional tests, and ``None`` sets no
+        limit. A smaller cap runs fewer tests and can keep pairs that a larger conditioning set
+        would remove.
     max_parents : int or None, default=None
-        A cap on every node's parents, at least ``0``: the score search takes no move that gives a
+        A cap on every node's parents, at least ``0``. The score search takes no move that gives a
         node more than ``max_parents`` parents, so no DAG the returned CPDAG represents does (every
         DAG of a class has the same largest number of parents). A cap can stop the search short of
         the lowest-scoring graph. ``None`` sets no cap.
     knowledge : Knowledge or None, default=None
-        Background knowledge, a :class:`~andrey.Knowledge`: required and forbidden edges, the pairs
-        allowed to be adjacent, and temporal tiers, all honored. With ``restrict="mmpc"`` or
-        ``"pc"``, the restrict phase reads them as :func:`~andrey.mmpc` and :func:`~andrey.pc` do:
-        the pair of a required edge is kept without a test and conditions the tests of the other
-        pairs, and a pair the knowledge makes non-adjacent is never a candidate. With
-        ``restrict="mmpc"``, the candidate search follows [2]_: it tests each other candidate
+        Background knowledge, a :class:`~andrey.Knowledge`, whose parts are all honored. Its parts
+        are required and forbidden edges, the pairs allowed to be adjacent, and temporal tiers. With
+        ``restrict="mmpc"`` or ``"pc"``, the restrict phase reads them as :func:`~andrey.mmpc` and
+        :func:`~andrey.pc` do: the pair of a required edge is kept without a test and conditions the
+        tests of the other pairs, and a pair the knowledge makes non-adjacent is never a candidate.
+        With ``restrict="mmpc"``, the candidate search follows [2]_: it tests each other candidate
         against every subset of the current members, required ones included. With
         ``restrict="iamb"`` or ``"inter_iamb"``, the restrict phase reads the data alone. For every
         ``restrict``, the maximize phase considers the pairs the restrict phase keeps and the pairs
@@ -470,12 +476,14 @@ def rsmax2(
         them required. Over 120 of those datasets ``"mmpc"`` made 1.0 to 1.5 fewer errors with the
         knowledge in its restrict phase, and ``"pc"`` 0.9 to 1.9 fewer over 30 with 20 and 50
         variables. ``required_paths`` and ``forbidden_paths`` are both supported with
-        ``restrict="mmpc"`` and ``maximize="hc"``. The `0.20.0 release card
-        <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__ measures both. In a
-        CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the graph stands for in
-        which each listed path holds or does not, as :class:`~andrey.Knowledge` describes; a claim
-        no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and listed in
-        ``metadata["unmet_knowledge"]``.
+        ``restrict="mmpc"`` and ``maximize="hc"``. The
+        `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html#knowledge-parts>`__
+        measures both. In a CPDAG, ``required_paths`` and ``forbidden_paths`` keep the DAGs the
+        graph stands for in which each listed path holds or does not, as :class:`~andrey.Knowledge`
+        describes; a claim no such DAG meets is dropped with a :class:`~andrey.KnowledgeWarning` and
+        listed in ``metadata["unmet_knowledge"]``; a kept claim that directed edges alone cannot
+        show is listed in ``metadata["ancestor_clauses"]`` as clauses ``[x, [c1, c2, ...]]``, each
+        saying that ``x`` is a direct cause of at least one of ``c1, c2, ...``.
 
     Returns
     -------
@@ -484,9 +492,11 @@ def rsmax2(
         ``"rsmax2"``, ``metadata["score"]`` the score of the DAG found, computed as for
         :func:`andrey.ges` (lower is better). Under a mixed-data setting,
         ``metadata["categorical"]`` lists the categorical columns it read. With a randomized
-        ``indep_test``, ``metadata["seed"]`` is the seed used. ``metadata["tie_break"]`` is the
-        tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also records
-        the penalties its score used, under their parameter names.
+        ``indep_test``, ``metadata["seed"]`` is the seed used. With ``required_paths`` or
+        ``forbidden_paths`` in ``knowledge``, ``metadata["ancestor_clauses"]`` lists the clauses the
+        CPDAG cannot show as directed edges, as ``knowledge`` describes. ``metadata["tie_break"]``
+        is the tie-break rule the fit ran under, ``andrey.config.tie_break``, and ``metadata`` also
+        records the penalties its score used, under their parameter names.
 
     Raises
     ------

@@ -10,15 +10,9 @@ from andrey import data
 from andrey.core import ARROW, CIRCLE, TAIL
 from andrey.data.latent import marginal
 from andrey.data.real import SACHS_ARCS, SACHS_NODES
+from tests.recovery.helpers.cases import circles as _circles
 
 fci = importlib.import_module("andrey.constraint.fci")
-
-
-def _circles(n: int, edges: list[tuple[int, int]]) -> np.ndarray:
-    marks = np.zeros((n, n), dtype=np.int8)
-    for u, v in edges:
-        marks[u, v] = marks[v, u] = CIRCLE
-    return marks
 
 
 def _undirected(marks: np.ndarray) -> int:

@@ -16,7 +16,7 @@ only for the targets a move touches (:class:`_ForwardScan`); it selects the move
 every target selects.
 
 A parent cap (``cap``) holds on the CPDAG after every move of either phase: no DAG of its class
-gives a node more than ``cap`` parents (:func:`~andrey.search.operators.max_parents_in_class`). A
+gives a node more than ``cap`` parents (:func:`~andrey.search.operators.exceeds_parent_cap`). A
 scan never selects a move whose rebuilt CPDAG breaks it (:func:`_breaks_cap`), so the move it
 returns is the best of those that keep it; an Insert whose scored family alone exceeds it is left
 out before scoring (:func:`_over_cap`).
@@ -584,9 +584,6 @@ _WORKER_DELTA: DeltaBICScore | None = None
 _WORKER_N: int = 0
 _WORKER_TOKEN: object = None
 _WORKER_RANKS: list[int] = []  # each column's tie rank, from the parent
-_WORKER_BLAS: object = (
-    None  # a held threadpoolctl controller capping this worker's BLAS to 1 thread
-)
 _WORKER_SCAN: _ForwardScan | None = None  # this worker's forward scan, built on its first task
 
 
@@ -609,10 +606,8 @@ def _init_worker(
     ``penalty_discount`` and ``ebic_gamma`` its weights; ``n_vars`` is the graph's node count;
     ``ranks`` holds each column's tie rank.
     """
-    global _WORKER_DELTA, _WORKER_N, _WORKER_TOKEN, _WORKER_BLAS, _WORKER_RANKS
-    from threadpoolctl import threadpool_limits
-
-    _WORKER_BLAS = threadpool_limits(limits=1)  # held for the worker's lifetime (never restored)
+    global _WORKER_DELTA, _WORKER_N, _WORKER_TOKEN, _WORKER_RANKS
+    par.pin_blas()
     _WORKER_DELTA = DeltaBICScore(
         BICScore.from_cov(cov, n_samples, penalty_discount=penalty_discount, ebic_gamma=ebic_gamma)
     )

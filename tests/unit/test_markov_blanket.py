@@ -18,6 +18,7 @@ follow their definitions.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import partial
 from itertools import combinations, islice
 
@@ -37,7 +38,6 @@ from andrey.constraint.blanket import (
     blanket_graph,
     local_search,
     markov_blanket,
-    mmpc_sets,
     ordered,
     parents_children,
     reach,
@@ -46,6 +46,7 @@ from andrey.constraint.blanket import (
 )
 from andrey.core.ci import (
     ChiSquare,
+    CITest,
     FisherZ,
     PartialCorrelationTest,
     SingularCorrelationError,
@@ -60,6 +61,23 @@ from andrey.data.latent import DSepOracle
 from andrey.search.calm import moral_graph
 from andrey.spec import REGISTRY
 from tests.recovery.helpers.oracle import DSeparation
+
+
+def mmpc_sets(
+    test: CITest,
+    d: int,
+    alpha: float,
+    ranks: Sequence[int],
+    max_depth: int | None = None,
+    constraints: Constraints | None = None,
+) -> np.ndarray:
+    """Every variable's parents and children before the symmetry check: ``[i, j]`` when ``j`` is
+    in ``i``'s set (:func:`parents_children`, with ``constraints``), a boolean ``(d, d)``
+    matrix."""
+    raw = np.zeros((d, d), dtype=bool)
+    for i in range(d):
+        raw[i, parents_children(test, i, d, alpha, ranks, max_depth, constraints)] = True
+    return raw
 
 
 def _fisherz_iamb(test: FisherZ, target: int, d: int, alpha: float, ranks: list[int]) -> list[int]:

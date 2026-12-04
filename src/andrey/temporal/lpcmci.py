@@ -1629,8 +1629,7 @@ def unmet_claims(
     """
     from andrey.constraint.fci import unmet_path_claims
 
-    if constraints.required_paths is None:
-        return []
+    assert constraints.required_paths is not None  # the caller returns first without path claims
     lags, n, _ = result.start_marks.shape
     marks = np.zeros((lags * n, lags * n), dtype=np.int8)
     for lag, i, j in np.argwhere(result.start_marks != NULL).tolist():

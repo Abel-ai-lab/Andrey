@@ -75,23 +75,6 @@ def _constant(value: float) -> Predictor:
     return lambda features: np.full(features.shape[0], value)
 
 
-def _early_stopped(curve: np.ndarray) -> np.ndarray:
-    """``curve`` with every round after the stop set to infinity.
-
-    The rounds stop once ``_BOOST_PATIENCE`` rounds in a row have not lowered the best error. This
-    is the rule that :func:`_fold_curve` applies as a fold's model grows.
-    """
-    best = 0
-    for i in range(1, curve.size):
-        if curve[i] < curve[best]:
-            best = i
-        elif i - best >= _BOOST_PATIENCE:
-            out = curve.copy()
-            out[i + 1 :] = np.inf
-            return out
-    return curve
-
-
 def _boosting(
     depth: int, rounds: int, rate: float = _BOOST_RATE, *, warm_start: bool = False
 ) -> GradientBoostingRegressor:
@@ -191,7 +174,8 @@ def _gbr_fold_curve(
     features: np.ndarray, target: np.ndarray, held: np.ndarray, depth: int
 ) -> np.ndarray:
     """The held-out error after each round of boosted trees of ``depth`` fit on the other rows,
-    with every round after the stop set to infinity, as :func:`_early_stopped` gives.
+    with every round after the stop set to infinity. The rounds stop once ``_BOOST_PATIENCE``
+    rounds in a row have not lowered the best error.
 
     The model is scikit-learn's, grown only through the stop round: a callback reads each new
     round's prediction of the held-out rows from the model's own ``staged_predict``, so the curve
@@ -221,7 +205,7 @@ def _fold_curve(
     features: np.ndarray, target: np.ndarray, held: np.ndarray, depth: int
 ) -> np.ndarray:
     """The held-out error after each round of boosted trees of ``depth`` fit on the other rows,
-    with every round after the stop set to infinity, as :func:`_early_stopped` gives.
+    with every round after the stop set to infinity.
 
     The curve is the one :func:`_gbr_fold_curve` returns, bit for bit: a lean loop grows the trees
     where :func:`_lean_kernels` finds scikit-learn's compiled prediction, and scikit-learn's own

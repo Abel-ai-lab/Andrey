@@ -367,7 +367,6 @@ def test_max_depth_caps_the_conditioning_sets(name, setting, monkeypatch):
         "andrey.constraint.pc",
         "andrey.constraint.cdnod",
         "andrey.constraint.fci",
-        "andrey.constraint.fci_jci",
         "andrey.search.gfci",
     ):
         module = importlib.import_module(path)

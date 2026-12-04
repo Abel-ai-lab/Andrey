@@ -17,14 +17,9 @@ from andrey.core import _symmetric, independence
 from andrey.core._symmetric import exp_symmetric, gram_is_symmetric, median_exact, strict_upper
 from andrey.fcm import stein
 from andrey.irregular import anm
+from tests.recovery.helpers.cases import same_bits
 
 SIZES = (2, 7, 63, 64, 65, 100, 101, 129, 255, 256, 257, 363, 513)
-
-
-def same_bits(a, b) -> bool:
-    """Equal shape, dtype, and bytes, so NaN and the sign of zero count."""
-    a, b = np.asarray(a), np.asarray(b)
-    return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
 def layouts(n: int, q: int, seed: int = 0) -> dict[str, np.ndarray]:
