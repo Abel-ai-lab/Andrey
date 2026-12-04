@@ -1347,9 +1347,13 @@ def gfci(
     possible-d-separation step can remove more edges, after which the colliders are decided again.
     No step adds an edge, so the PAG's adjacencies are a subset of the GES CPDAG's. Zhang's rules
     R1-R10 [2]_ then orient the endpoints, in rounds as in :func:`~andrey.fci`; an endpoint no rule
-    resolves stays a circle. A rule that needs the separating set of a pair GES left non-adjacent
-    uses the union of the smallest subsets of the two endpoints' CPDAG neighbors that make the pair
-    independent, which does not depend on the column order. Under
+    resolves stays a circle. As in :func:`~andrey.fci`, rule R4 tests the two ends of a
+    discriminating path for a node given the path's inner nodes, both with and without that node. It
+    places a tail at the node if the test with that node separates the ends, and arrowheads at the
+    node if only the test without it does; if neither test separates them, the recorded separating
+    set of the two ends decides. A rule that needs the separating set of a pair GES left
+    non-adjacent uses the union of the smallest subsets of the two endpoints' CPDAG neighbors that
+    make the pair independent, which does not depend on the column order. Under
     ``andrey.config(tie_break="position")``, the rules fire one at a time in column order, such a
     pair's separating set is the first subset found in column order, and ``possible_dsep`` defaults
     to ``"fast"``.
@@ -2122,11 +2126,14 @@ def fci_jci(
     2), so the edge is ``index -> variable`` and the index is never a collider; otherwise the end at
     the index stays a circle until a rule orients it. JCI assumes no selection bias, so Zhang's
     rules R1-R4 and R8-R10 [3]_ orient the rest, without R5-R7; they change only circles, so the
-    index's marks stay. An index edge then orients edges between data variables: from
-    ``index *-> x o-o y`` with ``y`` not adjacent to the index, rule R1 gives ``x -> y``. Mooij et
-    al. prove the procedure sound under Assumption 1, and sound and complete under Assumptions 1
-    and 2 with one context variable, where their Assumption 3, on how several context variables
-    relate, does not apply [1]_.
+    index's marks stay. With more than one environment, rule R4 runs no tests: on a discriminating
+    path for a node, it places a tail at the node if the recorded separating set for the path's two
+    ends contains the node, and arrowheads at the node if that set does not. If no separating set is
+    recorded for the two ends, it sets no mark at the node. An index edge then orients edges between
+    data variables: from ``index *-> x o-o y`` with ``y`` not adjacent to the index, rule R1 gives
+    ``x -> y``. Mooij et al. prove the procedure sound under Assumption 1, and sound and complete
+    under Assumptions 1 and 2 with one context variable, where their Assumption 3, on how several
+    context variables relate, does not apply [1]_.
 
     A variable keeps an edge to the index when its distribution changes across the domains and no
     other variable explains the change: the domains change its causal module, the distribution given
