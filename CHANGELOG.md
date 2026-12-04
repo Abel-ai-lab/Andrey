@@ -10,6 +10,14 @@ names its pull request.
 
 ## [Unreleased]
 
+### Breaking
+
+- `cpcm` and `cpcm_graph` fit the size of `family="negative_binomial"` as a function of the cause,
+  as in the paper's model, where the counts determine it, and keep one size for all rows where they
+  do not, as near the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
+  or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
+  direction on most of them. ([#1510])
+
 ### Fixed
 
 - In a draw from `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no longer
@@ -3839,3 +3847,4 @@ First alpha release.
 [#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
 [#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
 [#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
+[#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
