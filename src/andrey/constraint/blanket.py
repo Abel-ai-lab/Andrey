@@ -530,7 +530,7 @@ def parents_children(
 ) -> list[int]:
     """Estimate ``target``'s parents and children with the forward and backward phases of MMPC.
 
-    A candidate's association with ``target`` is its weakest over the conditioning sets drawn from
+    A candidate's association with ``target`` is its weakest over the conditioning sets taken from
     the current set (:func:`_weakest`): the largest p-value among them, then, where two candidates'
     largest p-values agree to ``KEY_DP`` decimals, the smallest strength, then the rank. Forward:
     add the candidate whose weakest association is the strongest, until every candidate has a
@@ -1199,8 +1199,8 @@ def local_search(
 ) -> LocalSearch:
     """A :class:`LocalSearch` over the ``indep_test`` test of ``X``.
 
-    ``categorical`` marks the categorical columns for a mixed-data test; ``seed`` fixes the draws
-    of a stochastic test (``None`` uses ``ANDREY_SEED``); ``degrees_of_freedom`` reaches a
+    ``categorical`` marks the categorical columns for a mixed-data test; ``seed`` fixes the random
+    numbers of a stochastic test (``None`` uses ``ANDREY_SEED``); ``degrees_of_freedom`` reaches a
     categorical test (:class:`~andrey.core.ci.ChiSquare`); ``alpha``, ``max_depth``, and
     ``constraints`` are as :class:`LocalSearch` takes them. A column the test reads as categories
     (:func:`~andrey.core.ties.tie_mask`) has as many levels as distinct observed values.

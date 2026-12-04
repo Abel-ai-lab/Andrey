@@ -38,7 +38,7 @@ def _interventional_sem(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Rows of the linear-Gaussian SEM, cycling through no intervention and each target set.
 
-    An intervened variable takes a value drawn around 2 instead of its structural equation.
+    An intervened variable takes a value sampled around 2 instead of its structural equation.
     """
     rng = np.random.default_rng(seed)
     d = 8

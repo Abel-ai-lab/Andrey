@@ -399,7 +399,8 @@ def _profile(marks: np.ndarray) -> list[tuple[int, int, int]]:
 
 
 def test_skewd_mv_lists_the_class_of_pc_with_separating_sets(monkeypatch):
-    # On this draw pc's default vote orients arrowheads that the separating sets do not.
+    # On this generated dataset pc's default vote orients arrowheads that the separating sets do
+    # not.
     x = sample_scm(d=10, n=100, seed=9, density=4.0, scale="raw").data
     vote = andrey.pc(x, indep_test="fisherz").structure.to_numpy()
     separating = andrey.pc(x, indep_test="fisherz", collider_rule="sepsets").structure.to_numpy()
@@ -502,7 +503,7 @@ def test_the_joint_search_matches_exhaustive_search_on_random_conflicting_graphs
         assert native.class_size(base, components) == len(totals)
         assert _acyclic(merged)
         assert totals[merged.tobytes()] == pytest.approx(max(totals.values()))
-    assert conflicts > 20  # the draw reaches the cycle case often
+    assert conflicts > 20  # the random components and scores reach the cycle case often
 
 
 @pytest.mark.parametrize("optimizer", native.OPTIMIZERS)
@@ -577,7 +578,7 @@ def test_the_searches_of_a_fit_with_two_parents_stop_on_their_rule(monkeypatch):
 
 
 def test_a_search_started_near_an_optimum_moves_to_it():
-    # No candidate of the first generations, drawn at step size 1, beats a start this close to the
+    # No candidate of the first generations, sampled at step size 1, beats a start this close to the
     # optimum, and the search must go on until its distribution has narrowed onto it.
     def objective(candidates: np.ndarray) -> np.ndarray:
         return ((candidates - 1e-5) ** 2).sum(axis=1)
@@ -695,7 +696,7 @@ def test_an_lbfgs_search_ends_at_a_stationary_point_no_worse_than_its_start(pare
     assert np.abs(gradient[inside]).max() < 1e-4
 
 
-def test_a_search_draws_the_same_numbers_however_long_the_searches_before_it_ran(monkeypatch):
+def test_a_search_uses_the_same_random_numbers_however_long_the_searches_before_it_ran(monkeypatch):
     # A table in other units differs in its last digits, which can end one search a generation
     # sooner; the next search's random numbers must not shift with that.
     data = _pair_matrix("skewd", _pair(60), standardize=True)[0]
@@ -704,16 +705,16 @@ def test_a_search_draws_the_same_numbers_however_long_the_searches_before_it_ran
     )
 
     def fit_with_searches_of(generations: int) -> tuple[list[float], native.Fit]:
-        draws: list[float] = []
+        normals: list[float] = []
 
         def search(objective, start, lower, upper, rng):
-            draws.append(float(rng.standard_normal()))
+            normals.append(float(rng.standard_normal()))
             rng.standard_normal((generations, 3))
             point = np.clip(start, lower, upper)
             return point, float(objective(point[None, :])[0])
 
         monkeypatch.setattr(native, "_cma_es", search)
-        return draws, native.fit(data[:, :1], data[:, 1], budget, 0)
+        return normals, native.fit(data[:, :1], data[:, 1], budget, 0)
 
     short, long = fit_with_searches_of(1), fit_with_searches_of(7)
     assert len(short[0]) == 3 * 8 + 9  # 3 penalty settings on 8 folds, then 9 final starts
@@ -797,7 +798,7 @@ def _under_sixteen_blas_threads(method: str, data, kwargs: dict, counts: tuple[i
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
 @pytest.mark.parametrize("workers", [4, 8])
 def test_a_fit_on_workers_gives_the_serial_fit_bit_for_bit(workers, optimizer):
-    # Every search draws from its own stream, spawned in a fixed order, so where the searches
+    # Every search uses its own stream, spawned in a fixed order, so where the searches
     # run cannot change a bit of the fit. Two fits with two parents run at once, each with a
     # candidate chosen by the Gaussian process, so two threads change the warning filters.
     rng = np.random.default_rng(4)

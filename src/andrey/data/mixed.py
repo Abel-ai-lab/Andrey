@@ -1,16 +1,16 @@
 """Mixed networks: categorical and continuous variables in a conditional linear Gaussian network.
 
-:func:`sample_mixed` draws a DAG and makes its first variables in causal order categorical, so no
-categorical variable has a continuous parent, as a conditional linear Gaussian network requires. A
-categorical variable has a conditional probability table, one Dirichlet-distributed row per
+:func:`sample_mixed` generates a DAG and makes its first variables in causal order categorical, so
+no categorical variable has a continuous parent, as a conditional linear Gaussian network requires.
+A categorical variable has a conditional probability table, one Dirichlet-distributed row per
 configuration of its parents, as in :func:`~andrey.data.sample_discrete`. A continuous variable is a
 linear function of its continuous parents, plus a shift for each categorical parent's category, plus
 standard Gaussian noise. The data are the input of the mixed-data tests and scores
 (``indep_test="degen_gauss"`` or ``"cond_gauss"``, ``score_func="degen_gauss"`` or
 ``"cond_gauss"``).
 
-As in :mod:`andrey.data.scm`, the graph, the parameters, and the samples each come from their own
-stream of the seed, so a change to one leaves the others' draws unchanged.
+As in :mod:`andrey.data.scm`, the graph, the parameters, and the data each come from their own
+stream of the seed, so a change to one leaves the others' random numbers unchanged.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .dataset import CausalDataset, QAReport, SCMParams
-from .discrete import _parents_of, check_cpt_args, draw_categories, intervened_table
+from .discrete import _parents_of, check_cpt_args, intervened_table, sample_categories
 from .graphs import DAGDraw, dag_truth
 from .interventions import (
     HardIntervention,
@@ -65,38 +65,39 @@ def sample_mixed(
     shuffle: bool = True,
     envs: Sequence[Mapping[int, Intervention | float]] | None = None,
 ) -> CausalDataset:
-    """Sample a conditional linear Gaussian network of categorical and continuous variables.
+    """Generate data from a conditional linear Gaussian network of categorical and continuous nodes.
 
     Parameters
     ----------
     graph : {"erdos_renyi", "scale_free", "small_world", "hub"}, default="erdos_renyi"
-        The random graph the DAG is drawn from, as for :func:`~andrey.data.sample_scm`.
+        The random graph model used to generate the DAG, as for :func:`~andrey.data.sample_scm`.
     d : int
         Node count.
     n : int or sequence of int
-        Sample count. With ``envs``, the rows of each environment: ``n`` each, or ``n[k]`` for
+        Number of rows. With ``envs``, the rows of each environment: ``n`` each, or ``n[k]`` for
         environment ``k``.
     seed : int
         Root seed.
     model_seed : int or None, default=None
         The seed of the model: the graph, the categories, the tables, the weights and shifts, the
-        column order, and the tables, weights, and shifts ``soft()`` draws anew. ``seed`` then
-        draws only the rows. Samples with one ``model_seed`` and different seeds are datasets of
-        one network. ``None`` takes ``seed``, as ``model_seed=seed`` does.
+        column order, and the new tables, weights, and shifts of ``soft()``. ``seed`` then
+        generates only the rows. Data generated with one ``model_seed`` and different seeds are
+        datasets of one network. ``None`` takes ``seed``, as ``model_seed=seed`` does.
     density : float, default=2.0
         Mean total degree (``2 * |E| / d``) of the graph.
     categorical_share : float, default=0.5
         The share of the variables that are categorical, from ``0`` to ``1``: the first
         ``round(categorical_share * d)`` in causal order.
     categories : tuple of int, default=(2, 3)
-        The least and the most categories a categorical variable has; each one's count is drawn
+        The least and the most categories a categorical variable has; each one's count is sampled
         uniformly between them, both included. The least is at least 2.
     concentration : float, default=1.0
-        Concentration of the symmetric Dirichlet each table row is drawn from, as for
+        Concentration of the symmetric Dirichlet each table row is sampled from, as for
         :func:`~andrey.data.sample_discrete`.
     shuffle : bool, default=True
-        Shuffle the columns with a permutation from the seed's own column stream, and relabel the
-        true graph, the categorical columns, and the parameters to match, as for
+        Shuffle the columns with a permutation from the independent random stream for column
+        shuffling, and relabel the true graph, the categorical columns, and the parameters to match,
+        as for
         :func:`~andrey.data.sample_scm`. ``provenance["column_order"][j]`` is the index column
         ``j`` has with ``shuffle=False``.
     envs : sequence of mappings of int to intervention or float, or None, default=None
@@ -104,13 +105,13 @@ def sample_mixed(
         :meth:`SCM.sample <andrey.data.SCM.sample>`; ``{}`` is an environment without
         interventions. On a categorical column an intervention acts as for
         :func:`~andrey.data.sample_discrete`: ``hard(category)``, ``hard(probs=...)``, and
-        ``hard()`` set its distribution, and ``soft()`` draws its table anew. On a continuous
+        ``hard()`` set its distribution, and ``soft()`` samples its table anew. On a continuous
         column it acts as for :meth:`SCM.sample <andrey.data.SCM.sample>`: ``hard(value, sd=...)``
         sets its values, and ``soft`` changes its noise and the effects of its parents (see
         Notes). A number stands for ``hard(number)``. Every environment shares the graph and the
-        parameters, and draws its own samples; environment 0 with ``n`` rows draws those a sample
-        without ``envs`` draws. The rows come pooled, environment 0 first, with ``env`` and
-        ``targets`` set.
+        parameters, and generates its own rows; environment 0 with ``n`` rows has the rows of a
+        dataset generated without ``envs``. The rows come pooled, environment 0 first, with ``env``
+        and ``targets`` set.
 
     Returns
     -------
@@ -145,8 +146,9 @@ def sample_mixed(
 
     ``soft(shift=a, noise_scale=b, weight_scale=c)`` on a continuous variable multiplies each
     ``w_p`` and each ``s_c`` by ``c`` and replaces ``e`` with ``b * e + a``; a pair ``b`` multiplies
-    the noise of each row by its own draw, as for :meth:`SCM.sample <andrey.data.SCM.sample>`.
-    ``soft(weights="redraw")`` draws each ``w_p`` and each ``s_c`` anew, as above.
+    the noise of each row by its own sampled factor, as for :meth:`SCM.sample
+    <andrey.data.SCM.sample>`. ``soft(weights="new")`` samples each ``w_p`` and each ``s_c`` anew,
+    as above.
 
     Examples
     --------
@@ -180,11 +182,11 @@ def sample_mixed(
             )
             continue
         for e in np.flatnonzero(draw.children == c).tolist():
-            weights[e], shift = _draw_effect(rng, int(cards[draw.parents[e]]))
+            weights[e], shift = _sample_effect(rng, int(cards[draw.parents[e]]))
             if shift is not None:
                 shifts[e] = shift
     network = _Network(draw, parents, is_categorical, cards, tables, weights, shifts)
-    order = column_order(model, draw.d, shuffle)  # the drawn node of each column
+    order = column_order(model, draw.d, shuffle)  # the original node index of each column
 
     if pooled is None:
         values = network.sample(rows, component_rng(root, NOISE))
@@ -197,8 +199,8 @@ def sample_mixed(
                     size,
                     order=order,
                     concentration=concentration,
-                    draws=component_rng(root, INTERVENTION, k),
-                    redraws=component_rng(model, WEIGHTS, k),
+                    intervention_rng=component_rng(root, INTERVENTION, k),
+                    weights_rng=component_rng(model, WEIGHTS, k),
                 ).sample(
                     size,
                     component_rng(root, NOISE) if k == 0 else component_rng(root, NOISE, k),
@@ -244,8 +246,8 @@ def sample_mixed(
     )
 
 
-def _draw_effect(rng: np.random.Generator, k: int) -> tuple[float, np.ndarray | None]:
-    """Draw the effect of one parent on a continuous variable: its weight and its shifts.
+def _sample_effect(rng: np.random.Generator, k: int) -> tuple[float, np.ndarray | None]:
+    """Sample the effect of one parent on a continuous variable: its weight and its shifts.
 
     A categorical parent of ``k`` categories has the largest shift as its weight; a continuous
     parent has ``k = 0``, a weight with a random sign, and no shifts.
@@ -258,7 +260,7 @@ def _draw_effect(rng: np.random.Generator, k: int) -> tuple[float, np.ndarray | 
 
 @dataclass(frozen=True)
 class _Network:
-    """A drawn network, with the changes of one environment's interventions.
+    """A generated network, with the changes of one environment's interventions.
 
     ``tables`` holds each categorical node's table, ``weights`` each edge's weight, an edge being an
     index into ``draw.parents``, and ``shifts`` the shifts of each edge from a categorical parent.
@@ -277,9 +279,9 @@ class _Network:
     noise: dict[int, tuple[float | np.ndarray, float]] = field(default_factory=dict)
 
     def sample(self, n: int, rng: np.random.Generator) -> np.ndarray:
-        """Draw ``n`` rows in causal order, one column per drawn node.
+        """Generate ``n`` rows in causal order, one column per node.
 
-        ``rng`` draws an ``(n, d)`` block of uniforms and then one of standard Gaussians; a
+        ``rng`` gives an ``(n, d)`` block of uniforms and then one of standard Gaussians; a
         categorical node reads its column of uniforms and a continuous node its column of Gaussians.
         """
         d = self.draw.d
@@ -291,7 +293,7 @@ class _Network:
                 values[:, c] = self.fixed[c]
             elif self.is_categorical[c]:
                 own = self.parents[c]
-                values[:, c] = draw_categories(
+                values[:, c] = sample_categories(
                     self.tables[c],
                     [values[:, p] for p in own.tolist()],
                     self.cards[own],
@@ -318,14 +320,15 @@ class _Network:
         *,
         order: np.ndarray,
         concentration: float,
-        draws: np.random.Generator,
-        redraws: np.random.Generator,
+        intervention_rng: np.random.Generator,
+        weights_rng: np.random.Generator,
     ) -> _Network:
         """Return the network under ``environment``, for ``n`` rows.
 
-        ``environment`` names columns, ``order[j]`` being the node of column ``j``. ``draws`` draws
-        the random values of a ``hard`` intervention and the noise factors of a ``soft`` one, and
-        ``redraws`` the tables, weights, and shifts a ``soft`` intervention draws anew.
+        ``environment`` names columns, ``order[j]`` being the node of column ``j``.
+        ``intervention_rng`` samples the random values of a ``hard`` intervention and the noise
+        factors of a ``soft`` one, and ``weights_rng`` the new tables, weights, and shifts of a
+        ``soft`` intervention.
         """
         tables, weights, shifts = dict(self.tables), self.weights.copy(), dict(self.shifts)
         fixed: dict[int, np.ndarray] = {}
@@ -334,16 +337,18 @@ class _Network:
             c = int(order[column])
             if self.is_categorical[c]:
                 tables[c] = intervened_table(
-                    tables[c], intervention, column, concentration, redraws
+                    tables[c], intervention, column, concentration, weights_rng
                 )
                 continue
             if isinstance(intervention, HardIntervention):
-                fixed[c] = continuous_hard_values(intervention, column, n, draws)
+                fixed[c] = continuous_hard_values(intervention, column, n, intervention_rng)
                 continue
             check_continuous_soft(intervention, column)
             for e in np.flatnonzero(self.draw.children == c).tolist():
-                if intervention.weights == "redraw":
-                    weights[e], shift = _draw_effect(redraws, int(self.cards[self.draw.parents[e]]))
+                if intervention.weights == "new":
+                    weights[e], shift = _sample_effect(
+                        weights_rng, int(self.cards[self.draw.parents[e]])
+                    )
                     if shift is not None:
                         shifts[e] = shift
                 weights[e] *= intervention.weight_scale
@@ -351,7 +356,7 @@ class _Network:
                     shifts[e] = shifts[e] * intervention.weight_scale
             factor = intervention.noise_scale
             if isinstance(factor, tuple):  # one factor per row
-                factor = draws.uniform(*factor, size=n)
+                factor = intervention_rng.uniform(*factor, size=n)
             noise[c] = (factor, intervention.shift)
         return replace(
             self, tables=tables, weights=weights, shifts=shifts, fixed=fixed, noise=noise

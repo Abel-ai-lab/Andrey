@@ -46,8 +46,8 @@ def paper_dataset(paper: str, seed: int, n: int):
         functional=data.functional.linear(weight_range=weights),
         noise=data.noise.gaussian(),
     )
-    drawn = np.random.default_rng([seed, 655]).permutation(P)[: settings * size]
-    chosen = [sorted(int(v) for v in drawn[k * size : (k + 1) * size]) for k in range(settings)]
+    subset = np.random.default_rng([seed, 655]).permutation(P)[: settings * size]
+    chosen = [sorted(int(v) for v in subset[k * size : (k + 1) * size]) for k in range(settings)]
     envs = [{}, *({v: intervention for v in t} for t in chosen)]
     ds = scm.sample(n=[n] * (settings + 1), seed=seed, scale="raw", envs=envs)
     return ds, {0: [], **{k + 1: t for k, t in enumerate(chosen)}}

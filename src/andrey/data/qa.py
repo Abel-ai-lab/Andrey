@@ -1,9 +1,10 @@
-"""Quality-assurance diagnostics and honesty checks for a sampled dataset.
+"""Quality-assurance diagnostics and data-quality checks for a generated dataset.
 
 :func:`report` computes the sortability diagnostics into a :class:`~andrey.data.dataset.QAReport`
-(varsortability via the scalable edge-only estimator so it runs at any ``d``; R^2-sortability only
-where it is defined and affordable -- ``n > d`` and small ``d``). :func:`faithfulness_margin` and
-:class:`FaithfulnessScreen` support rejecting near-unfaithful draws.
+(varsortability via the scalable direct-edge approximation so it runs at any ``d``; R^2-sortability
+only where it is defined and affordable -- ``n > d`` and small ``d``). :func:`faithfulness_margin`
+and
+:class:`FaithfulnessScreen` support rejecting near-unfaithful generated datasets.
 """
 
 from __future__ import annotations
@@ -21,14 +22,14 @@ _R2_D_MAX = 100
 
 
 def report(data: np.ndarray, edges: np.ndarray, d: int, *, scale: str = "raw") -> QAReport:
-    """Compute the honesty diagnostics for a sampled dataset.
+    """Compute the data-quality diagnostics for a generated dataset.
 
     Parameters
     ----------
     data : np.ndarray of shape (n, d)
         Observational data.
     edges : np.ndarray of shape (m, 2)
-        Directed truth edges ``(parent, child)``.
+        Directed true edges ``(parent, child)``.
     d : int
         Node count.
     scale : str, default="raw"
@@ -37,7 +38,7 @@ def report(data: np.ndarray, edges: np.ndarray, d: int, *, scale: str = "raw") -
     Returns
     -------
     QAReport
-        ``varsortability`` (edge-only, scalable), ``r2sortability`` (or ``nan`` when ``n <= d``,
+        ``varsortability`` (direct-edge, scalable), ``r2sortability`` (or ``nan`` when ``n <= d``,
         ``d`` is large, or a column is constant, as one set by an intervention), and the ``scale``
         label.
     """
@@ -71,7 +72,7 @@ def faithfulness_margin(data: np.ndarray, edges: np.ndarray) -> float:
 
 @dataclass(frozen=True)
 class FaithfulnessScreen:
-    """A reject-resample screen for near-unfaithful draws.
+    """A screen that rejects near-unfaithful generated datasets and generates new ones.
 
     Bounded: raises rather than looping forever.
 
@@ -80,14 +81,14 @@ class FaithfulnessScreen:
     min_abs_corr : float, default=0.05
         Minimum acceptable ``|correlation|`` on every true edge.
     max_attempts : int, default=20
-        Bound on resamples before the screen raises.
+        Maximum attempts before the screen raises.
     """
 
     min_abs_corr: float = 0.05
     max_attempts: int = 20
 
     def accepts(self, margin: float) -> bool:
-        """Whether a draw with faithfulness ``margin`` passes (``nan`` -> vacuously true)."""
+        """Whether a dataset with faithfulness ``margin`` passes (``nan`` -> vacuously true)."""
         return bool(np.isnan(margin) or margin >= self.min_abs_corr)
 
 

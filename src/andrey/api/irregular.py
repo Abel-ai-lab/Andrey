@@ -153,7 +153,7 @@ def anm(
     alpha : float or None, default=None
         A significance level, or ``None`` to choose the direction with the larger p-value. On equal
         p-values, ``None`` chooses the direction with the smaller test statistic. A significance
-        level such as ``0.05`` draws an edge only when exactly one p-value exceeds it. ``None``
+        level such as ``0.05`` gives an edge only when exactly one p-value exceeds it. ``None``
         favors naming the true direction on more of the pairs the model identifies; it gives up an
         edge on every pair of unrelated variables, and a direction no better than a coin flip on a
         pair no direction of which can be identified, such as a linear-Gaussian one. A level favors
@@ -312,7 +312,7 @@ def pnl(
     alpha : float or None, default=None
         A significance level, or ``None`` to choose the direction with the larger p-value. On equal
         p-values, ``None`` chooses the direction with the smaller test statistic. A significance
-        level such as ``0.05`` draws an edge only when exactly one p-value exceeds it. ``None``
+        level such as ``0.05`` gives an edge only when exactly one p-value exceeds it. ``None``
         favors naming the true direction on more of the pairs the model identifies; it gives up an
         edge on every pair of unrelated variables, and a direction no better than a coin flip on a
         pair no direction of which can be identified, such as a linear-Gaussian one. A level favors
@@ -483,7 +483,7 @@ def loci(
     alpha : float or None, default=None
         Under ``criterion="independence"``, a significance level or ``None``. ``None`` chooses the
         direction with the larger p-value, breaking p-value ties by the smaller test statistic; a
-        significance level such as ``0.05`` draws an edge only when exactly one p-value exceeds it.
+        significance level such as ``0.05`` gives an edge only when exactly one p-value exceeds it.
         Must be ``None`` under ``criterion="likelihood"``. Under ``criterion="independence"``,
         ``None`` favors naming the true direction on more of the pairs the model identifies; it
         gives up an edge on every pair of unrelated variables, and a direction no better than a coin
@@ -573,7 +573,7 @@ def loci(
     makes it strictly concave [1]_. Projected Newton steps [4]_ maximize it until the mean
     objective changes by less than ``1e-6`` in a full step, or for at most 100 steps; the paper
     takes a closed-form step in ``w_1`` and L-BFGS steps in ``w_2`` in turn, which approach the
-    same maximum in many more steps. The fit draws no random numbers, so it is deterministic, and
+    same maximum in many more steps. The fit uses no random numbers, so it is deterministic, and
     it runs on one BLAS thread, so the machine's thread count does not change its result. Each
     direction is fitted on its rows sorted by its cause, then its effect, so the result does not
     depend on the order of the rows, and a table whose rows stay the same when its two columns swap
@@ -685,7 +685,7 @@ def cpcm(
         A significance level, or ``None`` to choose the direction with the larger p-value. ``None``
         breaks p-value ties by the smaller test statistic (the paper's forced estimate). A
         significance level such as ``0.05`` gives no edge when the two columns test independent at
-        that level, and otherwise draws an edge only when exactly one direction's p-value exceeds it
+        that level, and otherwise gives an edge only when exactly one direction's p-value exceeds it
         (the paper's conservative estimate). ``None`` favors a direction for every pair; it gives up
         the sign that a pair fits both ways or neither. A level favors that sign; it gives up the
         pairs it leaves undecided. On Pareto pairs with few rows the conservative estimate is not
@@ -703,8 +703,8 @@ def cpcm(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of the count families, ``"poisson"`` and
-        ``"negative_binomial"``; the other families draw nothing.
+        unset. Seed for the random numbers of the count families, ``"poisson"`` and
+        ``"negative_binomial"``; the other families use none.
 
     Returns
     -------
@@ -764,7 +764,7 @@ def cpcm(
     p-value, compared through their logarithms, names the direction, and on equal p-values the
     smaller statistic, with no edge when those are equal too, two values equal when they differ by
     at most ``1e-9`` times the larger of 1 and their absolute values. With a level, the pair is
-    first tested for independence, which gives no edge, and an edge is drawn only when exactly one
+    first tested for independence, which gives no edge, and an edge is given only when exactly one
     direction's residual tests independent; both or neither give no edge, which the paper reads as
     an unidentifiable pair or a family that fits neither way [1]_.
 
@@ -796,17 +796,17 @@ def cpcm(
     the floor are held at the floor itself, outside the fit and its Laplace determinant; the rows of
     one cause value share their scale and are held together. Likewise, under a count family the mean
     of a cause value whose counts are all 0 is 0, and those rows leave the fit, their residual a
-    uniform draw. The size of ``"negative_binomial"`` has an upper bound of ``exp(5)`` times the
-    column's largest count, kept between ``exp(12)`` and ``exp(20)``; a size at that bound is read
-    as the Poisson limit, whose variance is then within 1 part in 148 for counts up to ``exp(15)``,
-    about 3.3 million, and less close above. The fit first uses one size for all rows and keeps it
-    if it ends at the bound. Otherwise the logarithm of the size is a spline of the cause, defined
-    so that every row's size stays below the bound. If that fit ends away from a maximum, or comes
-    within a factor of 2 of the bound on some row, where the bound rather than the counts sets the
-    size, as near the Poisson limit, the fit keeps one size for all rows. A fit that ends away from
-    a maximum, or at a point where the coefficients are not determined to working precision, raises
-    ``ValueError``. The fit draws no random numbers except a count family's uniforms, which follow
-    ``seed`` and the column's values.
+    uniform random value. The size of ``"negative_binomial"`` has an upper bound of ``exp(5)`` times
+    the column's largest count, kept between ``exp(12)`` and ``exp(20)``; a size at that bound is
+    read as the Poisson limit, whose variance is then within 1 part in 148 for counts up to
+    ``exp(15)``, about 3.3 million, and less close above. The fit first uses one size for all rows
+    and keeps it if it ends at the bound. Otherwise the logarithm of the size is a spline of the
+    cause, defined so that every row's size stays below the bound. If that fit ends away from a
+    maximum, or comes within a factor of 2 of the bound on some row, where the bound rather than the
+    counts sets the size, as near the Poisson limit, the fit keeps one size for all rows. A fit that
+    ends away from a maximum, or at a point where the coefficients are not determined to working
+    precision, raises ``ValueError``. The fit uses no random numbers except a count family's
+    uniforms, which follow ``seed`` and the column's values.
 
     **Units.** A column in other units stays in the Gaussian, Gumbel, exponential, and gamma
     families, so under them the result is the same in any units, to rounding. The Gaussian and
@@ -858,7 +858,8 @@ def cpcm(
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
 
-    :func:`~andrey.data.sample_cpcm` draws a pair under each family along with its true direction.
+    :func:`~andrey.data.sample_cpcm` generates a pair under each family along with its true
+    direction.
     """
     from andrey.fcm.cpcm import Residuals, pair_tests, resolve_families
 
@@ -920,11 +921,11 @@ def skewd(
     alpha : float or None, default=None
         Under ``criterion="independence"``, a significance level or ``None``. ``None`` chooses the
         direction with the larger p-value, breaking p-value ties by the smaller test statistic; a
-        significance level such as ``0.05`` draws an edge only when exactly one p-value exceeds it.
+        significance level such as ``0.05`` gives an edge only when exactly one p-value exceeds it.
         ``None`` favors naming the true direction on more of the pairs the model identifies; it
         gives up an edge on every pair of unrelated variables, and a direction no better than a coin
         flip on pairs no direction of which can be identified, such as linear-Gaussian ones. A level
-        draws no edge on such pairs; it gives up many true directions on the pairs the model
+        gives no edge on such pairs; it gives up many true directions on the pairs the model
         identifies. Must be ``None`` under ``criterion="likelihood"``, the default.
     criterion : {"likelihood", "independence"}, default="likelihood"
         How the direction is chosen: by the likelihood or by an independence test. ``"likelihood"``
@@ -951,7 +952,7 @@ def skewd(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed of the random draws of the optimization.
+        unset. Seed of the random numbers of the optimization.
     missing : {"testwise"} or None, default=None
         How missing values (``NaN``) are handled. ``"testwise"`` deletes rows per test: each test
         reads only the rows where all of its variables are observed. ``None`` picks the method's
@@ -1029,11 +1030,11 @@ def skewd(
     HSIC test of :func:`~andrey.loci`: Gaussian kernels, each bandwidth the median distance between
     the rows, and a gamma approximation of the null distribution [2]_. The larger p-value decides,
     as the paper says, and ``alpha`` acts as for :func:`~andrey.loci`. Both criteria read the same
-    two fits, so they cost the same; ``criterion`` gives what each favors. Both directions draw
+    two fits, so they cost the same; ``criterion`` gives what each favors. Both directions take
     their random numbers from the same ``seed``, so swapping the columns swaps the fits.
 
     ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``) runs the two directions, and the
-    searches of each, on that many threads. Each search draws from its own random stream,
+    searches of each, on that many threads. Each search uses its own random stream,
     split from ``seed`` in a fixed order, so on NumPy and on a GPU the result is the same bit for
     bit with any number of workers. The fits and the tests run on one BLAS thread with any number
     of workers, so the result does not depend on the machine's BLAS thread count either.
@@ -1093,7 +1094,7 @@ def skewd(
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed')]
 
-    :func:`~andrey.data.sample_scm` draws a pair of this kind along with its true direction when
+    :func:`~andrey.data.sample_scm` generates a pair of this kind along with its true direction when
     called with ``functional="location_scale"``, ``noise="skew_normal"``, and
     ``root_noise="gaussian"``.
     """

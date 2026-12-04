@@ -1,6 +1,6 @@
 // The 0.7.0 post's column-order figure (docs/blog/0.7.0/order.html). The column-order rule's board
 // holds a column per data column, each collider under the column it points into, so the rule's
-// visiting order reads left to right. "Shuffle the columns" draws a new order, a click on a column
+// visiting order reads left to right. "Shuffle the columns" picks a new random order, a click on a column
 // moves it first, and "Original order" goes back: the columns slide into place, each collider is
 // marked as orienting or as skipped for an edge an earlier one took, and the graph changes to the
 // one that order returns. The figure's data-states maps each order to its graph's index and its

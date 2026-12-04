@@ -413,7 +413,7 @@ def longitudinal_lingam(
     >>> out.structure.type
     'temporal'
 
-    :func:`~andrey.data.sample_panel` draws a panel of this kind along with the true weights at
+    :func:`~andrey.data.sample_panel` generates a panel of this kind along with the true weights at
     every time point.
     """
     from andrey.temporal.longitudinal import LongitudinalLiNGAM
@@ -534,7 +534,7 @@ def pcmci(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -663,8 +663,8 @@ def pcmci(
     graph, has no p-value (``NaN``), and is listed in ``metadata["undecided_pairs"]``, and no test
     conditions on a lagged parent without a tested result. A test conditions only on the candidates,
     strongest first, that leave enough rows for the test, so its rows do not mix variables no row
-    observes together. A drawn link an untested conditioning set might have separated, one a test
-    left a candidate out of or one with an end an undecided link joins, is listed in
+    observes together. A link in the result that an untested conditioning set might have separated,
+    one a test left a candidate out of or one with an end an undecided link joins, is listed in
     ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
     the link is false. A continuous column constant on a test's rows raises ``ValueError``. The
     categorical, mixed-data, and nonlinear tests delete rows the same way. Test-wise deletion is
@@ -742,13 +742,13 @@ def pcmci(
         )
     undecided = np.zeros((tau_max + 1, *result.p_values.shape[1:]), dtype=bool)
     undecided[1:] = np.isnan(result.p_values)
-    drawn = np.zeros_like(undecided)
-    drawn[1:] = result.graph
+    output_adjacency = np.zeros_like(undecided)
+    output_adjacency[1:] = result.graph
     metadata = {
         **categorical_metadata(mask, data),
         **rows_metadata(rows),
         **undecided_links(undecided, labels),
-        **possibly_separable_links(rows, drawn, undecided, labels, constraints),
+        **possibly_separable_links(rows, output_adjacency, undecided, labels, constraints),
     }
     return with_labels(adapt_pcmci(result, metadata), labels)
 
@@ -871,7 +871,7 @@ def pcmciplus(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -1029,8 +1029,8 @@ def pcmciplus(
     graph, has no p-value (``NaN``), and is listed in ``metadata["undecided_pairs"]``, and no test
     conditions on a lagged parent without a tested result. A test conditions only on the candidates,
     strongest first, that leave enough rows for the test, so its rows do not mix variables no row
-    observes together. A drawn link an untested conditioning set might have separated, one a test
-    left a candidate out of or one with an end an undecided link joins, is listed in
+    observes together. A link in the result that an untested conditioning set might have separated,
+    one a test left a candidate out of or one with an end an undecided link joins, is listed in
     ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
     the link is false; under ``possibly_separable="ambiguous"``, no collider vote reads a triple
     with a flagged side. A continuous column constant on a test's rows raises ``ValueError``. The
@@ -1198,7 +1198,7 @@ def jpcmciplus(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -1342,8 +1342,8 @@ def jpcmciplus(
     >>> [variable for variable, _ in out.metadata["index_edges"]]
     [0]
 
-    :func:`~andrey.data.sample_context_series` draws datasets of this kind along with the true links
-    between the system variables.
+    :func:`~andrey.data.sample_context_series` generates datasets of this kind along with the true
+    links between the system variables.
     """
     from andrey.temporal.jpcmciplus import jpcmciplus as _native
     from andrey.temporal.pcmci import design_column_name
@@ -1473,7 +1473,7 @@ def lpcmci(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_p_global : int or None, default=None
@@ -1631,8 +1631,8 @@ def lpcmci(
     decide, as one between variables never observed together, is undecided: it is left out of the
     graph, has no p-value (``NaN``), and is listed in ``metadata["undecided_pairs"]``; no rule reads
     a triple with an undecided side, and no test conditions on a node whose link to either end of
-    the tested pair is undecided. A drawn link an untested conditioning set might have separated,
-    one with an end an undecided link joins included, is listed in
+    the tested pair is undecided. A link in the result that an untested conditioning set might have
+    separated, one with an end an undecided link joins included, is listed in
     ``metadata["possibly_separable"]``: a flag of what the data could not check, not a finding that
     the link is false. A continuous column constant on a test's rows raises ``ValueError``. The
     categorical, mixed-data, and nonlinear tests delete rows the same way. Test-wise deletion is
@@ -1676,7 +1676,7 @@ def lpcmci(
     >>> out.structure.lag(1).oriented_edges()
     [(0, 0, 'directed'), (1, 1, 'directed')]
 
-    :func:`~andrey.data.sample_scm` draws a series of this kind when called with
+    :func:`~andrey.data.sample_scm` generates a series of this kind when called with
     ``functional="var"`` and ``latents``, and :func:`~andrey.data.latent.window_links` gives the
     links LPCMCI can identify from it at a given ``tau_max``.
     """
@@ -2053,7 +2053,7 @@ def dynotears(
     rows' ``p`` earlier steps side by side, and ``A`` stacks the ``A_k``. Every column of ``X`` and
     of ``Y`` is centered on its own mean first, which is the same as fitting an intercept, so a
     series with a nonzero mean adds no weight, to the solver's precision. The paper's loss fits no
-    intercept, as its model takes noise of mean zero [1]_, while its simulations draw exponential
+    intercept, as its model takes noise of mean zero [1]_, while its simulations sample exponential
     noise of scale 1, whose mean is 1: the centering absorbs that mean, and Limitations gives what
     it costs when the mean is zero. The paper's experiments give ``W`` and ``A`` the same penalty,
     and ``lambda1`` is that one value. A lagged edge points forward in time and closes no cycle, so
@@ -2078,7 +2078,7 @@ def dynotears(
     and changes nothing else, unless two columns are identical. The
     :doc:`column-order guide </docs/guides/column-order>` says what the rank keeps under a new
     column order, and how ``andrey.config(tie_break="position")`` sorts the columns by position
-    instead. The fit draws no random numbers and runs on one BLAS thread, so the host's thread count
+    instead. The fit uses no random numbers and runs on one BLAS thread, so the host's thread count
     does not change it.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: each row of the loss reads a
@@ -2189,8 +2189,8 @@ def rpcmci(
     switch_threshold : float, default=0.5
         The weight above which a time step joins a regime's PCMCI step and model fit, in ``(0, 1)``.
         Step ``t`` joins regime ``k`` when ``gamma_k(t) > switch_threshold``, with the weight
-        rounded to 9 decimals. The first weights are drawn in ``[0, 1)``, so ``1`` would leave every
-        regime empty.
+        rounded to 9 decimals. The first weights are sampled in ``[0, 1)``, so ``1`` would leave
+        every regime empty.
     tau_max : int, default=1
         The largest lag tested, at least ``1``: links at lags ``1`` to ``tau_max`` are tested.
     pc1_alpha : float, default=0.2
@@ -2226,7 +2226,7 @@ def rpcmci(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Start ``0`` draws its first regime weights from ``seed``, start ``a > 0`` from
+        unset. Start ``0`` takes its first regime weights from ``seed``, start ``a > 0`` from
         ``SeedSequence(seed, spawn_key=(a,))``, so each start depends on ``seed`` and ``a`` only.
         ``metadata["seed"]`` records the seed used.
 
@@ -2289,11 +2289,11 @@ def rpcmci(
     differ only in the strength of a link. The number of regimes and the largest number of switches
     must be given.
 
-    A start draws its regime weights uniformly in ``[0, 1)`` and repeats two steps [1]_. First, for
-    each regime ``k``, PCMCI runs on the steps ``t`` with ``gamma_k(t) > switch_threshold``: each
-    test reads those steps as the time of its effect and the lagged values of every earlier step.
-    Each variable is regressed by least squares, with an intercept, on its MCI parents in the regime
-    over the same steps, and the fit predicts every step from ``tau_max`` on. Second, with
+    A start samples its regime weights uniformly in ``[0, 1)`` and repeats two steps [1]_. First,
+    for each regime ``k``, PCMCI runs on the steps ``t`` with ``gamma_k(t) > switch_threshold``:
+    each test reads those steps as the time of its effect and the lagged values of every earlier
+    step. Each variable is regressed by least squares, with an intercept, on its MCI parents in the
+    regime over the same steps, and the fit predicts every step from ``tau_max`` on. Second, with
     ``c_k(t)`` the squared residuals of regime ``k`` at step ``t`` summed over the variables, each
     residual divided by the variable's standard deviation over the regime's steps, the weights
     become the solution of the linear program that minimizes ``sum_k sum_t gamma_k(t) c_k(t)`` over
@@ -2365,8 +2365,8 @@ def rpcmci(
     >>> out.n_regimes, out.regimes.shape
     (2, (600,))
 
-    :func:`~andrey.data.sample_regime_series` draws a series of this kind along with the true graph
-    for each regime.
+    :func:`~andrey.data.sample_regime_series` generates a series of this kind along with the true
+    graph for each regime.
     """
     from andrey.temporal.pcmci import design_column_name, design_test
     from andrey.temporal.rpcmci import rpcmci as _native
@@ -2600,22 +2600,26 @@ def undecided_links(undecided: np.ndarray | None, labels: tuple[str, ...] | None
 
 def possibly_separable_links(
     rows: RowCounts,
-    drawn: np.ndarray,
+    output_adjacency: np.ndarray,
     undecided: np.ndarray | None,
     labels: tuple[str, ...] | None,
     constraints: LaggedConstraints | None = None,
 ) -> dict:
-    """Return ``{"possibly_separable": ...}``, the drawn links a set not tested might separate.
+    """Return ``{"possibly_separable": ...}``: result links that an untested set might separate.
 
-    ``drawn[lag, i, j]`` marks the links drawn, and the flagged ones are those of
+    ``output_adjacency[lag, i, j]`` marks the links in the result, and the flagged ones are those of
     :func:`~andrey.temporal.pcmci.flagged_links`, excluding links required by ``constraints``. Links
     follow :func:`undecided_links`; ``{}`` when none is flagged.
     """
     from andrey.temporal.pcmci import flagged_links
 
     required = None if constraints is None else constraints.required
-    flagged = _link_pairs(flagged_links(rows, drawn, undecided, required))
-    return {"possibly_separable": _named_links(flagged, drawn.shape[1], labels)} if flagged else {}
+    flagged = _link_pairs(flagged_links(rows, output_adjacency, undecided, required))
+    return (
+        {"possibly_separable": _named_links(flagged, output_adjacency.shape[1], labels)}
+        if flagged
+        else {}
+    )
 
 
 def _link_pairs(links: np.ndarray) -> set[tuple[int, int]]:

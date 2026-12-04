@@ -150,8 +150,8 @@ def gin(data: npt.ArrayLike, *, alpha: float = 0.05) -> StructureOutput:
     >>> out.metadata["clusters"], out.structure.labels
     ([[0, 1, 2]], ('X1', 'X2', 'X3', 'L1'))
 
-    :func:`~andrey.data.measurement.sample_measurement_model` draws data of this kind along with the
-    graph GIN can identify.
+    :func:`~andrey.data.measurement.sample_measurement_model` generates data of this kind along with
+    the graph GIN can identify.
     """
     from andrey.latent.gin import gin_structure
 

@@ -79,7 +79,7 @@ def _plain_insert_best(
 def _dag(rng: np.random.Generator, d: int, kind: str) -> np.ndarray:
     """A random DAG as marks: ``adj[j, i] == ARROW`` and ``adj[i, j] == TAIL`` for ``i -> j``.
 
-    ``er`` draws each pair with one probability. ``chordal`` gives every node parents that are
+    ``er`` includes each pair with one probability. ``chordal`` gives every node parents that are
     adjacent to each other, so the CPDAG has undirected components with large cliques and no
     v-structure; ``chordal_v`` adds a few forward edges to create some. Nodes are relabeled at
     random so the topological order is not the column order.
@@ -114,7 +114,7 @@ def _dag(rng: np.random.Generator, d: int, kind: str) -> np.ndarray:
 
 
 def _gaussian_data(rng: np.random.Generator, dag: np.ndarray, n: int) -> np.ndarray:
-    """Draws of the linear Gaussian SEM whose edges are the arrows of ``dag``."""
+    """Generated data from the linear Gaussian SEM whose edges are the arrows of ``dag``."""
     d = dag.shape[0]
     weights = (dag.T == ARROW) * rng.uniform(0.5, 1.0, (d, d)) * rng.choice([-1.0, 1.0], (d, d))
     return rng.standard_normal((n, d)) @ np.linalg.inv(np.eye(d) - weights)

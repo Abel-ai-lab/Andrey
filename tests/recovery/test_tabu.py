@@ -28,7 +28,7 @@ _EBIC_GAMMA = 1.0
 
 
 def _er_sample(d: int, seed: int):
-    """A standardized linear-Gaussian sample on an Erdos-Renyi DAG of average degree 2."""
+    """A standardized linear-Gaussian dataset on an Erdos-Renyi DAG of average degree 2."""
     n = 1000 if d <= 8 else 2000
     return data.sample_scm(
         graph="erdos_renyi", d=d, n=n, seed=seed, density=2.0, scale="standardize"

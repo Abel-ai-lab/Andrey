@@ -18,12 +18,12 @@ and they enter a test as the same columns at every lag. The phases are those of
 2. **Context pass.** The skeleton (:func:`~andrey.temporal.pcmciplus.skeleton`) tests the links from
    the time contexts, at lags ``0`` to ``tau_max``, and from the space contexts, at lag ``0``, into
    the system variables. Every link between two system variables stays, untested. A subset ``S``
-   draws from the lag-0 neighbors, contexts included. The context links that survive are directed
+   is taken from the lag-0 neighbors, contexts included. The context links that survive are directed
    into the system and join the parents of their system variable.
 3. **Dummy pass.** The skeleton tests the links from the dummies into the system variables, at lag
-   ``0``. ``S`` draws from the system variables. The links that survive join the parents.
+   ``0``. ``S`` is taken from the system variables. The links that survive join the parents.
 4. **System pass.** The skeleton tests the links between system variables, given the lagged,
-   context, and dummy parents of both ends. ``S`` draws from the system variables.
+   context, and dummy parents of both ends. ``S`` is taken from the system variables.
 5. **Colliders and rules.** Phases 3 and 4 of PCMCI+ orient the lag-0 links between system
    variables. A triple's last two nodes are system variables, and its first can be a context or a
    dummy, so a link ``C -> X_t - Y_t`` helps orient ``X_t - Y_t``.

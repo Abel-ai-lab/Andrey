@@ -188,7 +188,7 @@ def _found_links(out: andrey.StructureOutput) -> set[tuple[int, int, int]]:
 
 @functools.cache
 def _scores() -> tuple[float, float, float, float]:
-    """Recall and precision of the system links and of the context links, over seeds."""
+    """Recall and precision of the system links and of the context links, over datasets."""
     hits = misses = extras = context_hits = context_links = context_found = 0
     for seed in range(5):
         series = sample_context_series(n_datasets=10, n_steps=100, seed=seed)

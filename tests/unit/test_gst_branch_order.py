@@ -32,7 +32,7 @@ D_NODES, N_SAMPLES = 12, 400
 
 
 def _sample() -> np.ndarray:
-    """Return a sample with several improving additions."""
+    """Return a dataset with several improving additions."""
     rng = np.random.default_rng(0)
     x = rng.standard_normal((N_SAMPLES, D_NODES))
     for j in range(1, D_NODES):

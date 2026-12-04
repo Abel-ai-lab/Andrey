@@ -3,7 +3,7 @@
 The sentences shared by many methods match the table in ``scripts/docstring_text.py``, the sections
 come in the standard's order, Warns names ``DataTypeWarning``, an iteration cap's
 ``SearchLimitWarning``, ``ExperimentalWarning``, and ``BoundaryWarning`` where a fit can raise them,
-Notes ends with Limitations, and an example whose fit draws random numbers passes ``seed=0``.
+Notes ends with Limitations, and an example whose fit uses random numbers passes ``seed=0``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import pytest
 
 import andrey
 import scripts.docstring_text as shared
-from andrey.api._method import draws_random_numbers
+from andrey.api._method import uses_random_numbers
 from andrey.core.ci_missing import TESTWISE_CLAIM
 from andrey.spec import REGISTRY
 from andrey.spec.concepts import CONCEPTS
@@ -90,13 +90,13 @@ def test_warns_lists_the_data_cap_experimental_and_boundary_warnings(method):
     assert ("BoundaryWarning" in listed) == shared.can_pass_boundary(method)
 
 
-def draws_by_default(method: str) -> bool:
+def uses_random_numbers_by_default(method: str) -> bool:
     spec = REGISTRY[method]
     parameters = inspect.signature(getattr(andrey, method)).parameters.values()
     defaults = {p.name: p.default for p in parameters if p.default is not inspect.Parameter.empty}
-    return spec.seeded and draws_random_numbers(spec, defaults)
+    return spec.seeded and uses_random_numbers(spec, defaults)
 
 
-@pytest.mark.parametrize("method", [m for m in REGISTRY if draws_by_default(m)])
-def test_an_example_whose_fit_draws_random_numbers_passes_seed_0(method):
+@pytest.mark.parametrize("method", [m for m in REGISTRY if uses_random_numbers_by_default(m)])
+def test_an_example_whose_fit_uses_random_numbers_passes_seed_0(method):
     assert "seed=0" in section(docstring(method), "Examples")

@@ -1,7 +1,7 @@
 """Profile one supported method's fit on one dataset, with the profiler's own cost taken out.
 
 The method's public call and the dataset come from the identity corpus (:mod:`qa.identity`): one
-of the method's quality-gate datasets or its larger dataset, at one draw. Every fit runs on the
+of the method's quality-gate datasets or its larger dataset, at one seed. Every fit runs on the
 numpy backend with one worker and one BLAS thread. After the warm-up fits, the wall time is the
 minimum over plain fits with no profiler attached, printed with the host: the CPU, the Python,
 NumPy, and SciPy versions, the loaded BLAS, and the thread settings.
@@ -228,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("method", help="a supported method")
     ap.add_argument("dataset", nargs="?", help="a dataset key of the method (see --list)")
     ap.add_argument("--list", action="store_true", help="list the method's dataset keys")
-    ap.add_argument("--seed", type=int, default=0, help="the draw of the dataset")
+    ap.add_argument("--seed", type=int, default=0, help="the seed of the dataset")
     ap.add_argument("--fits", type=int, default=3, help="timed plain fits; the fastest counts")
     ap.add_argument("--warmup", type=int, default=1, help="fits before the timed fits")
     ap.add_argument("--rows", type=int, default=25, help="functions to print")
@@ -255,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print("\n".join(lines))
     print(
-        f"{args.method} on {args.dataset} draw {args.seed}, shape {x.shape}: "
+        f"{args.method} on {args.dataset} seed {args.seed}, shape {x.shape}: "
         f"{seconds:.3f} s, fastest of {args.fits} fits after {args.warmup} warm-up"
     )
     print(f"profiler cost per call: {overhead * 1e9:.0f} ns, taken out of each function's time\n")

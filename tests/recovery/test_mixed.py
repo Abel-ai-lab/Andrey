@@ -174,9 +174,9 @@ def test_cdnod_with_a_mixed_test_finds_a_shift_in_one_domain_of_three():
         ]
 
 
-# A random network: 10 variables, 10 edges, half of them categorical, 5000 rows. On this draw every
-# fit below finds the true CPDAG (SHD 0); the margin allows for a change in tie-breaking without
-# hiding a broken build, which scores near the empty graph's 10.
+# A random network: 10 variables, 10 edges, half of them categorical, 5000 rows. On this dataset
+# every fit below finds the true CPDAG (SHD 0); the margin allows for a change in tie-breaking
+# without hiding a broken build, which scores near the empty graph's 10.
 _RANDOM = {"d": 10, "n": 5000, "seed": 4}
 _MARGIN = 2
 
@@ -213,7 +213,7 @@ def test_a_random_network_is_recovered_within_the_margin(random_network, fit):
 
 @pytest.mark.parametrize("score_func", ["degen_gauss", "cond_gauss"])
 def test_hc_gives_no_categorical_node_a_continuous_parent(score_func):
-    """Hill climbing keeps to conditional linear Gaussian networks, as the data were drawn."""
+    """Hill climbing keeps to conditional linear Gaussian networks, as the data were generated."""
     ds = sample_mixed(d=6, n=1000, seed=2)
     categorical = ds.provenance["config"]["categorical"]
     out = andrey.hc(ds.data, score_func=score_func, categorical=categorical)

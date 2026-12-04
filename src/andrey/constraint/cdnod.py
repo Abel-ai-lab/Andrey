@@ -124,7 +124,7 @@ def cdnod(
     step, which orients only undirected edges, so it never orients against them. ``workers``
     worker processes share the skeleton search's larger conditioning-size passes
     (:func:`~andrey.constraint.pc.adjacency_search`); ``None`` reads
-    ``andrey.config.n_jobs``. ``seed`` fixes the draws of a stochastic ``indep_test``
+    ``andrey.config.n_jobs``. ``seed`` fixes the random numbers of a stochastic ``indep_test``
     (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`); ``None`` uses ``ANDREY_SEED``.
     ``degrees_of_freedom`` reaches a categorical ``indep_test``
     (:class:`~andrey.core.ci.ChiSquare`). Returns a ``GraphStructure`` tagged ``"cpdag"``: its
@@ -360,7 +360,7 @@ def _orient_pair(pdag: np.ndarray, cause: int, effect: int, extra: tuple[int, ..
 def _deconfounding_sets(
     pdag: np.ndarray, vl: int, vk: int, n_features: int
 ) -> tuple[list[int], list[int]]:
-    """Return ``(Z1, Z2)`` for the pair ``(vl, vk)``, members drawn from the neighbors of ``vl``.
+    """Return ``(Z1, Z2)`` for the pair ``(vl, vk)``, members taken from the neighbors of ``vl``.
 
     See the module docstring for the rule. Only data variables (indices below ``n_features``)
     are candidates, and walks never pass through other nodes.

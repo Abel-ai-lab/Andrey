@@ -27,7 +27,7 @@ def _full_ges_marks(x: np.ndarray) -> np.ndarray:
 
 
 def sample_dag(d: int, n: int, density: float, seed: int) -> data.CausalDataset:
-    """Sample a standardized linear-Gaussian DAG at the requested edge density."""
+    """Generate standardized linear-Gaussian data on a DAG at the requested edge density."""
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d, avg_degree=density * (d - 1)),
         functional=data.functional.linear(weight_range=(0.5, 1.5)),

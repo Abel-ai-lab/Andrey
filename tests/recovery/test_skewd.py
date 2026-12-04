@@ -1,10 +1,10 @@
 """SkewD and SkewD-MV recover the direction of data from their own model, skew-normal
 location-scale models, better than the floors of ``andrey.metrics``.
 
-The first tests write their draws by hand. The last two draw from ``andrey.data``: a
-location-scale model with ``andrey.data.noise.skew_normal`` noise and, as in the paper's
-simulations, Gaussian causes for the pairs and uniform source nodes for the graph, at the paper's
-1,000 rows. They run at the release gates.
+The first tests write their data generators by hand. The last two generate data with
+``andrey.data``: a location-scale model with ``andrey.data.noise.skew_normal`` noise and, as in the
+paper's simulations, Gaussian causes for the pairs and uniform source nodes for the graph, at the
+paper's 1,000 rows. They run at the release gates.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def test_skewd_mv_beats_the_empty_graph_on_a_skew_normal_tree(optimizer):
 
 @pytest.mark.release
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
-def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
+def test_skewd_names_the_direction_of_pairs_generated_by_andrey_data(optimizer):
     by_test, by_likelihood, causes = [], [], set()
     for seed in range(PAIRS):
         pair = data.sample_scm(
@@ -106,7 +106,7 @@ def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
         fits = out.metadata["log_likelihoods"]
         forward = fits["forward"] > fits["backward"]  # forward is column 0 -> column 1
         by_likelihood.append(1 if forward == (cause == 0) else -1)
-    assert causes == {0, 1}  # the seed draws the direction
+    assert causes == {0, 1}  # the seed chooses the direction
     # The likelihood criterion, the default, reads the same two fits.
     for predicted in (by_likelihood, by_test):
         right = sum(p == 1 for p in predicted)
@@ -116,7 +116,7 @@ def test_skewd_names_the_direction_of_pairs_drawn_by_andrey_data(optimizer):
 
 @pytest.mark.release
 @pytest.mark.parametrize("optimizer", OPTIMIZERS)
-def test_skewd_mv_beats_the_empty_graph_on_a_graph_drawn_by_andrey_data(optimizer):
+def test_skewd_mv_beats_the_empty_graph_on_a_graph_generated_by_andrey_data(optimizer):
     # Six nodes with as many edges as nodes and 1,000 rows, the smaller graphs of the paper.
     # ``rescale`` keeps each scale a smooth function of the parents at every depth.
     graph = data.sample_scm(

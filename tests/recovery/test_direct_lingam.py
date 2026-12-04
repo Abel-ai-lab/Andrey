@@ -120,7 +120,7 @@ def _counted(original, calls: list[int]):
 
 
 def _exchangeable_columns(seed: int, n: int) -> np.ndarray:
-    """Columns 0 and 1 swap into a row permutation of the sample: their scores tie but for rounding.
+    """Columns 0 and 1 swap into a row permutation of the data: their scores tie but for rounding.
 
     Both are exogenous causes of column 2, and columns 3 and 4 are independent.
     """

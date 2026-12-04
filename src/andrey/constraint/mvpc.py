@@ -64,9 +64,9 @@ class PermutationCorrection:
     the indicators of ``{x, y} | S`` and, in turn, of the indicators of ``W``'s own columns. With
     an empty ``W``, or off the candidates, it is the test-wise deletion test ``deletion``. Else, on
     the rows where ``{x, y} | S`` and ``W`` are observed, each of ``x``, ``y``, and ``S`` is
-    regressed on ``W`` with an intercept; as many rows as the block has are drawn without
+    regressed on ``W`` with an intercept; as many rows as the block has are sampled without
     replacement from the rows where ``W`` is observed, in random order, and each variable's virtual
-    value is its regression's prediction at the drawn ``W`` plus its own residual. The query's
+    value is its regression's prediction at the sampled ``W`` plus its own residual. The query's
     partial-correlation test runs on those virtual rows (Tu et al. 2019, Algorithm 2).
 
     The regressions and test need ``max(t, |W| + 2)`` rows in the block, with ``t`` the test's
@@ -77,12 +77,12 @@ class PermutationCorrection:
     test's answer for that conditioning set. ``rows`` counts the rows each PermC query reads, no
     more than deletion reads for that query, and the queries PermC answers ``p = 1``.
 
-    The draw comes from a generator seeded by ``seed`` and by the fingerprints of the queried
-    columns, a digest of where each one's values are missing: a p-value then depends on neither the
-    order of the queries, nor the number of workers, nor the order of the columns, and, as the
-    regressions have an intercept, not on a column's units or origin. The regressions run with BLAS
-    pinned to one thread (``pin_blas``), so a p-value has the same bits whatever the host's thread
-    count.
+    The random subset is selected using a generator seeded by ``seed`` and by the fingerprints of
+    the queried columns, a digest of where each one's values are missing: a p-value then depends on
+    neither the order of the queries, nor the number of workers, nor the order of the columns, and,
+    as the regressions have an intercept, not on a column's units or origin. The regressions run
+    with BLAS pinned to one thread (``pin_blas``), so a p-value has the same bits whatever the
+    host's thread count.
     """
 
     pin_blas = True
@@ -148,8 +148,8 @@ class PermutationCorrection:
         coefficients = np.linalg.lstsq(design, values, rcond=None)[0]
         residuals = values - design @ coefficients
         pool = np.flatnonzero(self._observed[:, parents].all(axis=1))
-        drawn = self._generator(x, y, given).permutation(pool)[:m]
-        shuffled = np.column_stack([np.ones(m), self._data[drawn][:, parents]])
+        subset = self._generator(x, y, given).permutation(pool)[:m]
+        shuffled = np.column_stack([np.ones(m), self._data[subset][:, parents]])
         virtual = shuffled @ coefficients + residuals
         p = float(self._test(virtual)(0, 1, range(2, len(tested))))
         self.rows.add([m], [p], [x], [y])

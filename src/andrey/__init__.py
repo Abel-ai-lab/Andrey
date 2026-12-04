@@ -121,7 +121,7 @@ __all__ = [
     # Test the independences a DAG or CPDAG implies against data: p-values and a uniformity verdict.
     "markov_check",
     "MarkovCheckOutput",
-    # Seeds random, NumPy's global generator, and torch for the caller's own draws.
+    # Seeds random, NumPy's global generator, and torch for the caller's own random numbers.
     "seed_all",
     # Backend grammar: pick the backend + n_jobs, layered selection (see ANDREY_BACKEND).
     "config",

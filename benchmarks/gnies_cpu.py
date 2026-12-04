@@ -65,12 +65,12 @@ from andrey_bench.adapters import andrey_gnies, gnies_gnies
 
 @dataclass(frozen=True, kw_only=True)
 class PaperLinear(Linear):
-    """Linear equations with positive weights: the absolute value of the stock signed draw."""
+    """Linear equations with positive weights: the absolute value of the stock signed weights."""
 
     name: str = "linear_positive"
 
-    def draw_weights(self, draw, rng):
-        return np.abs(super().draw_weights(draw, rng))
+    def sample_weights(self, draw, rng):
+        return np.abs(super().sample_weights(draw, rng))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,7 +79,7 @@ class PaperGaussian(Gaussian):
 
     name: str = "gaussian_u12"
 
-    def draw_scales(self, d, rng):
+    def sample_scales(self, d, rng):
         return np.sqrt(rng.uniform(1.0, 2.0, d))
 
 

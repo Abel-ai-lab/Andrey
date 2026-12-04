@@ -196,7 +196,7 @@ def sample(sem: SEM, seed: list[int]) -> tuple[np.ndarray, np.ndarray]:
 
 def _pinned_specs():
     """The linear functional and the Gaussian noise of ``andrey.data``, with given weights and noise
-    scales: a seed of ``SCM.sample`` redraws both, and a scenario fixes them."""
+    scales: a seed of ``SCM.sample`` samples both anew, and a scenario fixes them."""
     from dataclasses import field
 
     from andrey.data.functional import Linear
@@ -206,14 +206,14 @@ def _pinned_specs():
     class PinnedLinear(Linear):
         pinned: tuple[float, ...] = field(default=())
 
-        def draw_weights(self, draw, rng):
+        def sample_weights(self, draw, rng):
             return np.array(self.pinned)
 
     @dataclass(frozen=True, kw_only=True)
     class PinnedGaussian(Gaussian):
         pinned: tuple[float, ...] = field(default=())
 
-        def draw_scales(self, d, rng):
+        def sample_scales(self, d, rng):
             return np.array(self.pinned)
 
     return PinnedLinear, PinnedGaussian

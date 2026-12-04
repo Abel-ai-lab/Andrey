@@ -25,7 +25,7 @@ Yang, Katcoff, and Uhler 2018; Squires, Wang, and Uhler 2020):
 Every choice that goes by variable index follows the engine's variable order: the caller sorts the
 columns by :func:`~andrey.core.ties.tie_ranks` first. Start ``0`` breaks the minimum-degree ties by
 the lowest index and visits children in the order of their arrows ``(i, j)``; start ``s >= 1``
-draws both from :func:`~andrey.core.seeding.start_rng`.
+takes both from :func:`~andrey.core.seeding.start_rng`.
 
 A method plugs in through :class:`Rules`: which covered arrows are I-covered, the objective, which
 children the search admits, the restart test, and the visiting priority. :func:`igsp_rules` gives
@@ -173,7 +173,7 @@ def _min_degree_order(
 
     A vertex can be eliminated only when no remaining vertex must come after it (``before``), as
     the eliminated vertex goes last among the remaining ones. Ties go to the lowest vertex without
-    ``rng`` and to a draw from ``rng`` with it.
+    ``rng`` and to a random choice from ``rng`` with it.
     """
     n = len(adjacent)
     neighbors = [set(a) for a in adjacent]

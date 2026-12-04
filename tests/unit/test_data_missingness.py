@@ -1,7 +1,7 @@
 """Missing values in ``andrey.data``: the masks of ``andrey.data.missingness`` and ``missing=``.
 
-The checks on how a mask depends on the data draw it over independent standard normal columns, so
-an indicator that depends on a column it does not record shows as an association with that
+The checks on how a mask depends on the data generate it over independent standard normal columns,
+so an indicator that depends on a column it does not record shows as an association with that
 column. They use fixed seeds, large samples, and a level of ``1e-3`` split over the columns tested.
 """
 
@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from scipy import stats
 
+import andrey
 import andrey.data as data
 from andrey.data import missingness as m
 
@@ -40,7 +41,7 @@ MECHANISMS = [
 
 @pytest.mark.parametrize("mechanism", MECHANISMS)
 def test_each_column_that_can_go_missing_loses_about_rate_of_its_values(mechanism):
-    record = m.draw(_normal(), mechanism, seed=1)
+    record = m.generate(_normal(), mechanism, seed=1)
     shares = record.mask[:, sorted(record.parents)].mean(axis=0)
     assert np.allclose(shares, 0.2, atol=0.03), shares
     always = [c for c in range(6) if c not in record.parents]
@@ -51,7 +52,7 @@ def test_each_column_that_can_go_missing_loses_about_rate_of_its_values(mechanis
 @pytest.mark.parametrize("mechanism", MECHANISMS)
 def test_each_indicator_depends_on_its_recorded_parents_and_no_other_column(mechanism):
     X = _normal()
-    record = m.draw(X, mechanism, seed=2)
+    record = m.generate(X, mechanism, seed=2)
     level = ALPHA / (len(record.parents) * X.shape[1])
     for column, parents in record.parents.items():
         for other in range(X.shape[1]):
@@ -64,7 +65,7 @@ def test_each_indicator_depends_on_its_recorded_parents_and_no_other_column(mech
 
 def test_mcar_indicators_have_no_parents_and_are_independent_of_every_column():
     X = _normal()
-    record = m.draw(X, m.mcar(0.3, observed=0.5), seed=3)
+    record = m.generate(X, m.mcar(0.3, observed=0.5), seed=3)
     assert len(record.parents) == 3 and all(p == [] for p in record.parents.values())
     for column in record.parents:
         for other in range(X.shape[1]):
@@ -73,18 +74,18 @@ def test_mcar_indicators_have_no_parents_and_are_independent_of_every_column():
 
 def test_mar_parents_are_always_observed_and_mnar_parents_can_go_missing():
     X = _normal(d=10)
-    mar = m.draw(X, m.mar(0.2, observed=0.3), seed=4).parents
+    mar = m.generate(X, m.mar(0.2, observed=0.3), seed=4).parents
     assert all(set(pa) and not set(pa) & set(mar) for pa in mar.values())
     assert len(mar) == 7
-    mnar = m.draw(X, m.mnar(0.2, form="quantile"), seed=4).parents
+    mnar = m.generate(X, m.mnar(0.2, form="quantile"), seed=4).parents
     assert all(len(pa) == 1 and pa[0] in mnar and pa[0] != c for c, pa in mnar.items())
-    selfm = m.draw(X, m.self_masking(0.2), seed=4).parents
+    selfm = m.generate(X, m.self_masking(0.2), seed=4).parents
     assert all(pa == [c] for c, pa in selfm.items())
 
 
 def test_a_self_masking_indicator_depends_on_its_own_column():
     X = _normal()
-    record = m.draw(X, m.self_masking(0.3, form="quantile"), seed=5)
+    record = m.generate(X, m.self_masking(0.3, form="quantile"), seed=5)
     for column in record.parents:
         assert _associated(X[:, column], record.mask[:, column]) < ALPHA
         assert X[record.mask[:, column], column].mean() < X[~record.mask[:, column], column].mean()
@@ -92,7 +93,7 @@ def test_a_self_masking_indicator_depends_on_its_own_column():
 
 def test_given_parents_are_the_recorded_ones_and_the_quantile_form_has_its_two_probabilities():
     X = _normal(n=20000)
-    record = m.draw(X, m.mar(0.3, form="quantile", parents={3: [0], 4: [1]}), seed=6)
+    record = m.generate(X, m.mar(0.3, form="quantile", parents={3: [0], 4: [1]}), seed=6)
     assert record.parents == {3: [0], 4: [1]}
     q = (0.3 - m.P_LOW) / (m.P_HIGH - m.P_LOW)
     below = X[:, 0] < np.quantile(X[:, 0], q)
@@ -114,13 +115,13 @@ def test_the_same_seed_without_missing_gives_the_complete_data():
     assert np.array_equal(masked.params.edges, complete.params.edges)
     assert np.array_equal(masked.params.weights, complete.params.weights)
     assert masked.report == complete.report and complete.missing is None
-    assert np.array_equal(m.draw(complete.data, m.mnar(0.2), seed=7).mask, mask)
+    assert np.array_equal(m.generate(complete.data, m.mnar(0.2), seed=7).mask, mask)
     config = masked.provenance["config"]["missing"]
     assert config["mechanism"] == "mnar" and config["rate"] == 0.2
     assert config["parents"] == {str(c): pa for c, pa in masked.missing.parents.items()}
 
 
-def test_sample_scm_forwards_missing_and_another_seed_draws_another_mask():
+def test_sample_scm_forwards_missing_and_another_seed_generates_another_mask():
     a = data.sample_scm(d=6, n=300, seed=8, density=2, missing=m.mcar(0.2))
     b = data.sample_scm(d=6, n=300, seed=9, density=2, missing=m.mcar(0.2))
     assert a.missing is not None and not np.array_equal(a.missing.mask, b.missing.mask)
@@ -128,10 +129,10 @@ def test_sample_scm_forwards_missing_and_another_seed_draws_another_mask():
 
 def test_every_column_that_can_go_missing_keeps_two_observed_values():
     for seed in range(20):
-        record = m.draw(_normal(n=4, d=3), m.mcar(0.5), seed=seed)
+        record = m.generate(_normal(n=4, d=3), m.mcar(0.5), seed=seed)
         assert ((~record.mask).sum(axis=0) >= m.MIN_OBSERVED).all()
-    with pytest.raises(ValueError, match="no draw in 100"):
-        m.draw(_normal(n=2, d=3), m.mcar(0.99), seed=0)
+    with pytest.raises(ValueError, match="no attempt in 100"):
+        m.generate(_normal(n=2, d=3), m.mcar(0.99), seed=0)
 
 
 @pytest.mark.parametrize(
@@ -164,6 +165,13 @@ def test_a_mechanism_outside_its_rules_raises(build, match):
         (np.ones((50, 3)), m.mar(0.2, parents={2: [0]}), "constant"),
     ],
 )
-def test_a_draw_the_data_cannot_hold_raises(X, mechanism, match):
+def test_a_mask_the_data_cannot_hold_raises(X, mechanism, match):
     with pytest.raises(ValueError, match=match):
-        m.draw(X, mechanism, seed=0)
+        m.generate(X, mechanism, seed=0)
+
+
+def test_draw_warns_and_returns_the_mask_of_generate():
+    X = _normal()
+    with pytest.warns(andrey.DeprecatedArgumentWarning, match="named generate"):
+        record = m.draw(X, m.mcar(0.2), seed=3)
+    assert np.array_equal(record.mask, m.generate(X, m.mcar(0.2), seed=3).mask)

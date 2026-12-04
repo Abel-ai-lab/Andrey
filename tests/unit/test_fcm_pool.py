@@ -275,7 +275,7 @@ def test_a_facade_cpcm_graph_gives_the_same_output_with_workers(prep, pools, mon
 def test_only_the_columns_whose_scale_changes_with_the_parents_are_fitted_on_workers(
     pools, monkeypatch
 ):
-    """The fits of a count column, whose randomized residual reads uniforms drawn from the seed
+    """The fits of a count column, whose randomized residual reads uniforms generated from the seed
     and the column, stay in this process; the other columns' go to the pool, and the output is the
     serial one."""
     monkeypatch.setenv(CPCM, "0")
@@ -298,7 +298,7 @@ def test_only_the_columns_whose_scale_changes_with_the_parents_are_fitted_on_wor
 
 def test_negative_binomial_columns_fitted_on_workers_give_the_serial_output(pools, monkeypatch):
     """The negative binomial size changes with the parents, so its fits go to the pool; their
-    randomized residuals read uniforms drawn from the seed and the column, as in this process."""
+    randomized residuals read uniforms set by the seed and the column, as in this process."""
     monkeypatch.setenv(CPCM, "0")
     rng = np.random.default_rng(5)
     x = rng.normal(size=150)

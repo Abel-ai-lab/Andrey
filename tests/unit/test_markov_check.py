@@ -45,7 +45,7 @@ def test_the_uniformity_p_value_is_exact_for_one_p_value():
 
 @functools.cache
 def uniformity_p_values(m: int) -> np.ndarray:
-    """The uniformity p-values of 10,000 sets of ``m`` uniform p-values, drawn from seed ``m``."""
+    """The uniformity p-values of 10,000 sets of ``m`` uniform p-values, sampled with seed ``m``."""
     sets = np.random.default_rng(m).uniform(size=(10_000, m))
     return np.array([anderson_darling_uniform(u)[1] for u in sets])
 
@@ -123,7 +123,7 @@ def test_a_cpdag_is_checked_through_a_dag_of_its_class():
     assert check.n_tests == markov_check(sample.graph, sample.data).n_tests
 
 
-def test_seed_sets_the_row_draws_and_sample_fraction_one_draws_none():
+def test_seed_sets_the_row_subsets_and_sample_fraction_one_takes_every_row():
     sample = _sample(8, 400, 4)
     a = markov_check(sample.graph, sample.data, seed=1)
     assert np.array_equal(a.p_values, markov_check(sample.graph, sample.data, seed=1).p_values)

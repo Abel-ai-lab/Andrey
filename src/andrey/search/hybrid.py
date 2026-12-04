@@ -47,7 +47,7 @@ def candidate_graph(
     smaller blanket (:mod:`andrey.constraint.blanket`). ``"pc"``
     keeps PC's skeleton (:func:`~andrey.constraint.pc.adjacency_search`). Each runs the
     ``indep_test`` test at level ``alpha``; ``categorical`` marks the categorical columns for a
-    mixed-data test; ``seed`` fixes the draws of a stochastic test (``None`` uses
+    mixed-data test; ``seed`` fixes the random numbers of a stochastic test (``None`` uses
     ``ANDREY_SEED``); ``degrees_of_freedom`` reaches a categorical test; ``max_depth`` caps every
     test's conditioning set.
 
@@ -137,10 +137,10 @@ def rsmax2(
     Returns the CPDAG, the total score of the DAG found (lower is better), and the candidate graph.
     ``constraints`` reach the restrict phase as :func:`candidate_graph` describes, for ``"mmpc"``
     and ``"pc"`` only, and the maximize phase whole, with the candidate graph as its allowed pairs
-    together with the pairs of the required edges (:func:`restricted`). ``seed`` fixes the draws of
-    a stochastic ``indep_test`` in the restrict phase (``None`` uses ``ANDREY_SEED``). ``max_depth``
-    caps the restrict phase's conditioning sets and ``max_parents`` each node's parents in the
-    maximize phase.
+    together with the pairs of the required edges (:func:`restricted`). ``seed`` fixes the random
+    numbers of a stochastic ``indep_test`` in the restrict phase (``None`` uses ``ANDREY_SEED``).
+    ``max_depth`` caps the restrict phase's conditioning sets and ``max_parents`` each node's
+    parents in the maximize phase.
     """
     candidates = candidate_graph(
         X,

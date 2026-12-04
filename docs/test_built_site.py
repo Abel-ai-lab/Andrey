@@ -84,8 +84,9 @@ PUBLIC_MODULES = (
     (andrey.viz, "viz."),
     (andrey.viz.mpl, "viz.mpl."),
 )
-# Documented in prose instead of an autosummary page: a str, and module-level instances.
-COVERAGE_SKIP = {"__version__", "config", "viz.LIGHT", "viz.DARK"}
+# Documented in prose instead of an autosummary page: a str, module-level instances, and a former
+# name the upgrade guide lists.
+COVERAGE_SKIP = {"__version__", "config", "viz.LIGHT", "viz.DARK", "data.missingness.draw"}
 # The longest description a page may carry: search results show about this many characters, and
 # docs/conf.py cuts a description it takes from a page's first paragraph to this length.
 DESCRIPTION_LENGTH = 160

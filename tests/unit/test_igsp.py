@@ -211,7 +211,7 @@ def fixed(graph, family: list[int], kind: str, seed: int):
 @pytest.mark.parametrize("family", [[0], [0, 2]])
 def test_an_intervention_on_a_cause_orients_its_edge_away_from_it(family, kind):
     """With the settings {0} and {0, 2}, the general definition read as in the paper orients
-    0 -> 1 on every seed."""
+    0 -> 1 on every run."""
     for seed in range(20):
         out = fixed(EDGE, family, kind, seed)
         assert out.structure.oriented_edges() == [(0, 1, "directed")], seed

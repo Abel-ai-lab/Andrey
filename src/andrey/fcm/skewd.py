@@ -290,7 +290,7 @@ def _cma_es(
     The (mu/mu_w, lambda) strategy with the default weights and learning rates of Hansen (2016),
     the population :data:`POPULATION`, and the step size :data:`STEP_SIZE`. A candidate is the mean
     plus the step size times the covariance's symmetric square root applied to a standard normal
-    draw: the root, unlike the eigenvectors it is built from, has no signs to choose, so a
+    sample: the root, unlike the eigenvectors it is built from, has no signs to choose, so a
     covariance that differs in its last digits gives the same candidates up to rounding. A
     candidate outside the bounds is moved to the nearest point inside them, and the update reads
     the moved candidate.
@@ -389,9 +389,9 @@ def _identified(design: _Design) -> np.ndarray:
 @dataclass(frozen=True)
 class _Search:
     """One search: the design and effect with the rows it reads, the penalties, the start (in the
-    coordinates of ``frame`` when it is set), the bounds, the optimizer, and the stream CMA-ES draws
-    from (L-BFGS-B draws nothing). The rows are read when the search runs, so a list of searches
-    holds no copy of the data."""
+    coordinates of ``frame`` when it is set), the bounds, the optimizer, and the stream CMA-ES
+    samples from (L-BFGS-B samples nothing). The rows are read when the search runs, so a list of
+    searches holds no copy of the data."""
 
     design: _Design
     effect: np.ndarray
@@ -454,9 +454,9 @@ def _searches(
     optimizer: str,
 ) -> list[_Search]:
     """The searches by ``optimizer`` on ``rows`` from the least-squares start and ``starts``, each
-    with its own stream spawned from ``rng``, so the draws of a search do not depend on how many
-    generations the searches before it ran, nor on the order or the place they run in. Spawning
-    draws nothing from ``rng``, so the fit's other draws are the same for either optimizer.
+    with its own stream spawned from ``rng``, so the random numbers of a search do not depend on how
+    many generations the searches before it ran, nor on the order or the place they run in. Spawning
+    takes nothing from ``rng``, so the fit's other random numbers are the same for either optimizer.
 
     With several parents the searches read ``psi`` in the coordinates of :func:`_identified`: along
     a constant moved between the parents' blocks the likelihood is flat, so the distribution's mean
@@ -501,11 +501,11 @@ def search_device(optimizer: str) -> str:
 def search_pool(workers: int, device: str = "numpy") -> Generator[Run]:
     """A ``run`` function for :func:`fit` that spreads searches over ``workers`` threads; with one
     worker, the searches run in this thread. A search spends its time in NumPy and SciPy array
-    operations, which release the interpreter lock. Every search draws from its own stream, so the
+    operations, which release the interpreter lock. Every search uses its own stream, so the
     results do not depend on the number of workers.
 
     With a PyTorch ``device`` (from :func:`search_device`), the CMA-ES searches of each call run
-    together by :func:`_lockstep` instead, and the ``workers`` threads draw their populations."""
+    together by :func:`_lockstep` instead, and the ``workers`` threads sample their populations."""
     if device != "numpy":
         _load_linalg(device)
     if workers <= 1:
@@ -546,9 +546,10 @@ def torch_threads(device: str) -> contextlib.AbstractContextManager:
     return backend.one_torch_thread() if device == "cpu" else contextlib.nullcontext()
 
 
-#: Generations of each search's draws taken from its stream at once by :func:`_lockstep`: one
-#: draw of ``(k, POPULATION, dim)`` gives the numbers of ``k`` draws of ``(POPULATION, dim)``.
-DRAW_BLOCK = 16
+#: Generations of each search's random numbers taken from its stream at once by :func:`_lockstep`:
+#: one sample of ``(k, POPULATION, dim)`` gives the numbers of ``k`` samples of ``(POPULATION,
+#: dim)``.
+GENERATION_BLOCK = 16
 
 #: Most elements in one ``(searches, rows, POPULATION)`` float64 tensor of a batched likelihood
 #: (1 GiB): :func:`_lockstep` cuts a group of searches into batches of at most this size, fixed by
@@ -563,12 +564,12 @@ def _lockstep(
     results in order; an L-BFGS-B search runs on its own.
 
     Searches with the same rows count, design widths, and coordinates form a group that advances
-    one generation at a time: each search keeps its own distribution, draws its candidates from its
-    own stream as :func:`_cma_es` does, and stops on its own rule; a group's candidates are scored
-    by one batched likelihood, and a stopped search leaves the group. A group of many rows is cut
-    into batches of at most :data:`GROUP_ELEMENTS` likelihood elements, which run one after the
+    one generation at a time: each search keeps its own distribution, samples its candidates from
+    its own stream as :func:`_cma_es` does, and stops on its own rule; a group's candidates are
+    scored by one batched likelihood, and a stopped search leaves the group. A group of many rows is
+    cut into batches of at most :data:`GROUP_ELEMENTS` likelihood elements, which run one after the
     other. ``spread`` (``map``, or a
-    thread pool's) fills the searches' draws. A search's arithmetic does not read the other
+    thread pool's) samples the searches' candidates. A search's arithmetic does not read the other
     searches, but the device rounds differently from NumPy, so its path can differ from
     :func:`_cma_es` in the last digits and grow from there.
     """
@@ -675,15 +676,15 @@ def _cma_es_group(
     # Each search fills its rows of one host buffer from its own stream (pinned for a copy that
     # does not wait); the next fill comes after the device has read the copy.
     host = torch.empty(
-        (n_searches, DRAW_BLOCK, POPULATION, dim), dtype=f64, pin_memory=device == "cuda"
+        (n_searches, GENERATION_BLOCK, POPULATION, dim), dtype=f64, pin_memory=device == "cuda"
     )
     filled = host.numpy()
-    draws = torch.empty((n_searches, 0, POPULATION, dim), dtype=f64, device=device)
+    normals = torch.empty((n_searches, 0, POPULATION, dim), dtype=f64, device=device)
     for generation in range(GENERATIONS):
-        if generation % DRAW_BLOCK == 0:
+        if generation % GENERATION_BLOCK == 0:
             list(spread(lambda i: streams[i].standard_normal(out=filled[i]), range(len(streams))))
-            draws = host[: len(streams)].to(device, non_blocking=True)
-        z = draws[:, generation % DRAW_BLOCK]
+            normals = host[: len(streams)].to(device, non_blocking=True)
+        z = normals[:, generation % GENERATION_BLOCK]
         steps = z @ ((basis * scales[:, None, :]) @ basis.transpose(1, 2))
         candidates = torch.clamp(mean[:, None, :] + sigma[:, None, None] * steps, lower, upper)
         steps = (candidates - mean[:, None, :]) / sigma[:, None, None]
@@ -749,7 +750,7 @@ def _cma_es_group(
             path_s[kept],
         )
         location, scale, effect = location[kept], scale[kept], effect[kept]
-        k_alpha, m_kappa, draws = k_alpha[kept], m_kappa[kept], draws[kept]
+        k_alpha, m_kappa, normals = k_alpha[kept], m_kappa[kept], normals[kept]
         history = [h[kept] for h in history]
         streams = [streams[i] for i in kept.tolist()]
     best_np, value_np = backend.to_numpy(out_best), backend.to_numpy(out_value)
@@ -934,7 +935,7 @@ def fit(
     """Fit the skew-normal location-scale model of ``effect`` given ``parents`` by Algorithm 1.
 
     ``parents`` is ``(n, s)`` and ``effect`` ``(n,)``, both standardized by the caller. The fit
-    draws its random numbers from ``seed`` alone, so the same data and seed give the same fit,
+    takes its random numbers from ``seed`` alone, so the same data and seed give the same fit,
     whatever ``run`` (a function that runs a list of searches and returns their results in order)
     runs the searches on.
     """

@@ -1,4 +1,4 @@
-"""Hidden series in a temporal ``sample_scm`` draw, and the graph LPCMCI identifies from it."""
+"""Hidden series in a temporal ``sample_scm`` dataset, and the graph LPCMCI identifies from it."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from andrey.api._temporal import _lag_graphs
 from andrey.core.structure import ARROW, TAIL, GraphStructure, TemporalStructure, endpoint_marks
 from andrey.data import latent
 
-DRAW = {"functional": "var", "d": 7, "n": 300, "seed": 2, "density": 2.0, "scale": "raw"}
+SETTING = {"functional": "var", "d": 7, "n": 300, "seed": 2, "density": 2.0, "scale": "raw"}
 
 
 def _truth(lag_0: np.ndarray, lag_1: np.ndarray) -> TemporalStructure:
@@ -62,7 +62,7 @@ def _link_set(links) -> set[str]:
         ("varma", [-0.8747063898907396, 1.2285636525969008, 0.37918952084604424]),
     ],
 )
-def test_a_draw_without_hidden_series_keeps_its_recorded_values(functional, last_row):
+def test_data_without_hidden_series_keep_their_recorded_values(functional, last_row):
     ds = data.sample_scm(
         functional=functional, noise="laplace", d=6, n=300, seed=11, density=2.0, scale="raw"
     )
@@ -73,8 +73,8 @@ def test_a_draw_without_hidden_series_keeps_its_recorded_values(functional, last
 
 
 @pytest.mark.parametrize("functional", ["var", "varma"])
-def test_hidden_series_draw_is_reproducible(functional):
-    kwargs = {**DRAW, "functional": functional, "latents": 2}
+def test_data_with_hidden_series_are_reproducible(functional):
+    kwargs = {**SETTING, "functional": functional, "latents": 2}
     a, b = data.sample_scm(**kwargs), data.sample_scm(**kwargs)
     assert np.array_equal(a.data, b.data) and a.graph == b.graph
     assert a.provenance == b.provenance and a.provenance["config"]["latents"] == 2
@@ -83,15 +83,16 @@ def test_hidden_series_draw_is_reproducible(functional):
 
 @pytest.mark.parametrize("shuffle", [False, True])
 def test_hiding_drops_columns_and_relabels_the_truth(shuffle):
-    """The observed columns and the truth are those of the full draw, the hidden series last."""
-    full = data.sample_scm(**DRAW, shuffle=False)
-    ds = data.sample_scm(**DRAW, shuffle=shuffle, latents=2)
+    """The observed columns and the truth are those of the full dataset, with the hidden series
+    last."""
+    full = data.sample_scm(**SETTING, shuffle=False)
+    ds = data.sample_scm(**SETTING, shuffle=shuffle, latents=2)
     assert ds.data.shape == (300, 5) and ds.graph.n_nodes == 7
     source = [
         next(j for j in range(7) if np.array_equal(full.data[:, j], column)) for column in ds.data.T
     ]
     hidden = sorted(set(range(7)) - set(source))
-    order = source + hidden  # ``order[j]`` is the full draw's label of node ``j``
+    order = source + hidden  # ``order[j]`` is the label of node ``j`` in the full dataset
     assert (source == sorted(source)) != shuffle
     assert source == np.sort(source)[ds.provenance["column_order"]].tolist()
     index = np.ix_(order, order)
@@ -107,7 +108,7 @@ def test_hiding_drops_columns_and_relabels_the_truth(shuffle):
 
 
 def test_the_truth_weights_are_the_regression_of_each_series_on_its_parents():
-    kwargs = {**DRAW, "n": 6000, "shuffle": False}
+    kwargs = {**SETTING, "n": 6000, "shuffle": False}
     full, ds = data.sample_scm(**kwargs), data.sample_scm(**kwargs, latents=2)
     hidden = [j for j in range(7) if not any(np.array_equal(full.data[:, j], c) for c in ds.data.T)]
     series = np.concatenate([ds.data, full.data[:, hidden]], axis=1)
@@ -167,7 +168,7 @@ def test_a_random_choice_hides_any_series():
 
 
 def test_the_default_choice_is_not_recorded():
-    assert "latent_choice" not in data.sample_scm(**DRAW, latents=2).provenance["config"]
+    assert "latent_choice" not in data.sample_scm(**SETTING, latents=2).provenance["config"]
 
 
 def test_a_random_choice_hides_nodes_of_a_static_model():
@@ -211,7 +212,7 @@ def test_window_links_take_links_at_several_lags_through_a_hidden_series():
     assert links[1][0][0] == links[1][1][1] == "-->"
 
 
-def test_window_links_take_a_draw_with_series_hidden_at_random():
+def test_window_links_take_data_with_series_hidden_at_random():
     for seed in range(5):
         ds = _paper_model().sample(n=30, seed=seed)
         links = latent.window_links(ds.graph, n_observed=5, tau_max=5)
@@ -222,8 +223,8 @@ def test_window_links_take_a_draw_with_series_hidden_at_random():
             assert links[lag][i][j]  # a link between two observed series stays
 
 
-def test_missing_values_are_drawn_over_the_observed_series():
-    ds = data.sample_scm(**DRAW, latents=2, missing=data.missingness.mcar(0.2))
+def test_missing_values_are_generated_in_the_observed_series():
+    ds = data.sample_scm(**SETTING, latents=2, missing=data.missingness.mcar(0.2))
     assert ds.data.shape == (300, 5) and ds.missing.mask.shape == (300, 5)
     assert 0.1 < np.isnan(ds.data).mean() < 0.3
     assert np.array_equal(np.isnan(ds.data), ds.missing.mask)
@@ -341,8 +342,8 @@ def test_window_graph_matches_a_fit_on_a_long_planted_series():
     assert out.structure == latent.window_pag(truth, n_observed=5, tau_max=2)
 
 
-def test_lpcmci_takes_a_draw_with_hidden_series():
-    ds = data.sample_scm(**{**DRAW, "scale": "standardize"}, latents=2)
+def test_lpcmci_takes_data_with_hidden_series():
+    ds = data.sample_scm(**{**SETTING, "scale": "standardize"}, latents=2)
     out = andrey.lpcmci(ds.data, tau_max=2)
     truth = latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=2)
     assert np.shape(out.metadata["links"]) == np.shape(truth) == (3, 5, 5)
@@ -377,7 +378,7 @@ def test_the_size_limit_counts_the_pairs_that_share_an_earlier_cause():
 
 
 def test_window_links_reject_a_truth_they_do_not_cover():
-    varma = data.sample_scm(**{**DRAW, "functional": "varma"}, latents=1)
+    varma = data.sample_scm(**{**SETTING, "functional": "varma"}, latents=1)
     assert varma.data.shape == (300, 6)
     with pytest.raises(ValueError, match="moving-average"):
         latent.window_links(varma.graph, n_observed=6, tau_max=1)

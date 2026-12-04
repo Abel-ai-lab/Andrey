@@ -953,7 +953,7 @@ def _cell_g_means(n: np.ndarray, r: np.ndarray, c: np.ndarray) -> np.ndarray:
     """The mean of ``2 * T * log(T * n / (r * c))`` for ``T`` hypergeometric, per ``(n, r, c)``.
 
     ``T`` is the count of a cell whose row and column hold ``r`` and ``c`` of ``n`` observations,
-    ``r <= c``, drawn without replacement: the cell's count when ``y`` is shuffled within its
+    ``r <= c``, sampled without replacement: the cell's count when ``y`` is shuffled within its
     configuration. With ``mu = r * c / n`` below ``_SERIES_MEAN`` the mean is the sum over the
     support, cut to ``8 * sqrt(mu) + 8`` counts around ``mu``, which leaves out less than
     ``1e-8`` of the probability. From ``_SERIES_MEAN`` on it is the expansion of the term about
@@ -1022,7 +1022,7 @@ def _g_series(n: np.ndarray, r: np.ndarray, c: np.ndarray) -> np.ndarray:
     """:func:`_cell_g_means` for cells with a large mean: the expansion through the fourth moment.
 
     The central moments of the hypergeometric count are its variance, skewness, and excess
-    kurtosis in closed form (``K = r`` successes, ``c`` draws from ``n``).
+    kurtosis in closed form (``K = r`` successes, a sample of ``c`` from ``n``).
     """
     mean = r * c / n
     m2 = mean * (n - r) * (n - c) / (n * (n - 1.0))
@@ -2176,9 +2176,9 @@ NONLINEAR_CLASSES: dict[str, tuple[str, str]] = {
     "pcm": ("ci_regression", "PCM"),
 }
 NONLINEAR_INDEP_TESTS: tuple[str, ...] = tuple(NONLINEAR_CLASSES)
-#: The tests that draw random numbers, which ``seed`` fixes: RCoT's random features, the random
+#: The tests that use random numbers, which ``seed`` fixes: RCoT's random features, the random
 #: tie keys and permutations of CMIknn and GPDC, and the cross-validation folds, forests, sample
-#: splits, and multipliers of GCM, wGCM, and PCM. The other tests draw none.
+#: splits, and multipliers of GCM, wGCM, and PCM. The other tests use none.
 STOCHASTIC_INDEP_TESTS: tuple[str, ...] = ("rcot", "cmiknn", "gpdc", "gcm", "wgcm", "pcm")
 
 
@@ -2286,7 +2286,7 @@ def make_indep_test(
 
     ``options`` are keyword settings for the test's class, such as
     ``make_indep_test("cmiknn", data, k_cmi=5)``; a setting the test lacks raises ``TypeError``.
-    ``seed`` reaches the tests that draw random numbers (:data:`STOCHASTIC_INDEP_TESTS`), which
+    ``seed`` reaches the tests that use random numbers (:data:`STOCHASTIC_INDEP_TESTS`), which
     otherwise use ``ANDREY_SEED``; the other tests ignore it. ``degrees_of_freedom`` reaches the
     categorical tests (:data:`DISCRETE_INDEP_TESTS`, :class:`ChiSquare`); the other tests ignore it.
     ``categorical``, a boolean mask of the categorical columns, reaches the mixed tests

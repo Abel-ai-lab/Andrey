@@ -4,8 +4,9 @@ seeded ground truth.
 The fixed cases have one certain answer: independent columns give no edge, a cause with a
 nonlinear effect and uniform noise points to it in either column order, and a chain of two
 nonlinear effects with uniform noise is found with its order. The ground truth is the simulation of
-the method's paper at test size, links drawn from a Gaussian process on a random graph with Laplace
-noise, whose errors stay within half the empty graph's, the fit's edges following its causal order.
+the method's paper at test size, links sampled from a Gaussian process on a random graph with
+Laplace noise, whose errors stay within half the empty graph's, the fit's edges following its causal
+order.
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ against :func:`~andrey.data.interventions.domain_cpdag`, FCI-JCI against
 :attr:`~andrey.data.ContextSeries.graph`.
 
 CD-NOD and FCI-JCI are checked twice. With d-separation in place of their tests, each returns
-its truth exactly. On data, each runs in a setting drawn after its paper's simulations: CD-NOD
+its truth exactly. On data, each runs in a setting modeled on its paper's simulations: CD-NOD
 is held to the F1 score of its skeleton (Huang et al. 2020, Section 8.1.1), with its detection of
 the changing variables recorded, and FCI-JCI, at the 500 rows per context of Mooij et al. (2020,
 Sections 5.2 to 5.4), to being closer to its truth than the empty graph.
@@ -113,7 +113,7 @@ def _fci_jci_randomized(seed: int) -> tuple[int, int]:
     return _fci_jci(seed, confounded_index=False)
 
 
-#: The fits whose truth is an essential graph equal it on at least 4 of the 5 seeds.
+#: The fits whose truth is an essential graph equal it on at least 4 of the 5 datasets.
 EXACT = (_gies, _igsp, _gnies, _ut_igsp)
 FITS = (*EXACT, _cdnod, _fci_jci, _fci_jci_randomized)
 
@@ -126,10 +126,11 @@ def test_the_method_is_closer_to_its_truth_than_the_empty_graph(fit):
         assert sum(found == 0 for found, _ in errors) >= 4
 
 
-def _screened(seed: int, draw) -> data.CausalDataset:
-    """The first of 20 draws of ``seed`` whose observational rows pass the faithfulness screen.
+def _screened(seed: int, generate) -> data.CausalDataset:
+    """The first of 20 datasets generated for ``seed`` whose observational rows pass the
+    faithfulness screen.
 
-    Attempt ``a`` draws with the seed ``1000 * seed + a``. The screen is
+    Attempt ``a`` generates data with the seed ``1000 * seed + a``. The screen is
     :class:`~andrey.data.qa.FaithfulnessScreen` with its defaults, on the rows of environment 0:
     every true edge between observed columns has a correlation of at least 0.05 in size. An
     attempt whose graph has too few nodes to hide is skipped.
@@ -138,7 +139,7 @@ def _screened(seed: int, draw) -> data.CausalDataset:
     for attempt in range(screen.max_attempts):
         rng = np.random.default_rng([seed, attempt, 81])
         try:
-            ds = draw(1000 * seed + attempt, rng)
+            ds = generate(1000 * seed + attempt, rng)
         except ValueError as error:
             if "cannot hide" not in str(error):
                 raise
@@ -147,14 +148,14 @@ def _screened(seed: int, draw) -> data.CausalDataset:
         observed = edges[(edges < ds.data.shape[1]).all(axis=1)]
         if screen.accepts(faithfulness_margin(ds.data[ds.env == 0], observed)):
             return ds
-    raise RuntimeError(f"no draw of seed {seed} passes the faithfulness screen")
+    raise RuntimeError(f"no dataset generated for seed {seed} passes the faithfulness screen")
 
 
 def _changing_modules(seed: int, rng: np.random.Generator) -> data.CausalDataset:
     """Heterogeneous data after Section 8.1.1 of Huang et al. (2020).
 
     Six variables with edge probability 0.3, and 15 domains of 100 rows. Four to six variables
-    change: in every domain after the first, each draws the strengths of its causes anew from
+    change: in every domain after the first, each samples the strengths of its causes anew from
     ``U(0.5, 2.5)`` and a noise variance from ``U(1, 3)``.
     """
     scm = data.SCM(
@@ -168,7 +169,7 @@ def _changing_modules(seed: int, rng: np.random.Generator) -> data.CausalDataset
         scales = np.sqrt(rng.uniform(1.0, 3.0, size=changing.size))
         envs.append(
             {
-                int(j): soft(weights="redraw", noise_scale=float(scale))
+                int(j): soft(weights="new", noise_scale=float(scale))
                 for j, scale in zip(changing, scales, strict=True)
             }
         )
@@ -233,27 +234,27 @@ def _oracle_fci_jci(ds: data.CausalDataset, monkeypatch, confounded_index: bool)
     return marks
 
 
-def _first_run_draws():
+def _first_run_datasets():
     return [_domains(seed) for seed in SEEDS]
 
 
-def _paper_draws(draw):
-    return [_screened(seed, draw) for seed in PAPER_SEEDS]
+def _paper_datasets(generate):
+    return [_screened(seed, generate) for seed in PAPER_SEEDS]
 
 
 def test_cdnod_under_d_separation_returns_the_domain_cpdag(monkeypatch):
-    """On the 8-variable draws and on the draws of the paper's setting, exactly."""
-    for ds in (*_first_run_draws(), *_paper_draws(_changing_modules)):
+    """On the 8-variable datasets and on the datasets of the paper's setting, exactly."""
+    for ds in (*_first_run_datasets(), *_paper_datasets(_changing_modules)):
         found = _oracle_cdnod(ds, monkeypatch).to_numpy()
         assert np.array_equal(found, domain_cpdag(ds).to_numpy())
 
 
 @pytest.mark.parametrize("confounded_index", [True, False])
 def test_fci_jci_under_d_separation_returns_the_domain_pag(confounded_index, monkeypatch):
-    """On the 8-variable draws with one hidden variable and on the draws adapted from the paper's
-    setting, exactly, the index's edges included."""
-    draws = [_domains(seed, latents=1) for seed in SEEDS]
-    for ds in (*draws, *_paper_draws(_shifted_context)):
+    """On the 8-variable datasets with one hidden variable and on the datasets adapted from the
+    paper's setting, exactly, the index's edges included."""
+    datasets = [_domains(seed, latents=1) for seed in SEEDS]
+    for ds in (*datasets, *_paper_datasets(_shifted_context)):
         found = _oracle_fci_jci(ds, monkeypatch, confounded_index)
         truth = domain_pag(ds, confounded_index=confounded_index, index=True).to_numpy()
         assert np.array_equal(found, truth)
@@ -291,18 +292,18 @@ def skeleton_counts(found: GraphStructure, truth: GraphStructure) -> tuple[int, 
 
 @pytest.mark.release
 def test_cdnod_recovers_the_skeleton_as_in_its_paper(record_property):
-    """With the kernel test the paper uses, the F1 score of the skeleton over 20 draws is at
-    least 0.85; Figure 8 of the paper shows about 0.88 at 1,500 rows.
+    """With the kernel test the paper uses, the F1 score of the skeleton over 20 generated datasets
+    is at least 0.85; Figure 8 of the paper shows about 0.88 at 1,500 rows.
 
     The detection of the changing variables is recorded, not held to a bar: the authors' code
-    does not reach the paper's Table 2 on these draws either, as it misses most changes of the
-    noise variance alone.
+    does not reach the paper's Table 2 on these generated datasets either, as it misses most changes
+    of the noise variance alone.
     """
     hits = extras = misses = found_total = empty_total = 0
     detected = {True: 0, False: 0}
     changed = {True: 0, False: 0}
     false_detections = 0
-    for ds in _paper_draws(_changing_modules):
+    for ds in _paper_datasets(_changing_modules):
         truth = domain_cpdag(ds)
         out = andrey.cdnod(ds.data, ds.env, indep_test="kci", seed=0)
         structure = out.structure
@@ -329,10 +330,10 @@ def test_cdnod_recovers_the_skeleton_as_in_its_paper(record_property):
 
 
 def test_fci_jci_is_closer_to_its_truth_than_the_empty_graph_in_its_papers_setting():
-    """Over 20 draws of 500 rows per context, for both settings of the index."""
+    """Over 20 generated datasets of 500 rows per context, for both settings of the index."""
     for confounded_index in (True, False):
         found_total = empty_total = 0
-        for ds in _paper_draws(_shifted_context):
+        for ds in _paper_datasets(_shifted_context):
             structure = andrey.fci_jci(ds.data, ds.env, confounded_index=confounded_index).structure
             truth = domain_pag(ds, confounded_index=confounded_index)
             found, empty = _errors(structure, truth)

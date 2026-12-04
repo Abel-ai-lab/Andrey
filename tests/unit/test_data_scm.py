@@ -1,6 +1,6 @@
 """Falsification tests for ``andrey.data``.
 
-Each test refutes one claim about the generator: reproducibility, the eager-draw trap,
+Each test refutes one claim about the generator: reproducibility, generation at construction,
 component-stream isolation, truth validity, the float64 dtype, no dense allocation at 10k nodes,
 the CausalDataset contract, and the check of a weight range. All are deterministic (fixed seeds) --
 no statistical thresholds here.
@@ -44,11 +44,12 @@ def test_reproducible_same_object():
     assert np.array_equal(a.params.weights, b.params.weights)
 
 
-def test_config_rebuild_no_eager_draw():
+def test_config_rebuild_generates_nothing_eagerly():
     """Two independently constructed SCMs with identical specs + seed -> identical bytes.
 
-    Refutes a hidden construction-time RNG (the eager-draw trap the same-object test cannot catch):
-    if the graph were drawn at SCM construction, two separate constructions would diverge.
+    Refutes a hidden construction-time RNG (generation at construction, which the same-object test
+    cannot catch): if the graph were generated at SCM construction, two separate constructions would
+    diverge.
     """
     a = _scm(d=20).sample(n=150, seed=3, scale="raw")
     b = _scm(d=20).sample(n=150, seed=3, scale="raw")
@@ -66,7 +67,7 @@ def test_component_stream_isolation():
 
 
 def _standard_noise(ds):
-    """Each drawn node's noise in units of its noise scale, from raw linear data."""
+    """Each observed node's noise in units of its noise scale, from raw linear data."""
     d = ds.data.shape[1]
     weights = np.zeros((d, d))
     weights[ds.params.edges[:, 0], ds.params.edges[:, 1]] = ds.params.weights
@@ -77,7 +78,7 @@ def _standard_noise(ds):
 
 
 @pytest.mark.parametrize("latents", [0, 2])
-def test_a_model_seed_fixes_the_model_and_the_seed_draws_the_rows(latents):
+def test_a_model_seed_fixes_the_model_and_the_seed_generates_the_rows(latents):
     scm = dataclasses.replace(_scm(heteroscedastic=True), latents=latents)
     a, b = (scm.sample(n=100, seed=seed, model_seed=7, scale="raw") for seed in (1, 2))
     own = scm.sample(n=100, seed=7, scale="raw")
@@ -157,7 +158,7 @@ def test_dtype_float32_opt_in():
     assert f32.data.dtype == np.float32
     assert f32.data.nbytes == 200 * 12 * 4
     assert np.all(np.isfinite(f32.data))
-    # float64 is a strict precision superset: its f32-narrowing equals the f32 sample.
+    # float64 is a strict precision superset: its f32-narrowing equals the f32 data.
     assert np.array_equal(f64.data.astype(np.float32), f32.data)
 
 
@@ -231,9 +232,9 @@ def _linear_sample(weight_range):
 
 
 def _lag_stack(weight_range):
-    from andrey.data.temporal import draw_lag_stack
+    from andrey.data.temporal import sample_lag_stack
 
-    return draw_lag_stack(4, 1, 0.5, weight_range, np.random.default_rng(0))
+    return sample_lag_stack(4, 1, 0.5, weight_range, np.random.default_rng(0))
 
 
 @pytest.mark.parametrize("generate", [_linear_sample, _lag_stack])
@@ -351,7 +352,7 @@ def test_the_column_order_comes_from_its_own_stream_of_the_seed():
 
 #: Seeds of each column-order check.
 _ORDER_SEEDS = range(200)
-#: A fixed DAG listed in causal order, so its drawn order follows the graph.
+#: A fixed DAG listed in causal order, so its node order follows the graph.
 _LISTED = data.graphs.FixedDAG(
     nodes=tuple("abcdefghij"),
     arcs=(
@@ -374,9 +375,9 @@ def _listed(*, seed: int, shuffle: bool, **_) -> data.CausalDataset:
     return scm.sample(n=5, seed=seed, shuffle=shuffle, scale="raw")
 
 
-#: Each generator, its arguments beyond the size, seed, and shuffle, and whether its drawn order
+#: Each generator, its arguments beyond the size, seed, and shuffle, and whether its node order
 #: follows the graph without the shuffle: a fixed DAG keeps the order it is listed in, and a
-#: scale-free graph puts its hubs first. An Erdos-Renyi, small-world, or hub draw already numbers
+#: scale-free graph puts its hubs first. An Erdos-Renyi, small-world, or hub graph already numbers
 #: its nodes in a random order.
 _GENERATORS = {
     "fixed": (_listed, {}, True),
@@ -391,7 +392,7 @@ _GENERATORS = {
 }
 
 
-def _draw(generator: str, seed: int, shuffle: bool) -> data.CausalDataset:
+def _generate(generator: str, seed: int, shuffle: bool) -> data.CausalDataset:
     sample, kwargs, _ = _GENERATORS[generator]
     return sample(**{"d": 20, "n": 5, "density": 2.0, **kwargs}, seed=seed, shuffle=shuffle)
 
@@ -424,16 +425,16 @@ def _by_depth(ds: data.CausalDataset) -> data.CausalDataset:
 
 @pytest.mark.parametrize("generator", list(_GENERATORS))
 def test_the_column_order_says_nothing_of_the_causal_order(generator):
-    """Across seeds the mean correlation of column index and causal depth is within its bound.
+    """Across runs the mean correlation of column index and causal depth is within its bound.
 
-    The positive control fails it: the unshuffled order where the drawn order follows the graph,
-    and otherwise the same draws with their columns sorted by causal depth.
+    The positive control fails it: the unshuffled order where the node order follows the graph,
+    and otherwise the same datasets with their columns sorted by causal depth.
     """
-    shuffled = [_draw(generator, s, True) for s in _ORDER_SEEDS]
+    shuffled = [_generate(generator, s, True) for s in _ORDER_SEEDS]
     mean, bound = _order_check(shuffled)
     assert abs(mean) < bound
     if _GENERATORS[generator][2]:
-        control, _ = _order_check([_draw(generator, s, False) for s in _ORDER_SEEDS])
+        control, _ = _order_check([_generate(generator, s, False) for s in _ORDER_SEEDS])
     else:
         control, _ = _order_check([_by_depth(ds) for ds in shuffled])
     assert abs(control) > bound

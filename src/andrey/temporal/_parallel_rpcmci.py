@@ -1,6 +1,6 @@
 """The starts of Regime-PCMCI on worker processes.
 
-The starts of one fit (:func:`~andrey.temporal.rpcmci.rpcmci`) are independent: start ``a`` draws
+The starts of one fit (:func:`~andrey.temporal.rpcmci.rpcmci`) are independent: start ``a`` takes
 its first weights from ``start_generator(seed, a)`` and reads only the series and the settings. With
 more than one worker (``andrey.config.n_jobs``), at least two starts, and ``n_starts * n_regimes *
 n_steps`` reaching :data:`MIN_POOL_RPCMCI_WORK`, or the ``ANDREY_RPCMCI_PARALLEL_MIN_WORK`` that

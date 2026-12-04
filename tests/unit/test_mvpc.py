@@ -2,7 +2,7 @@
 
 A corrected test reads the regressions of a block and permutations of the rows where its
 indicators' parents are observed; the checks below compare it with the test-wise deletion test it
-falls back to, build it by hand on a small block, and check what its draws depend on.
+falls back to, build it by hand on a small block, and check what its random subsets depend on.
 """
 
 from __future__ import annotations
@@ -109,8 +109,8 @@ def test_a_corrected_test_is_the_test_on_the_virtual_rows_it_builds():
     design = np.column_stack([np.ones(rows.sum()), X[rows, 2]])
     coefficients = np.linalg.lstsq(design, X[rows][:, [0, 1]], rcond=None)[0]
     residuals = X[rows][:, [0, 1]] - design @ coefficients
-    drawn = test._generator(0, 1, []).permutation(np.arange(len(X)))[: rows.sum()]
-    virtual = np.column_stack([np.ones(rows.sum()), X[drawn, 2]]) @ coefficients + residuals
+    subset = test._generator(0, 1, []).permutation(np.arange(len(X)))[: rows.sum()]
+    virtual = np.column_stack([np.ones(rows.sum()), X[subset, 2]]) @ coefficients + residuals
     assert test(1, 0) == FisherZ(virtual)(0, 1)
 
 
@@ -291,7 +291,7 @@ def test_an_mcar_mask_gives_the_indicators_few_parents():
     X = np.random.default_rng(1).standard_normal((2000, 5))
     X[:, 1] += X[:, 0]
     X[:, 2] += X[:, 1]
-    mask = missingness.draw(X, missingness.mcar(0.2, observed=0.4), seed=1)
+    mask = missingness.generate(X, missingness.mcar(0.2, observed=0.4), seed=1)
     out = andrey.pc(np.where(mask.mask, np.nan, X), missing="mvpc")
     assert sum(map(len, out.metadata["missingness_parents"].values())) <= 1
     assert out.structure == andrey.pc(np.where(mask.mask, np.nan, X)).structure

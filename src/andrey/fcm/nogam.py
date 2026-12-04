@@ -32,7 +32,7 @@ The choices the paper leaves open:
 - The score estimator and the kernel ridge regressions read the columns' units, and
   :func:`andrey.nogam` passes the columns centered and divided by their standard deviations.
 
-The fit draws no random numbers.
+The fit uses no random numbers.
 
 References
 ----------

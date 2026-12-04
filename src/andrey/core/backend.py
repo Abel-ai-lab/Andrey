@@ -58,7 +58,7 @@ TORCH_AUTO = ("cuda", "numpy")  # cpu-torch and mps are pin-only, never auto-sel
 # Each result is a lattice point within `stats._BRACKET_TOL`, not an exact crossover. Defaults are
 # at the low end of each band. A cutoff that is too low costs bounded overhead near the cutoff. A
 # cutoff that is too high forfeits the speedup. Entropy forms a narrow band. Cov spans nearly `7x`.
-# Its minimum is one noisy draw of five, so its default is above that minimum. The liveness rule,
+# Its minimum is one noisy run of five, so its default is above that minimum. The liveness rule,
 # not this value, keeps one-shot calls off a cold device.
 #
 # `kci` gates on the kernel matrix (rows squared) of a query with a conditioning set. The same tool

@@ -81,7 +81,7 @@ def test_independent_autocorrelated_series_give_only_self_loops():
 @pytest.mark.parametrize("seed", [1, 2, 4])
 def test_generated_svar_scores_well_above_the_empty_graph(seed):
     """Linear Gaussian VAR series in the data's units from ``andrey.data``: measured F1 of 1.0 on
-    the same-step and the lagged links at each seed; the empty graph scores 0."""
+    the same-step and the lagged links on each dataset; the empty graph scores 0."""
     scm = SCM(
         graph=graphs.erdos_renyi(6, 1.0),
         functional=functional.var(n_lags=1, lag_density=0.2),

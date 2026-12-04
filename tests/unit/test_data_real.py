@@ -588,7 +588,7 @@ def test_a_published_network_column_order_says_nothing_of_the_causal_order(offli
     """ASIA's file lists its variables in causal order (a correlation of 0.90 with their depth).
 
     Under a uniform column order the rank correlation of column index and causal depth has mean 0
-    and variance ``1 / 7`` on ASIA's eight columns, so its mean over 200 seeds stays within four
+    and variance ``1 / 7`` on ASIA's eight columns, so its mean over 200 runs stays within four
     standard deviations, ``4 / sqrt(200 * 7)``, of 0. The file's order, the positive control, does
     not.
     """

@@ -1,9 +1,9 @@
-"""The mixed-network sampler: categorical columns first in causal order, seeded, validated, and
+"""``sample_mixed``: categorical columns first in causal order, seeded, validated, and
 its interventions on both kinds of column.
 
-The checks that compare one sample with another are exact: environment 0 with the rows of a
-sample without ``envs`` draws its noise, so a column an intervention does not reach is equal in
-the two.
+The checks that compare one dataset with another are exact: environment 0 with the rows of a
+dataset generated without ``envs`` uses the same noise, so a column an intervention does not reach
+is equal in the two.
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def test_the_network_has_the_columns_the_tests_name():
         assert graph.in_degree(column) and graph.out_degree(column)
 
 
-def test_a_model_seed_fixes_the_network_and_the_seed_draws_the_rows():
+def test_a_model_seed_fixes_the_network_and_the_seed_generates_the_rows():
     a, b = (sample_mixed(d=8, n=200, seed=seed, model_seed=3) for seed in (1, 2))
     own = sample_mixed(d=8, n=200, seed=3)
     for other in (b, own):
@@ -148,19 +148,19 @@ def test_an_intervention_changes_only_its_column_and_descendants(column, interve
     assert under.targets == {0: [column]}
 
 
-def test_soft_scales_and_redraws_the_effects_of_both_kinds_of_parent():
+def test_soft_scales_and_regenerates_the_effects_of_both_kinds_of_parent():
     envs = [
         {},
         {CONTINUOUS: soft(weight_scale=0.0)},
         {CONTINUOUS: soft(noise_scale=0.0)},
-        {CONTINUOUS: soft(weights="redraw")},
+        {CONTINUOUS: soft(weights="new")},
     ]
     pooled = sample_mixed(n=20000, envs=envs, model_seed=7, **NETWORK)
     plain, r2 = _fit(pooled, 0, CONTINUOUS)
     assert r2 > 0.3
     assert _fit(pooled, 1, CONTINUOUS)[1] < 0.01  # no parent acts
     assert _fit(pooled, 2, CONTINUOUS)[1] == pytest.approx(1.0)  # no noise
-    redrawn = [
+    fitted_coefficients = [
         _fit(
             sample_mixed(n=20000, envs=envs, **{**NETWORK, "seed": seed}, model_seed=7),
             3,
@@ -168,11 +168,13 @@ def test_soft_scales_and_redraws_the_effects_of_both_kinds_of_parent():
         )[0]
         for seed in (1, 2)
     ]
-    assert np.allclose(redrawn[0][1:], redrawn[1][1:], atol=0.1)  # the model's new effects
-    assert not np.allclose(redrawn[0][1:], plain[1:], atol=0.1)
+    assert np.allclose(
+        fitted_coefficients[0][1:], fitted_coefficients[1][1:], atol=0.1
+    )  # the model's new effects
+    assert not np.allclose(fitted_coefficients[0][1:], plain[1:], atol=0.1)
 
 
-def test_a_noise_scale_range_and_an_sd_draw_per_row():
+def test_a_noise_scale_range_and_an_sd_sample_per_row():
     envs = [{CONTINUOUS: soft(noise_scale=(1.0, 3.0))}, {CONTINUOUS: hard(1.0, sd=0.5)}]
     pooled = sample_mixed(n=20000, envs=envs, **NETWORK)
     residual = (

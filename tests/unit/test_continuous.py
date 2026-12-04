@@ -111,7 +111,7 @@ def test_dagma_frees_the_diagonal_in_the_least_squares_fit_only(monkeypatch) -> 
 
 
 # The likelihood of the robust path as its authors' implementation computes it (Deng et al. 2024),
-# recorded at a fixed sample: 8 rows of 3 columns, a weight matrix with a cycle, and the acyclic
+# recorded on a fixed dataset: 8 rows of 3 columns, a weight matrix with a cycle, and the acyclic
 # matrix of its upper triangle. The authors' loss is `0.5 * sum_j log(((I - W)^T S (I - W))[j, j])`
 # with no log-determinant, so its gradient is `S (W - I)` divided by each residual variance.
 _SAMPLE = np.array(

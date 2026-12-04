@@ -97,7 +97,7 @@ def pc(
     column order instead of in order-free rounds
     (:func:`~andrey.core.orient.meek`). ``workers`` worker processes share the skeleton search's
     larger conditioning-size passes (:func:`adjacency_search`); ``None`` reads
-    ``andrey.config.n_jobs``. ``seed`` fixes the draws of a stochastic ``indep_test``
+    ``andrey.config.n_jobs``. ``seed`` fixes the random numbers of a stochastic ``indep_test``
     (:data:`~andrey.core.ci.STOCHASTIC_INDEP_TESTS`) and of MVPC's permutations; ``None`` uses
     ``ANDREY_SEED``. ``degrees_of_freedom`` reaches a categorical ``indep_test``
     (:class:`~andrey.core.ci.ChiSquare`). ``missing="mvpc"`` corrects the skeleton of data with

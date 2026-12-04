@@ -36,7 +36,7 @@ def gaussian_sem(seed: int, n: int, d: int, p: float) -> np.ndarray:
 
 
 def er_sample(d: int, seed: int, n: int = 2000) -> data.CausalDataset:
-    """A standardized linear-Gaussian sample on an Erdos-Renyi DAG of average degree 2."""
+    """A standardized linear-Gaussian dataset on an Erdos-Renyi DAG of average degree 2."""
     return data.sample_scm(
         graph="erdos_renyi", d=d, n=n, seed=seed, density=2.0, scale="standardize"
     )
@@ -70,7 +70,7 @@ def mirrored_pair(n: int, seed: int = 0) -> np.ndarray:
 def dense_case(
     seed: int, d: int = 12, n: int = 300, p: float = 0.6
 ) -> tuple[np.ndarray, list[tuple[int, int]], list[np.ndarray]]:
-    """A dense random adjacency over a sample with a few linear dependencies."""
+    """A dense random adjacency over a dataset with a few linear dependencies."""
     rng = np.random.default_rng(seed)
     X = rng.standard_normal((n, d))
     X[:, 1] += 0.8 * X[:, 0]
