@@ -32,7 +32,6 @@ from andrey.core.score import (
 )
 from andrey.core.structure import EDGE_TYPES, column_labels, relabel
 from andrey.core.warning_policy import DataTypeWarning, warn_once
-from andrey.data.graphs import csr_from_endpoints
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -1154,6 +1153,9 @@ def edge_structure(
         raise ValueError(f"marks of a {kind!r} edge must be in {marks}")
     if len(np.unique(np.minimum(i, j) * d + np.maximum(i, j))) < len(listed):
         raise ValueError("an edge repeats a pair")
+    # Imported here: andrey.data loads its simulators, scipy.stats among them, which a fit skips.
+    from andrey.data.graphs import csr_from_endpoints
+
     return csr_from_endpoints(
         np.concatenate((i, j)), np.concatenate((j, i)), np.concatenate((at_i, at_j)), d, kind=kind
     )
