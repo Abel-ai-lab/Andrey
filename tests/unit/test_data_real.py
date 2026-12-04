@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.data import list_datasets, load_dataset, real
+from andrey.data import DatasetInfo, dataset_info, list_datasets, load_dataset, real
 from andrey.data.sortability import index_correlation
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -577,3 +577,43 @@ def test_a_pair_with_a_missing_value_is_refused(make_tuebingen_archive):
     meta = "0004 1 2 3 3 0.5\n"  # pair 4's third column holds NaN
     with pytest.raises(ValueError, match="missing value"):
         real._read_pairs(make_tuebingen_archive(meta))
+
+
+def test_dataset_info_reads_no_file(monkeypatch, tmp_path):
+    def refuse(*args):
+        raise AssertionError("dataset_info downloaded or read a file")
+
+    monkeypatch.setattr(real, "fetch", refuse)
+    monkeypatch.setattr(real, "_download", refuse)
+    monkeypatch.setenv("ANDREY_DATA_DIR", str(tmp_path))
+    for name in list_datasets():
+        info = dataset_info(name)
+        assert isinstance(info, DatasetInfo) and info.name == name
+        assert info.source == real.DATASETS[name].sources and info.configs == {}
+        assert info.description and info.citation and info.truth_kind == "dag"
+    assert not any(tmp_path.iterdir())
+
+
+def test_dataset_info_states_each_kind_and_license():
+    kinds = {name: dataset_info(name).kind for name in list_datasets()}
+    assert kinds == {
+        "sachs": "measured",
+        "tuebingen": "measured",
+        **{name: "published_network" for name in list_datasets()[2:]},
+    }
+    assert dataset_info("sachs").license == "CC0-1.0"
+    assert dataset_info("tuebingen").license is None  # the collection states none
+    assert {dataset_info(name).license for name in list_datasets()[2:]} == {"CC BY-SA 3.0"}
+    assert dataset_info("tuebingen").input == "two_variables"
+    with pytest.raises(ValueError, match="unknown dataset 'nope'"):
+        dataset_info("nope")
+
+
+def test_a_loaded_dataset_carries_its_info(offline_datasets):
+    assert load_dataset("asia").info == dataset_info("asia")
+    assert load_dataset("sachs").info.input == "iid"
+    conditions = load_dataset("sachs", conditions=True).info
+    assert (conditions.name, conditions.input) == ("sachs", "environments")
+    pairs = load_dataset("tuebingen")
+    assert pairs.info == dataset_info("tuebingen")
+    assert all(pair.info == pairs.info for pair in pairs)

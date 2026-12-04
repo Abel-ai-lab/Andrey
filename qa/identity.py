@@ -85,14 +85,15 @@ from andrey.core import ci, ci_cmiknn, ci_gpdc, ci_kernel, ci_missing, score, sc
 from andrey.data import missingness
 from andrey.search import hc, xges
 from andrey.temporal.lpcmci_lattice import SubsetLattice
+from qa import datasets as qd
 from qa import quality_gate as qg
 
 # ==================================================================================================
 # The corpus -- each method's public call, on the gate's datasets and one larger dataset.
 # ==================================================================================================
 
-#: Draws per dataset, the first of the gate's ten seeds.
-SEEDS = 2
+#: Datasets per id: the first two of the gate's ten.
+COUNT = 2
 #: The significance level of the CI-test methods, passed to each; the counts read it.
 ALPHA = 0.05
 
@@ -123,12 +124,12 @@ _GROUPS = qg.AndreyMultiGroupDirectLiNGAM().params()["n_groups"]
 _VARMA = qg.AndreyVarmaLiNGAM().params()
 _DYNOTEARS = qg.DYNOTEARS.params()
 #: Regime-PCMCI's settings: 20 starts, so ties and failed starts occur, and up to 8 switches per
-#: regime, the most the series of :func:`regime_draws` hold.
+#: regime, the most the series of :func:`switching_datasets` hold.
 _RPCMCI = {"n_starts": 20, "max_transitions": 8, "tau_max": 1, "seed": 0}
 
 
 def _domains(x: np.ndarray) -> Any:
-    index = qg.regime_models.domain_index(len(x), _CDNOD["n_domains"])
+    index = qd.regime_models.domain_index(len(x), _CDNOD["n_domains"])
     return andrey.cdnod(x, index, alpha=_CDNOD["alpha"], indep_test=_CDNOD["indep_test"])
 
 
@@ -201,9 +202,9 @@ def _icp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
 
 
 def _igsp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """IGSP on a stacked draw (:func:`qg.known_target_stack`) with its variables in a drawn order:
-    the samples and the matrix marking each setting's targets move alike, and each row's
-    environment, the column between them, stays."""
+    """IGSP on a stacked dataset (:func:`qa.datasets.known_target_stack`) with its variables in a
+    drawn order: the samples and the matrix marking each setting's targets move alike, and each
+    row's environment, the column between them, stays."""
     p = (x.shape[1] - 1) // 2
     order = rng.permutation(p)
     moved = np.ascontiguousarray(x[:, [*order, p, *(order + p + 1)]])
@@ -283,7 +284,7 @@ FITS: dict[str, Fit] = {
     "DirectLiNGAM": Fit(andrey.direct_lingam),
     "ICA-LiNGAM": Fit(functools.partial(andrey.ica_lingam, seed=0)),
     "MultiGroupDirectLiNGAM": Fit(
-        lambda x: andrey.multi_group_direct_lingam(qg.regime_models.split_groups(x, _GROUPS)),
+        lambda x: andrey.multi_group_direct_lingam(qd.regime_models.split_groups(x, _GROUPS)),
         blocks=_GROUPS,
     ),
     "RCD": Fit(andrey.rcd),
@@ -353,14 +354,14 @@ COHORT_COLUMNS: tuple[tuple[int, ...], ...] = (
 #: The columns of a gapped series: the first is not measured in the first half of the steps and the
 #: second not in the second half, so no step measures both.
 SERIES_GAPS = ((0, slice(None, 300)), (1, slice(300, None)))
-#: A draw is sparse in the sense of ``degrees_of_freedom``'s docstring, which separates the two
+#: A dataset is sparse in the sense of ``degrees_of_freedom``'s docstring, which separates the two
 #: rules on sparse tables: each variable has 3 to 5 categories and a table of two variables given
 #: two more has 81 to 625 cells for 250 rows.
 SPARSE_DISCRETE = {"d": 12, "n": 250, "categories": (3, 5)}
 
 
-def cohort_draws(n: int) -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of ``n`` rows stacked from the cohorts of :data:`COHORT_COLUMNS`.
+def cohort_datasets(n: int, count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of ``n`` rows stacked from the cohorts of :data:`COHORT_COLUMNS`.
 
     The values of a model of the gate's ``linear_gauss_er`` regime, with each cohort's rows missing
     the columns it does not measure.
@@ -368,68 +369,69 @@ def cohort_draws(n: int) -> tuple[qg.Draw, ...]:
     d = 1 + max(max(columns) for columns in COHORT_COLUMNS)
     cohort = cohort_index(n)[:, 0]
     out = []
-    for seed in qg.SEEDS:
-        sample = data.sample_scm(**qg.regime_kwargs("linear_gauss_er", d, n, seed))
+    for seed in qd.SEEDS[:count]:
+        sample = data.sample_scm(**qd.regime_kwargs("linear_gauss_er", d, n, seed))
         x = sample.data.copy()
         for k, columns in enumerate(COHORT_COLUMNS):
             x[np.ix_(cohort == k, np.setdiff1d(np.arange(d), columns))] = np.nan
-        out.append(qg.Draw(x, sample.graph))
+        out.append(qd.Dataset(x, sample.graph, seed=seed))
     return tuple(out)
 
 
 def cohort_index(n: int) -> np.ndarray:
-    """Return the ``(n, 1)`` cohort of each row of a draw of :func:`cohort_draws`."""
-    return qg.regime_models.domain_index(n, len(COHORT_COLUMNS))
+    """Return the ``(n, 1)`` cohort of each row of a dataset of :func:`cohort_datasets`."""
+    return qd.regime_models.domain_index(n, len(COHORT_COLUMNS))
 
 
-def gapped_series_draws(d: int, n: int) -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of the gate's ``pcmciplus_paper`` series with the gaps of
+def gapped_series_datasets(d: int, n: int, count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of the gate's ``pcmciplus_paper`` series with the gaps of
     :data:`SERIES_GAPS`."""
     out = []
-    for draw in qg.series_draws("pcmciplus_paper", d, n):
-        x = draw.data.copy()
+    for series in qd.load_dataset("pcmciplus_paper", d=d, n=n, count=count):
+        x = series.data.copy()
         for column, steps in SERIES_GAPS:
             x[steps, column] = np.nan
-        out.append(qg.Draw(x, draw.truth))
+        out.append(dataclasses.replace(series, data=x, info=None))
     return tuple(out)
 
 
-def sparse_discrete_draws() -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of a discrete network of :data:`SPARSE_DISCRETE`, its categories'
+def sparse_discrete_datasets(count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of a discrete network of :data:`SPARSE_DISCRETE`, its categories'
     codes as the columns."""
-    out = (data.sample_discrete(**SPARSE_DISCRETE, seed=seed) for seed in qg.SEEDS)
-    return tuple(qg.Draw(sample.data, sample.graph) for sample in out)
+    seeds = qd.SEEDS[:count]
+    out = (data.sample_discrete(**SPARSE_DISCRETE, seed=seed) for seed in seeds)
+    return tuple(qd.Dataset(s.data, s.graph, seed=seed) for seed, s in zip(seeds, out))
 
 
-#: The seeds of the series of :func:`lattice_series_draws`, each with a link whose search of
+#: The seeds of the series of :func:`lattice_series_datasets`, each with a link whose search of
 #: separating sets reaches subsets of four or more nodes in the thousands.
 LATTICE_SEEDS = (0, 7)
 
 
-def lattice_series_draws() -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of :data:`LATTICE_SEEDS` of a vector autoregression of 10 variables
-    and 1,000 steps, with its lagged links as the truth.
+def lattice_series_datasets(count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of :data:`LATTICE_SEEDS` of a vector autoregression of 10
+    variables and 1,000 steps, with its lagged links as the truth.
 
     LPCMCI's search on each reaches the subsets of four or more nodes that it reads from a
     :class:`~andrey.temporal.lpcmci_lattice.SubsetLattice`, which the gate's series do not.
     """
-    out = (
-        data.sample_scm(functional="var", d=10, n=1000, seed=seed, density=2)
-        for seed in LATTICE_SEEDS
-    )
-    return tuple(qg.Draw(sample.data, sample.graph) for sample in out)
+    seeds = LATTICE_SEEDS[:count]
+    out = (data.sample_scm(functional="var", d=10, n=1000, seed=seed, density=2) for seed in seeds)
+    return tuple(qd.Dataset(s.data, s.graph, seed=seed) for seed, s in zip(seeds, out))
 
 
-def regime_draws(kind: str, n_steps: int, n_vars: int) -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of a series that switches between two regimes in runs of 70 to 100
-    steps, with no true graph.
+def switching_datasets(
+    kind: str, n_steps: int, n_vars: int, count: int | None = None
+) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of a series that switches between two regimes in runs of 70 to
+    100 steps, with no true graph.
 
     ``"sign"``: two variables, the first driving the second at lag 1 with a coefficient that
     changes sign between the regimes; ``"wide"``: a chain of ``n_vars`` variables whose first-lag
     links change sign, and whose variable ranks differ from their positions.
     """
     out = []
-    for seed in qg.SEEDS:
+    for seed in qd.SEEDS[:count]:
         rng = np.random.default_rng(seed)
         path: list[int] = []
         while len(path) < n_steps:
@@ -443,19 +445,19 @@ def regime_draws(kind: str, n_steps: int, n_vars: int) -> tuple[qg.Draw, ...]:
             else:
                 x[t, 0] += 0.2 * x[t - 1, 0]
                 x[t, 1] += sign[t] * 0.8 * x[t - 1, 0] + 0.2 * x[t - 1, 1]
-        out.append(qg.Draw(x, None))
+        out.append(qd.Dataset(x, None, seed=seed))
     return tuple(out)
 
 
-#: The datasets the gate does not draw: those of the option fits and of the fits on a path the
-#: gate's datasets do not reach.
-OPTION_DRAWS: dict[str, Callable[[], tuple[qg.Draw, ...]]] = {
-    "cohorts_d14_n2000": functools.partial(cohort_draws, 2000),
-    "gapped_series_d6_n600": functools.partial(gapped_series_draws, 6, 600),
-    "discrete_sparse_d12_n250": sparse_discrete_draws,
-    "lpcmci_var_d10_n1000": lattice_series_draws,
-    "regime_sign_d2_n600": functools.partial(regime_draws, "sign", 600, 2),
-    "regime_wide_d3_n600": functools.partial(regime_draws, "wide", 600, 3),
+#: The datasets outside the gate's: those of the option fits and of the fits on a path the gate's
+#: datasets do not reach, each built from ``count``.
+OPTION_DATASETS: dict[str, Callable[..., tuple[qd.Dataset, ...]]] = {
+    "cohorts_d14_n2000": functools.partial(cohort_datasets, 2000),
+    "gapped_series_d6_n600": functools.partial(gapped_series_datasets, 6, 600),
+    "discrete_sparse_d12_n250": sparse_discrete_datasets,
+    "lpcmci_var_d10_n1000": lattice_series_datasets,
+    "regime_sign_d2_n600": functools.partial(switching_datasets, "sign", 600, 2),
+    "regime_wide_d3_n600": functools.partial(switching_datasets, "wide", 600, 3),
 }
 #: The methods fitted on one more dataset, whose fit takes a path that their gate and larger
 #: datasets do not reach: LPCMCI's separating-set search of subsets of four or more nodes reads
@@ -627,53 +629,52 @@ WORKER_METHODS = (
 #: step's lagged dynamics stays below 1 and the panel stays bounded.
 PANEL_SCALE = 0.3
 
-#: One dataset per method beyond the gate's sizes, drawn as the gate draws its regime, at a size
-#: that keeps the whole corpus quick on one core; the panel's coefficients take
-#: :data:`PANEL_SCALE`.
-LARGER_DATASETS: dict[str, Callable[[], tuple[qg.Draw, ...]]] = {
-    "linear_gauss_er_d100": functools.partial(qg.regime_draws, "linear_gauss_er", 100, 5000),
-    "latent_gauss_er_d100": functools.partial(qg.regime_draws, "latent_gauss_er", 100, 5000),
-    "lingam_sf_d70": functools.partial(qg.regime_draws, "lingam_sf", 70, 3500),
-    "latent_lingam_er_d17": functools.partial(qg.regime_draws, "latent_lingam_er", 17, 2000),
-    "linear_gauss_er_d16": functools.partial(qg.regime_draws, "linear_gauss_er", 16, 800),
-    "anm_er_n1000_d30": functools.partial(qg.regime_draws, "anm_er_n1000", 30, 1000),
-    "anm_er_n1000_d12": functools.partial(qg.regime_draws, "anm_er_n1000", 12, 1000),
-    "anm_er_n1000_d6": functools.partial(qg.regime_draws, "anm_er_n1000", 6, 1000),
-    "anm_er_n300_d4": functools.partial(qg.regime_draws, "anm_er_n1000", 4, 300),
-    "score_paper_standardized_d15_er1": functools.partial(
-        qg.order_draws, "score_paper_standardized", 15, "er1"
+#: One dataset per method beyond the gate's sizes, as the name and parameters
+#: :func:`qa.datasets.load_dataset` takes, at a size that keeps the whole corpus quick on one core;
+#: the panel's coefficients take :data:`PANEL_SCALE`.
+LARGER_DATASETS: dict[str, tuple[str, dict[str, Any]]] = {
+    "linear_gauss_er_d100": ("linear_gauss_er", {"d": 100, "n": 5000}),
+    "latent_gauss_er_d100": ("latent_gauss_er", {"d": 100, "n": 5000}),
+    "lingam_sf_d70": ("lingam_sf", {"d": 70, "n": 3500}),
+    "latent_lingam_er_d17": ("latent_lingam_er", {"d": 17, "n": 2000}),
+    "linear_gauss_er_d16": ("linear_gauss_er", {"d": 16, "n": 800}),
+    "anm_er_n1000_d30": ("anm_er_n1000", {"d": 30, "n": 1000}),
+    "anm_er_n1000_d12": ("anm_er_n1000", {"d": 12, "n": 1000}),
+    "anm_er_n1000_d6": ("anm_er_n1000", {"d": 6, "n": 1000}),
+    "anm_er_n300_d4": ("anm_er_n1000", {"d": 4, "n": 300}),
+    "score_paper_standardized_d15_er1": ("score_paper_standardized", {"d": 15, "density": "er1"}),
+    "score_paper_laplace_standardized_d12_er1": (
+        "score_paper_laplace_standardized",
+        {"d": 12, "density": "er1"},
     ),
-    "score_paper_laplace_standardized_d12_er1": functools.partial(
-        qg.order_draws, "score_paper_laplace_standardized", 12, "er1"
+    "notears_paper_standardized_d60": ("notears_paper", {"scale": "standardized", "d": 60}),
+    "notears_paper_raw_d40": ("notears_paper", {"scale": "raw", "d": 40}),
+    "ages_paper_qs0.5_qw0.5_n10000": ("ages_paper", {"qs": 0.5, "qw": 0.5, "n": 10000}),
+    "interventional_gauss_er_d100": ("interventional_gauss_er", {"d": 100, "n": 5000}),
+    "domain_shift_er_d70": ("domain_shift_er", {"d": 70, "n": 2000}),
+    "fci_jci_x100": ("fci_jci", {"cell": "X100"}),
+    "multi_group_er_d30": ("multi_group_er", {"d": 30, "n": 1000}),
+    "latent_measurement_d16": ("latent_measurement", {"d": 16, "n": 1000}),
+    "anm_pair_n1500": ("anm_pair", {"n": 1500}),
+    "pnl_pair_n1500": ("pnl_pair", {"n": 1500}),
+    "lsnm_pair_n1500": ("lsnm_pair", {"n": 1500}),
+    "pcmci_paper_d20_n1000": ("pcmci_paper", {"d": 20, "n": 1000}),
+    "pcmciplus_paper_d40_n1000": ("pcmciplus_paper", {"d": 40, "n": 1000}),
+    "lpcmci_paper_d20_n1000": ("lpcmci_paper", {"d": 20, "n": 1000}),
+    "varma_lingam_paper_d8_n300": ("varma_lingam_paper", {"d": 8, "n": 300}),
+    "longitudinal_lingam_stable_d10_n20_m500": (
+        "longitudinal_lingam_paper",
+        {"d": 10, "n": 20, "m": 500, "scale": PANEL_SCALE},
     ),
-    "notears_paper_standardized_d60": functools.partial(qg.linear_sem_draws, "standardized", 60),
-    "notears_paper_raw_d40": functools.partial(qg.linear_sem_draws, "raw", 40),
-    "ages_paper_qs0.5_qw0.5_n10000": functools.partial(qg.weak_edge_draws, 0.5, 0.5, 10000),
-    "interventional_gauss_er_d100": functools.partial(qg.intervention_draws, 100, 5000),
-    "domain_shift_er_d70": functools.partial(qg.model_draws, "domain_shift_er", 70, 2000),
-    "fci_jci_x100": functools.partial(qg.index_pag_draws, "X100"),
-    "multi_group_er_d30": functools.partial(qg.model_draws, "multi_group_er", 30, 1000),
-    "latent_measurement_d16": functools.partial(qg.model_draws, "latent_measurement", 16, 1000),
-    "anm_pair_n1500": functools.partial(qg.pair_draws, "anm_pair", 1500),
-    "pnl_pair_n1500": functools.partial(qg.pair_draws, "pnl_pair", 1500),
-    "lsnm_pair_n1500": functools.partial(qg.pair_draws, "lsnm_pair", 1500),
-    "pcmci_paper_d20_n1000": functools.partial(qg.series_draws, "pcmci_paper", 20, 1000),
-    "pcmciplus_paper_d40_n1000": functools.partial(qg.series_draws, "pcmciplus_paper", 40, 1000),
-    "lpcmci_paper_d20_n1000": functools.partial(qg.series_draws, "lpcmci_paper", 20, 1000),
-    "varma_lingam_paper_d8_n300": functools.partial(qg.series_draws, "varma_lingam_paper", 8, 300),
-    "longitudinal_lingam_stable_d10_n20_m500": functools.partial(
-        qg.panel_draws, 10, 20, 500, scale=PANEL_SCALE
+    "var2_lagged_d10_n1000": ("var2_lagged", {"d": 10, "n": 1000}),
+    "icp_do_d16": ("icp_do", {"d": 16, "n": 200}),
+    "known_targets_ten_settings_gauss_er_d50": (
+        "known_targets",
+        {"cell": "O1_perfect_k10_p50_n1000"},
     ),
-    "var2_lagged_d10_n1000": functools.partial(qg.granger_draws, 10, 1000),
-    "icp_do_d16": functools.partial(qg.invariance_draws, 16, 200),
-    "known_targets_ten_settings_gauss_er_d50": functools.partial(
-        qg.known_target_draws, "O1_perfect_k10_p50_n1000"
-    ),
-    "latent_anm_er_tenth_d33_n1000": functools.partial(
-        qg.hidden_cause_draws, "latent_anm_er_tenth", 33, 1000
-    ),
-    "dynotears_paper_d40_n1000": functools.partial(qg.series_draws, "dynotears_paper", 40, 1000),
-    "jpcmciplus_half_m200_t10": functools.partial(qg.context_draws, "half-M200-T10"),
+    "latent_anm_er_tenth_d33_n1000": ("latent_anm_er_tenth", {"d": 33, "n": 1000}),
+    "dynotears_paper_d40_n1000": ("dynotears_paper", {"d": 40, "n": 1000}),
+    "jpcmciplus_half_m200_t10": ("jpcmciplus", {"cell": "half-M200-T10"}),
 }
 LARGER: dict[str, str] = {
     **dict.fromkeys(
@@ -773,19 +774,54 @@ def datasets(method: str) -> tuple[str, ...]:
 
 
 @functools.cache
-def draws(dataset: str) -> tuple[qg.Draw, ...]:
-    """Return the draws of a gate, larger, or option dataset, generated once per process."""
-    if dataset in OPTION_DRAWS:
-        return OPTION_DRAWS[dataset]()
-    return LARGER_DATASETS[dataset]() if dataset in LARGER_DATASETS else qg.draws(dataset)
+def load(dataset: str, count: int | None = COUNT) -> tuple[qd.Dataset, ...]:
+    """Return the first ``count`` datasets of a gate, larger, or option id, built once per
+    process; every one with ``None``."""
+    if dataset in OPTION_DATASETS:
+        return OPTION_DATASETS[dataset](count=count)
+    if dataset in LARGER_DATASETS:
+        name, params = LARGER_DATASETS[dataset]
+        return qd.load_dataset(name, count=count, **params)
+    return qd.load_dataset(dataset, count=count)
 
 
-def corpus(methods: Iterable[str], seeds: int) -> Iterator[tuple[str, str, int, np.ndarray]]:
-    """Yield ``(method, dataset, seed, data)`` for the first ``seeds`` draws of each dataset."""
+def corpus(methods: Iterable[str], count: int) -> Iterator[tuple[str, str, int, np.ndarray]]:
+    """Yield ``(method, dataset, seed, data)`` for the first ``count`` datasets of each id, where
+    ``seed`` is the dataset's position, the rows' key."""
     for method in methods:
         for dataset in datasets(method):
-            for seed, draw in enumerate(draws(dataset)[:seeds]):
-                yield method, dataset, seed, np.ascontiguousarray(draw.data)
+            for position, ds in enumerate(load(dataset, count)):
+                yield method, dataset, position, np.ascontiguousarray(ds.data)
+
+
+def dataset_digest(dataset: qd.Dataset) -> str:
+    """Return the digest of a dataset's data, truth, and targets.
+
+    A graph enters as its kind, endpoint marks, and node types, as in :func:`graph_digest`, and
+    any other dataclass as its field values, so a renamed class or field leaves it unchanged.
+    """
+    return digest((np.asarray(dataset.data), _content(dataset.truth), _content(dataset.targets)))
+
+
+def _content(obj: Any) -> Any:
+    if isinstance(obj, GraphStructure):
+        return (obj.kind, obj.to_numpy(), obj.node_types)
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        return tuple(_content(getattr(obj, field.name)) for field in dataclasses.fields(obj))
+    if isinstance(obj, (list, tuple)):
+        return tuple(_content(item) for item in obj)
+    return obj
+
+
+def dataset_digests(methods: Iterable[str], count: int) -> dict[str, str]:
+    """Return the :func:`dataset_digest` of each dataset of the corpus, keyed
+    ``"<id> <position>"``."""
+    return {
+        f"{dataset} {position}": dataset_digest(ds)
+        for method in methods
+        for dataset in datasets(method)
+        for position, ds in enumerate(load(dataset, count))
+    }
 
 
 # ==================================================================================================
@@ -1559,7 +1595,7 @@ def commit() -> dict[str, Any]:
 
 
 def header(
-    code: dict[str, Any], seeds: int, shuffle: int, workers: int, checkpoints: str | None = None
+    code: dict[str, Any], count: int, shuffle: int, workers: int, checkpoints: str | None = None
 ) -> dict[str, Any]:
     """Return ``code`` (:func:`commit`, read before the fits), the versions, the BLAS and OpenMP
     libraries loaded by now, the CPU, and the thread settings; with ``checkpoints``, the name of
@@ -1583,7 +1619,7 @@ def header(
             "n_jobs": 1,
             **{name: os.environ.get(name) for name in THREAD_VARIABLES},
         },
-        "corpus": {"seeds": seeds, "shuffle": shuffle, "workers": workers},
+        "corpus": {"count": count, "shuffle": shuffle, "workers": workers},
         # A refit on more workers sends every GES pass, every skeleton pass, every possible-d-sep
         # search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of Regime-PCMCI, and
         # every regression of RESIT and of the exact search of CPCM to the worker pool.
@@ -1742,7 +1778,7 @@ def documented(method: str, changed: list[str]) -> str | None:
 
 def run(
     methods: list[str],
-    seeds: int,
+    count: int,
     shuffle: int = 0,
     workers: int = 1,
     checkpoints: dict[tuple, list[Record]] | None = None,
@@ -1768,7 +1804,7 @@ def run(
     """
     rows, findings = [], []
     with andrey.config(backend="numpy", n_jobs=1), threadpool_limits(limits=1):
-        for method, dataset, seed, x in corpus(methods, seeds):
+        for method, dataset, seed, x in corpus(methods, count):
             fit = FITS[method]
             with counting(fit.alpha) as counts, checkpointing(checkpoints is not None) as recorder:
                 out = fit.call(x)
@@ -1824,11 +1860,16 @@ def _brief(r: dict) -> str:
     return ", ".join(f"{key} {r[key]}" for key in keys if key in r)
 
 
-def write(path: Path, head: dict, rows: list[dict]) -> None:
-    """Write the manifest, one row per line, so a diff shows one line per changed fit."""
+def write(path: Path, head: dict, rows: list[dict], datasets: dict[str, str] | None = None) -> None:
+    """Write the manifest, one row per line, so a diff shows one line per changed fit, and the
+    :func:`dataset_digests`, when given, one per line after the rows."""
     lines = ",\n".join(f"    {json.dumps(r)}" for r in rows)
     head_text = json.dumps(head, indent=2).replace("\n", "\n  ")
-    path.write_text(f'{{\n  "header": {head_text},\n  "rows": [\n{lines}\n  ]\n}}\n')
+    tail = ""
+    if datasets is not None:
+        entries = ",\n".join(f"    {json.dumps(k)}: {json.dumps(v)}" for k, v in datasets.items())
+        tail = f',\n  "datasets": {{\n{entries}\n  }}'
+    path.write_text(f'{{\n  "header": {head_text},\n  "rows": [\n{lines}\n  ]{tail}\n}}\n')
 
 
 # ==================================================================================================
@@ -1918,6 +1959,13 @@ def compare(
     elif any(with_records):
         reason = "only one manifest has them" if not all(with_records) else "no sidecar was read"
         print(f"checkpoints: {reason}, so there is no checkpoint report")
+    changed = []
+    if "datasets" in before and "datasets" in after:  # manifests written before 0.22.0 have none
+        old_data, new_data = before["datasets"], after["datasets"]
+        changed = sorted(k for k in old_data.keys() & new_data.keys() if old_data[k] != new_data[k])
+        for key in changed:
+            print(f"data or truth differs: {key}")
+        print(f"{len(old_data.keys() & new_data.keys())} datasets in both: {len(changed)} differ.")
     named = f" ({', '.join(sorted(keys))})" if keys else ""
     print(
         f"\n{len(old.keys() & new.keys())} rows in both: {len(graph)} with a different graph, "
@@ -1925,7 +1973,7 @@ def compare(
         f"{len(kind)} with only a different kind{named}; {len(only)} in one only; "
         f"{len(raised)} counts rose, {len(lowered)} fell."
     )
-    differs = graph or kind or bits or metadata or only or raised
+    differs = graph or kind or bits or metadata or only or raised or changed
     return 1 if differs or (lowered and not allow_fewer) else 0
 
 
@@ -2213,7 +2261,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Hash every supported method's full output.")
     ap.add_argument("methods", nargs="*", help="methods to fit (default: all supported)")
     ap.add_argument("-o", "--out", type=Path, help="write the manifest to this file")
-    ap.add_argument("--seeds", type=int, default=SEEDS, help="draws per dataset")
+    ap.add_argument("--count", type=int, default=COUNT, help="datasets per id")
     ap.add_argument("--shuffle", type=int, default=0, metavar="K", help="refit on K column orders")
     ap.add_argument("--workers", type=int, default=1, metavar="N", help="refit on N workers")
     ap.add_argument("--compare", nargs=2, type=Path, metavar=("BEFORE", "AFTER"))
@@ -2247,11 +2295,12 @@ def main(argv: list[str] | None = None) -> int:
     code = commit()
     records: dict[tuple, list[Record]] | None = {} if args.checkpoints else None
     rows, findings = run(
-        args.methods or list(FITS), args.seeds, args.shuffle, args.workers, records
+        args.methods or list(FITS), args.count, args.shuffle, args.workers, records
     )
     if args.out:
         name = sidecar_name(args.out) if args.checkpoints else None
-        write(args.out, header(code, args.seeds, args.shuffle, args.workers, name), rows)
+        head = header(code, args.count, args.shuffle, args.workers, name)
+        write(args.out, head, rows, dataset_digests(args.methods or list(FITS), args.count))
         if records is not None and name is not None:
             write_checkpoints(args.out.with_name(name), records)
     for kind, line in findings:

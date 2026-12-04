@@ -16,10 +16,32 @@ comparisons with other packages and older Andrey builds live in `benchmarks/`.
 | `ci_calibration.py` | Measure how often each nonlinear CI test rejects, with and without a dependence. |
 | `gpu_calibration_validate.py` | Check accelerator crossovers, calibration cache reuse, and dispatch. |
 
+## Datasets
+
+`datasets.py` holds the datasets of the quality gate and the identity check, with calls modeled on
+those of Hugging Face's datasets. A dataset has a name and configurations, and its id joins the two
+with an underscore: `linear_gauss_er` at `d20` is `linear_gauss_er_d20`. The baselines and the
+identity manifests are keyed by id.
+
+```python
+from qa.datasets import dataset_info, load_dataset
+
+load_dataset("linear_gauss_er", "d20")  # the gate's 10 datasets, from seeds 0 to 9
+load_dataset("linear_gauss_er_d20")  # the same, by id
+load_dataset("linear_gauss_er", d=100, n=5000, count=2)  # other parameters, the first two only
+dataset_info("linear_gauss_er").configs  # each configuration's parameters; builds nothing
+```
+
+Each `Dataset` holds the data, the truth, the true targets where a method learns them, the seed that
+generated it, and the `andrey.data.DatasetInfo` of its name. The CAM-UV and J-PCMCI+ builders skip
+a seed whose dataset does not fit the cell, so a dataset's position and its seed can differ; the
+identity rows' `seed` key is the position. `count` builds only the first datasets, which equal the
+first ones of a full load. Each load is built once per process. `list_datasets` names the datasets.
+
 ## Identity
 
 A speed change must return the same answers. `identity.py` fits every supported method on the first
-two draws of each of its quality-gate datasets and of one larger dataset, on the numpy backend with
+two datasets of each of its quality-gate ids and of one larger id, on the numpy backend with
 one worker and one BLAS thread, and hashes each fit's full output: the graph, the edge weights, the
 causal order, and every metadata value, such as a score or a p-value. Floats enter as their bytes,
 so equal hashes mean equal bits; a second hash covers only the graphs' endpoint marks. The manifest
@@ -27,7 +49,11 @@ has one row per fit, keyed by method, dataset, seed, permutation, and worker cou
 naming the commit, the Python, NumPy, and SciPy versions, the loaded BLAS, the CPU, and the thread
 settings. It also names the directory of the Andrey package the run imported and, when that
 directory is in a git work tree, that tree's commit, so a manifest made with Andrey imported from
-another tree through `PYTHONPATH` names the tree it ran.
+another tree through `PYTHONPATH` names the tree it ran. The manifest also records the digest of
+each dataset it fits (`dataset_digest`): its data, truth, and targets, a graph as its kind, endpoint
+marks, and node types. `--compare` names each dataset whose digest changed and fails on it, so a
+difference reads as changed data or as a changed fit. A manifest written before 0.22.0 has no
+digests, and the compare then checks the rows only.
 
 A fit that queries a CI test or a local score also records two counts, which are deterministic, so
 a change can be held to not raising them: the CI-test queries of a pair made after a query of that
@@ -65,8 +91,8 @@ rounding:
   on `N` workers, with every GES pass, every skeleton pass of conditioning size two or more, and
   every possible-d-sep search sent to the worker pool.
 
-Method names select methods, as in `uv run python -m qa.identity PC GES --workers 4`, and `--seeds`
-sets the draws per dataset.
+Method names select methods, as in `uv run python -m qa.identity PC GES --workers 4`, and `--count`
+sets the datasets per id.
 
 A compare names the fit that differs, not where inside it the two builds parted. `--checkpoints`
 (with `-o`) records, for each draw's first fit, one worker and no column order, a digest of the
