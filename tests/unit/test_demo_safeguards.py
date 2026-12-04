@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import itertools
 import json
+import os
 import sys
 import time
 import xml.dom.minidom as minidom
@@ -204,11 +205,11 @@ def test_embedded_pages_follow_the_host_theme_and_report_their_height(tmp_path, 
     build_assets = load("demo_build_assets", ROOT / "apps" / "build_assets.py")
     build_assets.build_assets(tmp_path)
     for name in ("pc.html", "meek.html", "d-separation.html", "benchmarks.html"):
-        page = (tmp_path / "data" / name).read_text()
+        page = (tmp_path / "data" / name).read_text(encoding="utf-8")
         assert learn.FRAME_SCRIPT in page, name
         assert ':root[data-theme="dark"]' in page or ":root[data-theme=dark]" in page, name
     # The Space's page hosts them; docs/test_built_site.py checks the docs pages that do.
-    assert 'head=f"<script>{HOST_SCRIPT}</script>"' in (APP / "app.py").read_text()
+    assert 'head=f"<script>{HOST_SCRIPT}</script>"' in (APP / "app.py").read_text(encoding="utf-8")
     # The docs give each example its own title, so the embedded page leaves its heading out.
     pages = (
         build_assets.pc_page(heading=False),
@@ -218,9 +219,9 @@ def test_embedded_pages_follow_the_host_theme_and_report_their_height(tmp_path, 
     for page in pages:
         assert "<h1>" not in page and learn.FRAME_SCRIPT in page
     # The benchmark page drives its belts, so they can be dragged and swiped as on the homepage.
-    benchmarks = (tmp_path / "data" / "benchmarks.html").read_text()
+    benchmarks = (tmp_path / "data" / "benchmarks.html").read_text(encoding="utf-8")
     assert 'class="tc-belt"' in benchmarks
-    assert (ROOT / "site" / "assets" / "figures.js").read_text() in benchmarks
+    assert (ROOT / "site" / "assets" / "figures.js").read_text(encoding="utf-8") in benchmarks
 
 
 def csv_file(tmp_path, values):
@@ -268,6 +269,9 @@ def test_csv_accepts_valid_numeric_headered_data(tmp_path):
     assert names == ("a", "b", "c")
 
 
+# Demo workers need POSIX pipes, sessions, and signals; the Space runs on Linux.
+posix_workers = pytest.mark.skipif(os.name != "posix", reason="the demo's workers need POSIX")
+
 # A fake worker's preamble: the same private protocol pipe that worker.py writes to.
 PROTOCOL = (
     "import json, os, pathlib, sys, time, numpy as np\n"
@@ -276,6 +280,7 @@ PROTOCOL = (
 )
 
 
+@posix_workers
 def test_stdout_writes_never_reach_the_protocol():
     script = (
         PROTOCOL
@@ -296,6 +301,7 @@ def test_stdout_writes_never_reach_the_protocol():
         worker.close()
 
 
+@posix_workers
 def test_fit_error_reports_its_message_and_keeps_the_worker():
     worker = workers.Worker("Andrey")
     try:
@@ -311,6 +317,7 @@ def test_fit_error_reports_its_message_and_keeps_the_worker():
         worker.close()
 
 
+@posix_workers
 def test_worker_timeout_kills_and_reaps_process(tmp_path):
     pid_file = tmp_path / "pid"
     script = (
@@ -327,12 +334,11 @@ def test_worker_timeout_kills_and_reaps_process(tmp_path):
     assert result["status"] == "timeout"
     assert time.monotonic() - start < 5
     assert worker.process is None
-    import os
-
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text()), 0)
 
 
+@posix_workers
 def test_setup_timeout_is_not_a_fit_timeout(monkeypatch):
     monkeypatch.setattr(workers, "SETUP_TIMEOUT", 0.05)
     worker = workers.Worker("test", [sys.executable, "-c", "import time; time.sleep(60)"])
@@ -340,6 +346,7 @@ def test_setup_timeout_is_not_a_fit_timeout(monkeypatch):
     assert worker.process is None
 
 
+@posix_workers
 def test_timed_out_worker_can_serve_the_next_request(tmp_path):
     marker = tmp_path / "already_started"
     script = (
@@ -375,6 +382,7 @@ def test_signed_endpoints_and_weighted_adjacency_preserve_edge_direction():
     )
 
 
+@posix_workers
 def test_a_worker_runs_on_one_thread_of_the_cpu(monkeypatch):
     """Whatever the server's environment sets, a worker sees every numerical thread count at 1,
     Andrey on NumPy and the CPU, and no GPU."""

@@ -130,7 +130,6 @@ def test_several_jobs_return_the_same_results_in_the_same_order(
 
 def test_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gate draws each regime with the arguments the published benchmarks used."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
     for regime in qd.REGIMES:
@@ -153,7 +152,6 @@ def test_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_model_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gate draws CD-NOD's, MultiGroupDirectLiNGAM's, and GIN's regimes as the harness does."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
     for regime, (model, noise) in qd.MODEL_REGIMES.items():
@@ -180,7 +178,6 @@ def test_model_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPat
 
 def test_pairs_match_the_benchmark_drivers(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gate draws each cause-effect pair with the arguments its benchmark driver used."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
     drivers = {"anm_pair": "anm_pairs", "pnl_pair": "pnl_pairs"}
@@ -226,7 +223,6 @@ def test_order_cells_are_the_papers_simulation_at_the_drivers_size(cell: str) ->
 
 def test_time_series_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gate's time-series regimes are the harness's, and its Granger draws its driver's."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
     for regime, model in qd.SERIES_MODELS.items():

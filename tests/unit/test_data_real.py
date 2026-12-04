@@ -160,6 +160,7 @@ def test_the_default_cache_follows_xdg(monkeypatch, tmp_path):
     assert real.cache_dir() == tmp_path / "andrey"
     monkeypatch.delenv("XDG_CACHE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # Path.home() reads it on Windows
     assert real.cache_dir() == tmp_path / "home" / ".cache" / "andrey"
 
 

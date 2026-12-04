@@ -36,7 +36,7 @@ def limits():
     path = HERE / "data" / "calibration.json"
     if not path.exists():
         return {m: {"default": d, "cap": d} for m, d in INITIAL.items()}
-    return json.loads(path.read_text())["methods"]
+    return json.loads(path.read_text(encoding="utf-8"))["methods"]
 
 
 def race(pool, method, size, seed):
@@ -107,7 +107,7 @@ def build_app(pool):
     with gr.Blocks(title="Andrey | Causal discovery, fast") as demo:
         logos = "".join(
             f'<span class="wordmark wordmark-{mode}">'
-            + (HERE / "brand" / f"wordmark-{mode}.svg").read_text()
+            + (HERE / "brand" / f"wordmark-{mode}.svg").read_text(encoding="utf-8")
             + "</span>"
             for mode in ("light", "dark")
         )
@@ -166,7 +166,7 @@ def build_app(pool):
             with gr.Tab("Benchmarks"):
                 gr.HTML(
                     iframe(
-                        (HERE / "data" / "benchmarks.html").read_text(),
+                        (HERE / "data" / "benchmarks.html").read_text(encoding="utf-8"),
                         "Controlled benchmarks",
                         1500,
                     )
@@ -192,8 +192,18 @@ def build_app(pool):
                     api_name="explore",
                 )
             with gr.Tab("Learn"):
-                gr.HTML(iframe((HERE / "data" / "pc.html").read_text(), "PC step by step", 900))
-                gr.HTML(iframe((HERE / "data" / "meek.html").read_text(), "Meek's rules"))
+                gr.HTML(
+                    iframe(
+                        (HERE / "data" / "pc.html").read_text(encoding="utf-8"),
+                        "PC step by step",
+                        900,
+                    )
+                )
+                gr.HTML(
+                    iframe(
+                        (HERE / "data" / "meek.html").read_text(encoding="utf-8"), "Meek's rules"
+                    )
+                )
                 gr.Markdown("## Explore d-separation\nChoose two nodes and a conditioning set.")
                 gr.HTML(drawing(GraphStructure.from_networkx(preset_dag())))
                 with gr.Row():
