@@ -633,8 +633,7 @@ def empty_estimate(record: Dataset, target: Target) -> Any:
 
 @dataclass
 class CellResult:
-    """One method on one dataset: the SHD of each generated dataset and of the empty graph, and
-    both checks."""
+    """One method on one dataset: the SHD of each run and of the empty graph, and both checks."""
 
     method: str
     dataset: str

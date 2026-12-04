@@ -161,7 +161,7 @@ def test_rejects_an_unknown_schedule():
 @pytest.mark.parametrize(("schedule", "bound"), [("lges", 10), ("lges0_released", 35)])
 @pytest.mark.parametrize("insertion", INSERTIONS)
 def test_recovers_sparse_er_graphs(insertion, schedule, bound):
-    """20 variables, mean degree 2, 5,000 rows, the standard BIC: the first seed is recovered
+    """20 variables, mean degree 2, 5,000 rows, the standard BIC: the first dataset is recovered
     exactly, and the errors over all four stay far below the empty graph's (SHD per dataset 0, 1, 3,
     1 for LGES; 0, 23, 7, 1 and 0, 23, 3, 1 for LGES-0 under the two insertions)."""
     errors, empty = [], 0

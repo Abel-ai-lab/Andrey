@@ -167,7 +167,7 @@ def _observed_dag(graph: GraphStructure, max_nodes: int):
     if not np.array_equal(observed, np.arange(n_obs)):
         raise ValueError(
             "marginal requires observed nodes indexed first (0 .. n_obs-1); "
-            "True graphs returned by SCM satisfy this"
+            "true graphs returned by SCM satisfy this"
         )
     if n_obs > max_nodes:
         raise ValueError(

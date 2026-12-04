@@ -225,8 +225,8 @@ path claim says less than an edge, so when you know the edge itself, state it as
 each edge appears. It returns each edge's frequency, a table of the edges, and an averaged graph:
 each pair takes the state it has most often, no edge included, and the result is made a valid
 graph of the method's kind; `andrey bootstrap <method>` does the same from the command line. Each
-resample is half of the rows, sampled without replacement; `resampling="bootstrap"` samples the same
-number of rows with replacement instead. Read the frequencies as a ranking: in the 0.11.0
+resample is half of the rows, sampled without replacement; `resampling="bootstrap"` samples as many
+rows as the data have, with replacement, instead. Read the frequencies as a ranking: in the 0.11.0
 release card's simulations, which used that bootstrap resampling, edges seen in more than nine fits
 in ten were almost always true. A frequency is not the probability that an edge is true: a method
 that makes the same mistake on every resample gives it a frequency of 1.
