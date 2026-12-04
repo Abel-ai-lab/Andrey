@@ -84,6 +84,12 @@ jobs:
         with:
           name: dist-pure
           path: pure/
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: pilot-rust-${{ matrix.name }}-${{ hashFiles('rust/Cargo.lock') }}
       # maturin runs directly: the repository's allowed actions do not include maturin-action.
       - name: Build the platform wheel
         run: |
@@ -143,7 +149,7 @@ jobs:
           py=v-pip/bin/python; [ -x "$py" ] || py=v-pip/Scripts/python.exe
           "$py" -m pip --version
           "$py" -m pip install --no-index --find-links dist --no-deps --report pip.json andrey-core
-          "$py" -c "import json; print('FACT pip took', json.load(open('pip.json'))['install'][0]['download_info']['url'].rsplit('/', 1)[1])"
+          "$py" -c "import json; print('FACT pip took', json.load(open('pip.json', encoding='utf-8'))['install'][0]['download_info']['url'].rsplit('/', 1)[1])"
           "$py" rust/pilot/smoke.py ${{ matrix.expect }}
       - name: uv chooses, with builds from source refused
         run: |
@@ -178,7 +184,7 @@ jobs:
         run: |
           python -m venv v-pip
           v-pip/bin/python -m pip install --no-index --find-links dist --no-deps --report pip.json andrey-core
-          v-pip/bin/python -c "import json; print('FACT pip took', json.load(open('pip.json'))['install'][0]['download_info']['url'].rsplit('/', 1)[1])"
+          v-pip/bin/python -c "import json; print('FACT pip took', json.load(open('pip.json', encoding='utf-8'))['install'][0]['download_info']['url'].rsplit('/', 1)[1])"
           v-pip/bin/python rust/pilot/smoke.py pure
       - name: uv on musl takes the pure wheel
         run: |
