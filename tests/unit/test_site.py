@@ -1049,7 +1049,7 @@ def test_the_hero_pill_copies_the_agent_prompt_the_readme_and_the_faq_give(place
     for name in build.AGENTS.values():  # each agent's mark, named
         assert f"<title>{html.escape(name)}</title>" in placeholder_page
     for page in (ROOT / "README.md", ROOT / "docs" / "docs" / "faq.md"):
-        assert build.AGENT_PROMPT in " ".join(page.read_text().split()), page.name
+        assert build.AGENT_PROMPT in " ".join(page.read_text(encoding="utf-8").split()), page.name
 
 
 def test_the_hero_and_the_first_section_share_one_art(placeholder_page):
@@ -1508,7 +1508,7 @@ def test_the_readme_banner_is_the_committed_rounded_svg_the_readme_links(cards):
     # one-letter tagline edit shifts about 500 pixels by more than 64.
     moved = np.abs(pixels(committed) - pixels(cards.readme_banner())).max(axis=2)
     assert (moved > 64).sum() < 100, "run apps/build_launch.py --banner"
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     header = readme[: readme.index("</p>")]
     # One tagline: the banner carries the name and the line, so no heading repeats a slogan.
     assert 'src=".github/readme/banner.svg"' in header
@@ -1703,8 +1703,8 @@ def test_every_hand_written_copy_of_the_claim_is_the_builds():
 def test_the_citation_title_is_the_tagline(cards):
     # The package's own line, as on the README banner; the FAQ cites what the README cites.
     title = f"Andrey: {cards.TAGLINE}"
-    assert f'title: "{title}"' in (ROOT / "CITATION.cff").read_text()
-    assert f"title = {{{title}}}," in (ROOT / "README.md").read_text()
+    assert f'title: "{title}"' in (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert f"title = {{{title}}}," in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_a_method_whose_graph_never_beats_the_empty_graph_is_not_featured():

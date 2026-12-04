@@ -29,7 +29,6 @@ from __future__ import annotations
 import os
 from collections import Counter
 from collections.abc import Callable, Sequence
-from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from typing import TYPE_CHECKING, TypeVar, cast
 
@@ -37,6 +36,7 @@ from andrey.constraint._skeleton import canonical_capable
 from andrey.constraint.blanket import LocalSearch
 from andrey.core import backend, env
 from andrey.core.ci_missing import TestwiseDeletion
+from andrey.search._parallel import ProcessPool
 
 if TYPE_CHECKING:
     import numpy as np
@@ -171,7 +171,7 @@ def _pooled(
     corr, _ = cast("PartialCorrelationTest", search.test).to_seed()
     with (
         PoolMatrix(corr, context) as shared,
-        ProcessPoolExecutor(
+        ProcessPool(
             max_workers=min(workers, len(chunks)),
             mp_context=context,
             initializer=_init_worker,

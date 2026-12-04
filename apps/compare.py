@@ -213,14 +213,14 @@ def record(path=RECORDING):
         lambda match: "[" + ", ".join(match.group(1).replace(",", " ").split()) + "]",
         text,
     )
-    path.write_text(text + "\n")
-    causal_learn_graphs(json.loads(path.read_text()))
+    path.write_text(text + "\n", encoding="utf-8")
+    causal_learn_graphs(json.loads(path.read_text(encoding="utf-8")))
 
 
 def causal_learn_graphs(recording=None):
     """Return causal-learn's recorded graphs; refuse a recording made from other data."""
     if recording is None:
-        recording = json.loads(RECORDING.read_text())
+        recording = json.loads(RECORDING.read_text(encoding="utf-8"))
     data, _ = dataset()
     expected = {
         "labels": list(LABELS),
@@ -532,7 +532,7 @@ def compare_page(heading=True):
     truth = truth_cpdag()
     positions = layout()
     ours, theirs = andrey_graphs(), causal_learn_graphs()
-    version = json.loads(RECORDING.read_text())["causal-learn"]
+    version = json.loads(RECORDING.read_text(encoding="utf-8"))["causal-learn"]
     choices = "".join(
         f'<label><input type="radio" name="method" value="{method}"'
         f"{' checked' if method == METHODS[0] else ''}><span>{method}</span></label>"
@@ -614,8 +614,8 @@ def main(argv=None):
         record()
         return
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "compare.html").write_text(compare_page())
-    (args.out / "compare-thumbnail.svg").write_text(compare_thumbnail())
+    (args.out / "compare.html").write_text(compare_page(), encoding="utf-8")
+    (args.out / "compare-thumbnail.svg").write_text(compare_thumbnail(), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -31,6 +31,10 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- For contributors, the Windows test failures outside the package are fixed: the benchmark harness
+  imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
+  and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
+  demo's workers need POSIX. ([#1523])
 
 ### Fixed
 
@@ -47,6 +51,12 @@ names its pull request.
 - On Windows, concurrent loads of the same dataset no longer fail with `PermissionError`: when
   Windows refuses to move a download onto the cached file, `andrey.data.load_dataset` keeps the
   cached file if it already holds the same bytes and otherwise retries the move. ([#1518])
+- A script without the `if __name__ == "__main__":` guard that starts worker processes stops with
+  `RuntimeError: parallel-search workers failed to start`, which names the guard, in every method
+  that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
+  it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
+  of memory, depending on the Python version. The error for a worker that dies mid-pass also names
+  the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
 - On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` to match x86-64 Linux
   when generating edge weights in `weight_range`, noise scales in `variance_range`, uniform noise,
   and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
@@ -3873,4 +3883,6 @@ First alpha release.
 [#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
 [#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
 [#1518]: https://github.com/Abel-ai-lab/Andrey/pull/1518
+[#1522]: https://github.com/Abel-ai-lab/Andrey/pull/1522
+[#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
 [#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524

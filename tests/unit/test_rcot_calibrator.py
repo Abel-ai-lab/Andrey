@@ -32,10 +32,8 @@ def small_pass(monkeypatch):
 def _pools(monkeypatch) -> list[dict]:
     """The process pools the skeleton module starts from now on."""
     created: list[dict] = []
-    real = sk.ProcessPoolExecutor
-    monkeypatch.setattr(
-        sk, "ProcessPoolExecutor", lambda *a, **k: created.append(k) or real(*a, **k)
-    )
+    real = sk.ProcessPool
+    monkeypatch.setattr(sk, "ProcessPool", lambda *a, **k: created.append(k) or real(*a, **k))
     return created
 
 
