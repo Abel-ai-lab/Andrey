@@ -2629,20 +2629,20 @@ def y_structures(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     variables : sequence of str or int, or None, default=None
-        The variables to answer for, in any order: a list of column labels (strings) or 0-based
-        positions (integers), at least two. Claims are made only about ordered pairs of them; the
-        other two variables of a pattern may be any column. ``None`` answers for every ordered
-        pair of columns. A pair gets the same claim either way.
+        The variables to answer for, in any order. It is a list of column labels (strings) or
+        0-based positions (integers), at least two. Claims are made only about ordered pairs of
+        them; the other two variables of a pattern may be any column. ``None`` answers for every
+        ordered pair of columns. A pair gets the same claim either way.
     extended : bool, default=False
         Which pattern to test. ``False``: the Y-structure [2]_, in which ``x`` makes both ``v``
         and ``w`` independent of ``y``. ``True``: the extended Y-structure [1]_, which needs this
         of ``v`` alone, so it finds more patterns; in the simulations of [3]_ its claims were less
         precise.
     alpha : float, default=0.01
-        Significance level of every test, in ``(0, 1)``: a p-value below ``alpha`` is a
-        dependence, any other an independence. The default is the level of [3]_.
+        Significance level of every test, in ``(0, 1)``. A p-value below ``alpha`` is a dependence,
+        any other an independence. The default is the level of [3]_.
     indep_test : str or None, default=None
-        Conditional-independence test, any of :func:`~andrey.pc`'s: ``"fisherz"``,
+        Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear
         test. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
@@ -2669,10 +2669,11 @@ def y_structures(
         handling used. ``"testwise"`` favors every row each test can read; it gives up its guarantee
         outside values missing completely at random. See **Missing values.** in Notes.
     seed : int or None, default=None
-        ``None``, the default, is the configured seed, ``ANDREY_SEED`` or ``0`` when it is unset,
-        not a fresh random one, so a fit repeats. Seed for the random draws of ``indep_test``, which
-        only ``"rcot"``, ``"cmiknn"``, and ``"gpdc"`` make; the other tests ignore it. With those
-        tests, ``metadata["seed"]`` records the seed used.
+        Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
+        random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
+        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``, and
+        ``"gpdc"`` make; the other tests ignore it. With those tests, ``metadata["seed"]`` records
+        the seed used.
 
     Returns
     -------

@@ -591,21 +591,22 @@ def local_isa_ling(
         Observed data, one row per sample. Coerced to ``float64``. A DataFrame's column names
         become the structure's ``labels``.
     target : str, int, list of them, or None, default=None
-        Required: the variable to answer for, a column label (a string) or a 0-based position (an
-        integer), or a list of them, each answered in turn. ``None`` raises ``ValueError``.
+        The variable to answer for, which must be given. It is a column label (a string) or a
+        0-based position (an integer), or a list of them, each answered in turn. ``None`` raises
+        ``ValueError``.
     acyclic : bool, default=False
-        Read the edges by peeling sink columns of the demixing matrix (the paper's Appendix C),
-        which assumes that neither the target nor a child lies on a cycle and needs no subspace
-        tests, instead of enumerating the admissible assignments (Algorithm 1). When no remaining
-        column is a sink, the column with the fewest nonzero entries is read as one (the authors'
-        rule), so the fit always gives one model.
+        Read the edges by peeling sink columns of the demixing matrix (the paper's Appendix C). It
+        is used instead of enumerating the admissible assignments (Algorithm 1), assumes that
+        neither the target nor a child lies on a cycle, and needs no subspace tests. When no
+        remaining column is a sink, the column with the fewest nonzero entries is read as one (the
+        authors' rule), so the fit always gives one model.
     w_threshold : float, default=0.05
-        Entries of the demixing matrix of the standardized columns at most this in magnitude read
-        as zero, and a block of it whose smallest singular value is at most this reads as singular;
-        at least 0. The paper's value.
+        Zero and singularity threshold for the demixing matrix of the standardized columns. Entries
+        of it at most this in magnitude read as zero, and a block of it whose smallest singular
+        value is at most this reads as singular; at least 0. The paper's value.
     alpha : float, default=0.05
-        Significance level of the HSIC tests that group the ICA's components into subspaces: a
-        pair whose p-value is at most ``alpha`` shares a subspace. In ``(0, 1)``.
+        Significance level of the HSIC tests that group the ICA's components into subspaces. A pair
+        whose p-value is at most ``alpha`` shares a subspace. In ``(0, 1)``.
 
     Returns
     -------
