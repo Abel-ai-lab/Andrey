@@ -716,11 +716,31 @@ def test_dataset_info_states_each_kind_and_license():
         dataset_info("nope")
 
 
-def test_a_loaded_dataset_carries_its_info(offline_datasets):
+def test_a_loaded_dataset_carries_the_info_of_the_file_it_read(offline_datasets):
     assert load_dataset("asia").info == dataset_info("asia")
-    assert load_dataset("sachs").info.input == "iid"
+    assert load_dataset("sachs").info == dataset_info("sachs")
+    # The nine conditions are another file: their own input and source, Sachs's terms.
     conditions = load_dataset("sachs", conditions=True).info
+    assert conditions == real.SACHS_CONDITIONS_FILE.info
     assert (conditions.name, conditions.input) == ("sachs", "environments")
+    assert conditions.source == real.SACHS_CONDITIONS_FILE.sources != dataset_info("sachs").source
+    assert (conditions.license, conditions.citation) == (
+        dataset_info("sachs").license,
+        dataset_info("sachs").citation,
+    )
     pairs = load_dataset("tuebingen")
     assert pairs.info == dataset_info("tuebingen")
     assert all(pair.info == pairs.info for pair in pairs)
+
+
+@pytest.mark.parametrize(
+    "remote",
+    [*real.DATASETS.values(), real.SACHS_CONDITIONS_FILE],
+    ids=[*real.DATASETS, "conditions"],
+)
+def test_a_description_states_its_infos_summary_license_and_citation(remote):
+    info, text = remote.info, remote.description
+    assert " ".join(text.split("\n\n", 1)[0].split()) == info.description
+    assert info.citation in text
+    # A collection that states no license has no place for one in its text.
+    assert (info.license in text) if info.license else ("{license}" not in remote.text)

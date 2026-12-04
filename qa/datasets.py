@@ -1068,8 +1068,11 @@ def load_dataset(
 
     ``name`` is a dataset's name or id. Without ``config`` the parameters are the default
     configuration's, the first of :func:`dataset_info`'s ``configs``. ``params`` set or override
-    them. ``count`` builds the first ``count`` datasets only, the same as the first of all.
+    them. ``count``, at least 1, builds the first ``count`` datasets only, the same as the first of
+    all.
     """
+    if count is not None and count < 1:
+        raise ValueError(f"count must be at least 1, not {count}")
     name, config = _resolve(name, config)
     configs = DATASETS[name].info.configs
     if config is not None and config not in configs:

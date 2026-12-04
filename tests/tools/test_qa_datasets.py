@@ -74,9 +74,18 @@ def test_count_builds_the_first_datasets_of_the_full_load(dataset_id) -> None:
 
 
 def test_a_skipped_seed_is_recorded() -> None:
-    # J-PCMCI+'s builder leaves out the seeds whose datasets break the cell's assumption.
-    seeds = [ds.seed for ds in qd.load_dataset("jpcmciplus_all_m10_t100")]
-    assert seeds == sorted(set(seeds)) and seeds[-1] >= len(seeds) - 1
+    # J-PCMCI+'s builder leaves out each seed whose dataset breaks the cell's Assumption 3, so on
+    # this cell a dataset's seed is not its position.
+    cell = qd.jpcmciplus_cpu.CELLS[qd.CONTEXT_CELLS["jpcmciplus_half_m10_t100"]]
+    built = qd.load_dataset("jpcmciplus_half_m10_t100", count=3)
+    seeds = [ds.seed for ds in built]
+    assert seeds != list(range(len(built)))
+    for ds in built:
+        again = qd.jpcmciplus_cpu.draw(cell, ds.seed)
+        assert np.array_equal(again.draw.datasets, ds.data)
+        assert not again.draw.breaks_assumption_3
+    skipped = set(range(seeds[-1])) - set(seeds)
+    assert all(qd.jpcmciplus_cpu.draw(cell, seed).draw.breaks_assumption_3 for seed in skipped)
 
 
 def test_parameters_set_or_override_a_configuration() -> None:
@@ -107,13 +116,58 @@ def test_an_unknown_name_or_configuration_is_refused() -> None:
         qd.load_dataset("linear_gauss_er", "d7")
 
 
-def test_the_dataset_digest_follows_the_content_not_the_record() -> None:
+@pytest.mark.parametrize("count", [0, -1])
+def test_a_count_below_one_is_refused(count) -> None:
+    with pytest.raises(ValueError, match="count must be at least 1"):
+        qd.load_dataset("asia_gauss", count=count)
+    with pytest.raises(ValueError, match="count must be at least 1"):
+        identity.load("cohorts_d14_n2000", count)  # built by the identity check, not qa.datasets
+
+
+def test_the_dataset_digest_follows_the_data_truth_and_targets_not_the_record() -> None:
     first, second = qd.load_dataset("asia_gauss", count=2)
-    bare = qd.Dataset(first.data, first.truth)
-    assert identity.dataset_digest(bare) == identity.dataset_digest(first)
-    assert identity.dataset_digest(first) != identity.dataset_digest(second)
-    changed = dataclasses.replace(first, data=np.where(first.data > 0, first.data, 0.0))
-    assert identity.dataset_digest(changed) != identity.dataset_digest(first)
+    digest = identity.dataset_digest
+    assert digest(qd.Dataset(first.data, first.truth)) == digest(first)  # no seed and no info
+    assert digest(first) != digest(second)
+    ds = qd.Dataset(first.data, first.truth, targets=[[0], [1, 2]])
+    empty = GraphStructure.from_numpy(np.zeros_like(first.truth.to_numpy()), kind="dag")
+    changed = [
+        dataclasses.replace(ds, data=np.where(ds.data > 0, ds.data, 0.0)),
+        dataclasses.replace(ds, truth=empty),
+        dataclasses.replace(ds, targets=[[0], [1, 3]]),
+        dataclasses.replace(ds, targets=None),
+    ]
+    assert len({digest(ds), *map(digest, changed)}) == 1 + len(changed)
+
+
+def test_a_graph_enters_the_digest_as_its_kind_marks_and_node_types() -> None:
+    (first,) = qd.load_dataset("asia_gauss", count=1)
+    truth = first.truth
+    labels = tuple(f"v{i}" for i in range(truth.n_nodes))
+    relabeled = GraphStructure.from_numpy(truth.to_numpy(), kind=truth.kind, labels=labels)
+    assert relabeled.labels != truth.labels
+    ds = qd.Dataset(first.data, truth)
+    assert identity.dataset_digest(ds) == identity.dataset_digest(
+        dataclasses.replace(ds, truth=relabeled)
+    )
+
+
+def test_another_truth_enters_the_digest_as_its_field_values() -> None:
+    # A renamed class or field leaves the digest unchanged; a changed value changes it.
+    @dataclasses.dataclass(frozen=True)
+    class Links:
+        weights: np.ndarray
+
+    @dataclasses.dataclass(frozen=True)
+    class Coefficients:
+        values: np.ndarray
+
+    x, w = np.zeros((5, 2)), np.arange(4.0).reshape(2, 2)
+
+    def digest(truth: object) -> str:
+        return identity.dataset_digest(qd.Dataset(x, truth))
+
+    assert digest(Links(w)) == digest(Coefficients(w)) != digest(Links(w + 1))
 
 
 def test_a_compare_fails_on_changed_data_only_when_both_manifests_record_it(capsys) -> None:
@@ -126,9 +180,14 @@ def test_a_compare_fails_on_changed_data_only_when_both_manifests_record_it(caps
     assert identity.compare({k: v for k, v in before.items() if k != "datasets"}, after) == 0
 
 
-def test_the_manifest_records_the_dataset_digests(tmp_path) -> None:
+def test_the_manifest_records_each_datasets_digest(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(identity, "run", lambda *args: ([], []))  # no fits
     path = tmp_path / "manifest.json"
-    identity.write(path, {"corpus": {}}, [], {"asia_gauss 0": "a", "asia_gauss 1": "b"})
-    assert json.loads(path.read_text())["datasets"] == {"asia_gauss 0": "a", "asia_gauss 1": "b"}
-    digests = identity.dataset_digests(["CALM"], 1)
-    assert set(digests) == {f"{d} 0" for d in identity.datasets("CALM")}
+    assert identity.main(["CALM", "--count", "2", "-o", str(path)]) == 0
+    manifest = json.loads(path.read_text())
+    assert manifest["header"]["corpus"]["count"] == 2
+    assert manifest["datasets"] == {
+        f"{dataset} {position}": identity.dataset_digest(ds)
+        for dataset in identity.datasets("CALM")
+        for position, ds in enumerate(identity.load(dataset, 2))
+    }

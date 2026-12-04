@@ -775,8 +775,10 @@ def datasets(method: str) -> tuple[str, ...]:
 
 @functools.cache
 def load(dataset: str, count: int | None = COUNT) -> tuple[qd.Dataset, ...]:
-    """Return the first ``count`` datasets of a gate, larger, or option id, built once per
-    process; every one with ``None``."""
+    """Return the first ``count`` datasets of a gate, larger, or option id, or all of them when
+    ``count`` is ``None``, built once per process."""
+    if count is not None and count < 1:
+        raise ValueError(f"count must be at least 1, not {count}")
     if dataset in OPTION_DATASETS:
         return OPTION_DATASETS[dataset](count=count)
     if dataset in LARGER_DATASETS:
@@ -898,7 +900,7 @@ def graphs(obj: Any) -> Iterator[GraphStructure]:
 
 def graph_digest(out: Any) -> str:
     """Return the digest of the kind, endpoint marks, and node types of every graph in ``out``."""
-    return digest([(g.kind, g.to_numpy(), g.node_types) for g in graphs(out)])
+    return digest([_content(g) for g in graphs(out)])
 
 
 def parts(out: Any) -> dict[str, str]:

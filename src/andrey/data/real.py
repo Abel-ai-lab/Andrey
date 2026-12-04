@@ -159,14 +159,26 @@ class Contents:
 
 @dataclass(frozen=True)
 class Remote:
-    """A downloadable file: its URLs in order, SHA-256, reader, description text, and info."""
+    """A downloadable file: its URLs in order, SHA-256, reader, description text, and info.
+
+    The text names the license and the citation as ``{license}`` and ``{citation}``, which
+    :attr:`description` fills from the info, so each is written once.
+    """
 
     filename: str
     sources: tuple[str, ...]
     sha256: str
     read: Callable[[bytes], Contents | CausePairs]
-    description: str
+    text: str
     info: DatasetInfo
+
+    @property
+    def description(self) -> str:
+        """The text with the info's license and citation in place."""
+        info = self.info
+        return self.text.replace("{license}", str(info.license)).replace(
+            "{citation}", str(info.citation)
+        )
 
 
 @dataclass(frozen=True, eq=False)
@@ -287,16 +299,9 @@ Sachs et al. (2005): flow cytometry of 11 phosphorylated proteins and phospholip
 immune-system cells. These are the 853 observational measurements (the first condition, with no
 intervention), with the 17-arc consensus signaling network they are usually scored against.
 
-Source: cmu-phil/example-causal-datasets (CC0-1.0), real/sachs/data/sachs.2005.continuous.txt.
-Cite: K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan. Causal protein-signaling
-networks derived from multiparameter single-cell data. Science 308(5721):523-529, 2005.
+Source: cmu-phil/example-causal-datasets ({license}), real/sachs/data/sachs.2005.continuous.txt.
+Cite: {citation}
 """
-
-
-_SACHS_CITATION = (
-    "K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan. Causal protein-signaling "
-    "networks derived from multiparameter single-cell data. Science 308(5721):523-529, 2005."
-)
 
 #: The experimental file's nine conditions, in its row order: each one's name (the file's indicator
 #: column for its reagent), its rows' 0/1 pattern over the nine indicator columns, and the measured
@@ -331,11 +336,10 @@ than the targets themselves (Mooij and Heskes 2013). The graph is the 17-arc con
 Mooij, Magliacane, and Claassen (2020) note it is contested, with evidence of feedback from mek to
 raf and of mek independent of erk.
 
-Source: cmu-phil/example-causal-datasets (CC0-1.0),
+Source: cmu-phil/example-causal-datasets ({license}),
 real/sachs/data/sachs.2005.with.jittered.experimental.continuous.txt, whose jittered 0/1 indicator
 columns give each cell's condition.
-Cite: K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan. Causal protein-signaling
-networks derived from multiparameter single-cell data. Science 308(5721):523-529, 2005.
+Cite: {citation}
 """
 
 
@@ -365,17 +369,33 @@ def _read_sachs_conditions(raw: bytes) -> Contents:
     return Contents(SACHS_NODES, SACHS_ARCS, values, index)
 
 
+def _summary(description: str) -> str:
+    """Return the first paragraph of a dataset's description, on one line."""
+    return description.split("\n\n", 1)[0].replace("\n", " ")
+
+
+_SACHS_SOURCES = (
+    "https://raw.githubusercontent.com/cmu-phil/example-causal-datasets/"
+    "4ba0565b8164b46063daf0f6fba6b94e5a99baf6/real/sachs/data/sachs.2005.continuous.txt",
+)
+_SACHS_INFO = DatasetInfo(
+    name="sachs",
+    description=_summary(_SACHS_DESCRIPTION),
+    kind="measured",
+    input="iid",
+    truth_kind="dag",
+    source=_SACHS_SOURCES,
+    license="CC0-1.0",
+    citation=(
+        "K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan. Causal protein-signaling "
+        "networks derived from multiparameter single-cell data. Science 308(5721):523-529, 2005."
+    ),
+)
 _SACHS_CONDITIONS_SOURCES = (
     "https://raw.githubusercontent.com/cmu-phil/example-causal-datasets/"
     "4ba0565b8164b46063daf0f6fba6b94e5a99baf6/real/sachs/data/"
     "sachs.2005.with.jittered.experimental.continuous.txt",
 )
-
-
-def _summary(description: str) -> str:
-    """Return the first paragraph of a dataset's description, on one line."""
-    return description.split("\n\n", 1)[0].replace("\n", " ")
-
 
 #: The experimental Sachs file, read by ``load_dataset("sachs", conditions=True)``.
 SACHS_CONDITIONS_FILE = Remote(
@@ -383,16 +403,12 @@ SACHS_CONDITIONS_FILE = Remote(
     sources=_SACHS_CONDITIONS_SOURCES,
     sha256="f02ea69c335519ba59f442f47ff5d5130b60a63edec9ffb88f179c48f951e293",
     read=_read_sachs_conditions,
-    description=_SACHS_CONDITIONS_DESCRIPTION,
-    info=DatasetInfo(
-        name="sachs",
+    text=_SACHS_CONDITIONS_DESCRIPTION,
+    info=dataclasses.replace(
+        _SACHS_INFO,
         description=_summary(_SACHS_CONDITIONS_DESCRIPTION),
-        kind="measured",
         input="environments",
-        truth_kind="dag",
         source=_SACHS_CONDITIONS_SOURCES,
-        license="CC0-1.0",
-        citation=_SACHS_CITATION,
     ),
 )
 
@@ -549,8 +565,8 @@ The graph is the published network's structure; the data are simulated on it, no
 {simulation}
 
 Source: the bnlearn Bayesian network repository (M. Scutari, www.bnlearn.com/bnrepository,
-CC BY-SA 3.0), also in pgmpy/example_models (MIT).
-Cite: {cite}
+{license}), also in pgmpy/example_models (MIT).
+Cite: {citation}
 """
 
 
@@ -561,7 +577,7 @@ def _bnlearn(name: str, sha256: str, summary: str, cite: str) -> Remote:
         sources=sources,
         sha256=sha256,
         read=_read_bif_gz,
-        description=summary + "\n\n" + _SIMULATED.replace("{cite}", cite),
+        text=summary + "\n\n" + _SIMULATED,
         info=DatasetInfo(
             name=name,
             description=summary,
@@ -575,11 +591,6 @@ def _bnlearn(name: str, sha256: str, summary: str, cite: str) -> Remote:
     )
 
 
-_TUEBINGEN_CITATION = (
-    "J. M. Mooij, J. Peters, D. Janzing, J. Zscheischler, B. Schoelkopf. Distinguishing cause from "
-    "effect using observational data: methods and benchmarks. Journal of Machine Learning Research "
-    "17(32):1-102, 2016."
-)
 _TUEBINGEN_DESCRIPTION = """\
 Mooij, Peters, Janzing, Zscheischler, and Schoelkopf (2016): the Tuebingen cause-effect pairs, 108
 pairs of measurements of two variables (or two blocks of variables) from many fields, each with a
@@ -590,9 +601,7 @@ Source: https://webdav.tuebingen.mpg.de/cause-effect/ (pairs.zip). The collectio
 and its pairs come from other collections (pairs 1 to 41 from the UCI Machine Learning Repository,
 others from UNdata, Yahoo, and more) that have their own terms, so Andrey does not redistribute it:
 the first load downloads the archive from the Max Planck Institute's server and checks its SHA-256.
-Cite: J. M. Mooij, J. Peters, D. Janzing, J. Zscheischler, B. Schoelkopf. Distinguishing cause from
-effect using observational data: methods and benchmarks. Journal of Machine Learning Research
-17(32):1-102, 2016, and the sources of the pairs you use.
+Cite: {citation} Also cite the sources of the pairs you use.
 """
 
 
@@ -653,13 +662,9 @@ def _read_pairs(raw: bytes) -> CausePairs:
                     effect=effect,
                 )
             )
-    return CausePairs(tuple(pairs), _TUEBINGEN_DESCRIPTION)
+    return CausePairs(tuple(pairs), "")
 
 
-_SACHS_SOURCES = (
-    "https://raw.githubusercontent.com/cmu-phil/example-causal-datasets/"
-    "4ba0565b8164b46063daf0f6fba6b94e5a99baf6/real/sachs/data/sachs.2005.continuous.txt",
-)
 _TUEBINGEN_SOURCES = ("https://webdav.tuebingen.mpg.de/cause-effect/pairs.zip",)
 
 DATASETS: dict[str, Remote] = {
@@ -668,24 +673,15 @@ DATASETS: dict[str, Remote] = {
         sources=_SACHS_SOURCES,
         sha256="a488589b0f021b2a261ff2c696a908c6823051b0d98693e0fa0e78bb12097063",
         read=_read_sachs,
-        description=_SACHS_DESCRIPTION,
-        info=DatasetInfo(
-            name="sachs",
-            description=_summary(_SACHS_DESCRIPTION),
-            kind="measured",
-            input="iid",
-            truth_kind="dag",
-            source=_SACHS_SOURCES,
-            license="CC0-1.0",
-            citation=_SACHS_CITATION,
-        ),
+        text=_SACHS_DESCRIPTION,
+        info=_SACHS_INFO,
     ),
     "tuebingen": Remote(
         filename="pairs.zip",
         sources=_TUEBINGEN_SOURCES,
         sha256="c1bc9cd212b2ed1bc18c87d59761052478983623e3f2c4b4166260fa0a23fb11",
         read=_read_pairs,
-        description=_TUEBINGEN_DESCRIPTION,
+        text=_TUEBINGEN_DESCRIPTION,
         info=DatasetInfo(
             name="tuebingen",
             description=_summary(_TUEBINGEN_DESCRIPTION),
@@ -693,7 +689,11 @@ DATASETS: dict[str, Remote] = {
             input="two_variables",
             truth_kind="dag",
             source=_TUEBINGEN_SOURCES,
-            citation=_TUEBINGEN_CITATION,
+            citation=(
+                "J. M. Mooij, J. Peters, D. Janzing, J. Zscheischler, B. Schoelkopf. "
+                "Distinguishing cause from effect using observational data: methods and "
+                "benchmarks. Journal of Machine Learning Research 17(32):1-102, 2016."
+            ),
         ),
     ),
     "asia": _bnlearn(
@@ -1073,6 +1073,7 @@ def load_dataset(
         contents = dataclasses.replace(
             contents,
             pairs=tuple(dataclasses.replace(p, info=remote.info) for p in contents.pairs),
+            description=remote.description,
             info=remote.info,
         )
         return _framed(contents) if as_frame else contents
