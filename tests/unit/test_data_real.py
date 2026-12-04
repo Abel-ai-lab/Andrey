@@ -10,6 +10,9 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import hashlib
+import os
+import subprocess
+import sys
 import threading
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
@@ -186,6 +189,108 @@ def test_two_first_loads_at_once_both_get_the_dataset(offline_datasets, monkeypa
             )
         assert shapes == [(853, 11), (853, 11)]
         assert [p.name for p in (home / "sachs").iterdir()] == ["sachs.2005.continuous.txt"]
+
+
+_LOAD_AT_ONCE = """
+import sys
+import time
+from pathlib import Path
+
+from andrey.data import load_dataset, real
+
+served, ready, me, other, *homes = sys.argv[1:]
+raw = Path(served).read_bytes()
+
+
+def fetch(url):
+    Path(ready, me + home.name).touch()  # each load holds the bytes before either writes them
+    deadline = time.monotonic() + 60
+    while not Path(ready, other + home.name).exists():
+        assert time.monotonic() < deadline, "the other process never fetched"
+        time.sleep(0.001)
+    return raw
+
+
+real.fetch = fetch
+for home in map(Path, homes):
+    load_dataset("asia", data_home=home)
+"""
+
+
+def test_two_processes_loading_at_once_both_get_the_file(tmp_path):
+    """Two processes download ASIA into five empty caches concurrently."""
+    script, ready = tmp_path / "load.py", tmp_path / "ready"
+    script.write_text(_LOAD_AT_ONCE)
+    ready.mkdir()
+    homes = [tmp_path / f"attempt-{k}" for k in range(5)]
+    src = str(Path(andrey.__file__).parents[1])
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(filter(None, [src, os.environ.get("PYTHONPATH")])),
+    }
+    args = [sys.executable, str(script), str(FIXTURES / "asia.bif.gz"), str(ready)]
+    loads = [
+        subprocess.Popen(
+            [*args, me, other, *map(str, homes)], env=env, stderr=subprocess.PIPE, text=True
+        )
+        for me, other in ("ab", "ba")
+    ]
+    errors = [load.communicate(timeout=300)[1] for load in loads]
+    assert [load.returncode for load in loads] == [0, 0], errors
+    remote = real.DATASETS["asia"]
+    for home in homes:
+        assert [p.name for p in (home / "asia").iterdir()] == [remote.filename]
+        assert (
+            hashlib.sha256((home / "asia" / remote.filename).read_bytes()).hexdigest()
+            == remote.sha256
+        )
+
+
+def test_a_refused_move_keeps_the_same_file_another_load_moved_there(
+    offline_datasets, monkeypatch, tmp_path
+):
+    """Windows refuses the move while another load moves its copy there."""
+    target = tmp_path / "cache" / "sachs" / "sachs.2005.continuous.txt"
+
+    def refused(self, to):
+        Path(to).write_bytes(self.read_bytes())  # the other load's copy, the same bytes
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(Path, "replace", refused)
+    assert load_dataset("sachs").data.shape == (853, 11)
+    assert [p.name for p in target.parent.iterdir()] == [target.name]
+    assert hashlib.sha256(target.read_bytes()).hexdigest() == real.DATASETS["sachs"].sha256
+
+
+def test_a_move_refused_over_a_changed_file_is_tried_again(offline_datasets, monkeypatch, tmp_path):
+    """Windows refuses the move while another load reads the changed file being replaced."""
+    target = tmp_path / "cache" / "sachs" / "sachs.2005.continuous.txt"
+    target.parent.mkdir(parents=True)
+    target.write_text("raf\tmek\n1\t2\n")
+    move, refusals = Path.replace, [PermissionError(13, "Access is denied")] * 2
+
+    def refused(self, to):
+        if refusals:
+            raise refusals.pop()
+        return move(self, to)
+
+    monkeypatch.setattr(Path, "replace", refused)
+    assert load_dataset("sachs").data.shape == (853, 11)
+    assert not refusals
+    assert [p.name for p in target.parent.iterdir()] == [target.name]
+    assert hashlib.sha256(target.read_bytes()).hexdigest() == real.DATASETS["sachs"].sha256
+
+
+def test_a_move_refused_every_time_is_raised_and_leaves_no_partial_file(
+    offline_datasets, monkeypatch, tmp_path
+):
+    def refused(self, to):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(Path, "replace", refused)
+    with pytest.raises(PermissionError, match="Access is denied"):
+        load_dataset("sachs")
+    assert list((tmp_path / "cache" / "sachs").iterdir()) == []
 
 
 def test_wrong_bytes_are_refused_with_every_url_tried(offline_datasets, monkeypatch, tmp_path):
