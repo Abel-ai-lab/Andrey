@@ -1813,11 +1813,11 @@ def test_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> None:
 
     assert "PCMCI" in identity.WORKER_METHODS
     started: list[int] = []
-    real = pp.ProcessPoolExecutor
+    real = pp.ProcessPool
     monkeypatch.setattr(
-        pp, "ProcessPoolExecutor", lambda **k: started.append(k["max_workers"]) or real(**k)
+        pp, "ProcessPool", lambda **k: started.append(k["max_workers"]) or real(**k)
     )
-    rows, findings = identity.run(["PCMCI"], seeds=1, workers=2)
+    rows, findings = identity.run(["PCMCI"], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
     assert started == [2] * len(identity.datasets("PCMCI"))  # one pool for each series

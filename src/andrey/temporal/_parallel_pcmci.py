@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -36,6 +35,7 @@ import numpy as np
 
 from andrey.core import backend, ci, env
 from andrey.core.ci_missing import RowCounts, reading_flags, rows_tested, running_counter
+from andrey.search._parallel import ProcessPool
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
@@ -270,7 +270,7 @@ def _run(
 
     fit: Fit = initargs[0]
     n_vars, tau_max = fit.n_vars, fit.tau_max
-    pool = ProcessPoolExecutor(
+    pool = ProcessPool(
         max_workers=max_workers,
         mp_context=pick_context(),
         initializer=_init_worker,

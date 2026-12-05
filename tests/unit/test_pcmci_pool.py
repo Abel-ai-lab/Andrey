@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.core import backend
+from andrey.core import backend, env
 from andrey.search import _parallel as par
 from andrey.search import calibrate as cal
 from andrey.temporal import _parallel_pcmci as pp
@@ -37,7 +37,7 @@ def started(monkeypatch) -> list[int]:
     """The worker counts of the PCMCI pools started, in order; each starts its workers from the
     forkserver where the platform has one."""
     calls: list[int] = []
-    real = pp.ProcessPoolExecutor
+    real = pp.ProcessPool
 
     def spy(**kwargs):
         if "forkserver" in par.mp.get_all_start_methods():
@@ -45,7 +45,7 @@ def started(monkeypatch) -> list[int]:
         calls.append(kwargs["max_workers"])
         return real(**kwargs)
 
-    monkeypatch.setattr(pp, "ProcessPoolExecutor", spy)
+    monkeypatch.setattr(pp, "ProcessPool", spy)
     return calls
 
 
@@ -185,6 +185,47 @@ def test_the_workers_read_the_callers_tie_break_rule(test, started, monkeypatch)
     assert digest(pooled) == digest(serial)
 
 
+def _settings() -> dict[str, str | None]:
+    """Worker side: the values of the settings of :data:`pp.ENVIRONMENT`."""
+    return {setting.name: os.environ.get(setting.name) for setting in pp.ENVIRONMENT}
+
+
+def test_the_workers_read_the_settings_the_caller_holds(monkeypatch):
+    """A worker reads the caller's settings of :data:`pp.ENVIRONMENT`, though the forkserver it
+    starts from started before the caller set one."""
+    initargs: list[tuple] = []
+    real = pp.ProcessPool
+    monkeypatch.setattr(pp, "ProcessPool", lambda **k: initargs.append(k["initargs"]) or real(**k))
+    monkeypatch.setenv(VARIABLE, "0")
+    with andrey.config(n_jobs=2):
+        andrey.pcmci(X, tau_max=1)  # the forkserver runs from here on
+        monkeypatch.setenv(env.TESTWISE_GROUP_BYTES.name, "4096")
+        andrey.pcmci(X, tau_max=1)
+    expected = {setting.name: os.environ.get(setting.name) for setting in pp.ENVIRONMENT}
+    assert expected[env.TESTWISE_GROUP_BYTES.name] == "4096"
+    with real(
+        max_workers=1,
+        mp_context=par.pick_context(),
+        initializer=pp._init_worker,
+        initargs=initargs[-1],
+    ) as pool:
+        assert pool.submit(_settings).result() == expected
+
+
+def test_a_fit_reads_only_the_settings_a_worker_is_given(monkeypatch):
+    """Every setting a fit of a pooled test reads is held by ``andrey.config``, is the seed the call
+    resolves before the fit, or is one of :data:`pp.ENVIRONMENT`, so a worker the forkserver
+    started earlier cannot read a stale one."""
+    read: set[str] = set()
+    real = env.Setting.read
+    monkeypatch.setattr(env.Setting, "read", lambda self: read.add(self.name) or real(self))
+    with andrey.config(n_jobs=1):
+        for x, kwargs in CASES.values():
+            andrey.pcmci(x, **kwargs)
+    held = {env.TIE_BREAK.name, env.BACKEND.name, env.DEVICE.name, env.N_JOBS.name, env.SEED.name}
+    assert read - held <= {setting.name for setting in pp.ENVIRONMENT}
+
+
 def test_a_test_registered_in_place_of_a_pooled_one_stays_in_this_process(started, monkeypatch):
     from andrey.core import ci
 
@@ -220,8 +261,8 @@ def test_regime_pcmci_with_both_cutoffs_at_zero_returns_the_bits_of_one_process(
     monkeypatch.setenv(VARIABLE, "0")
     monkeypatch.setenv(cal.METHODS["rpcmci"].variable, "0")
     regime_pools: list[int] = []
-    real = pr.ProcessPoolExecutor
-    monkeypatch.setattr(pr, "ProcessPoolExecutor", lambda **k: regime_pools.append(1) or real(**k))
+    real = pr.ProcessPool
+    monkeypatch.setattr(pr, "ProcessPool", lambda **k: regime_pools.append(1) or real(**k))
     with andrey.config(n_jobs=2):
         pooled = andrey.rpcmci(x, **kwargs)
     assert regime_pools == [1]
@@ -272,7 +313,7 @@ def _pcmci_in_a_worker(x: np.ndarray) -> tuple[int, str]:
         raise AssertionError("a PCMCI pool started inside a worker")
 
     os.environ[VARIABLE] = "0"
-    pp.ProcessPoolExecutor = refuse  # type: ignore[assignment,misc]
+    pp.ProcessPool = refuse  # type: ignore[assignment,misc]
     return backend.worker_count(), digest(andrey.pcmci(x, tau_max=2))
 
 
