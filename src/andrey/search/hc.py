@@ -417,16 +417,16 @@ def perturb(
     required: np.ndarray | None = None,
     max_parents: int | None = None,
 ) -> None:
-    """Make ``changes`` random edge changes to the DAG in place, in at most ``3 * changes`` draws.
+    """Make ``changes`` random edge changes to the DAG in place, in at most ``3 * changes`` tries.
 
-    Each draw takes an operation uniformly from add, remove, and reverse, then one of the edges it
+    Each try takes an operation uniformly from add, remove, and reverse, then one of the edges it
     can apply to uniformly. An add joins two non-adjacent nodes. No add or reverse makes an edge
     ``u -> v`` that ``forbidden[v, u]`` bars or gives a node more than ``max_parents`` parents, and
-    no remove or reverse touches an edge that ``required[v, u]`` holds; a draw whose add or reverse
+    no remove or reverse touches an edge that ``required[v, u]`` holds; a try whose add or reverse
     would close a cycle changes nothing. Nodes are indexed by their place in the order of ``ranks``
-    (:func:`tie_ranks`), so the draws move with the columns. A draw tries up to ``_TRIES`` uniform
-    candidates and lists the legal ones only when all of them fail, which keeps the pick uniform and
-    its cost independent of the number of nodes while most candidates are legal.
+    (:func:`tie_ranks`), so the random choices move with the columns. A try picks up to ``_TRIES``
+    uniform candidates and lists the legal ones only when all of them fail, which keeps the pick
+    uniform and its cost independent of the number of nodes while most candidates are legal.
     """
     d = len(adj_int)
     by_rank = np.argsort(ranks, kind="stable")  # place -> column
@@ -454,8 +454,8 @@ def perturb(
     def can_reverse(i: int, j: int) -> bool:
         return not (held[i, j] or barred[j, i]) and n_parents[i] < cap
 
-    def draw(op: str) -> tuple[int, int] | None:
-        """A uniformly drawn pair ``(i, j)`` that ``op`` applies to, or ``None`` if none."""
+    def random_pair(op: str) -> tuple[int, int] | None:
+        """A uniformly sampled pair ``(i, j)`` that ``op`` applies to, or ``None`` if none."""
         if op == "add":
             for _ in range(_TRIES):
                 i, j = rng.randrange(d), rng.randrange(d)
@@ -481,7 +481,7 @@ def perturb(
         if made == changes:
             break
         op = rng.choice(("add", "remove", "reverse"))
-        pair = draw(op)
+        pair = random_pair(op)
         if pair is None:
             continue
         i, j = pair
@@ -753,7 +753,8 @@ def hc(
     n_perturbations : int
         Random changes to the best DAG so far before each start after the first, at least ``1``.
     seed : int
-        Seed of the changes; start ``k`` draws from :func:`~andrey.core.seeding.start_rng`.
+        Seed of the changes; start ``k`` takes its random numbers from
+        :func:`~andrey.core.seeding.start_rng`.
     sources : tuple of int
         Columns no other column may cause, such as an environment index: no move or change gives
         one a parent, and their edges are then directed out of them, with Meek's rules orienting

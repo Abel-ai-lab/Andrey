@@ -186,8 +186,8 @@ def test_a_time_series_names_the_lag_of_each_frequency(tmp_path, capsys):
     assert env["frequencies"][0]["lag"] == 1 and env["frequencies"][0]["frequency"] == 1.0
     blocks = ["--resampling", "bootstrap", "--block-length", "30"]
     code, out, _ = _run([*argv, *blocks], capsys)
-    drawn = json.loads(out)["bootstrap"]
-    assert code == 0 and drawn["resampling"] == "bootstrap" and drawn["block_length"] == 30
+    summary = json.loads(out)["bootstrap"]
+    assert code == 0 and summary["resampling"] == "bootstrap" and summary["block_length"] == 30
     code, _out, err = _run([*argv, "--block-length", "30"], capsys)
     assert code == 2 and "--block-length" in json.loads(err)["error"]["message"]
 

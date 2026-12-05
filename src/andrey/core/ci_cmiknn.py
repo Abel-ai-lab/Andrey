@@ -136,11 +136,11 @@ def _counts_torch(dx, dyz, dz, k: int) -> tuple[np.ndarray, np.ndarray, np.ndarr
 def _nearest_in_z(dz: np.ndarray, k_perm: int, rng: np.random.Generator) -> np.ndarray:
     """Each row's ``k_perm`` nearest rows in z, itself included, nearest first.
 
-    Rows at the same distance come in the order of a random key drawn from ``rng``, and rows with
+    Rows at the same distance come in the order of a random key sampled from ``rng``, and rows with
     the same key by index, so the rows and their order do not depend on how NumPy orders a
     partition, which differs between versions and CPUs.
     """
-    # Distances are integers, so a uniform draw below 0.5 reorders only tied entries.
+    # Distances are integers, so a uniform value below 0.5 reorders only tied entries.
     keyed = dz + 0.5 * rng.random(dz.shape)
     kth = np.partition(keyed, k_perm - 1, axis=1)[:, k_perm - 1 : k_perm]
     nearer, equal = keyed < kth, keyed == kth
@@ -215,7 +215,7 @@ class CMIknn:
     - psi(k_xz) - psi(k_yz)]``, ``psi`` the digamma function [1]_. Each null copy maps every row to
     one of its ``k_perm`` nearest rows in ``z``, avoiding a row already taken where it can. With
     ``b`` of the ``B`` copies estimating at least ``I``, the p-value is ``(b + 1) / (B + 1)``: the
-    observed data count as one more draw, so the p-value is never zero [3]_. In the skeleton
+    observed data count as one more permutation, so the p-value is never zero [3]_. In the skeleton
     searches of PC, FCI, GFCI, and CD-NOD, a query's shuffles stop once ``p > alpha`` or ``p <=
     alpha`` is certain whatever the remaining shuffles give, so the search decides as with every
     shuffle; where the search orients colliders by p-value (``collider_order="p_value"``), only ``p
@@ -234,7 +234,7 @@ class CMIknn:
     share the bias.
 
     Of ``x`` and ``y``, the one with the lower :func:`~andrey.core.ties.tie_ranks` rank, a rank
-    computed from the data, is shuffled. The tie-breaking is drawn once, from
+    computed from the data, is shuffled. The tie-breaking keys are sampled once, using
     ``seed``, when the test is built, and each column takes its keys by that rank. The shuffles
     come from a generator seeded by ``seed`` and the ranks of the conditioning set, so every query
     with the same conditioning set uses the same shuffles, and the test object keeps them for later
@@ -313,7 +313,7 @@ class CMIknn:
         self._ranks = _rank_columns(arr, np.random.default_rng(self._seed)).astype(self._dtype)
         # The shuffles depend only on the conditioning set, so queries share them.
         entries = max(16, _CACHE_BYTES // (self._n_permutations * n * self._dtype().itemsize))
-        self._permutations = lru_cache(entries)(self._draw_permutations)
+        self._permutations = lru_cache(entries)(self._shuffles)
 
     def __call__(self, x: int, y: int, condition_set: Iterable[int] = ()) -> float:
         """Return the CMIknn p-value for ``x`` independent of ``y`` given ``condition_set``."""
@@ -421,7 +421,7 @@ class CMIknn:
             np.maximum(dz, _distances(self._ranks[:, c], self._dtype), out=dz)
         return dz
 
-    def _draw_permutations(self, cond: tuple[int, ...]) -> np.ndarray:
+    def _shuffles(self, cond: tuple[int, ...]) -> np.ndarray:
         """The ``n_permutations`` shuffles of the rows for ``cond``, one per row of the result,
         from a generator seeded by the seed and ``cond``."""
         rng = np.random.default_rng([self._seed, len(cond), *cond])

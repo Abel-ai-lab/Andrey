@@ -417,7 +417,7 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
         values=f"integer from 0 to {SEED_MAX} (2**32 - 1)",
         default="0",
         effect=(
-            "Global default seed for every method that draws random numbers: BOSS, GRaSP, "
+            "Global default seed for every method that uses random numbers: BOSS, GRaSP, "
             "ICA-LiNGAM, CALM, IGSP and UT-IGSP with n_starts above 1 (the default), HC and tabu "
             "search with n_starts above 1, and the searches that test independence, with the "
             "rcot, cmiknn, gpdc, gcm, wgcm, and pcm tests. An explicit `seed=` "

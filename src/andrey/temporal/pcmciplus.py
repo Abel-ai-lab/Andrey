@@ -305,7 +305,7 @@ def skeleton(
     lag-0 links start from the pairs they allow, and no required link is tested or removed. Every
     test conditions on the entries of ``parents`` for both ends and on a subset of the lag-0
     neighbors; ``max_p_global`` caps the size of that subset, the conditions beyond the parents.
-    ``pool``, a mask over the variables, limits the neighbors a subset draws from.
+    ``pool``, a mask over the variables, limits the neighbors a subset is taken from.
     """
     shape = (tau_max + 1, n_vars, n_vars)
     adjacency = np.zeros(shape, dtype=bool)

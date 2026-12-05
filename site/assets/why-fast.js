@@ -11,7 +11,7 @@
   const SETTLE = { type: "spring", bounce: 0.18, visualDuration: 0.5 };
   const QUICK = { type: "spring", bounce: 0.14, visualDuration: 0.32 };
   const LINE = 38; // the canvas's working line, in pixels from its top
-  const WIDTH = 560; // every lane draws on a canvas this wide, scaled to its track
+  const WIDTH = 560; // every lane is laid out on a canvas this wide, scaled to its track
   const HEIGHT = 84;
   const EDGE =
     '<svg viewBox="0 0 26 12" aria-hidden="true"><line class="wf-line" x1="5" y1="6" x2="21" ' +

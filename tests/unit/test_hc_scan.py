@@ -545,11 +545,13 @@ def test_mixed_tie_ranks_ignore_rows_units_sign_and_labels() -> None:
 
 
 def test_rescaling_the_identity_corpus_moves_no_rank() -> None:
-    """On each draw the identity check fits, units that are not a power of two, which move the
-    last bits of the marginals, leave every rank in place."""
-    draws = {(dataset, seed): data for _, dataset, seed, data in identity.corpus(identity.FITS, 2)}
-    assert len(draws) > 50
-    for data in draws.values():
+    """On each generated dataset the identity check fits, units that are not a power of two, which
+    move the last bits of the marginals, leave every rank in place."""
+    datasets = {
+        (dataset, seed): data for _, dataset, seed, data in identity.corpus(identity.FITS, 2)
+    }
+    assert len(datasets) > 50
+    for data in datasets.values():
         x = data.reshape(-1, data.shape[-1])
         np.testing.assert_array_equal(tie_ranks(3.7 * x), tie_ranks(x))
 

@@ -51,7 +51,7 @@ import andrey
 from andrey import GraphStructure
 from andrey.core import ARROW, TAIL
 from andrey.data import load_dataset
-from andrey.viz import LATENT, LIGHT, Palette, draw
+from andrey.viz import LATENT, LIGHT, Palette, plot
 
 HERE = Path(__file__).parent
 SEED = 0
@@ -117,7 +117,7 @@ def panel(
     """One titled graph; nodes in ``hidden`` are latent, edges in ``highlight`` lit at both ends."""
     types = np.array([1 if k in hidden else 0 for k in range(len(labels))]) * LATENT
     structure = GraphStructure.from_numpy(marks, kind=kind, labels=labels, node_types=types)
-    drawn = draw(
+    drawn = plot(
         structure,
         palette=PALETTE,
         positions=positions,

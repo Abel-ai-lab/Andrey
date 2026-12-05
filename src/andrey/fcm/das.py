@@ -41,7 +41,7 @@ The choices the paper leaves open, and where its text and the authors' code diff
 - The medians are compared rounded to ``KEY_DP`` decimal places, as the leaf search compares its
   variances; a tie goes to the earlier column.
 
-The fit draws no random numbers.
+The fit uses no random numbers.
 
 References
 ----------

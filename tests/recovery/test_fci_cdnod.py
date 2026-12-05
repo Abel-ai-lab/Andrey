@@ -61,7 +61,8 @@ def test_cdnod_lists_the_variables_the_index_changes():
 
 def test_cdnod_finds_the_shifted_variables_in_its_claimed_setting():
     """Linear-Gaussian data on a random 10-variable DAG, from two environments of 1,000 rows, the
-    second shifting the mean of two variables: the changing variables are those two on most draws.
+    second shifting the mean of two variables: the changing variables are those two on most
+    generated datasets.
     """
     exact = 0
     for seed in range(10):
@@ -183,7 +184,7 @@ def test_cdnod_independent_change_step_orients_the_papers_square(monkeypatch):
 def _changing_modules(seed: int, edges: list[tuple[int, int]], d: int) -> tuple[np.ndarray, ...]:
     """600 rows from 20 domains of a linear DAG whose modules change independently.
 
-    Each root's noise scale and each edge weight are drawn once per domain; a non-root variable
+    Each root's noise scale and each edge weight are sampled once per domain; a non-root variable
     adds noise of scale 0.5. Columns are in causal order. Returns ``(data, domain_index)``.
     """
     rng = np.random.default_rng(seed)
@@ -344,8 +345,8 @@ def _invariant_to_column_order(fit, x: np.ndarray, *args, ordered=None) -> bool:
     return in_order_changed
 
 
-def _position_draw(name: str) -> tuple[np.ndarray, tuple]:
-    """A draw and the arguments after it, for ``name``'s facade and engine alike, on which firing
+def _position_dataset(name: str) -> tuple[np.ndarray, tuple]:
+    """A dataset and the arguments after it, for ``name``'s facade and engine alike, on which firing
     the orientation rules one at a time differs from rounds under some column order."""
     if name == "pc":
         return data.sample_scm(d=10, n=100, seed=9, density=4.0, scale="raw").data, ()
@@ -361,12 +362,12 @@ def _position_draw(name: str) -> tuple[np.ndarray, tuple]:
 @pytest.mark.parametrize("name", ["pc", "cdnod", "fci", "gfci"])
 def test_tie_break_position_fires_the_orientation_rules_in_column_order(name):
     """``"position"`` reaches the engine as ``in_column_order``, ``"rank"`` as rounds."""
-    x, args = _position_draw(name)
+    x, args = _position_dataset(name)
     # Only the rules differ between the two settings, not the order of the colliders or of the
     # possible-d-separation step.
     kwargs = dict(collider_order="p_value") if name in ("pc", "cdnod") else {}
     kwargs |= dict(possible_dsep="fast") if name in ("fci", "gfci") else {}
-    # The draws are ones on which the rules disagree under the separating-set rule.
+    # The datasets are ones on which the rules disagree under the separating-set rule.
     kwargs |= dict(collider_rule="sepsets") if name in ("pc", "fci") else {}
     module = "andrey.search.gfci" if name == "gfci" else f"andrey.constraint.{name}"
     engine = getattr(importlib.import_module(module), name)
@@ -402,7 +403,7 @@ def test_cdnod_orientations_are_invariant_to_column_order():
 def _changing_domains(d: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
     """600 rows from 20 domains of a random linear DAG over ``d`` variables, columns shuffled.
 
-    Each edge weight and each variable's noise scale are drawn once per domain; 70% of the
+    Each edge weight and each variable's noise scale are sampled once per domain; 70% of the
     variables also shift their mean per domain, so the index keeps an edge to each of them under a
     mixed-data test. Returns ``(data, domain_index)``.
     """
@@ -424,7 +425,7 @@ def _changing_domains(d: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
 
 @pytest.mark.parametrize(("d", "seed"), [(5, 34), (6, 0)])
 def test_cdnod_independent_change_step_is_invariant_to_column_order(d, seed):
-    """Draws on which the step orients edges, and visiting them in column order depends on it."""
+    """Datasets on which the step orients edges, and visiting them in column order depends on it."""
     x, domain = _changing_domains(d, seed)
     engine = importlib.import_module("andrey.constraint.cdnod")
     categorical = np.zeros(d, dtype=bool)
@@ -496,15 +497,15 @@ def test_cdnod_independent_change_step_visits_columns_by_rank(monkeypatch, d, se
 
 
 @pytest.mark.parametrize(
-    ("module", "draw"),
+    ("module", "params"),
     [
         ("andrey.constraint.fci", dict(n=3000, seed=9)),
         ("andrey.search.gfci", dict(n=300, seed=0)),
     ],
 )
-def test_pag_orientations_are_invariant_to_column_order(module, draw):
+def test_pag_orientations_are_invariant_to_column_order(module, params):
     """Seeds on which FCI's rules mark one endpoint both ways."""
-    x = data.sample_scm(d=6, density=3.0, latents=1, **draw, scale="raw").data
+    x = data.sample_scm(d=6, density=3.0, latents=1, **params, scale="raw").data
     fit = getattr(importlib.import_module(module), module.rsplit(".", 1)[1])
     # The seeds are ones on which the rules disagree under the separating-set rule.
     assert _invariant_to_column_order(partial(fit, collider_rule="sepsets"), x)
@@ -512,7 +513,7 @@ def test_pag_orientations_are_invariant_to_column_order(module, draw):
 
 @pytest.mark.parametrize("module", ["andrey.constraint.fci", "andrey.search.gfci"])
 def test_possible_dsep_is_invariant_to_column_order(module):
-    """A draw on which the possible-d-separation step removes different edges when it visits
+    """A dataset on which the possible-d-separation step removes different edges when it visits
     them in column order."""
     x = data.sample_scm(d=8, n=300, seed=9, density=3.0, latents=1, scale="raw").data
     fit = getattr(importlib.import_module(module), module.rsplit(".", 1)[1])
@@ -521,7 +522,7 @@ def test_possible_dsep_is_invariant_to_column_order(module):
 
 @pytest.mark.parametrize("name", ["fci", "gfci"])
 def test_tie_break_position_gives_the_output_of_possible_dsep_fast(name):
-    """On a draw where the two orders remove different edges, ``"position"`` gives the output of
+    """On a dataset where the two orders remove different edges, ``"position"`` gives the output of
     ``possible_dsep="fast"``, and ``"rank"`` that of ``"order_free"``."""
     x = data.sample_scm(d=8, n=300, seed=9, density=3.0, latents=1, scale="raw").data
     facade = getattr(andrey, name)
@@ -592,7 +593,7 @@ def test_cdnod_rejects_an_index_with_the_right_size_and_the_wrong_shape():
 
 
 def _latent_confounded_sample(seed: int, d: int) -> np.ndarray:
-    """An observed sample from a random DAG with one hidden confounder."""
+    """Observed data from a random DAG with one hidden confounder."""
 
     return data.sample_scm(
         graph="erdos_renyi", d=d, n=1200, seed=seed, density=2.0, latents=1, scale="raw"
@@ -600,7 +601,7 @@ def _latent_confounded_sample(seed: int, d: int) -> np.ndarray:
 
 
 def test_cdnod_on_a_latent_confounded_sample_is_invariant_to_column_order():
-    """A draw whose graph has both directed and undirected edges."""
+    """A dataset whose graph has both directed and undirected edges."""
     x = _latent_confounded_sample(2, 8)
     context = np.repeat([0.0, 1.0], len(x) // 2).reshape(-1, 1)
     first = andrey.cdnod(x, context).structure.to_numpy()

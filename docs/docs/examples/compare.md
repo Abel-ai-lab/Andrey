@@ -8,7 +8,7 @@ html_theme.sidebar_secondary.remove: true
 
 # Compare on one dataset
 
-Andrey and causal-learn each recover a graph from the same observations, drawn from a known true
+Andrey and causal-learn each recover a graph from the same observations, generated from a known true
 graph. Every edge is colored against the truth: correct, missing, extra, or pointing the wrong way.
 Under each graph are its structural Hamming distance (SHD) and the F1 scores of its skeleton and its
 arrowheads. Choose PC or GES above the graphs.

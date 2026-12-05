@@ -232,7 +232,7 @@ def iamb(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -363,11 +363,11 @@ def iamb(
     tested, including sets skipped because no row can test them. A candidate no tested query
     separated stays in the target's set, but a pair no tested query could decide, as a variable
     never observed with the target, is undecided: it is left out of the set and the graph and listed
-    in ``metadata["undecided_pairs"]``. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, the CPDAG
-    takes a triple with a side it reads (see ``possibly_separable``) as neither a collider nor a
-    non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
+    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    the CPDAG takes a triple with a side it reads (see ``possibly_separable``) as neither a collider
+    nor a non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
     continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
@@ -519,7 +519,7 @@ def inter_iamb(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -653,11 +653,11 @@ def inter_iamb(
     tested, including sets skipped because no row can test them. A candidate no tested query
     separated stays in the target's set, but a pair no tested query could decide, as a variable
     never observed with the target, is undecided: it is left out of the set and the graph and listed
-    in ``metadata["undecided_pairs"]``. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, the CPDAG
-    takes a triple with a side it reads (see ``possibly_separable``) as neither a collider nor a
-    non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
+    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    the CPDAG takes a triple with a side it reads (see ``possibly_separable``) as neither a collider
+    nor a non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
     continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
@@ -806,7 +806,7 @@ def mmpc(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -895,7 +895,7 @@ def mmpc(
     orient the skeleton by a score search, use :func:`~andrey.mmhc`.
 
     **How it works.** A candidate's association with the target is its weakest over every
-    conditioning set drawn from the current members: the largest p-value among those tests. The
+    conditioning set taken from the current members: the largest p-value among those tests. The
     forward phase adds, one at a time, the candidate whose weakest association is the strongest,
     and drops for good every candidate that some conditioning set separates (a p-value above
     ``alpha``). The backward phase visits the members in the order they joined and drops each one
@@ -938,11 +938,11 @@ def mmpc(
     tested, including sets skipped because no row can test them. A candidate no tested query
     separated stays in the target's set, but a pair no tested query could decide, as a variable
     never observed with the target, is undecided: it is left out of the set and the graph and listed
-    in ``metadata["undecided_pairs"]``. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, the CPDAG
-    takes a triple with a side it reads (see ``possibly_separable``) as neither a collider nor a
-    non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
+    in ``metadata["undecided_pairs"]``. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    the CPDAG takes a triple with a side it reads (see ``possibly_separable``) as neither a collider
+    nor a non-collider. On merged cohorts, pairs measured only in different cohorts are undecided. A
     continuous column constant on a test's rows raises ``ValueError``. Test-wise deletion is valid
     when values are missing completely at random, which means that whether a value is missing
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and

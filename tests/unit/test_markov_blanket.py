@@ -334,7 +334,7 @@ def _tuple_chunks(sides, size, middle, first, chunk):
     return out
 
 
-def _side_draws(rng):
+def _random_sides(rng):
     """One side of candidates, ascending, or two of the same size that overlap, as a blanket
     pair's do; the columns a test that deletes rows per test finds no row observes with the pair;
     and a middle node outside the sides."""
@@ -358,7 +358,7 @@ def test_collider_rows_are_the_combinations_in_the_same_chunks(monkeypatch, firs
     rng = np.random.default_rng(first * 100 + chunk)
     multi = 0
     for _ in range(60):
-        sides, dropped, middle = _side_draws(rng)
+        sides, dropped, middle = _random_sides(rng)
         kept = [
             ([c for c in side if c not in dropped], skip)
             for side, skip in blanket._side_sets(sides)

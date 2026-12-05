@@ -154,7 +154,7 @@ def test_the_measurement_noise_takes_its_family():
     assert config["noise_params"] == {"df": 6.0}
 
 
-def test_a_share_draws_the_measured_columns_from_the_model_seed():
+def test_a_share_chooses_the_measured_columns_from_the_model_seed():
     spec = measurement.noisy_children(share=0.5)
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=10, avg_degree=2),
@@ -214,7 +214,7 @@ def test_measurement_nodes_come_before_the_latent_nodes():
         assert data.latent.marginal(ds.graph, "mag").n_nodes == 8
 
 
-def test_missing_values_are_drawn_over_the_measurement_columns_too():
+def test_missing_values_are_generated_in_the_measurement_columns_too():
     spec = measurement.noisy_children([1, 2])
     complete = _sample(spec, n=1000)
     ds = _sample(spec, n=1000, missing=missingness.mcar(0.2))
@@ -278,7 +278,7 @@ def test_noisy_children_rejects_arguments_outside_their_range(build, match):
         build()
 
 
-def test_a_sample_rejects_measurements_it_cannot_draw():
+def test_data_generation_rejects_measurements_it_cannot_generate():
     with pytest.raises(ValueError, match=r"name columns \[2, 6\], and the data have 6"):
         _sample(measurement.noisy_children([2, 6]), n=50)
     with pytest.raises(ValueError, match="temporal functionals take no measurements"):
@@ -356,7 +356,7 @@ def test_measurement_model_columns_correlate_as_the_returned_model_implies(scale
         np.testing.assert_allclose(ds.data.std(axis=0), 1.0, rtol=1e-12)
 
 
-def test_measurement_model_scale_and_shuffle_keep_the_drawn_values():
+def test_measurement_model_scale_and_shuffle_keep_the_generated_values():
     raw = _model(scale="raw")
     plain = _model(scale="raw", shuffle=False)
     np.testing.assert_array_equal(raw.data, plain.data[:, raw.provenance["column_order"]])
@@ -366,15 +366,15 @@ def test_measurement_model_scale_and_shuffle_keep_the_drawn_values():
 
 
 def test_measurement_model_default_noise_is_a_uniform_variable_to_the_fifth_power():
-    """Scaled to variance 1: the fifth root of each draw, scaled back, is uniform on [-1, 1]."""
+    """Scaled to variance 1: the fifth root of each sample, scaled back, is uniform on [-1, 1]."""
     ds = _model(n_latents=1, indicators=2, scale="raw")
     assert ds.params.noise == "uniform_fifth_power"
     np.testing.assert_array_equal(ds.params.noise_scales, 1.0)
     family = measurement._UniformFifthPower()
     assert family.name == ds.params.noise
-    draws = family.draw(200_000, np.ones(1), np.random.default_rng(0))[:, 0]
-    assert abs(draws.var() - 1.0) < 0.02
-    roots = np.sort(np.sign(draws) * np.abs(draws / np.sqrt(11.0)) ** 0.2)
+    sampled = family.sample(200_000, np.ones(1), np.random.default_rng(0))[:, 0]
+    assert abs(sampled.var() - 1.0) < 0.02
+    roots = np.sort(np.sign(sampled) * np.abs(sampled / np.sqrt(11.0)) ** 0.2)
     np.testing.assert_allclose(roots, np.linspace(-1.0, 1.0, roots.size), atol=0.01)
 
 

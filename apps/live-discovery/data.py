@@ -71,7 +71,7 @@ def integer(value, name, low, high):
 
 
 def new_seed():
-    """Draw a fresh displayed seed without global RNG state."""
+    """Generate a fresh displayed seed without global RNG state."""
     return secrets.randbelow(2**32)
 
 
@@ -108,7 +108,7 @@ def explore_preset(method, seed):
         # SHD scores the equivalence class, the most observational data can identify.
         truth = to_cpdag(truth)
         description += (
-            " The truth is drawn as its CPDAG; the data cannot orient its undirected edges."
+            " The truth is shown as its CPDAG; the data cannot orient its undirected edges."
         )
     return sample.data, truth, description, seed
 

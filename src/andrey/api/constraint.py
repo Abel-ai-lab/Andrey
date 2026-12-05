@@ -194,7 +194,7 @@ def pc(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make, and of the permutations of
         ``missing="mvpc"``; the other tests ignore it. With those tests, or with ``"mvpc"`` on data
         with missing values, ``metadata["seed"]`` records the seed used.
@@ -389,18 +389,18 @@ def pc(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
-    collider nor a non-collider to any rule. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a side it reads (see ``possibly_separable``) is neither a collider nor a non-collider to
-    any rule. On merged cohorts, pairs measured only in different cohorts are undecided, and an edge
-    whose separating set is never observed together with its pair is drawn and flagged. A few rows
-    that observe every column decide such pairs on those rows alone, with little power, so they can
-    remove true edges between variables observed together. A continuous column constant on a test's
-    rows raises ``ValueError``. With missing values, the skeleton search runs in one process.
-    Test-wise deletion is valid when values are missing completely at random, which means that
-    whether a value is missing depends on no value in the data; the rows a test reads are then a
-    random sample of all rows, and otherwise they are a selected sample that more rows do not
+    collider nor a non-collider to any rule. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    a triple with a side it reads (see ``possibly_separable``) is neither a collider nor a
+    non-collider to any rule. On merged cohorts, pairs measured only in different cohorts are
+    undecided, and an edge whose separating set is never observed together with its pair is kept and
+    flagged. A few rows that observe every column decide such pairs on those rows alone, with little
+    power, so they can remove true edges between variables observed together. A continuous column
+    constant on a test's rows raises ``ValueError``. With missing values, the skeleton search runs
+    in one process. Test-wise deletion is valid when values are missing completely at random, which
+    means that whether a value is missing depends on no value in the data; the rows a test reads are
+    then a random sample of all rows, and otherwise they are a selected sample that more rows do not
     correct.
 
     **Missing-Value PC.** ``missing="mvpc"`` follows Algorithm 1 of Tu et al. [13]_. The test-wise
@@ -418,7 +418,7 @@ def pc(
     2): a test of ``x`` and ``y`` given ``S`` reads ``W``, the parents of the indicators of ``x``,
     ``y``, and ``S``, and of the indicators of ``W``'s own variables. On the rows where all of them
     are observed, each of ``x``, ``y``, and ``S`` is regressed on ``W``; ``W``'s values on as many
-    rows, drawn in random order from the rows where ``W`` is observed, plus each variable's
+    rows, taken in random order from the rows where ``W`` is observed, plus each variable's
     residuals give virtual data distributed as the complete values of ``x``, ``y``, and ``S`` are on
     the rows where ``W`` is observed (their Eq. (4)), and the test runs on them. A test with an
     empty ``W`` is the test-wise one. So is a test with fewer than ``max(t, |W| + 2)`` rows where
@@ -435,10 +435,10 @@ def pc(
     corrected ones for a pair the correction retests, and their Algorithm 1 orients the corrected
     skeleton with PC's rules. Each regression has an intercept, where their Eq. (2) has none and so
     assumes that every variable has mean 0: with the intercept, the regressions fit data whose means
-    are not 0, and a p-value does not change when a column is shifted. The permutations draw from
-    ``seed`` and from where the queried columns' values are missing, so a result depends on neither
-    the column order, nor a column's units or origin, nor the number of workers. On complete data,
-    ``"mvpc"`` gives the result of ``"testwise"``.
+    are not 0, and a p-value does not change when a column is shifted. The permutations are seeded
+    from ``seed`` and from where the queried columns' values are missing, so a result depends on
+    neither the column order, nor a column's units or origin, nor the number of workers. On complete
+    data, ``"mvpc"`` gives the result of ``"testwise"``.
 
     **Limitations.** On linear-Gaussian data it made fewer errors than the empty graph on sparse
     graphs of up to hundreds of variables. On larger sparse graphs its errors passed the empty
@@ -552,13 +552,13 @@ def pc(
         "conflicts": [list(edge) for edge in sorted(conflicts)],
         **categorical_metadata(mask, data),
         **_ambiguous_metadata(collider_rule, ambiguous),
-        **rows_metadata(rows, label_of(labels), _drawn(cpdag)),
+        **rows_metadata(rows, label_of(labels), _output_adjacency(cpdag)),
         **_mvpc_metadata(found, labels, seed),
     }
     return structure_output(cpdag, labels=labels, metadata=metadata)
 
 
-def _drawn(graph: GraphStructure, index_edges: Sequence[int] = ()) -> np.ndarray:
+def _output_adjacency(graph: GraphStructure, index_edges: Sequence[int] = ()) -> np.ndarray:
     """Return the boolean adjacency of ``graph``.
 
     With ``index_edges``, the adjacency has one more node, the index the search appends, joined to
@@ -578,7 +578,7 @@ def _mvpc_metadata(found: dict, labels: Sequence[str] | None, seed: int) -> dict
     """Return MVPC's indicator parents, corrected edges, and ``seed`` as metadata, or ``{}``.
 
     ``found`` is empty when the correction did not run, on data without missing values, and the fit
-    then drew no random numbers. A column is its label when ``labels`` is given, else its 0-based
+    then used no random numbers. A column is its label when ``labels`` is given, else its 0-based
     position. When corrected tests ran, the corrected edges hold ``rows_tested``, their minimum and
     median row counts, and nonzero ``p_one_tests``, the count of tests returning ``p = 1``
     (:func:`~andrey.core.ci_missing.rows_metadata`).
@@ -756,7 +756,7 @@ def fci(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -917,14 +917,14 @@ def fci(
     tested, including sets skipped because no row can test them. A pair no tested query could
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
-    collider nor a non-collider to any rule. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a flagged side is neither a collider nor a non-collider to any rule. On merged cohorts,
-    pairs measured only in different cohorts are undecided, and an edge whose separating set is
-    never observed together with its pair is drawn and flagged. A few rows that observe every column
-    decide such pairs on those rows alone, with little power, so they can remove true edges between
-    variables observed together. A continuous column constant on a test's rows raises
+    collider nor a non-collider to any rule. An edge in the result that an untested conditioning set
+    might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the data
+    could not check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``,
+    a triple with a flagged side is neither a collider nor a non-collider to any rule. On merged
+    cohorts, pairs measured only in different cohorts are undecided, and an edge whose separating
+    set is never observed together with its pair is kept and flagged. A few rows that observe every
+    column decide such pairs on those rows alone, with little power, so they can remove true edges
+    between variables observed together. A continuous column constant on a test's rows raises
     ``ValueError``. With missing values, the skeleton search runs in one process. Test-wise deletion
     is valid when values are missing completely at random, which means that whether a value is
     missing depends on no value in the data; the rows a test reads are then a random sample of all
@@ -998,7 +998,7 @@ def fci(
     metadata = {
         **categorical_metadata(mask, data),
         **_ambiguous_metadata(collider_rule, ambiguous),
-        **rows_metadata(rows, label_of(labels), _drawn(pag)),
+        **rows_metadata(rows, label_of(labels), _output_adjacency(pag)),
     }
     return structure_output(pag, labels=labels, metadata=metadata)
 
@@ -1233,7 +1233,7 @@ def gfci(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -1347,9 +1347,13 @@ def gfci(
     possible-d-separation step can remove more edges, after which the colliders are decided again.
     No step adds an edge, so the PAG's adjacencies are a subset of the GES CPDAG's. Zhang's rules
     R1-R10 [2]_ then orient the endpoints, in rounds as in :func:`~andrey.fci`; an endpoint no rule
-    resolves stays a circle. A rule that needs the separating set of a pair GES left non-adjacent
-    uses the union of the smallest subsets of the two endpoints' CPDAG neighbors that make the pair
-    independent, which does not depend on the column order. Under
+    resolves stays a circle. As in :func:`~andrey.fci`, rule R4 tests the two ends of a
+    discriminating path for a node given the path's inner nodes, both with and without that node. It
+    places a tail at the node if the test with that node separates the ends, and arrowheads at the
+    node if only the test without it does; if neither test separates them, the recorded separating
+    set of the two ends decides. A rule that needs the separating set of a pair GES left
+    non-adjacent uses the union of the smallest subsets of the two endpoints' CPDAG neighbors that
+    make the pair independent, which does not depend on the column order. Under
     ``andrey.config(tie_break="position")``, the rules fire one at a time in column order, such a
     pair's separating set is the first subset found in column order, and ``possible_dsep`` defaults
     to ``"fast"``.
@@ -1601,7 +1605,7 @@ def cdnod(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -1721,11 +1725,13 @@ def cdnod(
     undetected, and recoding the domains can change the result. A change in a variable's noise
     variance alone, or in the size of an effect whose cause has mean zero, leaves the mean
     unchanged, so the index keeps no edge to that variable. ``"kci"``, the kernel
-    conditional-independence test the paper uses [1]_ [2]_, detects such changes, at a far higher
-    cost per test. ``"chisq"``, ``"gsq"``, ``"degen_gauss"``, and ``"cond_gauss"`` take each index
-    value as a category, so they find a shift in any domain, whatever the coding. With
-    ``"degen_gauss"`` or ``"cond_gauss"``, the index is categorical, so every data column may be
-    continuous.
+    conditional-independence test the paper uses [1]_ [2]_, can detect such changes, at a far higher
+    cost per test. It reads the index through a Gaussian kernel that treats neighboring index values
+    as similar, so its power drops when a change does not follow the order of the index values, as
+    when a noise variance is sampled anew in each domain. ``"chisq"``, ``"gsq"``, ``"degen_gauss"``,
+    and ``"cond_gauss"`` take each index value as a category, so they find a shift in any domain,
+    whatever the coding. With ``"degen_gauss"`` or ``"cond_gauss"``, the index is categorical, so
+    every data column may be continuous.
 
     With ``dependence_threshold`` set, the independent-change step [1]_ orients undirected edges
     between two variables that both keep an edge to the index. For a candidate direction
@@ -1757,25 +1763,30 @@ def cdnod(
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
     collider nor a non-collider to any rule; a test whose ``env`` is constant on its rows, which
-    come from one environment, is not tested. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a side it reads (see ``possibly_separable``) is neither a collider nor a non-collider to
-    any rule. On merged cohorts, pairs measured only in different cohorts are undecided. A
-    continuous column constant on a test's rows raises ``ValueError``. ``env`` must be complete, and
-    ``dependence_threshold``, whose kernel measures read every row, raises ``ValueError`` on data
-    with missing values. With missing values, the skeleton search runs in one process. Test-wise
-    deletion is valid when values are missing completely at random, which means that whether a value
-    is missing depends on no value in the data; the rows a test reads are then a random sample of
-    all rows, and otherwise they are a selected sample that more rows do not correct.
+    come from one environment, is not tested. An edge in the result that an untested conditioning
+    set might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the
+    data could not check, not a finding that the edge is false; under
+    ``possibly_separable="ambiguous"``, a triple with a side it reads (see ``possibly_separable``)
+    is neither a collider nor a non-collider to any rule. On merged cohorts, pairs measured only in
+    different cohorts are undecided. A continuous column constant on a test's rows raises
+    ``ValueError``. ``env`` must be complete, and ``dependence_threshold``, whose kernel measures
+    read every row, raises ``ValueError`` on data with missing values. With missing values, the
+    skeleton search runs in one process. Test-wise deletion is valid when values are missing
+    completely at random, which means that whether a value is missing depends on no value in the
+    data; the rows a test reads are then a random sample of all rows, and otherwise they are a
+    selected sample that more rows do not correct.
 
     **Limitations.** On linear-Gaussian data whose means shift across domains it made fewer errors
     than the empty graph on sparse graphs, until its fits became too slow. Its partial-correlation
     tests see only a change in a variable's mean, so a change of a variance alone, or of an effect's
-    weight on a mean-zero cause, orients no edge. Where the graph found is wrong, a true path claim
-    can direct an edge against the truth; a known edge belongs in ``required``. The
-    `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
-    the numbers.
+    weight on a mean-zero cause, orients no edge. With ``"kci"``, a change in a variable's noise
+    variance alone, sampled anew in each domain, often goes undetected, as it does with its authors'
+    code; the index then keeps no edge into that variable, and the directions that edge would orient
+    are lost. Where the graph found is wrong, a true path claim can direct an edge against the
+    truth; a known edge belongs in ``required``. The
+    `0.10.0 <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ and
+    `0.21.0 <https://andrey.abel.ai/docs/benchmarks/0.21.0.html#cdnod-variance-changes>`__ release
+    cards have the numbers.
 
     References
     ----------
@@ -1813,7 +1824,7 @@ def cdnod(
     >>> cdnod(data, "site").structure.oriented_edges()
     [('x', 'y', 'directed')]
 
-    For data drawn by :mod:`andrey.data` with ``envs``,
+    For data generated by :mod:`andrey.data` with ``envs``,
     :func:`~andrey.data.interventions.domain_cpdag` gives the graph that the index identifies, to
     score the result against.
     """
@@ -1881,7 +1892,7 @@ def cdnod(
         **categorical_metadata(mask, data),
         **_ambiguous_metadata(collider_rule, ambiguous),
         **rows_metadata(
-            rows, lambda j: "env" if j == d else variable(j), _drawn(cpdag, index_edges)
+            rows, lambda j: "env" if j == d else variable(j), _output_adjacency(cpdag, index_edges)
         ),
     }
     return structure_output(cpdag, labels=labels, metadata=metadata)
@@ -2017,7 +2028,7 @@ def fci_jci(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
+        unset. Seed for the random choices of ``indep_test``, which only ``"rcot"``, ``"cmiknn"``,
         ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make; the other tests ignore it. With those
         tests, ``metadata["seed"]`` records the seed used.
     max_depth : int or None, default=None
@@ -2116,11 +2127,14 @@ def fci_jci(
     2), so the edge is ``index -> variable`` and the index is never a collider; otherwise the end at
     the index stays a circle until a rule orients it. JCI assumes no selection bias, so Zhang's
     rules R1-R4 and R8-R10 [3]_ orient the rest, without R5-R7; they change only circles, so the
-    index's marks stay. An index edge then orients edges between data variables: from
-    ``index *-> x o-o y`` with ``y`` not adjacent to the index, rule R1 gives ``x -> y``. Mooij et
-    al. prove the procedure sound under Assumption 1, and sound and complete under Assumptions 1
-    and 2 with one context variable, where their Assumption 3, on how several context variables
-    relate, does not apply [1]_.
+    index's marks stay. With more than one environment, rule R4 runs no tests: on a discriminating
+    path for a node, it places a tail at the node if the recorded separating set for the path's two
+    ends contains the node, and arrowheads at the node if that set does not. If no separating set is
+    recorded for the two ends, it sets no mark at the node. An index edge then orients edges between
+    data variables: from ``index *-> x o-o y`` with ``y`` not adjacent to the index, rule R1 gives
+    ``x -> y``. Mooij et al. prove the procedure sound under Assumption 1, and sound and complete
+    under Assumptions 1 and 2 with one context variable, where their Assumption 3, on how several
+    context variables relate, does not apply [1]_.
 
     A variable keeps an edge to the index when its distribution changes across the domains and no
     other variable explains the change: the domains change its causal module, the distribution given
@@ -2149,16 +2163,16 @@ def fci_jci(
     decide, such as one never observed together, is undecided: it is left out of the graph and
     listed in ``metadata["undecided_pairs"]``, and a triple whose ends are undecided is neither a
     collider nor a non-collider to any rule; a test whose ``env`` is constant on its rows, which
-    come from one environment, is not tested. A drawn edge an untested conditioning set might have
-    separated is listed in ``metadata["possibly_separable"]``: a flag of what the data could not
-    check, not a finding that the edge is false; under ``possibly_separable="ambiguous"``, a triple
-    with a flagged side is neither a collider nor a non-collider to any rule. On merged cohorts,
-    pairs measured only in different cohorts are undecided. A continuous column constant on a test's
-    rows raises ``ValueError``. With missing values, the skeleton search runs in one process.
-    Test-wise deletion is valid when values are missing completely at random, which means that
-    whether a value is missing depends on no value in the data; the rows a test reads are then a
-    random sample of all rows, and otherwise they are a selected sample that more rows do not
-    correct.
+    come from one environment, is not tested. An edge in the result that an untested conditioning
+    set might have separated is listed in ``metadata["possibly_separable"]``: a flag of what the
+    data could not check, not a finding that the edge is false; under
+    ``possibly_separable="ambiguous"``, a triple with a flagged side is neither a collider nor a
+    non-collider to any rule. On merged cohorts, pairs measured only in different cohorts are
+    undecided. A continuous column constant on a test's rows raises ``ValueError``. With missing
+    values, the skeleton search runs in one process. Test-wise deletion is valid when values are
+    missing completely at random, which means that whether a value is missing depends on no value in
+    the data; the rows a test reads are then a random sample of all rows, and otherwise they are a
+    selected sample that more rows do not correct.
 
     **Limitations.** With hidden common causes and one context variable it made as many errors as
     its authors' code and fewer than the empty graph on every dataset. Its possible-d-separation
@@ -2201,7 +2215,7 @@ def fci_jci(
     >>> out.metadata["index_edges"]
     [[0, 'partially_directed']]
 
-    For data drawn by :mod:`andrey.data` with ``envs``,
+    For data generated by :mod:`andrey.data` with ``envs``,
     :func:`~andrey.data.interventions.domain_pag` gives the PAG that the domain identifies, to score
     the result against.
     """
@@ -2258,7 +2272,7 @@ def fci_jci(
         **rows_metadata(
             rows,
             lambda j: "env" if j == d else variable(j),
-            _drawn(pag, [j for j, _ in index_edges]),
+            _output_adjacency(pag, [j for j, _ in index_edges]),
         ),
     }
     return structure_output(pag, labels=labels, metadata=metadata)

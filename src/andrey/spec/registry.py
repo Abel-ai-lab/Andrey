@@ -59,7 +59,7 @@ _EBIC_GAMMA_STANDARD = concept_param("ebic_gamma", default=0.0)
 _EQUIVALENT_SAMPLE_SIZE = concept_param("equivalent_sample_size")
 _SEED = concept_param("seed")
 _N_STARTS = concept_param("n_starts")
-#: The seed of hc and tabu, whose only random draws are the changes before a later start.
+#: The seed of hc and tabu, whose only random choices are the changes before a later start.
 _RESTART_SEED = concept_param("seed")
 _N_PERTURBATIONS = concept_param("n_perturbations")
 _TEST_SEED = concept_param("seed")
@@ -2008,7 +2008,7 @@ _METADATA: dict[str, tuple[str, ...]] = {
 # handled, the record of a structural EM, the triples a collider vote left ambiguous, the clauses
 # the path parts of knowledge leave, and the claims a causal order search does not meet.
 # The methods with missing values whose searches remove pairs by conditioning sets, which list the
-# drawn edges a set not tested might have removed.
+# edges in the result a set not tested might have removed.
 _SEPARATING_SEARCHES = frozenset(
     ("pc", "fci", "cdnod", "fci_jci", "iamb", "inter_iamb", "mmpc", "pcmci", "pcmciplus", "lpcmci")
 )

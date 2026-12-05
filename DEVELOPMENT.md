@@ -248,7 +248,7 @@ guide's tables and the CHANGELOG table of that release list the same row, which
 `tests/unit/test_concepts.py` checks. Bounds go in the `ParamSpec`, which the wrapper checks; a
 facade checks only what depends on the data or on another parameter.
 
-A method that draws random numbers takes `seed` (`concept_param("seed")`), which makes its spec
+A method that uses random numbers takes `seed` (`concept_param("seed")`), which makes its spec
 `seeded` and `stochastic`, and the wrapper resolves it and records `metadata["seed"]`. A search
 that tests independence passes the seed to `make_indep_test`, which gives it to the tests in
 `STOCHASTIC_INDEP_TESTS` and only to them, at every place the search builds a test. A method takes
@@ -305,7 +305,7 @@ reaching a code path no other test reaches, on the smallest input that reaches i
   mode, the degenerate input); another size or seed on the same branches adds time, not coverage.
 - Two entry points that share a code path need one test: GES and GFCI both call `ges()`.
 - A fixed input with one certain answer is an integrity check; a threshold on a median over random
-  draws is a quality measurement.
+  datasets is a quality measurement.
 - A fit made once per module is shared by the tests that inspect it.
 - The suite runs on every core, a file at a time (`pytest -n logical --dist loadfile`), so a test
   leaves no process-wide setting, environment variable, or file outside `tmp_path` for the tests
@@ -314,12 +314,9 @@ reaching a code path no other test reaches, on the smallest input that reaches i
 - Pull-request CI stays fast. A test that is release evidence rather than a correctness check (a
   large-input repeat, a campaign-style recovery cell, anything over about 30 seconds on a CI
   runner) carries `@pytest.mark.release`, on the test or, through `release_cases`
-  (`tests/release.py`), on single cases of a parametrized test. CI deselects it with
-  `-m "not release"` on a pull request into a release or topic branch; the release pull request
-  into `main`, a push to `main`, and a manual run of `ci.yml` run the `release` tests too. A
-  `release` test that takes several minutes on its own also carries `@pytest.mark.gate`: no CI run
-  takes it (`-m "not gate"`), and the release gates run it with the whole suite on a compute
-  node. Every method keeps an unmarked recovery test, so a broken
+  (`tests/release.py`), on single cases of a parametrized test. No CI run takes it
+  (`-m "not release"`); the release gates run the whole suite, marked tests included, on a compute
+  node before each release. Every method keeps an unmarked recovery test, so a broken
   method still fails on its pull request: a method's only recovery test stays unmarked however long
   it takes.
 
@@ -371,8 +368,9 @@ GPU, so CI does not run it.
 
 ### 4. Quality gate
 
-Add the method to `SUPPORTED` in `qa/quality_gate.py`, with the datasets whose assumptions it
-needs, then record its baselines:
+Add the method to `SUPPORTED` in `qa/quality_gate.py` with the ids of the datasets whose
+assumptions it needs, then record its baselines. Add any new dataset to `DATASETS` in
+`qa/datasets.py` with its info and builder function (see `qa/README.md`).
 
 ```shell
 uv run python -m qa.quality_gate --capture
@@ -428,11 +426,11 @@ them):
   "Reproduce" table ("The release cards" in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) adds a
   card);
 - an example notebook in `examples/` that calls it;
-- a row in `DRAWS` in `tests/unit/test_data_covers_methods.py`: the `andrey.data` call that draws
-  the method's input at a small size and the arguments the facade takes from it. The test fails for
-  any supported method without a row, so `andrey.data` draws the input for every supported method.
-  A method whose input no simulator draws requires a simulator first, in the setting of its paper,
-  with the truth the method can identify;
+- a row in `SIMULATIONS` in `tests/unit/test_data_covers_methods.py`: the `andrey.data` call that
+  simulates the method's input at a small size and the arguments the facade takes from it. The test
+  fails for any supported method without a row, so `andrey.data` simulates the input for every
+  supported method. A method whose input no simulator produces requires a simulator first, in the
+  setting of its paper, with the truth the method can identify;
 - the entries from steps 2 and 4.
 
 ## Releases, labels, and the changelog
@@ -446,13 +444,10 @@ any other branch, or from a release branch whose `pyproject.toml` version is not
 fails one that changes anything under `src/` or whose `main` is not at `<x.y.z>`. The release pull
 request runs the quality gate (`qa/README.md`), also required, once for the whole release.
 
-Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the
-check of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery
-checks, and the fast consistency tests; on a pull request into a
-release or topic branch it deselects the heavy accuracy checks with `-m "not release"`. The release
-pull request into `main` runs the `release`-marked tests too, all but the few also marked `gate`,
-and so do CI's other triggers: a push to `main`, a manual run, and the tag's site deploy. The
-`gate` tests run with the whole suite at each release's freeze, outside CI.
+Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
+of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
+the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
+release"`), on any trigger; they run with the whole suite at each release's freeze, outside CI.
 
 At each release's freeze the test suite also runs, outside CI, on the oldest versions
 `pyproject.toml` allows: Python 3.11 with every direct dependency at its declared floor. It must

@@ -76,7 +76,7 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   machine's BLAS thread count. Each `pnl` thread holds three n x n float64 matrices; when the
   threads you ask for would hold more than 4 GiB, fewer run, with a `PerformanceWarning`. `skewd`
   runs its two directions and their searches on the threads, and `skewd_mv` its conditional models
-  and their searches; every search draws from its own random stream, so on NumPy and on a GPU the
+  and their searches; every search uses its own random stream, so on NumPy and on a GPU the
   results are the same bit for bit with any number of workers. Like `pnl`, both run on one BLAS
   thread with any number of workers, so their results do not depend on the BLAS thread count
   either; the limit applies to the whole process while a fit runs. `anm` runs on one BLAS thread
@@ -235,7 +235,7 @@ already running in the process, so a CPU fit never pays to start a GPU. The sear
 
 ## Reproducibility
 
-- `ANDREY_SEED`: the seed of every method that draws random numbers when the call gives no `seed=`:
+- `ANDREY_SEED`: the seed of every method that uses random numbers when the call gives no `seed=`:
   BOSS, GRaSP, ICA-LiNGAM, CALM, IGSP and UT-IGSP with `n_starts` above 1 (the default), hill
   climbing and tabu search with `n_starts` above 1, and the searches that test independence, with
   the `rcot`, `cmiknn`, `gpdc`, `gcm`, `wgcm`, and `pcm` tests. The default is `0`; it takes any

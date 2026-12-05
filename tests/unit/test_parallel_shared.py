@@ -407,14 +407,14 @@ def test_no_shared_file_outlives_a_failed_start(files):
     pool = sk.SkeletonWorkerPool(test, 2)
     pool._n = "bad"  # each worker's test rejects the sample count
     try:
-        executor, _ = pool._ensure()
-        with pytest.raises(BrokenProcessPool):
-            executor.submit(int).result()
+        with pytest.raises(RuntimeError, match="failed to start") as failed:
+            pool._ensure()
+        assert isinstance(failed.value.__cause__, BrokenProcessPool)
     finally:
         pool.close()
     search = local_search(_data(d=20), alpha=0.05, indep_test="fisherz")
     search.test._n = "bad"
-    with pytest.raises(RuntimeError, match="worker died"):
+    with pytest.raises(RuntimeError, match="failed to start"):
         tg._pooled(search, _target_probe, list(range(4)), 2)
     assert len(files) == 3
     assert all(handle.closed and not _holders(file) for file, handle in files)

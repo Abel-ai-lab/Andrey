@@ -8,7 +8,7 @@ meta:
 
 # Graph representation
 
-A graph drawing and its matrix are two views of the same result. The numbers in the matrix can
+A plotted graph and its matrix are two views of the same result. The numbers in the matrix can
 mean endpoint marks, directed-edge presence, or coefficients, depending on the package. The row
 can identify a source, an effect, or the endpoint being marked.
 

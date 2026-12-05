@@ -15,6 +15,7 @@ import pytest
 from threadpoolctl import threadpool_limits
 
 from andrey.core import _bitset
+from andrey.core.knowledge import Constraints
 from andrey.core.score import BICScore
 from andrey.core.score_delta import DeltaBICScore
 from andrey.search import _parallel as par
@@ -339,6 +340,23 @@ def test_collect_wraps_broken_pool():
         par.collect([fut])
 
 
+def test_submit_to_a_broken_pool_names_the_guard():
+    """A ``submit`` to a pool whose worker died raises the guard message."""
+    import os
+    from concurrent.futures.process import BrokenProcessPool
+
+    pool = par.ProcessPool(1, par.pick_context(), par.pin_blas, ())
+    try:
+        with pytest.raises(BrokenProcessPool):
+            pool.submit(os._exit, 1).result()  # the worker exits, which breaks the pool
+        with pytest.raises(RuntimeError, match="workers failed to start") as failed:
+            pool.submit(abs, 1)
+        assert isinstance(failed.value.__cause__, BrokenProcessPool)
+        assert 'if __name__ == "__main__":' in str(failed.value)
+    finally:
+        pool.shutdown(wait=True)
+
+
 # --- the measured density-aware crossover gate ----------------------------------------------------
 
 
@@ -456,6 +474,99 @@ def test_forward_scan_refreshes_a_reach_map_before_the_first_graph():
     scan.reach[(0, 0)] = 0b1001
     scan._refresh(np.zeros((4, 4), dtype=np.int8))
     assert scan.reach == {(0, 0): 0b1001}
+
+
+def _whole_graph_touched(before: np.ndarray | None, after: np.ndarray) -> np.ndarray:
+    """The nodes with a changed mark and their undirected neighbors in ``after``, from whole-graph
+    comparisons; every node without ``before``."""
+    if before is None:
+        return np.ones(after.shape[0], dtype=bool)
+    diff = before != after
+    changed = diff.any(axis=0) | diff.any(axis=1)
+    lines = (after == ops.TAIL) & (after.T == ops.TAIL)
+    return changed | lines[changed].any(axis=0)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {},
+        {"max_parents": 2},
+        {"forbidden": True},
+        {"one_edge": True, "all_pairs": True},
+        {"sources": (0, 5)},
+    ],
+    ids=["plain", "max_parents", "forbidden", "one_edge", "sources"],
+)
+def test_forward_scan_masks_equal_a_whole_graph_read_on_every_refresh(monkeypatch, options):
+    """On every refresh of whole fits past 64 nodes, the marked targets and the kept successor,
+    adjacency, and undirected-neighbor masks equal those read from the whole graph."""
+    d = 70
+    x = _gaussian_sem(3, 600, d, 0.06)
+    if options.pop("forbidden", False):
+        rng = np.random.default_rng(3)
+        forbidden = rng.random((d, d)) < 0.2
+        np.fill_diagonal(forbidden, False)
+        options["constraints"] = Constraints(
+            forbidden, np.zeros((d, d), dtype=bool), np.full(d, -1)
+        )
+    real_touched, real_refresh = pg._touched, pg._ForwardScan._refresh
+    marked = []
+
+    def touched(before, after):
+        out = real_touched(before, after)
+        assert np.array_equal(out, _whole_graph_touched(before, after))
+        if before is not None:
+            marked.append(int(out.sum()))
+        return out
+
+    def refresh(self, adj):
+        real_refresh(self, adj)
+        tails = adj == ops.TAIL
+        assert self.succ == _bitset.row_masks(tails)
+        assert self.adjacent == _bitset.row_masks(adj != ops.NULL)
+        assert self.lines == _bitset.row_masks(tails & tails.T)
+
+    monkeypatch.setattr(pg, "_touched", touched)
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", refresh)
+    with threadpool_limits(limits=1):
+        adj, _ = ges(x, workers=1, **options)
+    assert (adj.to_numpy() != ops.NULL).sum() > 2 * d  # the fit made many moves
+    assert len(marked) > d and max(marked) < d  # each refresh after the first marks some targets
+
+
+@pytest.mark.parametrize("cover", [False, True])
+def test_forward_scan_refreshed_moves_apart_enumerates_as_a_fresh_scan(monkeypatch, cover):
+    """A scan refreshed on graphs of a fit one to four moves apart, and then on the fit's result,
+    keeps the masks a whole-graph read gives and the groups a scan new on each graph enumerates."""
+    d = 70
+    x = _gaussian_sem(5, 600, d, 0.06)
+    graphs = []
+    real_refresh = pg._ForwardScan._refresh
+
+    def record(self, adj):
+        graphs.append(adj.copy())
+        real_refresh(self, adj)
+
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", record)
+    with threadpool_limits(limits=1):
+        result, _ = ges(x, workers=1)
+    monkeypatch.setattr(pg._ForwardScan, "_refresh", real_refresh)
+    rng = np.random.default_rng(5)
+    at = np.cumsum(rng.integers(1, 5, size=len(graphs)))
+    sequence = [graphs[i] for i in at[at < len(graphs)]] + [result.to_numpy().astype(np.int8)]
+    assert len(sequence) > 10
+    engine = DeltaBICScore(BICScore(x, penalty_discount=1.0))
+    kept = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+    for adj in sequence:
+        kept._refresh(adj)
+        fresh = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+        fresh._refresh(adj)
+        assert (kept.succ, kept.adjacent, kept.lines) == (fresh.succ, fresh.adjacent, fresh.lines)
+        for y in range(d):
+            assert {b: g[:2] for b, g in kept.groups[y].items()} == {
+                b: g[:2] for b, g in fresh.groups[y].items()
+            }
 
 
 def _check_groups(scan: pg._ForwardScan, engine: DeltaBICScore) -> int:
@@ -625,19 +736,32 @@ _SCRIPT = """\
 import numpy as np
 import andrey
 
-X = np.random.default_rng(0).standard_normal((200, {d}))
+rng = np.random.default_rng(0)
+X = rng.standard_normal((200, {d}))
 {call}
 """
+
+_PC = "andrey.pc(X @ rng.standard_normal((8, 8)))"  # no independence: every pass reaches the pool
 
 
 # d=120: the covariance exceeds the 64 KiB pipe buffer, so the payload write finds no reader
 # (``BrokenPipeError``). d=8 fits, so the parent waits for a pid or result that never arrives
 # (``EOFError`` under forkserver, ``BrokenProcessPool`` under spawn). GIES and GFCI call ``ges()``,
-# so GES stands for them.
-@pytest.mark.parametrize("d,guarded", [(8, False), (120, False), (8, True)])
-def test_script_without_main_guard(tmp_path, d, guarded):
+# so GES stands for them. PC's skeleton pool stands for the other methods, which also start their
+# workers through ``ProcessPool``.
+@pytest.mark.parametrize(
+    "call,d,guarded",
+    [
+        ("andrey.ges(X)", 8, False),
+        ("andrey.ges(X)", 120, False),
+        ("andrey.ges(X)", 8, True),
+        (_PC, 8, False),
+        (_PC, 8, True),
+    ],
+    ids=["ges-8-False", "ges-120-False", "ges-8-True", "pc-8-False", "pc-8-True"],
+)
+def test_script_without_main_guard(tmp_path, call, d, guarded):
     """An unguarded script gets the guard-first message; the same script guarded runs."""
-    call = "andrey.ges(X)"
     if guarded:
         call = f'if __name__ == "__main__":\n    {call}'
     script = tmp_path / "fit.py"  # a real file: forkserver and spawn re-import ``__main__`` by path
@@ -648,6 +772,7 @@ def test_script_without_main_guard(tmp_path, d, guarded):
         "PYTHONPATH": os.pathsep.join(filter(None, [src_dir, os.environ.get("PYTHONPATH")])),
         "ANDREY_N_JOBS": "2",
         "ANDREY_GES_PARALLEL_MIN_WORK": "0",
+        "ANDREY_SKELETON_PARALLEL_MIN_WORK": "0",
     }
     proc = subprocess.run(
         [sys.executable, str(script)],

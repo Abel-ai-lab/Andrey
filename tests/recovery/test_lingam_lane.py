@@ -11,7 +11,7 @@ from tests.recovery.helpers import datagen
 
 
 def _linear_sem_group(seed: int, n: int, B: np.ndarray) -> np.ndarray:
-    """Sample ``n`` rows from a strictly-lower-triangular linear SEM (true order 0..d-1)."""
+    """Generate ``n`` rows from a strictly-lower-triangular linear SEM (true order 0..d-1)."""
     rng = np.random.default_rng(seed)
     d = B.shape[0]
     e = rng.uniform(-1.0, 1.0, (n, d))

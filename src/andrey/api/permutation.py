@@ -4,7 +4,7 @@
 compute substrate and return a CPDAG ``GraphStructure`` with its objective score. Both score
 candidate parent additions through the batched Schur delta-BIC surface over the linear-Gaussian BIC
 (:class:`andrey.core.score.BICScore`), or by full local scores over BDeu, the multinomial BIC, or a
-mixed-data BIC. Their search order is drawn from a private RNG seeded by ``seed`` (or the global
+mixed-data BIC. Their search order comes from a private RNG seeded by ``seed`` (or the global
 ``ANDREY_SEED``), so a run is reproducible. ``igsp`` and ``ut_igsp`` search variable orders over
 minimal I-MAPs with interventional data (:mod:`andrey.search.igsp`). ``boss_fci`` and ``grasp_fci``
 run GFCI's test phase (:func:`andrey.search.gfci.fci_from_pattern`) on the CPDAG of a BOSS or GRaSP
@@ -129,7 +129,7 @@ def boss(
         reach different graphs.
     n_starts : int, default=1
         Number of searches, at least ``1``. The first starts from the order described in Notes;
-        each later one starts from a random order drawn from ``seed`` and its own index. The result
+        each later one starts from a random order set by ``seed`` and its own index. The result
         is the best-scoring search; a later one replaces an earlier one only when it scores better
         by more than ``1e-6``. Each search builds its own caches and drops the previous one's, so
         more starts take more time but little more memory. See Notes.
@@ -517,7 +517,7 @@ def grasp(
         variables. Different seeds can reach different graphs.
     n_starts : int, default=1
         Number of searches, at least ``1``, each from its own random starting order. The first is
-        from ``seed``'s, each later one from an order drawn from ``seed`` and its own index. The
+        from ``seed``'s, each later one from a random order set by ``seed`` and its own index. The
         result is the best-scoring search; a later one replaces an earlier one only when it scores
         better by more than ``1e-6``. Each search builds its own caches and drops the previous
         one's, so more starts take more time but little more memory. Raise it on dense graphs, where
@@ -927,14 +927,15 @@ def igsp(
         names the test the fit used. See Notes.
     n_starts : int, default=10
         Number of searches, at least ``1``, each from a minimum-degree order of the variables. The
-        first breaks ties by each column's rank, and each later one draws them, and the order in
-        which it visits moves, from ``seed`` and its own index. Returns the best-scoring search, the
-        one that found the fewest edges, then the fewest contradicted ones; a later one replaces an
-        earlier one only when it is strictly better. See Notes for the choice of the default.
+        first breaks ties by each column's rank, and each later one breaks them at random and sets
+        the order in which it visits moves, from ``seed`` and its own index. Returns the
+        best-scoring search, the one that found the fewest edges, then the fewest contradicted ones;
+        a later one replaces an earlier one only when it is strictly better. See Notes for the
+        choice of the default.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the searches after the first, and for the random draws of ``"rcot"``,
+        unset. Seed for the searches after the first, and for the random numbers of ``"rcot"``,
         ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and
         another test, the result does not depend on it.
     categorical : sequence of str or int, or None, default=None
@@ -962,7 +963,7 @@ def igsp(
         of I-contradicting edges, the second part of the objective; ``metadata["indep_test"]`` and
         ``metadata["invariance_test"]`` name the tests used, and ``metadata["alpha"]`` is the level
         of the conditional-independence tests; ``metadata["seed"]`` is the seed used when the fit
-        draws random numbers. Under a mixed-data test, ``metadata["categorical"]`` lists the
+        uses random numbers. Under a mixed-data test, ``metadata["categorical"]`` lists the
         categorical columns it read. ``metadata["tie_break"]`` is the tie-break rule the fit ran
         under, ``andrey.config.tie_break``.
 
@@ -1063,7 +1064,7 @@ def igsp(
     :func:`~andrey.hc`, and the search runs on the columns sorted by it: the first search breaks
     ties between orders and between moves by the rank, and the later ones shuffle them. Reordering
     the columns relabels the result, and the labels of the environments and the order of the rows
-    change nothing for the tests that draw no random numbers. The
+    change nothing for the tests that use no random numbers. The
     :doc:`column-order guide </docs/guides/column-order>` says what the rank keeps.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: every invariance test compares
@@ -1107,7 +1108,7 @@ def igsp(
     >>> out.structure.oriented_edges()
     [('x', 'y', 'directed')]
 
-    For data drawn by :mod:`andrey.data` with ``envs``,
+    For data generated by :mod:`andrey.data` with ``envs``,
     :func:`~andrey.data.interventions.essential_graph` gives the interventional essential graph to
     score the result against.
     """
@@ -1259,14 +1260,14 @@ def ut_igsp(
         names the test the fit used. See Notes.
     n_starts : int, default=10
         Number of searches, at least ``1``, each from a minimum-degree order of the variables. The
-        first breaks ties by each column's rank, and each later one draws them, and the order in
-        which it visits moves, from ``seed`` and its own index. Returns the best-scoring search, the
-        one that found the lowest objective; a later one replaces an earlier one only when it is
-        strictly lower. See Notes for the choice of the default.
+        first breaks ties by each column's rank, and each later one breaks them at random and sets
+        the order in which it visits moves, from ``seed`` and its own index. Returns the
+        best-scoring search, the one that found the lowest objective; a later one replaces an
+        earlier one only when it is strictly lower. See Notes for the choice of the default.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the searches after the first, and for the random draws of ``"rcot"``,
+        unset. Seed for the searches after the first, and for the random numbers of ``"rcot"``,
         ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"``. With ``n_starts=1`` and
         another test, the result does not depend on it.
     categorical : sequence of str or int, or None, default=None
@@ -1309,7 +1310,7 @@ def ut_igsp(
         edges plus its number of targets over the settings, lower is better;
         ``metadata["indep_test"]`` and ``metadata["invariance_test"]`` name the tests used, and
         ``metadata["alpha"]`` is the level of the conditional-independence tests;
-        ``metadata["seed"]`` is the seed used when the fit draws random numbers. Under a mixed-data
+        ``metadata["seed"]`` is the seed used when the fit uses random numbers. Under a mixed-data
         test, ``metadata["categorical"]`` lists the categorical columns it read.
         ``metadata["tie_break"]`` is the tie-break rule the fit ran under,
         ``andrey.config.tie_break``.
@@ -1353,7 +1354,7 @@ def ut_igsp(
     environments that differ in ways that are not interventions, use :func:`~andrey.cdnod`.
 
     **Choosing alpha and n_starts.** The defaults come from simulated data with linear effects,
-    Gaussian noise, and 5 settings, 5 seeds per dataset, mostly in the authors' setting of 20
+    Gaussian noise, and 5 settings, 5 runs per dataset, mostly in the authors' setting of 20
     variables at mean degree 1.5. A comparison's errors count as lower or higher when the 95%
     bootstrap interval of the mean difference in errors, paired by dataset, lies wholly below or
     above 0. On 15 groups of datasets with mean shifts and perfect interventions at 300 to 5,000
@@ -1411,7 +1412,7 @@ def ut_igsp(
     :func:`~andrey.hc`, and the search runs on the columns sorted by it: the first search breaks
     ties between orders and between moves by the rank, and the later ones shuffle them. Reordering
     the columns relabels the result, and the labels of the environments and the order of the rows
-    change nothing for the tests that draw no random numbers. The
+    change nothing for the tests that use no random numbers. The
     :doc:`column-order guide </docs/guides/column-order>` says what the rank keeps.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``: every invariance test compares
@@ -1463,7 +1464,7 @@ def ut_igsp(
     >>> ut_igsp(data, codes, targets={0: [], 1: ["x"], 2: None}, seed=0).metadata["targets"]
     {0: [], 1: ['x'], 2: ['y']}
 
-    For data drawn by :mod:`andrey.data` with ``envs``,
+    For data generated by :mod:`andrey.data` with ``envs``,
     :func:`~andrey.data.interventions.essential_graph` gives the interventional essential graph to
     score the result against.
     """
@@ -1663,12 +1664,12 @@ def boss_fci(
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
         unset. Seed for the random order in which the BOSS phase visits variables, as for
-        :func:`~andrey.boss`, and for the random draws of ``indep_test``, which only ``"rcot"``,
+        :func:`~andrey.boss`, and for the random choices of ``indep_test``, which only ``"rcot"``,
         ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make. Different seeds can
         reach different graphs.
     n_starts : int, default=1
         Number of BOSS searches, at least ``1``, as for :func:`~andrey.boss`. The first starts from
-        the columns' tie-rank order, each later one from a random order drawn from ``seed`` and its
+        the columns' tie-breaking order, each later one from a random order set by ``seed`` and its
         own index. The test phase starts from the best-scoring search's CPDAG.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.
@@ -2011,12 +2012,12 @@ def grasp_fci(
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
         unset. Seed for the random starting order and the order in which the GRaSP phase visits
-        variables, as for :func:`~andrey.grasp`, and for the random draws of ``indep_test``, which
+        variables, as for :func:`~andrey.grasp`, and for the random choices of ``indep_test``, which
         only ``"rcot"``, ``"cmiknn"``, ``"gpdc"``, ``"gcm"``, ``"wgcm"``, and ``"pcm"`` make.
         Different seeds can reach different graphs.
     n_starts : int, default=1
         Number of GRaSP searches, at least ``1``, as for :func:`~andrey.grasp`. Each starts from its
-        own random order: the first from ``seed``'s, each later one from an order drawn from
+        own random order: the first from ``seed``'s, each later one from a random order set by
         ``seed`` and its own index. The test phase starts from the best-scoring search's CPDAG.
     max_depth : int or None, default=None
         The maximum conditioning-set size of every conditional-independence test, at least ``0``.

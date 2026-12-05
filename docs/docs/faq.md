@@ -128,7 +128,7 @@ are not supported in the alpha.
 ### What do the optional extras add?
 
 - `torch`: the PyTorch backend for GPUs, and CALM.
-- `viz`: Matplotlib chart styling (`andrey.viz.mpl`), and Graphviz layouts for drawn graphs.
+- `viz`: Matplotlib chart styling (`andrey.viz.mpl`), and Graphviz layouts for plotted graphs.
 - `all`: both.
 
 ### How large a problem can it handle?
@@ -150,12 +150,12 @@ Regime-PCMCI, RESIT, and the exact search of CPCM can spread their larger passes
 processes: set
 `ANDREY_N_JOBS` above 1. They return the same graph as with one worker;
 [Configuration](configuration.md#parallel-search) lists the methods and tests that use them. A
-script that does this must put its entry point under `if __name__ == "__main__":`, because
-starting the workers re-imports the script;
-[Getting started](guides/getting-started.md#backends-and-parallelism) shows how. A pass or search
-uses the workers only above a work cutoff. The defaults suit one fit per process; for a process
-that runs many fits, `andrey calibrate` measures the cutoffs on your machine and prints the
-settings.
+pass or search uses the workers only above a work cutoff. The defaults suit one fit per process;
+for a process that runs many fits, `andrey calibrate` measures the cutoffs on your machine and
+prints the settings. Starting the workers re-imports your script, so put its entry point under
+`if __name__ == "__main__":`; [Getting started](guides/getting-started.md#backends-and-parallelism)
+shows how. Without the guard, your script runs on inputs below the cutoffs and fails on larger
+ones.
 
 ## Data
 
@@ -191,15 +191,15 @@ lose; `missing="testwise"` names this handling, the default, and PC also takes `
 correction for missingness that depends on the variables. Test-wise deletion is valid when values
 are missing completely at random; when whether a value is missing depends on the variables, a test
 can be biased. A test with too few rows, as for two columns never observed together in merged
-cohorts, is not tested and decides nothing; a pair it leaves undecided is not drawn and is listed in
-`metadata["undecided_pairs"]`, and a drawn edge that a conditioning set no row could test might have
-removed is listed in `metadata["possibly_separable"]`. The [release cards](benchmarks.md) measure it
-against dropping incomplete samples. Searches that read the data only through their covariance,
-{{ em_methods }}, take `missing="em"`: structural EM over the expected covariance of the data, which
-suits linear-Gaussian data whose missing values depend at most on columns that have none; this is
-measured, not proved. It is supported in each of them, where it runs Friedman's alternating scheme:
-10 searches unless you pass `n_em_iterations`, with 5 parameter-only EM steps before each after the
-first; the
+cohorts, is not tested and decides nothing; a pair it leaves undecided gets no edge and is listed in
+`metadata["undecided_pairs"]`, and an edge in the result that a conditioning set no row could test
+might have removed is listed in `metadata["possibly_separable"]`. The [release cards](benchmarks.md)
+measure it against dropping incomplete samples. Searches that read the data only through their
+covariance, {{ em_methods }}, take `missing="em"`: structural EM over the expected covariance of the
+data, which suits linear-Gaussian data whose missing values depend at most on columns that have
+none; this is measured, not proved. It is supported in each of them, where it runs Friedman's
+alternating scheme: 10 searches unless you pass `n_em_iterations`, with 5 parameter-only EM steps
+before each after the first; the
 [missing-data comparison](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/comparisons/missing-data.md)
 reports the measurements. The other methods refuse missing values with an error that says what to do
 instead, and the [Missing values](guides/missing-values.md) guide explains each handling.
@@ -225,8 +225,8 @@ path claim says less than an edge, so when you know the edge itself, state it as
 each edge appears. It returns each edge's frequency, a table of the edges, and an averaged graph:
 each pair takes the state it has most often, no edge included, and the result is made a valid
 graph of the method's kind; `andrey bootstrap <method>` does the same from the command line. Each
-resample is half of the rows, drawn without replacement; `resampling="bootstrap"` draws all the
-rows with replacement instead. Read the frequencies as a ranking: in the 0.11.0
+resample is half of the rows, sampled without replacement; `resampling="bootstrap"` samples as many
+rows as the data have, with replacement, instead. Read the frequencies as a ranking: in the 0.11.0
 release card's simulations, which used that bootstrap resampling, edges seen in more than nine fits
 in ten were almost always true. A frequency is not the probability that an edge is true: a method
 that makes the same mistake on every resample gives it a frequency of 1.

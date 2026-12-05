@@ -396,7 +396,7 @@ def test_the_generator_holds_its_links_and_contexts():
     assert np.allclose(pooled.std(axis=0), 1.0)
 
 
-def test_the_generator_refuses_what_it_cannot_draw():
+def test_the_generator_refuses_what_it_cannot_generate():
     with pytest.raises(ValueError, match="contexts"):
         sample_context_series(n_system=2, n_time=2, n_space=1)
     with pytest.raises(ValueError, match="links"):
@@ -724,4 +724,6 @@ def test_random_queries_get_the_answers_of_the_test_that_reads_the_nodes_each_ti
         assert outcomes[0] == outcomes[1]
         raised += outcomes[0][0] == "error"
         answered += outcomes[0][0] != "error"
-    assert raised and answered  # the draws reach the tests that raise and the ones that answer
+    assert (
+        raised and answered
+    )  # the generated datasets reach the tests that raise and the ones that answer

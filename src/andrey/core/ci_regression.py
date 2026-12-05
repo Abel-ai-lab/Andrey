@@ -52,7 +52,8 @@ _BOOST_PATIENCE = 10
 # Boosted trees follow the wGCM authors' current code: 10-fold cross-validation over learning rates
 # 0.1, 0.2, 0.3, 0.5 and depths 1 to 7, up to 500 rounds, stopping 10 rounds after the best mean
 # error. Three differences: unpenalized leaf values instead of shrinkage, identical folds at every
-# grid point instead of new draws, and exact split searches instead of feature histogram bins.
+# grid point instead of new random folds, and exact split searches instead of feature histogram
+# bins.
 _MEAN_CV_RATES = (0.1, 0.2, 0.3, 0.5)
 _MEAN_CV_DEPTHS = (1, 2, 3, 4, 5, 6, 7)
 _MEAN_CV_ROUNDS = 500
@@ -60,7 +61,7 @@ _MEAN_CV_ROUNDS = 500
 _WARM_START_ROUNDS = _BOOST_PATIENCE
 # A random forest as in the PCM authors' code: 500 trees, every predictor tried at each split, and
 # nodes of 5 rows or fewer unsplit. Node size counts distinct rows; the authors' forest counts a row
-# drawn twice as two.
+# sampled twice as two.
 _FOREST_TREES = 500
 _FOREST_MIN_SPLIT = 6
 # Decimal places retained after standardization so copies in other units give identical fits despite
@@ -108,9 +109,9 @@ class _Boosted:
     A round fits a tree to the negative gradient of the training rows and adds ``rate`` times the
     tree's prediction to their predictions, from the mean of ``target``. These are the steps of a
     :class:`~sklearn.ensemble.GradientBoostingRegressor` fit without its loss, weights, and checks
-    at each round: the trees draw from one ``RandomState(0)`` in turn, read float32 features, and
-    the predictions add in NumPy, so the trees equal those of a fit with the same ``depth`` and
-    ``rate``.
+    at each round: the trees take random numbers from one ``RandomState(0)`` in turn, read float32
+    features, and the predictions add in NumPy, so the trees equal those of a fit with the same
+    ``depth`` and ``rate``.
     """
 
     def __init__(
@@ -666,10 +667,10 @@ class GCM(_RegressionTest):
     standard normal tail beyond its absolute value [1]_. An empty conditioning set uses ``x`` and
     ``y`` minus their means. A residual depends only on the variable and the conditioning set, so
     it is kept on the test object and reused by every later query on the same pair of them. Each
-    column is standardized and rounded to 9 decimal places, and the folds and the trees are drawn
-    over the rows in lexicographic order of the variable and the conditioning set alone, so the
-    p-value does not change with the row or column order, with columns outside the query, or with
-    a column's units or sign. The exceptions: a change of units that moves a value across the
+    column is standardized and rounded to 9 decimal places, and the folds are formed and trees
+    fitted over the rows in lexicographic order of the variable and the conditioning set alone, so
+    the p-value does not change with the row or column order, with columns outside the query, or
+    with a column's units or sign. The exceptions: a change of units that moves a value across the
     rounding, and a sign flip of a column whose sorted values equal their negation's, such as a
     balanced ``-1``/``1`` column, which no value of the column orients.
     Products that are all zero give the statistic ``0`` and the p-value ``1``; products that are
@@ -716,11 +717,11 @@ def _gcm_pair(test: _RegressionTest, x: int, y: int, cond: list[int]) -> tuple[f
 
 # The weighted GCM as its paper runs it: 30% of the rows estimate the weight function, the fixed
 # weights are the signs of each conditioning variable about its 7 octiles plus a constant, and the
-# multiplier null has 499 draws.
+# multiplier null has 499 bootstrap samples.
 WGCM_VARIANTS: tuple[str, ...] = ("est", "fix")
 _WEIGHT_FRACTION = 0.3
 _FIXED_WEIGHTS = 7
-_MULTIPLIER_DRAWS = 499
+_MULTIPLIER_SAMPLES = 499
 
 
 class WGCM(_RegressionTest):
@@ -740,14 +741,14 @@ class WGCM(_RegressionTest):
         row and takes the largest statistic. ``"est"`` favors a learned weight whose number does not
         grow with the conditioning set; it gives up 30% of the rows, time, and, where measured,
         power. ``"fix"`` favors every row, half the time, power, and a steadier level; it gives up a
-        learned weight. On the same 200 draws of each of the 7 alternative cells of [1]_ (example 7,
-        1D, and 10D.Add, at 200 and 400 rows), with ``"boosting"`` tuned as in
+        learned weight. On the same 200 generated datasets of each of the 7 alternative cells of
+        [1]_ (example 7, 1D, and 10D.Add, at 200 and 400 rows), with ``"boosting"`` tuned as in
         :class:`~andrey.core.ci_regression.GCM`, ``"fix"`` rejected at 0.05 in 21 to 96.5% against
         10.5 to 60.5%, more often in all 7, and in all 7 too at critical values from each variant's
-        null draws (15 to 95% against 10.5 to 52.5%); paired power was not measured under shipped
-        tuning. With shipped ``"boosting"`` on the 12 null designs of Limitations, ``"est"``
-        rejected true independence at 0.05 in 4 to 13% by design against 4 to 8.6%, and queries at
-        200 to 400 rows took 21 to 26 s against 11 to 15 s.
+        results on datasets generated under the null (15 to 95% against 10.5 to 52.5%); power on
+        paired datasets was not measured under shipped tuning. With shipped ``"boosting"`` on the 12
+        null designs of Limitations, ``"est"`` rejected true independence at 0.05 in 4 to 13% by
+        design against 4 to 8.6%, and queries at 200 to 400 rows took 21 to 26 s against 11 to 15 s.
     regression : {"boosting", "forest", "linear"}, default="boosting"
         The regression of each variable, and of the products of residuals, on the conditioning set.
         ``"boosting"`` is boosted regression trees whose learning rate (0.1, 0.2, 0.3, or 0.5),
@@ -760,7 +761,7 @@ class WGCM(_RegressionTest):
         the same character, except that ``"boosting"`` fits 281 boosted models per regression.
         The three were not measured against each other.
     seed : int or None, default=None
-        Seed for the sample split of ``"est"``, the multiplier draws of ``"fix"``, the
+        Seed for the sample split of ``"est"``, the multiplier bootstrap of ``"fix"``, the
         cross-validation folds of ``"boosting"``, and the trees of ``"forest"``. ``None`` uses
         ``ANDREY_SEED``, or ``0`` when it is unset.
 
@@ -789,15 +790,16 @@ class WGCM(_RegressionTest):
     ``"fix"`` takes the constant weight and the signs of each variable of ``z`` about its
     empirical 1/8, ..., 7/8 quantiles, normalizes each weighted product by its standard
     deviation, and the statistic is ``sqrt(n)`` times the largest absolute mean; its p-value is
-    ``(b + 1) / 500``, where ``b`` of 499 Gaussian multiplier draws of the same maximum over the
-    centered columns, whose covariance is the products' sample correlation, are at least as large
-    [1]_. An empty conditioning set has no weight to estimate, and both variants give the
-    GCM's p-value of ``x`` and ``y`` minus their means. The statistic reported for ``"est"`` is the
-    statistic or ``0``, whichever is larger, so a larger statistic always means a smaller p-value.
-    The weight of ``"est"`` is the fitted value, as in the authors' code; the paper takes its sign.
-    The draws of ``"fix"`` use the centered columns, as in the paper; the authors' code leaves them
-    uncentered. The split and the multiplier draws are drawn from ``seed`` over the rows in
-    lexicographic order of the query's own columns, so they do not depend on other columns.
+    ``(b + 1) / 500``, where ``b`` of 499 Gaussian multiplier bootstrap replicates of the same
+    maximum over the centered columns, whose covariance is the products' sample correlation, are at
+    least as large [1]_. An empty conditioning set has no weight to estimate, and both variants give
+    the GCM's p-value of ``x`` and ``y`` minus their means. The statistic reported for ``"est"`` is
+    the statistic or ``0``, whichever is larger, so a larger statistic always means a smaller
+    p-value. The weight of ``"est"`` is the fitted value, as in the authors' code; the paper takes
+    its sign. The multiplier bootstrap samples of ``"fix"`` use the centered columns, as in the
+    paper; the authors' code leaves them uncentered. The split and the multipliers are set by
+    ``seed`` over the rows in lexicographic order of the query's own columns, so they do not depend
+    on other columns.
 
     **Limitations.** ``"est"`` tests on 70% of the rows, and its p-value changes with the seed. With
     ``"boosting"`` a query takes several times as long as the GCM's, and ``"est"`` runs several
@@ -858,7 +860,7 @@ class WGCM(_RegressionTest):
         block, features = self._data[rows], [c for c in cols if c not in (x, y)]
         if self._variant == "fix":
             products = (self._full_residual(x, cond) * self._full_residual(y, cond))[rows]
-            return _fixed_answer(products, block[:, features], self._multiplier_draws())
+            return _fixed_answer(products, block[:, features], self._sample_multipliers())
         estimate, test = (block[part] for part in self._parts)
 
         def products(rows: np.ndarray) -> np.ndarray:
@@ -868,11 +870,11 @@ class WGCM(_RegressionTest):
         weight = self._fit(estimate[:, features], products(estimate))(test[:, features])
         return _estimated_answer(products(test), weight)
 
-    def _multiplier_draws(self) -> np.ndarray:
+    def _sample_multipliers(self) -> np.ndarray:
         """The ``(n, 499)`` standard normal multipliers by position in a query's row order."""
         if self._multipliers is None:
             rng = np.random.default_rng([self._seed, self._n, 3])
-            self._multipliers = rng.standard_normal((self._n, _MULTIPLIER_DRAWS))
+            self._multipliers = rng.standard_normal((self._n, _MULTIPLIER_SAMPLES))
         return self._multipliers
 
 
@@ -905,10 +907,10 @@ def _fixed_answer(
     root_n = np.sqrt(n)
     means = normalized.mean(axis=0)
     statistic = float(root_n * np.abs(means).max())
-    # Centered columns give the draws the sample correlation of the weighted products as their
-    # covariance, the null of the paper's maximum.
-    draws = np.abs((normalized - means).T @ multipliers).max(axis=0) / root_n
-    exceed = np.count_nonzero(draws >= statistic)
+    # Centered columns give the bootstrap samples the sample correlation of the weighted products as
+    # their covariance, the null of the paper's maximum.
+    maxima = np.abs((normalized - means).T @ multipliers).max(axis=0) / root_n
+    exceed = np.count_nonzero(maxima >= statistic)
     return statistic, (exceed + 1) / (multipliers.shape[1] + 1)
 
 
@@ -993,15 +995,15 @@ class PCM(_RegressionTest):
     above the average, the one-sided test of Algorithm 1DR with its threshold at the normal
     quantile [1]_. The reported statistic is the average or ``0``, whichever is larger. A split
     whose products are all zero adds ``0``, and one whose products are one nonzero constant an
-    infinity of its sign. The splits are drawn from ``seed`` over the rows in lexicographic order
+    infinity of its sign. The splits come from ``seed`` over the rows in lexicographic order
     of the query's own columns, so they do not depend on other columns. An additive fit with fewer
     than 3 basis functions for some predictor, too few rows or distinct values, is the
     least-squares line, as is one whose smoothing search fails; a variance fit through the log link
     without a minimum, or with a squared residual of 0, uses the identity link with the same basis.
 
     These measurements use the paper's ``y`` as response, as the paper does; the rank rule selects
-    it in about half the draws on those designs, and the reverse direction was not measured. Where
-    the paper and authors' code differ, Andrey uses:
+    it in about half the generated datasets on those designs, and the reverse direction was not
+    measured. Where the paper and authors' code differ, Andrey uses:
 
     - ``m`` regresses ``g``, as in the authors' code; the paper regresses ``g~``, which in the
       measurements had more power in the paper's first setting at 250 rows (71.6% against 54.8%)

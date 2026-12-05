@@ -45,10 +45,10 @@ def unset_cutoffs(monkeypatch):
 def pools(monkeypatch):
     """The pools the fcm workers start."""
     started: list[int] = []
-    real = par.ProcessPoolExecutor
+    real = par.ProcessPool
     monkeypatch.setattr(
         par,
-        "ProcessPoolExecutor",
+        "ProcessPool",
         lambda *a, **k: started.append(k["max_workers"]) or real(*a, **k),
     )
     return started
@@ -275,7 +275,7 @@ def test_a_facade_cpcm_graph_gives_the_same_output_with_workers(prep, pools, mon
 def test_only_the_columns_whose_scale_changes_with_the_parents_are_fitted_on_workers(
     pools, monkeypatch
 ):
-    """The fits of a count column, whose randomized residual reads uniforms drawn from the seed
+    """The fits of a count column, whose randomized residual reads uniforms generated from the seed
     and the column, stay in this process; the other columns' go to the pool, and the output is the
     serial one."""
     monkeypatch.setenv(CPCM, "0")
@@ -296,9 +296,23 @@ def test_only_the_columns_whose_scale_changes_with_the_parents_are_fitted_on_wor
     assert len(res._residuals) == 2 * 3
 
 
-@pytest.mark.parametrize(
-    "family", ["gaussian_fixed_scale", "poisson", "exponential", "negative_binomial"]
-)
+def test_negative_binomial_columns_fitted_on_workers_give_the_serial_output(pools, monkeypatch):
+    """The negative binomial size changes with the parents, so its fits go to the pool; their
+    randomized residuals read uniforms set by the seed and the column, as in this process."""
+    monkeypatch.setenv(CPCM, "0")
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=150)
+    size, mean = np.abs(x) + 1.0, np.exp(0.5 + 0.8 * np.tanh(x))
+    y = rng.negative_binomial(size, size / (size + mean)).astype(float)
+    X = np.column_stack([y, rng.poisson(np.exp(0.3 + 0.1 * y)), rng.poisson(2.0, 150)])
+    serial = _fit(andrey.cpcm_graph, X, 1, family="negative_binomial", seed=0)
+    assert pools == []
+    pooled = _fit(andrey.cpcm_graph, X, 3, family="negative_binomial", seed=0)
+    assert pools == [3]
+    _same_output(pooled, serial)
+
+
+@pytest.mark.parametrize("family", ["gaussian_fixed_scale", "poisson", "exponential"])
 def test_a_family_with_a_fixed_scale_or_one_parameter_stays_in_this_process(
     family, pools, monkeypatch
 ):

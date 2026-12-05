@@ -41,7 +41,7 @@ def test_rescale_mode_kills_varsortability():
 
 
 def _population_covariance(ds):
-    """The covariance of every node, hidden ones included, implied by the drawn parameters."""
+    """The covariance of every node, hidden ones included, implied by the generated parameters."""
     d = ds.graph.n_nodes
     weights = np.zeros((d, d))
     weights[ds.params.edges[:, 0], ds.params.edges[:, 1]] = ds.params.weights
@@ -58,7 +58,7 @@ def _population_covariance(ds):
     ],
 )
 def test_unitless_gives_every_node_unit_variance(graph, noise, density, latents):
-    """Every node has variance 1 under the drawn weights and noise scales, and the sample
+    """Every node has variance 1 under the generated weights and noise scales, and the sample
     variances are 1 up to sampling error."""
     ds = data.sample_scm(
         graph=graph,
@@ -76,8 +76,8 @@ def test_unitless_gives_every_node_unit_variance(graph, noise, density, latents)
 
 
 def test_unitless_keeps_the_graph_and_is_deterministic():
-    """A seed draws the same graph and column order at every scale, and the same unitless bytes
-    twice; another seed draws other data."""
+    """A seed generates the same graph and column order at every scale, and the same unitless bytes
+    twice; another seed generates other data."""
     kwargs = {"d": 15, "n": 300, "density": 3.0, "latents": 2}
     unitless = data.sample_scm(**kwargs, seed=5, scale="unitless")
     raw = data.sample_scm(**kwargs, seed=5, scale="raw")
@@ -98,7 +98,7 @@ def test_unitless_keeps_the_graph_and_is_deterministic():
         ({"scale": "both"}, "scale must be one of"),
     ],
 )
-def test_unitless_rejects_what_it_cannot_draw(kwargs, match):
+def test_unitless_rejects_what_it_cannot_generate(kwargs, match):
     with pytest.raises(ValueError, match=match):
         data.sample_scm(**{"d": 6, "n": 10, "seed": 0, "scale": "unitless", **kwargs})
 
@@ -148,7 +148,7 @@ def test_faithfulness_screen_bounded_raises():
 
 
 def test_the_default_scale_is_standardize():
-    """Without a ``scale``, a sample is the standardized one, and ``"raw"`` is not."""
+    """Without a ``scale``, a generated dataset is the standardized one, and ``"raw"`` is not."""
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(12, 2.0),
         functional=data.functional.linear(),
@@ -162,7 +162,7 @@ def test_the_default_scale_is_standardize():
 
 
 def test_faithfulness_screen_with_latents_does_not_crash():
-    """Faithfulness screening accepts samples with latent variables."""
+    """Faithfulness screening accepts datasets with latent variables."""
     screen = data.FaithfulnessScreen(min_abs_corr=0.01, max_attempts=10)
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(30, 3.0),

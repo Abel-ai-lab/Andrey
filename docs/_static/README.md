@@ -15,7 +15,7 @@ so no color is transcribed here.
   The script loads only on the graph-representation page.
 - **`graph-comparison.html`**, **`graph-types-*.html`** - generated
   by `docs/graph_diagrams.py` at build time. Graphs are validated `GraphStructure` objects rendered
-  with `andrey.viz.draw`; tables come from their `to_numpy()` arrays. SVGs consume palette tokens
+  with `andrey.viz.plot`; tables come from their `to_numpy()` arrays. SVGs consume palette tokens
   directly. Gitignored.
 
 - **`blog.css`** - the blog's post list and post card, and a post's cover and figures.

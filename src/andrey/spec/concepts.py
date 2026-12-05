@@ -810,7 +810,7 @@ _CONCEPTS = (
     ),
     Concept(
         key="seed",
-        summary="The seed of every random draw. None is the configured seed, ANDREY_SEED or 0 "
+        summary="The seed of all random numbers. None is the configured seed, ANDREY_SEED or 0 "
         "when it is unset, not a fresh random one, so a fit repeats. A method that tests "
         "independence takes it for the randomized tests: "
         f"{', '.join(STOCHASTIC_INDEP_TESTS)}.",
@@ -854,9 +854,9 @@ _CONCEPTS = (
     ),
     Concept(
         key="n_starts",
-        summary="The number of searches a fit runs, each later one from a start drawn from seed: "
+        summary="The number of searches a fit runs, each later one from a start set by seed: "
         "a random order (boss, grasp, boss_fci, grasp_fci), a minimum-degree order with ties "
-        "drawn from seed (igsp, ut_igsp), or the best DAG so far after n_perturbations random edge "
+        "broken by seed (igsp, ut_igsp), or the best DAG so far after n_perturbations random edge "
         "changes (hc, tabu); the best-scoring one is returned, and 1, the default, runs one "
         "search.",
         param=_template("n_starts", "int", 1, minimum=1),
@@ -868,7 +868,7 @@ _CONCEPTS = (
                 method="igsp",
                 name="n_starts",
                 default=10,
-                reason="Further searches from minimum-degree orders whose ties are drawn from "
+                reason="Further searches from minimum-degree orders whose ties are broken by "
                 "seed guard against a poor first order; each one runs the paper's Algorithm 1, "
                 "which restarts its depth-first search within one run from a single starting "
                 "order (Yang, Katcoff and Uhler 2018). On one set of simulated datasets in its "
@@ -880,7 +880,7 @@ _CONCEPTS = (
                 name="n_starts",
                 default=50,
                 fragment="lowest objective",
-                reason="Every start draws a random regime assignment, and the start with the "
+                reason="Every start chooses a random regime assignment, and the start with the "
                 "lowest objective is returned, the paper's annealing; 50 is the number of its "
                 "published experiments (Saggioro et al. 2020, Tables 2 and 5).",
             ),
@@ -915,7 +915,7 @@ _CONCEPTS = (
     ),
     Concept(
         key="resampling",
-        summary="How andrey.bootstrap draws a resample of the rows: a subsample, sample_fraction "
+        summary="How andrey.bootstrap takes a resample of the rows: a subsample, sample_fraction "
         "of the rows without replacement, or a bootstrap resample, as many rows with "
         "replacement. An argument of the bootstrap function, not of a method.",
         param=_template("resampling", "str", "subsample", choices=("subsample", "bootstrap")),
@@ -924,7 +924,7 @@ _CONCEPTS = (
     ),
     Concept(
         key="sample_fraction",
-        summary="The share of the rows in a subsample, drawn without replacement: each resample "
+        summary="The share of the rows in a subsample, sampled without replacement: each resample "
         "of andrey.bootstrap (not used by the bootstrap resampling) and each test of "
         "andrey.markov_check. An argument of those functions, not of a method.",
         param=_template(

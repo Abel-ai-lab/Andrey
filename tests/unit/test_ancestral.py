@@ -83,7 +83,7 @@ def _random_dag(rng: np.random.Generator, d: int) -> np.ndarray:
 
 
 def _claims(rng: np.random.Generator, truth: np.ndarray, cpdag: np.ndarray, true: bool):
-    """Ancestor and non-ancestor claims over random pairs: true of ``truth``, or drawn at random.
+    """Ancestor and non-ancestor claims over random pairs: true of ``truth``, or chosen at random.
 
     Most claims start at a vertex with two undirected edges, where a claim can leave a clause.
     """

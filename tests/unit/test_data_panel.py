@@ -38,7 +38,7 @@ def test_panel_has_the_shape_the_method_takes_and_a_truth_of_the_kind_it_returns
     assert out.time_weights.shape == truth.time_weights[1:].shape
 
 
-def test_panel_draws_every_same_time_effect_in_one_causal_order_and_new_weights_each_time():
+def test_panel_generates_every_same_time_effect_in_one_causal_order_and_new_weights_each_time():
     panel = _panel(d=4, scale="raw", shuffle=False)
     weights = panel.graph.time_weights
     upper = np.triu(np.ones((4, 4), dtype=bool), k=1)  # [cause, effect]: causes come first

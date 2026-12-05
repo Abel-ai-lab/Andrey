@@ -1,11 +1,11 @@
-"""The structural causal model: compose a graph, functional forms, and noise; sample data.
+"""The structural causal model: compose a graph, functional forms, and noise; generate data.
 
 An :class:`SCM` pairs a lazy graph spec with functional and noise specs. ``sample(n, seed)`` derives
-**independent, statelessly-keyed** RNG streams from the seed -- one each for the graph, the
-weights, the noise, and the column shuffle -- so a dataset is byte-reproducible from
-``(root_entropy, spawn_key)`` alone and a change to one axis cannot shift another's stream. Every
-draw takes an explicit ``np.random.Generator``; the module never touches ``np.random.*`` or
-``ANDREY_SEED``.
+**independent** RNG streams from the seed, keyed by component -- one each for the graph, the
+weights, the noise, and the column shuffle -- so a dataset is reproducible bit for bit from
+``(root_entropy, spawn_key)`` alone and a change to one model component cannot shift another's
+stream. Every random operation takes an explicit ``np.random.Generator``; the module never touches
+``np.random.*`` or ``ANDREY_SEED``.
 """
 
 from __future__ import annotations
@@ -85,14 +85,14 @@ _TEMPORAL_SCALES = ("raw", "standardize")
 _TEMPORAL_BURN_IN = 200  # discarded prefix so the returned window is stationary
 
 # Per-component sub-keys off the root SeedSequence: the graph, the weights, the noise, the latent
-# selection, the temporal lag matrices, the column shuffle, the intervention draws, the missing
+# selection, the temporal lag matrices, the column shuffle, the intervention values, the missing
 # values, and the measurement columns each get an independent stream, so a change to one
-# component's draws never shifts another's. Draw ``k`` of the missing values comes from
+# component's random numbers never shifts another's. Missingness mask ``k`` comes from
 # ``(MISSING, k)``, the choice of the measured columns from ``(MEASUREMENT, 0)`` of the model, the
-# measurement noise from ``(MEASUREMENT, 1)``, and the column order of a sample with measurement
+# measurement noise from ``(MEASUREMENT, 1)``, and the column order of a dataset with measurement
 # columns from ``(MEASUREMENT, 2)`` of the model. Environment
-# ``k >= 1`` draws its noise from ``(NOISE, k)`` and environment ``k`` its intervention values from
-# ``(INTERVENTION, k)`` and its redrawn weights from ``(WEIGHTS, k)``; environment 0 draws from
+# ``k >= 1`` samples its noise from ``(NOISE, k)`` and environment ``k`` its intervention values
+# from ``(INTERVENTION, k)`` and its new weights from ``(WEIGHTS, k)``; environment 0 samples from
 # ``NOISE``, as data without interventions do. The model's streams (graph, weights, noise scales,
 # latents, lags, columns) come off the model seed's root, the rows' streams off the seed's root;
 # without a model seed the two are one root.
@@ -123,10 +123,10 @@ def column_order(
     *,
     stream: tuple[int, ...] = (_COLUMNS,),
 ) -> np.ndarray:
-    """Return the drawn index of each output column; the identity unless ``shuffle``.
+    """Return the original node index of each output column; the identity unless ``shuffle``.
 
-    The permutation comes from the column stream of ``root``, or from ``stream`` of ``root`` when
-    given, so no other draw depends on it.
+    The permutation comes from the column-shuffle RNG stream of ``root``, or from ``stream`` of
+    ``root`` when given, so no other random value depends on it.
     """
     if not shuffle:
         return np.arange(n_observed)
@@ -141,11 +141,11 @@ def dataset_provenance(
     d: int,
     config: dict,
 ) -> dict:
-    """Return the provenance of a sampled dataset: its seeds, column order, settings, and versions.
+    """Return a generated dataset's provenance: its seeds, column order, settings, and versions.
 
-    ``columns`` is the drawn index of each output column, ``graph`` the spec the ``d``-node graph
-    was drawn from, and ``config`` the sampler's own settings, listed after the graph's. The model's
-    seed is recorded when it is not the root's.
+    ``columns`` is the original node index of each output column, ``graph`` the spec the ``d``-node
+    graph was generated from, and ``config`` the generating function's own settings, listed after
+    the graph's. The model's seed is recorded when it is not the root's.
     """
     return {
         "root_entropy": str(root.entropy),
@@ -212,7 +212,8 @@ class SCM:
         functional, a hidden series is one with a link, at any lag, into at least two other
         series, and ``graph`` covers all ``d`` series. For ``"var"``,
         :func:`andrey.data.latent.window_links` gives the graph over the observed series that
-        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
+        :func:`~andrey.lpcmci` identifies; it does not take the true graph of a ``"varma"``
+        model.
     latent_choice : {"common_cause", "random"}, default="common_cause"
         Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
         children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
@@ -224,9 +225,9 @@ class SCM:
         The noise family of the nodes without parents, when it differs from ``noise``. A node
         without parents equals its noise, so this is the law of every such variable, such as the
         Gaussian cause of a pair whose effect has skewed noise. Each node keeps the scale ``noise``
-        draws for it, and the family draws from a stream of its own, so the other nodes' noise is
-        the same with and without it. ``None`` draws every node from ``noise``. Temporal
-        functionals take only ``None``.
+        samples for it, and the family samples from a stream of its own, so the other nodes' noise
+        is the same with and without it. ``None`` samples every node's noise from ``noise``.
+        Temporal functionals take only ``None``.
 
     Examples
     --------
@@ -250,7 +251,7 @@ class SCM:
     root_noise: Noise | None = None
 
     def do(self, interventions: Mapping[int, Intervention | float]) -> SCM:
-        """Return the model under interventions; its :meth:`sample` draws from it.
+        """Return the model under interventions; its :meth:`sample` generates data from it.
 
         Parameters
         ----------
@@ -265,8 +266,8 @@ class SCM:
         -------
         SCM
             The same graph, functional, and noise under the interventions. Its ``sample(n, seed)``
-            draws the graph, the weights, and the noise as this model's does, so the two samples
-            are equal in every column the interventions do not reach, and ``targets`` is
+            generates the graph, the weights, and the noise as this model's does, so the two
+            datasets are equal in every column the interventions do not reach, and ``targets`` is
             ``{0: [the intervened columns]}``. The true graph is the graph without interventions.
 
         Raises
@@ -304,12 +305,12 @@ class SCM:
         missing: Mechanism | None = None,
         measurements: NoisyChildren | None = None,
     ) -> CausalDataset:
-        """Draw ``n`` rows; return a :class:`~andrey.data.dataset.CausalDataset`.
+        """Generate ``n`` rows; return a :class:`~andrey.data.dataset.CausalDataset`.
 
         Parameters
         ----------
         n : int or sequence of int
-            Number of samples (rows). With ``envs``, the rows of each environment: ``n`` each, or
+            Number of rows. With ``envs``, the rows of each environment: ``n`` each, or
             ``n[k]`` for environment ``k``.
         seed : int
             Root seed of the rows, and of the model when ``model_seed`` is None; the streams it
@@ -317,17 +318,17 @@ class SCM:
         model_seed : int or None, default=None
             The seed of the model: the graph, the weights, the noise scales, the latent variables,
             the column order, the lag matrices of a temporal functional, and the weights
-            ``soft(weights="redraw")`` draws. ``seed`` then draws only the rows: the noise and the
-            values interventions draw for each row. Samples with one ``model_seed`` and different
-            seeds are datasets of one model, with the same true graph, ``params``, and column
-            order. ``None`` takes ``seed``, as ``model_seed=seed`` does.
+            ``soft(weights="new")`` samples. ``seed`` then generates only the rows: the noise and
+            the values interventions sample for each row. Data generated with one ``model_seed`` and
+            different seeds are datasets of one model, with the same true graph, ``params``, and
+            column order. ``None`` takes ``seed``, as ``model_seed=seed`` does.
         envs : sequence of mappings of int to intervention or float, or None, default=None
             One mapping per environment, ``{column: intervention}`` as for :meth:`do`; ``{}`` is
             an environment without interventions, and the first environment is the observational
-            one by convention. Every environment shares the graph and the weights, and draws its
-            own noise; environment 0 draws the noise a sample without ``envs`` draws. The rows
-            come pooled, environment 0 first, with ``env`` and ``targets`` set. ``None`` draws
-            from this model: observational data, or, after :meth:`do`, data under its
+            one by convention. Every environment shares the graph and the weights, and samples its
+            own noise; environment 0 uses the same noise as data generated without ``envs``. The
+            rows come pooled, environment 0 first, with ``env`` and ``targets`` set. ``None``
+            generates data from this model: observational data, or, after :meth:`do`, data under its
             interventions.
         scale : {"standardize", "unitless", "rescale", "raw"}, default="standardize"
             How the generated values are scaled; no mode changes the graph. In raw linear data a
@@ -336,15 +337,15 @@ class SCM:
             removes it for every functional at any size, so no method gains from the units the
             generator happens to produce.
 
-            - ``"standardize"`` z-scores each column after generation: every column has mean 0
+            - ``"standardize"`` standardizes each column after generation: every column has mean 0
               and variance 1, and var-sortability is exactly 0.5. R^2-sortability, the share of a
               variable's variance the other variables explain, is the same under any rescaling of
               the columns, so it stays as high as in the raw data (Reisach et al. 2023).
-            - ``"unitless"`` draws the weights and noise scales of the linear model so that every
+            - ``"unitless"`` samples the weights and noise scales of the linear model so that every
               node has variance 1 in the population, with each node's parameters depending only on
               its number of parents and no bound on the ratio of a parent's share of the variance
               to the noise's (Algorithm 1 of Herman et al. 2025;
-              :meth:`~andrey.data.functional.Linear.draw_unitless`). Var-sortability and
+              :meth:`~andrey.data.functional.Linear.sample_unitless`). Var-sortability and
               R^2-sortability are near 0.5, R^2-sortability a little below it on denser graphs,
               and the sample variances differ from 1 by sampling error. It takes the linear
               functional without heteroscedastic noise, does not use the functional's
@@ -353,7 +354,7 @@ class SCM:
             - ``"rescale"`` divides each node by its sample standard deviation as it is generated,
               before its children use it, so variance does not accumulate down the causal order:
               var-sortability is exactly 0.5 and R^2-sortability near 0.5 on sparse graphs. The
-              model then depends on the sample, and the weights keep their ``weight_range``
+              model then depends on the generated data, and the weights keep their ``weight_range``
               relative to the noise.
             - ``"raw"`` returns the generated values as they are.
 
@@ -362,43 +363,45 @@ class SCM:
             mean and standard deviation, and ``"rescale"`` each node's divisor, from the model
             without interventions on the same noise, and applies them to every row.
         screen : FaithfulnessScreen or None, default=None
-            If given, reject-resample near-unfaithful draws (bounded; raises after
-            ``max_attempts``); the accept rate is recorded in ``report.faithfulness_accept_rate``.
+            If given, reject a near-unfaithful dataset and generate another (bounded; raises after
+            ``max_attempts``); the acceptance rate is recorded in
+            ``report.faithfulness_accept_rate``.
         dtype : npt.DTypeLike, default=np.float64
             Output dtype of ``data``. The structural equations are always solved in ``float64``;
-            this only controls the final cast. Every consumer upcasts to ``float64``, so the
-            default avoids a lossy round-trip; ``np.float32`` gives a half-footprint array.
+            this only controls the final cast. Every discovery method converts to ``float64``, so
+            the default avoids a lossy round-trip; ``np.float32`` gives an array using half the
+            memory.
         shuffle : bool, default=True
-            Shuffle the observed columns with a permutation from the seed's own column stream, and
-            relabel the true graph and the per-node parameters to match; latent nodes stay last.
-            The graph, weights, and noise are the same either way, so the dataset differs from
-            ``shuffle=False`` only in its column order. ``provenance["column_order"][j]`` is the
-            index column ``j`` has with ``shuffle=False``, where the order follows how the graph
-            was drawn (a scale-free graph's hubs come first, a small-world graph keeps its ring
+            Shuffle the observed columns with a permutation from the seed's own column-shuffle RNG
+            stream, and relabel the true graph and the per-node parameters to match; latent nodes
+            stay last. The graph, weights, and noise are the same either way, so the dataset differs
+            from ``shuffle=False`` only in its column order. ``provenance["column_order"][j]`` is
+            the index column ``j`` has with ``shuffle=False``, where the order follows how the graph
+            was generated (a scale-free graph's hubs come first, a small-world graph keeps its ring
             order).
         missing : Mechanism or None, default=None
             Missing values, from :func:`~andrey.data.missingness.mcar`,
             :func:`~andrey.data.missingness.mar`, :func:`~andrey.data.missingness.mnar`, or
-            :func:`~andrey.data.missingness.self_masking`: the mask is drawn over the returned
+            :func:`~andrey.data.missingness.self_masking`: the mask is generated over the returned
             values, after the scaling and the column shuffle, from the seed's own stream, so the
-            observed values, the true graph, and ``params`` are those of the sample without
-            ``missing``. Columns in its ``parents`` are columns of the returned data. ``None``
-            gives complete data.
+            observed values, the true graph, and ``params`` are those of the dataset generated
+            without ``missing``. Columns in its ``parents`` are columns of the returned data.
+            ``None`` gives complete data.
         measurements : NoisyChildren or None, default=None
             Measurement columns, from :func:`~andrey.data.measurement.noisy_children`: for each
-            selected column, a new column that is it plus independent noise, drawn over the
-            values of the sample without ``measurements``, after its scaling, from the seed's own
-            streams. With ``shuffle``, the measurement columns are then shuffled together with
-            every other column, by a permutation from a stream of their own, so no position marks
-            a measurement; without it they follow the other columns. The other columns hold the
-            values of the sample without ``measurements``, at the positions
+            selected column, a new column that is it plus independent noise, generated over the
+            values of the dataset generated without ``measurements``, after its scaling, from the
+            seed's own streams. With ``shuffle``, the measurement columns are then shuffled together
+            with every other column, by a permutation from a stream of their own, so no position
+            marks a measurement; without it they follow the other columns. The other columns hold
+            the values of the dataset generated without ``measurements``, at the positions
             ``provenance["column_order"]`` matches: a column has the same entry there in the two
-            samples, and a measurement column an entry of ``n_obs`` or more. In the true graph
+            datasets, and a measurement column an entry of ``n_obs`` or more. In the true graph
             each measurement column is a child of the column it measures and the latent nodes
             stay last; ``measurements.parents``, ``targets``, the graph, and ``params`` name the
             columns of the returned data, and ``params`` keeps the model's edges and gains each
-            measurement's noise scale. ``missing`` then draws over every column, the measurement
-            columns included. Temporal functionals take none. ``None`` adds nothing.
+            measurement's noise scale. ``missing`` then introduces missing values in every column,
+            the measurement columns included. Temporal functionals take none. ``None`` adds nothing.
 
         Returns
         -------
@@ -410,7 +413,7 @@ class SCM:
             ["missing"]`` records the mechanism, and ``report`` describes the complete values.
             With ``measurements``, ``measurements`` holds the column each measurement column
             measures, ``provenance["config"]["measurements"]`` records the measured columns and
-            the noise, and ``report`` describes the sample without the measurement columns.
+            the noise, and ``report`` describes the data without the measurement columns.
 
         Raises
         ------
@@ -422,15 +425,15 @@ class SCM:
             ``envs`` is given, ``n`` does not give each environment at least one row, a target is
             not an observed column, ``hard()`` on a variable has no ``value``, or ``soft()``
             changes nothing. Also if ``"unitless"`` is given a positive-weight functional, noise
-            with a ``variance_range``, or ``soft(weights="redraw")``, or ``screen`` is given with
-            ``model_seed``. Also as :func:`~andrey.data.missingness.draw` raises on ``missing``,
-            and if ``measurements`` is given with a temporal functional, names a column the sample
+            with a ``variance_range``, or ``soft(weights="new")``, or ``screen`` is given with
+            ``model_seed``. Also as :func:`~andrey.data.missingness.generate` raises on ``missing``,
+            and if ``measurements`` is given with a temporal functional, names a column the dataset
             lacks, or measures a column that is constant over the rows.
             Also if ``latents`` is negative, or above ``d - 1`` with a temporal functional or
             with ``latent_choice="random"``, ``latent_choice`` is not one of its names, or, with
             ``"common_cause"``, fewer than ``latents`` variables are a cause of at least two
             others. Also if a ``"var"`` functional with ``autocorrelation`` asks for more lagged
-            links than there are pairs of series, or draws no stationary process.
+            links than there are pairs of series, or generates no stationary process.
 
         References
         ----------
@@ -473,15 +476,17 @@ class SCM:
             self.noise.heteroscedastic or self.noise.variance_range is not None
         ):
             raise ValueError(
-                "scale='unitless' draws the noise scales itself; use noise without "
+                "scale='unitless' samples the noise scales itself; use noise without "
                 "heteroscedastic=True or a variance_range"
             )
         if scale == "unitless" and self.functional.positive:
             raise ValueError(
-                "scale='unitless' draws the weights itself; use linear() without positive=True"
+                "scale='unitless' samples the weights itself; use linear() without positive=True"
             )
         if screen is not None and model_seed is not None:
-            raise ValueError("screen redraws the model, which model_seed fixes; give one of them")
+            raise ValueError(
+                "screen regenerates the model, which model_seed fixes; give one of them"
+            )
         if not isinstance(self.graph, GraphSpec):
             raise NotImplementedError(
                 "SCM.sample currently supports a GraphSpec; concrete-graph input is not supported"
@@ -524,7 +529,7 @@ class SCM:
         dtype: npt.DTypeLike,
         shuffle: bool,
     ) -> tuple[CausalDataset, np.random.SeedSequence]:
-        """Draw datasets from ``root``'s attempt streams until ``screen`` accepts one.
+        """Generate datasets from ``root``'s attempt streams until ``screen`` accepts one.
 
         Return it with the root of its attempt.
         """
@@ -562,29 +567,30 @@ class SCM:
         shuffle: bool,
         envs: list[Environment] | None = None,
     ) -> CausalDataset:
-        """Draw one dataset: the model from the streams of ``model``, the rows from ``root``'s."""
+        """Generate one dataset: the model from ``model``'s streams, the rows from ``root``'s."""
         _, draw = self.graph.materialize(component_rng(model, GRAPH))
         noise_rng = component_rng(root, NOISE)
         scale_weights = np.empty(0)
         if scale == "unitless":
-            weights, scales = self.functional.draw_unitless(  # ty: ignore[missing-attribute]  # checked in sample: Linear only
+            weights, scales = self.functional.sample_unitless(  # ty: ignore[missing-attribute]  # checked in sample: Linear only
                 draw, component_rng(model, WEIGHTS)
             )
         else:
             weight_rng = component_rng(model, WEIGHTS)
-            weights = self.functional.draw_weights(draw, weight_rng)
+            weights = self.functional.sample_weights(draw, weight_rng)
             # The scale weights follow the location weights in their stream, so they leave the
             # location weights and every other stream as they are.
-            scale_weights = self.functional.draw_scale_weights(draw, weight_rng)
-            scales = self.noise.draw_scales(draw.d, noise_rng)
+            scale_weights = self.functional.sample_scale_weights(draw, weight_rng)
+            scales = self.noise.sample_scales(draw.d, noise_rng)
             if model is not root:  # the rows' stream moves past its own scales, as without a model
-                scales = self.noise.draw_scales(draw.d, component_rng(model, NOISE))
+                scales = self.noise.sample_scales(draw.d, component_rng(model, NOISE))
         if self.functional.is_temporal:
             return self._sample_temporal(
                 n, draw, weights, scales, noise_rng, root, model, scale, dtype, shuffle
             )
-        # ``order[j]`` is the drawn label of output node ``j``: the observed nodes in column order,
-        # then the latents. Edge rows keep their order, so ``weights`` stays aligned with ``edges``.
+        # ``order[j]`` is the original label of output node ``j``: the observed nodes in column
+        # order, then the latents. Edge rows keep their order, so ``weights`` stays aligned with
+        # ``edges``.
         edges = np.stack([draw.parents, draw.children], axis=1)
         if self.latents < 0:
             raise ValueError(f"latents is at least 0, got {self.latents}")
@@ -679,17 +685,17 @@ class SCM:
         root: np.random.SeedSequence,
         *stream: int,
     ) -> np.ndarray:
-        """Draw the ``(n, d)`` noise; under ``root_noise``, the nodes without parents from it.
+        """Sample the ``(n, d)`` noise; under ``root_noise``, the nodes without parents from it.
 
-        The draw of ``noise`` is the one a model without ``root_noise`` makes, so the other nodes
-        and every later draw of ``rng`` are unchanged; the root nodes' columns are then replaced
-        by a draw from the ``(ROOT_NOISE, *stream)`` stream of ``root``.
+        The noise sampled from ``noise`` is the noise of a model without ``root_noise``, so the
+        other nodes and every later random number of ``rng`` are unchanged; the root nodes' columns
+        are then replaced by noise sampled from the ``(ROOT_NOISE, *stream)`` stream of ``root``.
         """
-        innovations = self.noise.draw(n, scales, rng)
+        innovations = self.noise.sample(n, scales, rng)
         if self.root_noise is not None:
             roots = np.setdiff1d(np.arange(draw.d), draw.children)
             root_rng = component_rng(root, ROOT_NOISE, *stream)
-            innovations[:, roots] = self.root_noise.draw(n, scales[roots], root_rng)
+            innovations[:, roots] = self.root_noise.sample(n, scales[roots], root_rng)
         return innovations
 
     def _evaluate_envs(
@@ -707,12 +713,13 @@ class SCM:
     ) -> np.ndarray:
         """Evaluate each environment on its own noise; return the pooled rows, scaled.
 
-        The reference is the model without interventions on every row's noise. Its column means
-        and standard deviations (``"standardize"``) and its divisors (``"rescale"``) scale every
-        environment, and a ``hard`` value or a ``soft`` shift, given in the units of the returned
+        The reference is the model without interventions, evaluated on each environment's noise
+        separately and stacked, so in raw units environment 0's rows equal those of a dataset
+        generated without ``envs``. Its column means and standard deviations over all rows
+        (``"standardize"``) or the divisors from one evaluation over all rows (``"rescale"``) scale
+        every environment. A ``hard`` value or a ``soft`` shift, given in the units of the returned
         data, is converted to the model's units with them. ``order[j]`` is the node of column ``j``.
-        Redrawn weights come from ``model``'s streams, every other intervention draw from
-        ``root``'s.
+        New weights come from ``model``'s streams, every other intervention value from ``root``'s.
         """
         noise = np.concatenate(
             [
@@ -728,8 +735,25 @@ class SCM:
             ]
         )
         rescale = scale == "rescale"
-        values, divisors = self.functional.propagate(
-            draw, weights, noise, rescale=rescale, scale_weights=scale_weights
+        divisors = np.ones(draw.d)
+        if rescale:
+            divisors = self.functional.propagate(
+                draw, weights, noise, rescale=True, scale_weights=scale_weights
+            )[1]
+        # BLAS rounds a row by its place in the matrix: pooled rows can differ in the last bits.
+        bounds = np.cumsum([0] + [size for _, size in envs])
+        values = np.concatenate(
+            [
+                self.functional.propagate(
+                    draw,
+                    weights,
+                    noise[start:end],
+                    rescale=rescale,
+                    scale_weights=scale_weights,
+                    divisors=divisors,
+                )[0]
+                for start, end in zip(bounds[:-1], bounds[1:], strict=True)
+            ]
         )
         loc, unit = np.zeros(draw.d), np.ones(draw.d)
         if scale == "standardize":
@@ -743,28 +767,28 @@ class SCM:
                 continue  # its rows are the reference's
             env_weights, env_scale_weights = weights.copy(), scale_weights.copy()
             env_noise, fixed = noise[rows].copy(), {}
-            draws = component_rng(root, INTERVENTION, k)
-            redraws = component_rng(model, WEIGHTS, k)
+            intervention_rng = component_rng(root, INTERVENTION, k)
+            weights_rng = component_rng(model, WEIGHTS, k)
             for column, intervention in spec.items():
                 c = int(order[column])
                 if isinstance(intervention, HardIntervention):
-                    target = continuous_hard_values(intervention, column, size, draws)
+                    target = continuous_hard_values(intervention, column, size, intervention_rng)
                     set_values.append((rows, c, target))
                     fixed[c] = loc[c] + unit[c] * target
                     continue
                 check_continuous_soft(intervention, column)
                 into = draw.children == c
-                if intervention.weights == "redraw":
+                if intervention.weights == "new":
                     if scale == "unitless":
                         raise ValueError(
-                            f"column {column}: soft(weights='redraw') draws from the functional's "
+                            f"column {column}: soft(weights='new') samples from the functional's "
                             "weight_range, which scale='unitless' does not use"
                         )
-                    env_weights[into] = self.functional.draw_weights(draw, redraws)[into]
+                    env_weights[into] = self.functional.sample_weights(draw, weights_rng)[into]
                     if env_scale_weights.size:
-                        env_scale_weights[into] = self.functional.draw_scale_weights(draw, redraws)[
-                            into
-                        ]
+                        env_scale_weights[into] = self.functional.sample_scale_weights(
+                            draw, weights_rng
+                        )[into]
                 env_weights[into] = self.functional.scale_effect(
                     env_weights[into], intervention.weight_scale
                 )
@@ -772,7 +796,7 @@ class SCM:
                     env_scale_weights[into] *= intervention.weight_scale
                 noise_scale = intervention.noise_scale
                 if isinstance(noise_scale, tuple):  # one factor per row
-                    noise_scale = draws.uniform(*noise_scale, size=size)
+                    noise_scale = intervention_rng.uniform(*noise_scale, size=size)
                 env_noise[:, c] = (
                     env_noise[:, c] * noise_scale + intervention.shift * unit[c] * divisors[c]
                 )
@@ -797,7 +821,7 @@ class SCM:
         """Generate a VAR/VARMA series; ``n`` is the number of time steps, truth temporal."""
         if not 0 <= self.latents < draw.d:
             raise ValueError(f"latents is between 0 and d - 1 = {draw.d - 1}, got {self.latents}")
-        innovations = self.noise.draw(n + _TEMPORAL_BURN_IN, scales, noise_rng)
+        innovations = self.noise.sample(n + _TEMPORAL_BURN_IN, scales, noise_rng)
         series, temporal_truth = self.functional.generate_temporal(  # ty: ignore[missing-attribute]  # gated by is_temporal (VAR/VARMA only)
             draw, weights, innovations, component_rng(model, _LAG), burn_in=_TEMPORAL_BURN_IN
         )
@@ -809,7 +833,7 @@ class SCM:
                 "temporal generation produced non-finite values (unstable process); "
                 "reduce lag_density or the weight range"
             )
-        # ``order[j]`` is the drawn label of output node ``j``: the observed series in column
+        # ``order[j]`` is the original label of output node ``j``: the observed series in column
         # order, then the hidden ones. It relabels the lag-0 DAG and every lag block on both axes.
         n_obs = draw.d - self.latents
         order = np.arange(draw.d)
@@ -881,10 +905,10 @@ _GRAPH_BUILDERS = {
 def with_missing(
     ds: CausalDataset, mechanism: Mechanism, root: np.random.SeedSequence
 ) -> CausalDataset:
-    """Return ``ds`` with the missing values of ``mechanism`` drawn from ``root``'s streams."""
-    from .missingness import draw_from
+    """Return ``ds`` with the missing values of ``mechanism`` generated from ``root``'s streams."""
+    from .missingness import generate_from
 
-    record = draw_from(ds.data, mechanism, root)
+    record = generate_from(ds.data, mechanism, root)
     data = ds.data.copy()
     data[record.mask] = np.nan
     config = {
@@ -928,12 +952,12 @@ def sample_scm(
     measurements: NoisyChildren | None = None,
     root_noise: str | None = None,
 ) -> CausalDataset:
-    """One-shot convenience: build an :class:`SCM` from string axes and sample it.
+    """Build an :class:`SCM` from component names and generate data from it.
 
     Parameters
     ----------
     graph, functional, noise : str
-        Axis selectors; see ``graphs`` / ``functional`` / ``noise`` for the available names.
+        Component names; see ``graphs`` / ``functional`` / ``noise`` for the available names.
         ``graph`` is one of ``"erdos_renyi"``, ``"scale_free"``, ``"small_world"``, and
         ``"hub"``; ``functional`` one of ``"linear"``, ``"additive_noise"``,
         ``"post_nonlinear"``, ``"nonmonotone"``, ``"location_scale"``, ``"random_features"``,
@@ -942,16 +966,16 @@ def sample_scm(
         ``"gaussian_mixture"``, and ``"skew_normal"``. Each name takes its family's defaults;
         build an :class:`SCM` to set a family's parameters.
     d, n : int
-        Node count and sample count.
+        Node count and row count.
     seed : int
         Root seed.
     density : float, default=4.0
         Mean total degree (``2 * |E| / d``), for every ``graph``. Each builder rounds it to the
-        nearest value it can draw.
+        nearest achievable value.
     scale : {"standardize", "unitless", "rescale", "raw"}, default="standardize"
         How the generated values are scaled; forwarded to :meth:`SCM.sample`, which describes each
-        mode. ``"standardize"`` z-scores the columns; ``"unitless"`` (linear functional, at most
-        1,000 nodes) gives every node variance 1 by its draw of weights and noise scales, with
+        mode. ``"standardize"`` standardizes the columns; ``"unitless"`` (linear functional, at most
+        1,000 nodes) gives every node variance 1 by the weights and noise scales it samples, with
         R^2-sortability near 0.5; ``"rescale"`` divides each node by its sample standard deviation
         as it is generated; ``"raw"`` keeps the generated values. Temporal functionals take
         ``"standardize"`` and ``"raw"``.
@@ -961,27 +985,29 @@ def sample_scm(
         functional, a hidden series is one with a link, at any lag, into at least two other
         series, and ``graph`` covers all ``d`` series. For ``"var"``,
         :func:`andrey.data.latent.window_links` gives the graph over the observed series that
-        :func:`~andrey.lpcmci` identifies; it does not take a ``"varma"`` truth.
+        :func:`~andrey.lpcmci` identifies; it does not take the true graph of a ``"varma"``
+        model.
     latent_choice : {"common_cause", "random"}, default="common_cause"
         Which nodes ``latents`` may hide. ``"common_cause"`` hides nodes with at least two
         children, as described there. ``"random"`` hides any of the ``d`` nodes with equal
         probability: a hidden node can then also lie on a path between two observed ones, or
         touch none of them. :func:`andrey.data.functional.var` shows a model that uses it.
     dtype : npt.DTypeLike, default=np.float64
-        Output dtype of the sampled ``data``; forwarded to :meth:`SCM.sample`.
+        Output dtype of ``data``; forwarded to :meth:`SCM.sample`.
     shuffle : bool, default=True
         Shuffle the column order with the true graph; forwarded to :meth:`SCM.sample`.
     missing : Mechanism or None, default=None
-        Missing values drawn over the sample, from :mod:`andrey.data.missingness`; forwarded to
+        Missing values introduced into the generated data, from :mod:`andrey.data.missingness`;
+        forwarded to
         :meth:`SCM.sample`.
     measurements : NoisyChildren or None, default=None
-        Measurement columns appended to the sample, from
+        Measurement columns appended to the data, from
         :func:`andrey.data.measurement.noisy_children`; forwarded to :meth:`SCM.sample`.
     root_noise : str or None, default=None
-        The noise family of the nodes without parents, one of the ``noise`` names. ``None`` draws
-        them from ``noise``, as every other node. With ``noise="skew_normal"``, ``"gaussian"``
-        gives the Gaussian causes and ``"uniform"`` the uniform ones of the SkewD simulations;
-        see :class:`SCM`.
+        The noise family of nodes without parents, one of the ``noise`` names. ``None`` samples
+        noise for them from ``noise``, as every other node. With ``noise="skew_normal"``,
+        ``"gaussian"`` gives the Gaussian causes and ``"uniform"`` the uniform ones of the SkewD
+        simulations; see :class:`SCM`.
 
     Returns
     -------

@@ -5,7 +5,8 @@ within a pass are scanned in parallel. :class:`StableWorkerSet` keeps each targe
 worker across passes, so its score caches survive. :func:`even_chunks` and
 :func:`balanced_chunks` split the work, :func:`reduce_best` picks the best move by a total-order
 key, :func:`collect` raises worker failures, :func:`pick_context` chooses the start method, and
-:func:`min_work` reads the crossover gate. Each learner supplies a picklable module-level worker
+:func:`min_work` reads the crossover gate. :class:`ProcessPool` is the pool every learner starts;
+a failed worker start raises one error. Each learner supplies a picklable module-level worker
 initializer and task function. :class:`PoolMatrix` gives a pool's workers one shared read-only copy
 of a matrix, a :class:`SharedMatrix` that each worker maps, and :func:`digest` names a matrix for a
 run token.
@@ -22,11 +23,11 @@ import socket
 import sys
 import tempfile
 from collections.abc import Callable, Generator, Sequence
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from multiprocessing import reduction
-from typing import IO, Any, Self
+from typing import IO, Any, ParamSpec, Self, TypeVar
 
 import numpy as np
 
@@ -34,6 +35,16 @@ from andrey.core import env
 from andrey.core.warning_policy import PerformanceWarning, warn_once
 
 _BLAS: object = None  # the held threadpoolctl controller capping this worker's BLAS to one thread
+
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+
+#: What a worker-death error tells the caller: the ``__main__`` guard first, then memory.
+WORKER_DEATH_HINT = (
+    'If a script calls this, guard its entry point with `if __name__ == "__main__":` (starting '
+    "workers re-imports the script). Otherwise the likely cause is running out of memory. Set "
+    "ANDREY_N_JOBS=1 to run without workers."
+)
 
 
 def pin_blas() -> None:
@@ -100,18 +111,17 @@ def reduce_best(
 def collect(futures: list, ordered: bool = False) -> list:
     """Collect every chunk result, propagating task exceptions.
 
-    A killed worker (``BrokenProcessPool``) raises ``RuntimeError``. Dropping a failed chunk would
-    change the argmin. Results come in completion order, or with ``ordered`` in submission order,
-    where the first failing chunk in that order raises its exception.
+    A killed worker (``BrokenProcessPool``) raises ``RuntimeError`` with :data:`WORKER_DEATH_HINT`.
+    Dropping a failed chunk would change the argmin. Results come in completion order, or with
+    ``ordered`` in submission order, where the first failing chunk in that order raises its
+    exception.
     """
     results = []
     try:
         for fut in futures if ordered else as_completed(futures):
             results.append(fut.result())
     except BrokenProcessPool as exc:
-        raise RuntimeError(
-            "a parallel-search worker died mid-pass (e.g. OOM); rerun with ANDREY_N_JOBS=1"
-        ) from exc
+        raise RuntimeError(f"a parallel-search worker died mid-pass. {WORKER_DEATH_HINT}") from exc
     return results
 
 
@@ -376,6 +386,62 @@ def _boot_task() -> None:
     """The no-op each fresh pool runs at construction, forcing its worker process into existence."""
 
 
+@contextmanager
+def _worker_start() -> Generator[None]:
+    """Raise ``RuntimeError`` with :data:`WORKER_DEATH_HINT` when a worker fails to start.
+
+    Depending on the start method, Python version, and argument size, a failed start raises
+    ``BrokenProcessPool`` (worker died, as under spawn), ``EOFError`` or ``ConnectionResetError``
+    (forkserver died), or ``BrokenPipeError`` (arguments written to an exited worker).
+    """
+    try:
+        yield
+    except (BrokenProcessPool, EOFError, ConnectionError) as exc:
+        raise RuntimeError(f"parallel-search workers failed to start. {WORKER_DEATH_HINT}") from exc
+
+
+class ProcessPool(ProcessPoolExecutor):
+    """A ``ProcessPoolExecutor`` that raises ``RuntimeError`` with :data:`WORKER_DEATH_HINT` when a
+    worker fails to start.
+
+    Under forkserver and spawn, starting a worker re-imports the calling script; without the
+    ``__main__`` guard, the script starts the fit again and the start fails. The constructor runs a
+    no-op task (:meth:`boot`), so the first worker has started and run ``initializer`` when it
+    returns; with ``boot`` false, the caller calls :meth:`boot`. A later :meth:`submit` that starts
+    another worker raises the same error.
+    """
+
+    def __init__(
+        self,
+        max_workers: int,
+        mp_context: mp.context.BaseContext,
+        initializer: Callable[..., None],
+        initargs: tuple,
+        boot: bool = True,
+    ) -> None:
+        super().__init__(
+            max_workers=max_workers,
+            mp_context=mp_context,
+            initializer=initializer,
+            initargs=initargs,
+        )
+        if boot:
+            self.boot()
+
+    def boot(self) -> None:
+        """Start the first worker and wait for a no-op task; on failure, shut down the pool."""
+        try:
+            with _worker_start():
+                super().submit(_boot_task).result()
+        except BaseException:
+            self.shutdown(wait=True, cancel_futures=True)
+            raise
+
+    def submit(self, fn: Callable[_P, _T], /, *args: _P.args, **kwargs: _P.kwargs) -> Future[_T]:
+        with _worker_start():
+            return super().submit(fn, *args, **kwargs)
+
+
 class StableWorkerSet:
     """Single-process pools with fixed unit partitions for the whole search.
 
@@ -403,28 +469,11 @@ class StableWorkerSet:
         parts = np.array_split(np.arange(n_units, dtype=int), k)
         self.parts = [part.tolist() for part in parts if len(part)]  # fixed, contiguous, disjoint
         ctx = context if context is not None else pick_context()
-        self._pools = [
-            ProcessPoolExecutor(
-                max_workers=1,
-                mp_context=ctx,
-                initializer=initializer,
-                initargs=initargs,
-            )
-            for _ in self.parts
-        ]
+        self._pools = [ProcessPool(1, ctx, initializer, initargs, boot=False) for _ in self.parts]
         try:
             # Overlap the first submit's blocking initialization writes across pools.
             with ThreadPoolExecutor(max_workers=len(self._pools)) as boot:
-                list(boot.map(lambda p: p.submit(_boot_task).result(), self._pools))
-        # A failed start surfaces as any of these, by start method and initargs size.
-        except (BrokenProcessPool, EOFError, ConnectionError) as exc:
-            self.close()
-            raise RuntimeError(
-                "parallel-search workers failed to start. If a script calls this, guard its entry "
-                'point with `if __name__ == "__main__":` (starting workers re-imports the script). '
-                "Otherwise the likely cause is running out of memory. Set ANDREY_N_JOBS=1 to "
-                "run without workers."
-            ) from exc
+                list(boot.map(ProcessPool.boot, self._pools))
         except BaseException:
             self.close()  # never leak live worker processes from a failed constructor
             raise

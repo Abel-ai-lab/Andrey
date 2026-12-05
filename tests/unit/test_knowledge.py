@@ -780,7 +780,7 @@ TEST_ORIENTED = ("pc", "cdnod", "iamb", "inter_iamb", "mmpc")
 
 @pytest.mark.parametrize("name", [m for m in PATH_METHODS if m not in TEST_ORIENTED])
 def test_a_search_over_dags_always_restricts_a_class(name):
-    # Short, noisy samples, where the tests of a constraint-based search contradict each other: a
+    # Short, noisy datasets, where the tests of a constraint-based search contradict each other: a
     # score-based or a permutation search still returns a graph with a consistent extension, so
     # the claims restrict its class and none is read as an edge.
     cpdag = {"structure": "cpdag"} if structure_param(REGISTRY[name]) else {}

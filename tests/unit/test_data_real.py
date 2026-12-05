@@ -10,6 +10,9 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import hashlib
+import os
+import subprocess
+import sys
 import threading
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +22,7 @@ import numpy as np
 import pytest
 
 import andrey
-from andrey.data import list_datasets, load_dataset, real
+from andrey.data import DatasetInfo, dataset_info, list_datasets, load_dataset, real
 from andrey.data.sortability import index_correlation
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -157,6 +160,7 @@ def test_the_default_cache_follows_xdg(monkeypatch, tmp_path):
     assert real.cache_dir() == tmp_path / "andrey"
     monkeypatch.delenv("XDG_CACHE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # Path.home() reads it on Windows
     assert real.cache_dir() == tmp_path / "home" / ".cache" / "andrey"
 
 
@@ -186,6 +190,108 @@ def test_two_first_loads_at_once_both_get_the_dataset(offline_datasets, monkeypa
             )
         assert shapes == [(853, 11), (853, 11)]
         assert [p.name for p in (home / "sachs").iterdir()] == ["sachs.2005.continuous.txt"]
+
+
+_LOAD_AT_ONCE = """
+import sys
+import time
+from pathlib import Path
+
+from andrey.data import load_dataset, real
+
+served, ready, me, other, *homes = sys.argv[1:]
+raw = Path(served).read_bytes()
+
+
+def fetch(url):
+    Path(ready, me + home.name).touch()  # each load holds the bytes before either writes them
+    deadline = time.monotonic() + 60
+    while not Path(ready, other + home.name).exists():
+        assert time.monotonic() < deadline, "the other process never fetched"
+        time.sleep(0.001)
+    return raw
+
+
+real.fetch = fetch
+for home in map(Path, homes):
+    load_dataset("asia", data_home=home)
+"""
+
+
+def test_two_processes_loading_at_once_both_get_the_file(tmp_path):
+    """Two processes download ASIA into five empty caches concurrently."""
+    script, ready = tmp_path / "load.py", tmp_path / "ready"
+    script.write_text(_LOAD_AT_ONCE)
+    ready.mkdir()
+    homes = [tmp_path / f"attempt-{k}" for k in range(5)]
+    src = str(Path(andrey.__file__).parents[1])
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(filter(None, [src, os.environ.get("PYTHONPATH")])),
+    }
+    args = [sys.executable, str(script), str(FIXTURES / "asia.bif.gz"), str(ready)]
+    loads = [
+        subprocess.Popen(
+            [*args, me, other, *map(str, homes)], env=env, stderr=subprocess.PIPE, text=True
+        )
+        for me, other in ("ab", "ba")
+    ]
+    errors = [load.communicate(timeout=300)[1] for load in loads]
+    assert [load.returncode for load in loads] == [0, 0], errors
+    remote = real.DATASETS["asia"]
+    for home in homes:
+        assert [p.name for p in (home / "asia").iterdir()] == [remote.filename]
+        assert (
+            hashlib.sha256((home / "asia" / remote.filename).read_bytes()).hexdigest()
+            == remote.sha256
+        )
+
+
+def test_a_refused_move_keeps_the_same_file_another_load_moved_there(
+    offline_datasets, monkeypatch, tmp_path
+):
+    """Windows refuses the move while another load moves its copy there."""
+    target = tmp_path / "cache" / "sachs" / "sachs.2005.continuous.txt"
+
+    def refused(self, to):
+        Path(to).write_bytes(self.read_bytes())  # the other load's copy, the same bytes
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(Path, "replace", refused)
+    assert load_dataset("sachs").data.shape == (853, 11)
+    assert [p.name for p in target.parent.iterdir()] == [target.name]
+    assert hashlib.sha256(target.read_bytes()).hexdigest() == real.DATASETS["sachs"].sha256
+
+
+def test_a_move_refused_over_a_changed_file_is_tried_again(offline_datasets, monkeypatch, tmp_path):
+    """Windows refuses the move while another load reads the changed file being replaced."""
+    target = tmp_path / "cache" / "sachs" / "sachs.2005.continuous.txt"
+    target.parent.mkdir(parents=True)
+    target.write_text("raf\tmek\n1\t2\n")
+    move, refusals = Path.replace, [PermissionError(13, "Access is denied")] * 2
+
+    def refused(self, to):
+        if refusals:
+            raise refusals.pop()
+        return move(self, to)
+
+    monkeypatch.setattr(Path, "replace", refused)
+    assert load_dataset("sachs").data.shape == (853, 11)
+    assert not refusals
+    assert [p.name for p in target.parent.iterdir()] == [target.name]
+    assert hashlib.sha256(target.read_bytes()).hexdigest() == real.DATASETS["sachs"].sha256
+
+
+def test_a_move_refused_every_time_is_raised_and_leaves_no_partial_file(
+    offline_datasets, monkeypatch, tmp_path
+):
+    def refused(self, to):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(Path, "replace", refused)
+    with pytest.raises(PermissionError, match="Access is denied"):
+        load_dataset("sachs")
+    assert list((tmp_path / "cache" / "sachs").iterdir()) == []
 
 
 def test_wrong_bytes_are_refused_with_every_url_tried(offline_datasets, monkeypatch, tmp_path):
@@ -482,7 +588,7 @@ def test_a_published_network_column_order_says_nothing_of_the_causal_order(offli
     """ASIA's file lists its variables in causal order (a correlation of 0.90 with their depth).
 
     Under a uniform column order the rank correlation of column index and causal depth has mean 0
-    and variance ``1 / 7`` on ASIA's eight columns, so its mean over 200 seeds stays within four
+    and variance ``1 / 7`` on ASIA's eight columns, so its mean over 200 runs stays within four
     standard deviations, ``4 / sqrt(200 * 7)``, of 0. The file's order, the positive control, does
     not.
     """
@@ -577,3 +683,64 @@ def test_a_pair_with_a_missing_value_is_refused(make_tuebingen_archive):
     meta = "0004 1 2 3 3 0.5\n"  # pair 4's third column holds NaN
     with pytest.raises(ValueError, match="missing value"):
         real._read_pairs(make_tuebingen_archive(meta))
+
+
+def test_dataset_info_reads_no_file(monkeypatch, tmp_path):
+    def refuse(*args):
+        raise AssertionError("dataset_info downloaded or read a file")
+
+    monkeypatch.setattr(real, "fetch", refuse)
+    monkeypatch.setattr(real, "_download", refuse)
+    monkeypatch.setenv("ANDREY_DATA_DIR", str(tmp_path))
+    for name in list_datasets():
+        info = dataset_info(name)
+        assert isinstance(info, DatasetInfo) and info.name == name
+        assert info.source == real.DATASETS[name].sources and info.configs == {}
+        assert info.description and info.citation and info.truth_kind == "dag"
+    assert not any(tmp_path.iterdir())
+
+
+def test_dataset_info_states_each_kind_and_license():
+    kinds = {name: dataset_info(name).kind for name in list_datasets()}
+    assert kinds == {
+        "sachs": "measured",
+        "tuebingen": "measured",
+        **{name: "published_network" for name in list_datasets()[2:]},
+    }
+    assert dataset_info("sachs").license == "CC0-1.0"
+    assert dataset_info("tuebingen").license is None  # the collection states none
+    assert {dataset_info(name).license for name in list_datasets()[2:]} == {"CC BY-SA 3.0"}
+    assert dataset_info("tuebingen").input == "two_variables"
+    assert len({dataset_info(name) for name in list_datasets()}) == len(list_datasets())
+    with pytest.raises(ValueError, match="unknown dataset 'nope'"):
+        dataset_info("nope")
+
+
+def test_a_loaded_dataset_carries_the_info_of_the_file_it_read(offline_datasets):
+    assert load_dataset("asia").info == dataset_info("asia")
+    assert load_dataset("sachs").info == dataset_info("sachs")
+    # The nine conditions are another file: their own input and source, Sachs's terms.
+    conditions = load_dataset("sachs", conditions=True).info
+    assert conditions == real.SACHS_CONDITIONS_FILE.info
+    assert (conditions.name, conditions.input) == ("sachs", "environments")
+    assert conditions.source == real.SACHS_CONDITIONS_FILE.sources != dataset_info("sachs").source
+    assert (conditions.license, conditions.citation) == (
+        dataset_info("sachs").license,
+        dataset_info("sachs").citation,
+    )
+    pairs = load_dataset("tuebingen")
+    assert pairs.info == dataset_info("tuebingen")
+    assert all(pair.info == pairs.info for pair in pairs)
+
+
+@pytest.mark.parametrize(
+    "remote",
+    [*real.DATASETS.values(), real.SACHS_CONDITIONS_FILE],
+    ids=[*real.DATASETS, "conditions"],
+)
+def test_a_description_states_its_infos_summary_license_and_citation(remote):
+    info, text = remote.info, remote.description
+    assert " ".join(text.split("\n\n", 1)[0].split()) == info.description
+    assert info.citation in text
+    # A collection that states no license has no place for one in its text.
+    assert (info.license in text) if info.license else ("{license}" not in remote.text)

@@ -123,7 +123,7 @@ tested, including those the search skipped because no row can test them,
 `metadata["undecided_pairs"]` lists the pairs no tested query could decide, which the graph leaves
 out and no orientation reads, and `metadata["never_observed_together"]` the pairs of columns no row
 observes together. In PC, FCI, CD-NOD, FCI-JCI, the Markov-blanket searches, PCMCI, PCMCI+, and
-LPCMCI, `metadata["possibly_separable"]` lists the edges drawn although a conditioning set that
+LPCMCI, `metadata["possibly_separable"]` lists the edges kept although a conditioning set that
 could not be tested might have separated their pair. With `possibly_separable="ambiguous"`, FCI,
 FCI-JCI, and PCMCI+ read no triple with such a side as a collider or a non-collider; PC, CD-NOD, and
 the Markov-blanket searches' CPDAG so read a side when one of its untested conditioning sets lies
@@ -389,40 +389,40 @@ phase; the PAG their tests then orient can put more arrowheads at a node.
 `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`,
 `mmhc`, `rsmax2`, `pcmci`, `pcmciplus`, `jpcmciplus`, `lpcmci`, `rpcmci`, `boss`, `grasp`, `igsp`,
 `ut_igsp`, `hc`, `tabu`, `calm`, `ica_lingam`, `cpcm`, `cpcm_graph`, `skewd`, and `skewd_mv` take
-`seed`, a whole number from 0 to 2**32 - 1 that fixes their random draws. `None`, the default, uses
-the configured seed, `ANDREY_SEED` or 0 when unset, so a call repeats exactly. Apart from `boss_fci`
-and `grasp_fci`, whose BOSS or GRaSP phase visits the variables in a random order on every fit, the
-methods that test independence draw random numbers only under `indep_test="rcot"`, `"cmiknn"`,
-`"gpdc"`, `"gcm"`, `"wgcm"`, or `"pcm"`, `pc` also with `missing="mvpc"` on data with missing
-values, `igsp` and `ut_igsp` also with `n_starts` above 1, `hc` and `tabu` only with `n_starts`
-above 1, and `cpcm` and `cpcm_graph` only for a column under `family="poisson"` or
-`"negative_binomial"`; `skewd` and `skewd_mv` draw in every fit, in their Bayesian optimization and,
-under `optimizer="cmaes"`, CMA-ES, whatever test PC runs, and `rpcmci` draws the first regime
-weights of every start. Otherwise `seed` changes nothing, and `metadata["seed"]` is not set. A call
-that gives `seed` does not depend on `ANDREY_SEED`. Every other method is deterministic and takes
-no seed.
+`seed`, a whole number from 0 to 2**32 - 1 that fixes their random numbers. `None`, the default,
+uses the configured seed, `ANDREY_SEED` or 0 when unset, so a call repeats exactly. Apart from
+`boss_fci` and `grasp_fci`, whose BOSS or GRaSP phase visits the variables in a random order on
+every fit, the methods that test independence use random numbers only under `indep_test="rcot"`,
+`"cmiknn"`, `"gpdc"`, `"gcm"`, `"wgcm"`, or `"pcm"`, `pc` also with `missing="mvpc"` on data with
+missing values, `igsp` and `ut_igsp` also with `n_starts` above 1, `hc` and `tabu` only with
+`n_starts` above 1, and `cpcm` and `cpcm_graph` only for a column under `family="poisson"` or
+`"negative_binomial"`; `skewd` and `skewd_mv` use random numbers in every fit, in their Bayesian
+optimization and, under `optimizer="cmaes"`, CMA-ES, whatever test PC runs, and `rpcmci` samples the
+first regime weights of every start. Otherwise `seed` changes nothing, and `metadata["seed"]` is not
+set. A call that gives `seed` does not depend on `ANDREY_SEED`. Every other method is deterministic
+and takes no seed.
 
 % concept: n_starts
 `boss`, `grasp`, `boss_fci`, `grasp_fci`, `igsp`, `ut_igsp`, `hc`, `tabu`, and `rpcmci` take
 `n_starts`, the number of searches a fit runs: the first from the start the method describes, each
-later one from a start drawn from `seed` and the search's index. `boss`, `grasp`, `boss_fci`, and
+later one from a start set by `seed` and the search's index. `boss`, `grasp`, `boss_fci`, and
 `grasp_fci` start it from a random order, `igsp` and `ut_igsp` from a minimum-degree order with its
-ties drawn from `seed`, and `hc` and `tabu` from the best DAG so far after `n_perturbations` random
-edge changes. The fit returns the best-scoring search; a later one replaces an earlier one only when
-it scores better by more than `1e-6` (for `igsp`, fewer edges, then fewer I-contradicting edges; for
-`ut_igsp`, a lower count of edges and targets), and `boss_fci` and `grasp_fci` run their tests on
-the best search's CPDAG. `igsp` and `ut_igsp` run 10 by default. On one set of simulated datasets in
-`igsp`'s papers' settings, at `alpha=1e-3`, 10 searches and 5 had a lower SHD than one in 21 and 19
-of 87 groups and were worse in none, and tied with each other in every group; for `ut_igsp`, on 15
-groups of simulated datasets, 12 of them in its paper's setting, 10 searches had fewer SHD errors
-than 5 in 4 groups, 2 of them in that setting, and more in none. On dense graphs one `grasp` search
-can stop at a much worse order: with 50 variables, mean degree 4, and 500 rows at the standard BIC,
-its mean SHD over 40 datasets was 29.6 with one start, 18.8 with `n_starts=4`, and 16.3 with
-`n_starts=8`, at median fits of 1.3, 5.1, and 10.4 s, while at mean degree 2 one start was enough.
-Each search builds fresh caches and drops its predecessor's, so more starts take more time but
-little more memory. `rpcmci` draws every start's regime weights from `seed` and the start's index
-and returns the start with the lowest objective, 50 by default, as in its paper's experiments. `1`,
-the default for the others, runs one search.
+ties broken at random by `seed`, and `hc` and `tabu` from the best DAG so far after
+`n_perturbations` random edge changes. The fit returns the best-scoring search; a later one replaces
+an earlier one only when it scores better by more than `1e-6` (for `igsp`, fewer edges, then fewer
+I-contradicting edges; for `ut_igsp`, a lower count of edges and targets), and `boss_fci` and
+`grasp_fci` run their tests on the best search's CPDAG. `igsp` and `ut_igsp` run 10 by default. On
+one set of simulated datasets in `igsp`'s papers' settings, at `alpha=1e-3`, 10 searches and 5 had a
+lower SHD than one in 21 and 19 of 87 groups and were worse in none, and tied with each other in
+every group; for `ut_igsp`, on 15 groups of simulated datasets, 12 of them in its paper's setting,
+10 searches had fewer SHD errors than 5 in 4 groups, 2 of them in that setting, and more in none. On
+dense graphs one `grasp` search can stop at a much worse order: with 50 variables, mean degree 4,
+and 500 rows at the standard BIC, its mean SHD over 40 datasets was 29.6 with one start, 18.8 with
+`n_starts=4`, and 16.3 with `n_starts=8`, at median fits of 1.3, 5.1, and 10.4 s, while at mean
+degree 2 one start was enough. Each search builds fresh caches and drops its predecessor's, so more
+starts take more time but little more memory. `rpcmci` samples every start's regime weights using
+`seed` and the start's index and returns the start with the lowest objective, 50 by default, as in
+its paper's experiments. `1`, the default for the others, runs one search.
 
 % concept: n_perturbations
 `hc` and `tabu` take `n_perturbations`, the number of random edge additions, removals, or
@@ -661,12 +661,12 @@ in the causal direction. {py:func}`~andrey.cpcm` decides a pair by an HSIC test 
 each direction; {py:func}`~andrey.cpcm_graph` returns the DAG whose residuals a dHSIC test finds
 most jointly independent, with a penalty of 2 per edge, by exact search up to 4 variables and
 RESIT's order with greedy edge removal above. With `n_jobs` above 1 the exact search over 3 or 4
-variables fits the residuals of the columns under the Gaussian, gamma, or Gumbel family on worker
-processes once it holds `ANDREY_CPCM_PARALLEL_MIN_WORK` such fits times rows, with the same result
-bit for bit. A column outside its family's support raises
-`ValueError`: a non-integer under `"poisson"`, a value of 0 or less under `"exponential"`, or a
-value of 1 or less under `"pareto"`. The [0.19.0](benchmarks/0.19.0.md#cpcm) release card measures
-both against the authors' code on the paper's pairs and on graphs of 4 to 8 variables.
+variables fits the residuals of the columns under the Gaussian, gamma, Gumbel, or negative binomial
+family on worker processes once it holds `ANDREY_CPCM_PARALLEL_MIN_WORK` such fits times rows, with
+the same result bit for bit. A column outside its family's support raises `ValueError`: a
+non-integer under `"poisson"`, a value of 0 or less under `"exponential"`, or a value of 1 or less
+under `"pareto"`. The [0.19.0](benchmarks/0.19.0.md#cpcm) release card measures both against the
+authors' code on the paper's pairs and on graphs of 4 to 8 variables.
 
 SkewD (Klippert and Marx 2026), {py:func}`~andrey.skewd`, decides the direction of a variable pair
 whose noise is skewed, in the location-scale model of LOCI with a skew-normal noise. It fits the
@@ -680,7 +680,7 @@ parents, have the largest likelihood. It suits a few variables: it fits one mode
 parent set the class allows, and `max_fits` (100 by default, the order up to which the paper expects
 it to apply) makes it refuse a class that needs more, before it fits any. Both favor accuracy on
 skewed location-scale data and give up time: at the defaults a pair took a median of 15 to 22 CPU
-minutes per set and a graph of 6 or 10 variables 18 to 49, by the size, the CPU, and the seeds,
+minutes per set and a graph of 6 or 10 variables 18 to 49, by the size, the CPU, and the dataset,
 where LOCI and CAM take a median under a second. `andrey.config(n_jobs)` runs their searches on that
 many threads with the same result bit for bit, which cuts the wall time.
 `andrey.config(backend="cuda")` runs their CMA-ES searches together on a GPU, in float64: it favors
@@ -825,7 +825,7 @@ links in `metadata["context_links"]` and the dummies' links in `metadata["index_
 measures it against tigramite, the package of its authors.
 
 Regime-PCMCI (Saggioro et al. 2020), {py:func}`~andrey.rpcmci`, takes one time series whose lagged
-links switch between a few persistent regimes. Each start draws random regime weights, then
+links switch between a few persistent regimes. Each start samples random regime weights, then
 alternates PCMCI on each regime's time steps with a linear program that reassigns the steps to the
 regime whose linear model predicts them best, with at most `max_transitions` switches per regime;
 the lowest-objective start returns each step's regime and one lagged graph per regime in a
@@ -955,13 +955,13 @@ andrey.pc(data, indep_test="cmiknn_k5")
 
 Choosing a setting of `"gcm"` and `"wgcm"`, passed through `make_indep_test`, measured with boosted
 trees at 200 and 400 rows: the level over 12 null designs of the wGCM paper and of Shah and Peters
-and the time per query, both under the shipped tuning, and power on the same 200 draws of each of
-the wGCM paper's 7 alternative cells, under the GCM's tuning only:
+and the time per query, both under the default tuning, and power on the same 200 generated datasets
+of each of the wGCM paper's 7 alternative cells, under the GCM's tuning only:
 
 | Setting | Favors | Gives up | Measured |
 |---|---|---|---|
-| `"wgcm"`, `variant="est"` (default) | One weight learned from the data, however many conditioning variables | 30% of the rows, time, and, where measured, power | Rejected a true independence at 0.05 in 4 to 13% of draws by design; 21 to 26 s per query; rejected 10.5 to 60.5% of the alternatives' draws |
-| `"wgcm"`, `variant="fix"` | Every row, half the time, power, and a steadier level | A learned weight: 7 fixed weights per conditioning variable | 4 to 8.6% by design; 11 to 15 s per query; rejected 21 to 96.5% of the alternatives' draws, more than `"est"` in all 7 cells, 10 conditioning variables included, and in all 7 at critical values from each variant's own null draws; power not measured as a pair under the shipped tuning |
+| `"wgcm"`, `variant="est"` (default) | One weight learned from the data, however many conditioning variables | 30% of the rows, time, and, where measured, power | Rejected a true independence at 0.05 in 4 to 13% of generated datasets by design; 21 to 26 s per query; rejected 10.5 to 60.5% of the alternatives' generated datasets |
+| `"wgcm"`, `variant="fix"` | Every row, half the time, power, and a steadier level | A learned weight: 7 fixed weights per conditioning variable | 4 to 8.6% by design; 11 to 15 s per query; rejected 21 to 96.5% of the alternatives' generated datasets, more than `"est"` in all 7 cells, 10 conditioning variables included, and in all 7 at critical values from each variant's own results on datasets generated under the null; power not measured as a pair under the shipped tuning |
 | `regression="boosting"` (default) | Nonlinear conditional means of several variables | Time: 51 boosted fits per regression in `"gcm"`, 281 in `"wgcm"` | Not measured against the other two |
 | `regression="linear"` | Time: one fit | The level, where a nonlinear conditional mean leaves a covariance in the residuals | Not measured against the other two |
 | `regression="forest"` | Nonlinear conditional means without tuning | Time: 500 trees per regression | Not measured against the other two |
@@ -1120,16 +1120,16 @@ DoWhy for effect estimation.
 `andrey.bootstrap` refits a method on resamples of the rows and reports how often each edge appears,
 and the averaged graph, a valid graph of the method's kind. It takes a method's name, such as
 `"pc"`, or the method itself, and the method's own arguments. Each resample is a subsample by
-default: `sample_fraction` (0.5) of the rows, drawn without replacement. `resampling="bootstrap"`
-draws as many rows as `data` has, with replacement, instead. The generator depends on `seed` and the
-resample's number alone, so a seed gives the same result at any `n_jobs`, and a longer run begins
-with the shorter run's fits. A method that takes a row-aligned input (`env`, or `targets` as a 0/1
-matrix) resamples it with the rows, and a column that `env` or `targets` names travels with its
-rows. When `env` holds text labels, or for the methods that take `targets` ({{ targets_names }}),
-each resample takes the same share of every environment's rows, at least one, so no resample drops
-an environment; a numeric `env` of a method without `targets`, such as a time step, resamples the
-rows as a whole. For the methods that take `targets` and return a CPDAG ({{ cpdag_targets_names }}),
-the averaged graph is made a CPDAG without the targets, so an edge that only the interventions
+default: `sample_fraction` (0.5) of the rows, sampled without replacement. `resampling="bootstrap"`
+samples as many rows as `data` has, with replacement, instead. The generator depends on `seed` and
+the resample's number alone, so a seed gives the same result at any `n_jobs`, and a longer run
+begins with the shorter run's fits. A method that takes a row-aligned input (`env`, or `targets` as
+a 0/1 matrix) resamples it with the rows, and a column that `env` or `targets` names travels with
+its rows. When `env` holds text labels, or for the methods that take `targets` ({{ targets_names
+}}), each resample takes the same share of every environment's rows, at least one, so no resample
+drops an environment; a numeric `env` of a method without `targets`, such as a time step, resamples
+the rows as a whole. For the methods that take `targets` and return a CPDAG ({{ cpdag_targets_names
+}}), the averaged graph is made a CPDAG without the targets, so an edge that only the interventions
 orient is undirected there; the edge frequencies keep its direction. `multi_group_direct_lingam`
 resamples each dataset on its own and returns one result per dataset; `longitudinal_lingam`
 resamples the units, the same rows of every dataset. A time-series method on one series subsamples
@@ -1186,12 +1186,13 @@ an undirected graph, and a time-series result raise `ValueError`.
 
 Check on rows the graph was not learned from: a graph fitted to the same rows can pass because the
 fit made its independences true there. Split the rows, learn on one half, and check on the other.
-Each test reads `sample_fraction` (0.5) of the rows, drawn at random for that test alone, so that
-the tests do not all read the same rows; `seed` fixes the draws. In 1,000 simulated linear datasets
-per cell, the check rejected the true graph at `alpha=0.05` in 6% to 9% of the datasets with the
-default, and in 9% to 21% with `sample_fraction=1.0`, where the tests share every row. A graph with
-one edge missing was rejected in 96% to 99% of the datasets at 1,000 rows and 72% to 82% at 200 rows
-(98% to 100% and 89% to 93% on all rows). The `markov_check` docstring gives the measurements.
+Each test reads `sample_fraction` (0.5) of the rows, taken at random for that test alone, so that
+the tests do not all read the same rows; `seed` fixes the random subsets. In 1,000 simulated linear
+datasets per cell, the check rejected the true graph at `alpha=0.05` in 6% to 9% of the datasets
+with the default, and in 9% to 21% with `sample_fraction=1.0`, where the tests share every row. A
+graph with one edge missing was rejected in 96% to 99% of the datasets at 1,000 rows and 72% to 82%
+at 200 rows (98% to 100% and 89% to 93% on all rows). The `markov_check` docstring gives the
+measurements.
 
 A pass does not show that the edges are right: a graph with extra edges also passes, because an
 added edge removes an implied independence without making another false. Read the check with the
@@ -1314,13 +1315,26 @@ name; logged notices, such as the default missing-value handling, have category 
 A published network's data come from a linear-Gaussian model on its graph, standardized, or, with
 `discrete=True`, from its own conditional probability tables, each column a pandas `category` of the
 network's category names; `n` (default 1000) and `seed` (default 0) set the rows. The columns come
-in an order drawn from the seed, since a network file often lists its variables in causal order, and
-`feature_names` and the graph's labels follow it; `shuffle=False` keeps the file's order. Sachs
+in a random order set by the seed, since a network file often lists its variables in causal order,
+and `feature_names` and the graph's labels follow it; `shuffle=False` keeps the file's order. Sachs
 keeps its file's order, which does not follow its network. The first load downloads the file, checks
 its SHA-256, and caches it; later loads need no network. The cache directory is the `data_home`
 argument, else `ANDREY_DATA_DIR`, else `$XDG_CACHE_HOME/andrey` (`~/.cache/andrey` when
 `XDG_CACHE_HOME` is unset). Without network access, the error names the path to put the file at.
 [Getting started](guides/getting-started.md) learns and scores the Sachs data end to end.
+
+`dataset_info` describes a dataset without downloading it: whether it is measured or simulated on a
+published network, its source URLs, license, and citation. A loaded dataset's `info` is that record,
+except for `load_dataset("sachs", conditions=True)`, which reads another file; its `info` has
+`input="environments"` and that file's URL, with the same license and citation.
+
+```python
+from andrey.data import dataset_info
+
+info = dataset_info("sachs")
+info.kind, info.license  # ('measured', 'CC0-1.0')
+info.citation  # "K. Sachs, O. Perez, D. Pe'er, ..."
+```
 
 `load_dataset("sachs", conditions=True)` loads all nine of Sachs's conditions instead, 7,466 cells:
 the 853 observational cells and eight conditions in which a reagent stimulated or inhibited the
@@ -1372,6 +1386,8 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 
    load_dataset
    list_datasets
+   dataset_info
+   DatasetInfo
    RealDataset
    CausePairs
    CausePair
@@ -1379,39 +1395,39 @@ accuracy = np.average(correct, weights=[p.weight for p in usable])
 
 ### Simulators
 
-`andrey.data` draws data from a model you choose and returns it with the truth to score a method
-against. Every supported method has a simulator that draws the kind of data it takes:
+`andrey.data` generates data from a model you choose and returns it with the truth to score a method
+against. Every supported method has a simulator that generates the kind of data it takes:
 
-- `andrey.data.sample_scm` samples a structural causal model named by its graph, functional form,
-  and noise, for a linear, nonlinear, or time-series model, and `andrey.data.SCM` builds one from
-  those parts ([Structural causal models](#structural-causal-models)).
-- `andrey.data.sample_discrete` samples a discrete network, the data for the categorical tests and
-  scores.
-- `andrey.data.sample_mixed` samples a network of categorical and continuous variables, the data
+- `andrey.data.sample_scm` generates data from a structural causal model specified by its graph,
+  functional form, and noise, for a linear, nonlinear, or time-series model, and `andrey.data.SCM`
+  builds one from those parts ([Structural causal models](#structural-causal-models)).
+- `andrey.data.sample_discrete` generates data from a discrete network, for the categorical tests
+  and scores.
+- `andrey.data.sample_mixed` generates data from a network of categorical and continuous variables,
   for the mixed-data tests and scores.
-- `andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+- `andrey.data.sample_cpcm` generates data from a conditionally parametric causal model (Bodik and
   Chavez-Demoulin, 2025), the model that `cpcm` and `cpcm_graph` fit, as a pair or a graph
   ([Conditionally parametric models](#conditionally-parametric-models)).
-- `andrey.data.sample_measurement_model` draws hidden variables that cause one another, each
+- `andrey.data.sample_measurement_model` generates hidden variables that cause one another, each
   observed through indicators of its own and no other, using the weights and noise from the
   simulations of Xie et al. (2020), and its true graph is the one `gin` can identify: the
   indicators of each hidden variable and the causal order of the hidden variables.
-- `andrey.data.sample_groups` draws groups of samples that share one causal graph, each with its
-  own weights and non-Gaussian noise as in the simulation of Shimizu (2012), and returns each
-  group's weights with the graph, the data for `multi_group_direct_lingam`.
-- `andrey.data.sample_panel` draws the same units at several time points, with same-time and lagged
-  effects that change from one time point to the next as in the simulation of Kadowaki et al.
-  (2013), and returns the weights of every time point as a temporal structure with a time axis, the
-  data for `longitudinal_lingam`.
-- `andrey.data.sample_context_series` draws linear time series from several datasets with time and
-  space contexts, following the model of Gunther, Ninad, and Runge (2023), and its `graph` holds
+- `andrey.data.sample_groups` generates groups of observations that share one causal graph, each
+  with its own weights and non-Gaussian noise as in the simulation of Shimizu (2012), and returns
+  each group's weights with the graph, the data for `multi_group_direct_lingam`.
+- `andrey.data.sample_panel` generates observations of the same units at several time points, with
+  contemporaneous and lagged effects that change from one time point to the next as in the
+  simulation of Kadowaki et al. (2013), and returns the weights of every time point as a temporal
+  structure with a time axis, the data for `longitudinal_lingam`.
+- `andrey.data.sample_context_series` generates linear time series from several datasets with time
+  and space contexts, following the model of Gunther, Ninad, and Runge (2023), and its `graph` holds
   the links between the system variables as the `TemporalStructure` that `jpcmciplus` returns.
-- `andrey.data.sample_regime_series` draws one linear time series whose lagged links switch between
-  regimes, following the model of Saggioro et al. (2020), from the links you give for each regime,
-  and returns the regime at each time step and one graph per regime, the truth that
+- `andrey.data.sample_regime_series` generates one linear time series whose lagged links switch
+  between regimes, following the model of Saggioro et al. (2020), from the links you give for each
+  regime, and returns the regime at each time step and one graph per regime, the truth that
   `andrey.rpcmci` estimates.
-- `andrey.data.interventions` takes a dataset drawn with environments and computes the graph that
-  `gies`, `gnies`, `igsp`, `ut_igsp`, `cdnod`, or `fci_jci` can identify
+- `andrey.data.interventions` takes a dataset generated with environments and computes the graph
+  that `gies`, `gnies`, `igsp`, `ut_igsp`, `cdnod`, or `fci_jci` can identify
   ([Interventions](#interventions)).
 - `andrey.data.latent.window_links` and `window_pag` turn the true graph of a time series with
   hidden variables into the graph that `lpcmci` can identify
@@ -1419,9 +1435,9 @@ against. Every supported method has a simulator that draws the kind of data it t
 
 `sample_discrete` and `sample_mixed` return the data with the true graph. They shuffle the column
 order using the seed and relabel the graph to match, so the column order reveals nothing about the
-causal order. Set `shuffle=False` to keep the order in which the simulator drew the graph. In a draw
-from `sample_context_series`, each context drives exactly one variable, so no hidden context is a
-common cause of two variables, and the graph contains the true DAG at lag 0.
+causal order. Set `shuffle=False` to keep the order in which the simulator generated the graph. In
+data generated from `sample_context_series`, each context drives exactly one variable, so no hidden
+context is a common cause of two variables, and the graph contains the true DAG at lag 0.
 
 ```{eval-rst}
 .. currentmodule:: andrey.data
@@ -1458,7 +1474,7 @@ common cause of two variables, and the graph contains the true DAG at lag 0.
    missingness.mar
    missingness.mnar
    missingness.self_masking
-   missingness.draw
+   missingness.generate
    missingness.Mechanism
    missingness.Missingness
    measurement.sample_measurement_model
@@ -1469,13 +1485,13 @@ common cause of two variables, and the graph contains the true DAG at lag 0.
 
 #### Structural causal models
 
-`andrey.data.sample_scm` samples a structural causal model named by its graph, functional form, and
-noise, and `andrey.data.SCM` builds one from those parts; both take a linear, nonlinear, or
-time-series model. `functional="location_scale"` gives each variable noise whose scale depends on
-its parents, the location-scale noise model of Immer et al. (2023); with `scale="rescale"` that
-scale stays a smooth function of the parents at every depth of the graph.
+`andrey.data.sample_scm` generates data from a structural causal model specified by its graph,
+functional form, and noise, and `andrey.data.SCM` builds one from those parts; both take a linear,
+nonlinear, or time-series model. `functional="location_scale"` gives each variable noise whose scale
+depends on its parents, the location-scale noise model of Immer et al. (2023); with
+`scale="rescale"` that scale stays a smooth function of the parents at every depth of the graph.
 `andrey.data.functional.linear(positive=True)` makes every weight positive, and
-`variance_range=(lo, hi)` on a noise family draws each variable's noise variance from `U[lo, hi]`,
+`variance_range=(lo, hi)` on a noise family samples each variable's noise variance from `U[lo, hi]`,
 as the simulations of GnIES (Gamella et al. 2022) do.
 
 `functional` names how a variable depends on its parents, by name in `sample_scm` or as a spec from
@@ -1486,13 +1502,13 @@ as the simulations of GnIES (Gamella et al. 2022) do.
 | `"linear"` (default) | a weighted sum of the parents plus noise | `weight_range`, `positive` |
 | `"additive_noise"` | a weighted sum of `z + sin(z)` of each parent, plus noise | `weight_range` |
 | `"nonmonotone"` | a weighted sum of `cos(z)` of each parent, plus noise | `weight_range` |
-| `"random_features"` | a sum of one function per parent plus noise, each function an approximate draw of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
+| `"random_features"` | a sum of one function per parent plus noise, each function an approximate sample of a Gaussian process by random Fourier features (Rahimi and Recht, 2007), the additive model of the CAM simulations (Buhlmann, Peters, and Ernest, 2014) | `n_features` (100), `length_scale` (1.0) |
 | `"post_nonlinear"` | an invertible transform of a weighted sum of the parents plus noise | `weight_range`, `outer` |
 | `"location_scale"` | `additive_noise` with a noise scale that depends on the parents | `weight_range`, `scale_range` |
 | `"var"`, `"varma"` | a linear time series | `n_lags`, `lag_density`, `autocorrelation`, `weight_range`, `ma_lags` |
 
 `outer` on `andrey.data.functional.post_nonlinear` names the transform, each strictly increasing on
-the real line. It draws nothing, so the weights and the noise are the same for every one:
+the real line. It samples nothing, so the weights and the noise are the same for every one:
 
 | `outer` | Transform | Note |
 |---|---|---|
@@ -1502,8 +1518,9 @@ the real line. It draws nothing, so the weights and the noise are the same for e
 | `"sigmoid"` | `1 / (1 + exp(-z))` (Lachapelle et al., 2020) | values in (0, 1) |
 
 `noise` names the family of each variable's noise, by name or as a spec from `andrey.data.noise`.
-Every family has mean 0 and variance 1 before its scale, so the family changes the shape of the
-noise and never its size; `heteroscedastic` and `variance_range` set the scales for every family:
+Every family has mean 0 and variance 1 before scaling, so the family changes the shape of the
+noise and never its variance; `heteroscedastic` and `variance_range` set the scales for every
+family:
 
 | `noise` | Shape | Parameters |
 |---|---|---|
@@ -1513,33 +1530,33 @@ noise and never its size; `heteroscedastic` and `variance_range` set the scales 
 | `"exponential"`, `"gumbel"` | skewed | |
 | `"student_t"` | symmetric, tails heavier the smaller `df` is | `df` (5.0), greater than 2 |
 | `"gaussian_mixture"` | two Gaussian components: two modes by default (Marron and Wand, 1992, density 6), skewed with unequal components | `weight` (0.5), `means` ((-1, 1)), `sds` ((2/3, 2/3)) |
-| `"skew_normal"` | skewed, with the side and the amount set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
+| `"skew_normal"` | skewed, with the direction and degree of skewness set by `shape`: the noise of the location-scale models `skewd` and `skewd_mv` fit. The default is the strongly skewed setting of Klippert and Marx (2026), of skewness 0.985 | `shape` (20.0); `0` is the Gaussian |
 
 `root_noise` names the family of the variables without parents, which equal their noise; without
 it they take `noise`. `sample_scm(functional="location_scale", noise="skew_normal",
-root_noise="gaussian", d=2, density=1.0, ...)` draws a cause-effect pair with a Gaussian cause and
-skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
+root_noise="gaussian", d=2, density=1.0, ...)` generates a cause-effect pair with a Gaussian cause
+and skew-normal noise on the effect, the model of the SkewD pairs (Klippert and Marx, 2026), and
 `root_noise="uniform"` gives uniform source nodes, as its graphs have. The location and scale
-functions are those of `"location_scale"`, not the paper's, so a sample is in the paper's model
-class and is not a copy of its simulations.
+functions are those of `"location_scale"`, not the paper's, so a generated dataset is in the paper's
+model class and is not a copy of its simulations.
 
-A sample records its family parameters in `provenance["config"]`, under `functional_params` and
-`noise_params`, and its `root_noise` when one is set.
+A generated dataset records its family parameters in `provenance["config"]`, under
+`functional_params` and `noise_params`, and its `root_noise` when one is set.
 
 #### Conditionally parametric models
 
-`andrey.data.sample_cpcm` samples a conditionally parametric causal model (Bodik and
+`andrey.data.sample_cpcm` generates data from a conditionally parametric causal model (Bodik and
 Chavez-Demoulin, 2025), the model `cpcm` and `cpcm_graph` fit: a pair by default, or a graph with
 `d`. A root is standard Gaussian, and every variable with parents follows `family` given them, with
 the values left raw so that positive and count variables keep their support. The parameter `theta`
 is a smooth function of the parents with values from 0.5 to 5, the parameter function of the
 paper's pairs, and `s` is 1 plus the sum of the parents' absolute values. `constant` sets
 the parameter a family holds constant: it defaults to 1 for `"gaussian_fixed_scale"`, the two
-other fixed families need it, and under `"negative_binomial"` it replaces the size `s` of the
-paper's simulations by one size for all rows, the law `cpcm` fits. With
+other fixed-parameter families need it, and under `"negative_binomial"` it replaces the size `s` of
+the paper's simulations by one size for all rows. With
 `parameter="inverse_sum"`, under `"exponential"` only, `theta` is the rate of the paper's graphs:
 one over the sum of the parents' absolute values, and at least 0.1.
-`andrey.data.cpcm.parameters` returns the parameters each value was drawn with.
+`andrey.data.cpcm.parameters` returns the parameters each value was sampled with.
 
 | `family` | Law of a variable given its parents |
 |---|---|
@@ -1574,14 +1591,14 @@ truth = data.latent.window_links(ds.graph, n_observed=ds.data.shape[1], tau_max=
 ```
 
 By default a `"var"` model has links at every lag with probability `lag_density`, scaled down to a
-spectral radius of at most 0.6, and `latents=` hides common causes. Two options draw the strongly
-autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
-`andrey.data.functional.var` gives every series one dependence on its own last value, drawn from
+spectral radius of at most 0.6, and `latents=` hides common causes. Two options generate the
+strongly autocorrelated series LPCMCI is made for. `autocorrelation=(low, high)` on
+`andrey.data.functional.var` gives every series one dependence on its own last value, sampled from
 that range, puts each lagged link between two series at one lag from 1 to `n_lags`, and keeps
-every coefficient as drawn: a model that is not stationary is drawn again. `latent_choice="random"`
-on `sample_scm` and `SCM` hides any series with equal probability, so a hidden series can also sit
-on a path between two observed ones. This is the linear simulation of Gerhardus and Runge (2020,
-Sect. 4) with five of seven series observed:
+every coefficient as sampled: a model that is not stationary is generated again.
+`latent_choice="random"` on `sample_scm` and `SCM` hides any series with equal probability, so a
+hidden series can also sit on a path between two observed ones. This is the linear simulation of
+Gerhardus and Runge (2020, Sect. 4) with five of seven series observed:
 
 ```python
 scm = data.SCM(
@@ -1600,25 +1617,26 @@ truth = data.latent.window_links(ds.graph, n_observed=5, tau_max=5)
 
 #### Scale
 
-In linear data drawn with the usual weights, a variable's variance grows down the causal order, so
-sorting the columns by variance recovers much of that order (var-sortability, Reisach et al., 2021).
-The share of a variable's variance that the others explain, its $R^2$, grows down the order too, and
-no rescaling of the columns changes it ($R^2$-sortability, Reisach et al., 2023). The `scale`
-argument of `sample_scm` and `SCM.sample` sets how the values are scaled; the graph is the same in
-every mode. Its default, `"standardize"`, z-scores every column, which works for every model at any
-size, so no method can win by the variances. Pass `scale="raw"` for the values as generated.
+In linear data generated with the usual weights, a variable's variance grows down the causal order,
+so sorting the columns by variance recovers much of that order (var-sortability, Reisach et al.,
+2021). The share of a variable's variance that the others explain, its $R^2$, grows down the order
+too, and no rescaling of the columns changes it ($R^2$-sortability, Reisach et al., 2023). The
+`scale` argument of `sample_scm` and `SCM.sample` sets how the values are scaled; the graph is the
+same in every mode. Its default, `"standardize"`, standardizes every column, which works for every
+model at any size, so no method can win by the variances. Pass `scale="raw"` for the values as
+generated.
 
 | `scale` | Values | Var-sortability | $R^2$-sortability |
 |---|---|---|---|
 | `"standardize"` (default) | each column z-scored after generation | 0.5 | as in the raw data |
-| `"unitless"` | weights and noise drawn so every variable has variance 1 (Herman et al., 2025) | about 0.5 | about 0.5 |
+| `"unitless"` | weights and noise sampled so every variable has variance 1 (Herman et al., 2025) | about 0.5 | about 0.5 |
 | `"rescale"` | each variable divided by its standard deviation as it is generated | 0.5 | about 0.5 on sparse graphs |
 | `"raw"` | as generated | high | high |
 
 `"unitless"` follows Algorithm 1 of Herman et al. (2025): a variable's weights and noise depend only
 on its number of parents, and the ratio of a parent's share of its variance to the noise's has no
 bound. It takes the linear functional, up to 1,000 variables, since it keeps their correlation
-matrix. A sample's `report` holds its var-sortability and, up to 100 variables, its
+matrix. A generated dataset's `report` holds its var-sortability and, up to 100 variables, its
 $R^2$-sortability, and `andrey.data.sortability.varsortability` and `r2sortability` compute them
 for any data and graph. On 30 random graphs of 20 variables at mean degree 2, with 1,000 rows,
 $R^2$-sortability averages 0.74 raw or standardized, 0.52 with `"rescale"`, and 0.51 with
@@ -1626,23 +1644,23 @@ $R^2$-sortability averages 0.74 raw or standardized, 0.52 with `"rescale"`, and 
 
 #### Interventions
 
-`SCM.do` returns the model under interventions, and its `sample` draws from it.
-`andrey.data.interventions.hard` cuts a variable from its parents and sets it to a value, or draws
+`SCM.do` returns the model under interventions, and its `sample` generates data from it.
+`andrey.data.interventions.hard` cuts a variable from its parents and sets it to a value, or samples
 it from a Gaussian; `soft` keeps the parents and changes the mechanism: it shifts or rescales the
 variable's noise, or rescales its parents' weights. `soft(noise_scale=(low, high))` multiplies the
-noise of each row by its own draw from `U[low, high]`, the noise interventions of the ICP
-simulations (Peters, Buhlmann and Meinshausen 2016, Appendix G). `soft(weights="redraw")` draws each
+noise of each row by its own value sampled from `U[low, high]`, the noise interventions of the ICP
+simulations (Peters, Buhlmann and Meinshausen 2016, Appendix G). `soft(weights="new")` samples each
 parent's weight anew, on its own, from the functional's own `weight_range`; the new weights of
 Appendix G come from a range of their own, which `soft` does not take. A variable without parents
-has no weights to rescale or draw anew. You name a variable by its column in the data `sample`
+has no weights to rescale or sample anew. You name a variable by its column in the data `sample`
 returns, after the column shuffle, and give values and shifts in the units of those data, whatever
-the `scale`. The sample under `do` draws the noise the sample without interventions draws, so every
-column the interventions do not reach is the same in the two.
+the `scale`. The dataset generated under `do` uses the same noise as the dataset generated without
+interventions, so every column the interventions do not reach is the same in the two.
 
-`envs=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` draws several environments into one
-dataset: one mapping of interventions per environment, `{}` for none. Each environment draws its own
-noise, and the rows are stacked, environment 0 first, with `env`, each row's environment, and
-`targets`, each environment's intervened columns:
+`envs=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` generates data for several
+environments in one dataset: one mapping of interventions per environment, `{}` for none. Each
+environment samples its own noise, and the rows are stacked, environment 0 first, with `env`, each
+row's environment, and `targets`, each environment's intervened columns:
 
 ```python
 import andrey.data as data
@@ -1656,11 +1674,11 @@ ds.env      # 2,000 zeros, then 400 ones and 400 twos
 ds.targets  # {0: [], 1: [3], 2: [5, 8]}
 ```
 
-`"standardize"` and `"rescale"` take their means, standard deviations, and divisors from the model
-without interventions on the same noise and apply them to every environment, so a shift in one
+`"standardize"` and `"rescale"` take their means, standard deviations, and scaling factors from the
+model without interventions on the same noise and apply them to every environment, so a shift in one
 environment stays a shift in the data. On discrete data, and on the categorical columns of mixed
 data, `hard(category)` or `hard(probs=...)` gives a variable one distribution whatever its parents,
-and `soft()` draws its table anew. The true graph is the graph without interventions.
+and `soft()` samples its table anew. The true graph is the graph without interventions.
 
 A method that reads the environments cannot tell the true DAG from every other DAG, so score it
 against the graph it can identify, which `andrey.data.interventions` computes from the dataset:
@@ -1681,35 +1699,35 @@ out = gies(ds.data, ds.env, targets=ds.targets)
 shd(out.structure, essential_graph(ds))
 ```
 
-Each takes a dataset drawn with `envs`, in which every column has an environment that leaves it
+Each takes a dataset generated with `envs`, in which every column has an environment that leaves it
 alone, and assumes that every intervention changes the distribution of its target. Only
 `domain_pag` takes hidden variables.
 
 `model_seed=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` keeps one model across
 datasets. The model comes from `model_seed`: the graph, the weights or tables, the noise scales, the
-column order, and the weights or tables a `soft` intervention draws anew. Each environment draws its
-own, and `params` holds those of the model without interventions. `seed` draws only the rows, so
-samples with one `model_seed` and different seeds are datasets of one model, with the same true
+column order, and the new weights or tables of a `soft` intervention. Each environment samples its
+own, and `params` holds those of the model without interventions. `seed` generates only the rows, so
+datasets with one `model_seed` and different seeds are from one model, with the same true
 graph and `params`:
 
 ```python
-datasets = [scm.sample(n=[500, 500], seed=s, model_seed=0, envs=[{}, {3: soft(weights="redraw")}])
+datasets = [scm.sample(n=[500, 500], seed=s, model_seed=0, envs=[{}, {3: soft(weights="new")}])
             for s in range(10)]
 ```
 
 #### Missing values
 
-`missing=` on `SCM.sample` and `sample_scm` draws missing values whose missingness graph you know.
-The missingness indicator of a column is 1 where its value is missing, and the m-graph adds each
-indicator to the causal graph with its parents (Mohan, Pearl, and Tian, 2013). Four mechanisms in
-`andrey.data.missingness` set what an indicator may depend on: `mcar` on nothing, `mar` on columns
-that are always observed, `mnar` on other columns that can go missing, and `self_masking` on its
-own column. `observed` is the share of columns that are always observed, and the others lose about
-`rate` of their values. With `form="logistic"`, the default, an indicator is a logistic function of
-its parents, as in the masks of Muzellec et al. (2020); with `form="quantile"`, a value goes missing
-with probability 0.9 when its one parent is below a quantile and 0.01 otherwise, as in the
-simulations of Tu et al. (2019). `parents=` places the indicators yourself, for example at a common
-effect of two variables:
+`missing=` on `SCM.sample` and `sample_scm` introduces missing values with a known missingness
+graph. The missingness indicator of a column is 1 where its value is missing, and the m-graph adds
+each indicator to the causal graph with its parents (Mohan, Pearl, and Tian, 2013). Four mechanisms
+in `andrey.data.missingness` set what an indicator may depend on: `mcar` on nothing, `mar` on
+columns that are always observed, `mnar` on other columns that can go missing, and `self_masking` on
+its own column. `observed` is the share of columns that are always observed, and the others lose
+about `rate` of their values. With `form="logistic"`, the default, an indicator is a logistic
+function of its parents, as in the masks of Muzellec et al. (2020); with `form="quantile"`, a value
+goes missing with probability 0.9 when its one parent is below a quantile and 0.01 otherwise, as in
+the simulations of Tu et al. (2019). `parents=` places the indicators yourself, for example at a
+common effect of two variables:
 
 ```python
 import andrey.data as data
@@ -1722,20 +1740,21 @@ ds.missing.parents     # each column that can go missing: the parents of its ind
 ds.missing.mechanism   # "mar"
 ```
 
-The mask is drawn after the scaling and the column shuffle, from the seed's own stream, so the same
-seed without `missing` gives the complete data, and, for a sample drawn without `screen`,
-`missingness.draw(ds.data, mechanism, seed=)` draws its mask again. Every column keeps at least 2
-observed values.
+The mask is generated after the scaling and the column shuffle, from a separate random stream, so
+the same seed without `missing` gives the complete data, and, for a dataset generated without
+`screen`, `missingness.generate(ds.data, mechanism, seed=)` generates its mask again. Every column
+keeps at least 2 observed values.
 
 #### Measurement columns
 
 `measurements=` on `SCM.sample` and `sample_scm` adds measurement columns: for each variable you
 select, a new column that is the variable plus independent noise, the random measurement error
 model (Scheines and Ramsey, 2016). `andrey.data.measurement.noisy_children` selects the variables,
-by `columns` or by a `share` drawn from the seed, and sets the noise: `noise_scale` is its standard
-deviation as a multiple of the measured column's, so a measurement keeps `1 / (1 + noise_scale**2)`
-of its variance from the variable in any units, 0.8 at the default 0.5, and `noise` is its family,
-Gaussian by default. In the true graph a measurement column is a child of the column it measures:
+by `columns` or at random by `share` using the seed, and sets the noise: `noise_scale` is its
+standard deviation as a multiple of the measured column's, so a measurement keeps `1 / (1 +
+noise_scale**2)` of its variance from the variable in any units, 0.8 at the default 0.5, and `noise`
+is its family, Gaussian by default. In the true graph a measurement column is a child of the column
+it measures:
 
 ```python
 import andrey.data as data
@@ -1748,16 +1767,16 @@ ds.measurements.parents  # each measurement column: the column it measures
 ds.graph                 # the true graph, with an edge from each measured column to its measurement
 ```
 
-The measurement columns are drawn over the values of the same seed without `measurements`, from the
-seed's own streams, and each is scaled as `scale` scales a variable. The columns are then shuffled
-once more, the measurement columns with all the others, so no position marks a measurement:
+The measurement columns are generated over the values of the same seed without `measurements`, from
+the seed's own streams, and each is scaled as `scale` scales a variable. The columns are then
+shuffled once more, the measurement columns with all the others, so no position marks a measurement:
 `measurements.parents`, `targets`, and the graph name the columns of the returned data. The other
-columns hold the values of the sample without `measurements`, and `provenance["column_order"]`
-matches them: a column has the same entry there in the two samples, and a measurement column an
-entry of 20 or more here. With `shuffle=False` the measurement columns follow the others. To give a
-method a variable only through its measurement, drop the variable's column and its node; the
-variable is then a hidden parent of the measurement. `missing=` draws its mask over the measurement
-columns too.
+columns hold the values of the dataset generated without `measurements`, and
+`provenance["column_order"]` matches them: a column has the same entry there in the two datasets,
+and a measurement column an entry of 20 or more here. With `shuffle=False` the measurement columns
+follow the others. To give a method a variable only through its measurement, drop the variable's
+column and its node; the variable is then a hidden parent of the measurement. `missing=` generates
+its mask over the measurement columns too.
 
 ## Metrics
 
@@ -1808,13 +1827,15 @@ matrix whose directed edges form a cycle reads as a `digraph`. Wrap a matrix of 
 ## Visualization
 
 `andrey.viz` renders a `GraphStructure` to a self-contained SVG on the package palette; for a
-temporal result, draw one lag's graph or its `summary_graph()`. Graphviz places
+temporal result, plot one lag's graph or its `summary_graph()`. Graphviz places
 the nodes when pygraphviz, the `viz` extra, is installed, and a built-in layout otherwise. Latent
-variables are hollow, dashed circles. `draw(structure, targets=["x"])` marks the variables an
+variables are hollow, dashed circles. `plot(structure, targets=["x"])` marks the variables an
 experiment set: each is a square, and a cross marks the middle of each edge into it. A hard
 intervention cuts those edges, and a soft one keeps them; the marks are the same.
-`to_graphviz(structure, targets=["x"])` draws the squares. [How to read a causal
-graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark.
+`to_graphviz(structure, targets=["x"])` writes the squares in DOT. [How to read a causal
+graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark. `draw`, the former name
+of `plot`, still works in 0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0;
+see the [upgrade guide](guides/upgrading.md).
 
 ```{eval-rst}
 .. currentmodule:: andrey.viz
@@ -1823,12 +1844,13 @@ graph](guides/graph-types.md#how-to-read-a-causal-graph) lists every mark.
    :toctree: api
    :nosignatures:
 
-   draw
+   plot
    layout
    to_graphviz
    classify_edge
    SVG
    Palette
+   draw
 ```
 
 `andrey.viz.LIGHT` and `andrey.viz.DARK` are the built-in {py:class}`~andrey.viz.Palette`

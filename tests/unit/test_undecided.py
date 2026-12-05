@@ -1,11 +1,11 @@
 """Undecided pairs and possibly separable edges on merged cohorts.
 
 A pair that no test with rows could decide, as a pair never observed together, is left out of the
-graph and listed in ``metadata["undecided_pairs"]``; no orientation reads it. A drawn edge that a
-conditioning set not tested might have separated is listed in ``metadata["possibly_separable"]``;
-with ``possibly_separable="ambiguous"``, no rule reads a triple with such a side as a collider or a
-non-collider: in PC, one whose set not tested lies within the nodes adjacent to an end or undecided
-with it; in FCI, every one.
+graph and listed in ``metadata["undecided_pairs"]``; no orientation reads it. An edge in the result
+that a conditioning set not tested might have separated is listed in
+``metadata["possibly_separable"]``; with ``possibly_separable="ambiguous"``, no rule reads a triple
+with such a side as a collider or a non-collider: in PC, one whose set not tested lies within the
+nodes adjacent to an end or undecided with it; in FCI, every one.
 The hand cases are three variables ``X``, ``Y`` and a third, with weights 0.8, root noise 1 and
 child noise 0.6, merged from cohorts that each observe some of them.
 """
@@ -89,11 +89,11 @@ def _ambiguous(method: str, df: pd.DataFrame, **settings):
     with ci_missing.rows_tested() as rows, ci_missing.reading_flags():
         graph = core(df.to_numpy(), _ambiguous=sink, **settings)
     names = [str(c) for c in df.columns]
-    drawn = graph.to_numpy() != NULL
+    output_adjacency = graph.to_numpy() != NULL
     read = rows.possibly_separable if method == "fci" else rows.separable_within
-    flagged = {tuple(sorted((names[a], names[b]))) for a, b in read(drawn)}
+    flagged = {tuple(sorted((names[a], names[b]))) for a, b in read(output_adjacency)}
     triples = {(min(names[a], names[c]), names[b], max(names[a], names[c])) for a, b, c in sink}
-    return triples, flagged, drawn, names
+    return triples, flagged, output_adjacency, names
 
 
 FITS = {"pc": andrey.pc, "fci": andrey.fci}
@@ -109,10 +109,10 @@ def _quiet():
 
 @pytest.mark.parametrize("method", list(FITS))
 @pytest.mark.parametrize(
-    ("case", "extra", "drawn", "undecided", "flagged"),
+    ("case", "extra", "kept", "undecided", "flagged"),
     [
         # X and Y are never observed together: X - Y is undecided whatever the truth, and the
-        # other column could have separated each drawn pair.
+        # other column could have separated each kept pair.
         ("fork", 0, {("X", "Z"), ("Y", "Z")}, {("X", "Y")}, {("X", "Z"), ("Y", "Z")}),
         ("collider", 0, {("X", "Z"), ("Y", "Z")}, {("X", "Y")}, {("X", "Z"), ("Y", "Z")}),
         ("fork", 3, {("X", "Z"), ("Y", "Z")}, {("X", "Y")}, {("X", "Z"), ("Y", "Z")}),
@@ -131,10 +131,10 @@ def _quiet():
     ],
 )
 def test_a_hand_case_gives_its_decided_graph_undecided_pairs_and_flags(
-    method, case, extra, drawn, undecided, flagged
+    method, case, extra, kept, undecided, flagged
 ):
     out = FITS[method](_hand(case, extra=extra), max_depth=3)
-    assert _skeleton(out) == drawn
+    assert _skeleton(out) == kept
     assert _pairs(out, "undecided_pairs") == undecided
     assert _pairs(out, "possibly_separable") == flagged
     assert not _skeleton(out) & undecided
@@ -142,9 +142,7 @@ def test_a_hand_case_gives_its_decided_graph_undecided_pairs_and_flags(
     # flagged sides read as ambiguous; the graph and the lists stay.
     on = FITS[method](_hand(case, extra=extra), max_depth=3, **AMBIGUOUS)
     assert not _arrowheads(on)
-    assert _skeleton(on) == drawn and on.metadata.get("not_tested") == out.metadata.get(
-        "not_tested"
-    )
+    assert _skeleton(on) == kept and on.metadata.get("not_tested") == out.metadata.get("not_tested")
 
 
 @pytest.mark.parametrize("method", list(FITS))
@@ -202,15 +200,15 @@ def test_no_rule_reads_a_triple_with_a_flagged_side(method, seed):
     """On merged cohorts, read as ambiguous, every unshielded triple with a side the search reads
     is ambiguous, whether its ends are decided apart or undecided."""
     df = _merged_cohorts(seed)
-    triples, flagged, drawn, names = _ambiguous(method, df, max_depth=2)
+    triples, flagged, output_adjacency, names = _ambiguous(method, df, max_depth=2)
     expected = set()
     for b in range(len(names)):
-        around = np.flatnonzero(drawn[b]).tolist()
+        around = np.flatnonzero(output_adjacency[b]).tolist()
         for a in around:
             for c in around:
                 ends = (min(names[a], names[c]), max(names[a], names[c]))
                 sides = {tuple(sorted((names[a], names[b]))), tuple(sorted((names[c], names[b])))}
-                if a != c and not drawn[a, c] and sides & flagged:
+                if a != c and not output_adjacency[a, c] and sides & flagged:
                     expected.add((ends[0], names[b], ends[1]))
     assert expected and expected <= triples
 
@@ -231,8 +229,8 @@ def _cohort_series(seed: int = 0, steps: int = 3000) -> pd.DataFrame:
     return df
 
 
-def _drawn_links(out) -> set[tuple[str, str, int]]:
-    """The lagged links drawn, as ``(cause, effect, lag)``."""
+def _output_links(out) -> set[tuple[str, str, int]]:
+    """The lagged links in the result, as ``(cause, effect, lag)``."""
     found = set()
     for lag in out.structure.lags:
         if lag == 0:
@@ -253,16 +251,16 @@ def test_pcmci_and_pcmciplus_leave_undecided_links_out_alike():
         out = method(df, tau_max=1, indep_test="fisherz")
         undecided = [tuple(pair) for pair in out.metadata["undecided_pairs"]]
         assert undecided, method.__name__
-        drawn = _drawn_links(out)
-        for a, b in undecided:  # a lagged undecided link is not drawn
+        output_links = _output_links(out)
+        for a, b in undecided:  # a lagged undecided link is not kept
             if a.endswith(" at lag 1"):
-                assert (a.split()[0], b, 1) not in drawn
+                assert (a.split()[0], b, 1) not in output_links
             if b.endswith(" at lag 1"):
-                assert (b.split()[0], a, 1) not in drawn
+                assert (b.split()[0], a, 1) not in output_links
         lagged[method.__name__] = {p for p in undecided if "lag" in p[0] + p[1]}
         # Links between columns observed together are found: their tests condition only on
         # the parents that keep rows, so no block mixes M1 with M2a or M2b.
-        assert {("C0", "C1", 1), ("C1", "C2", 1), ("C0", "M1", 1)} <= drawn
+        assert {("C0", "C1", 1), ("C1", "C2", 1), ("C0", "M1", 1)} <= output_links
     assert lagged["pcmci"] == lagged["pcmciplus"]
 
 
@@ -275,7 +273,7 @@ def test_a_required_link_beside_an_undecided_link_is_not_flagged(method):
     assert ("C0 at lag 1", "M1") not in _pairs(out, "possibly_separable")
 
 
-def test_lpcmci_draws_no_undecided_link():
+def test_lpcmci_outputs_no_undecided_link():
     out = andrey.lpcmci(_cohort_series(), tau_max=1, indep_test="fisherz")
     undecided = [tuple(pair) for pair in out.metadata["undecided_pairs"]]
     assert undecided
@@ -337,7 +335,7 @@ def test_the_notice_names_the_possibly_separable_edges(caplog):
         andrey.pc(df)
     (notice,) = [r.getMessage() for r in caplog.records if r.name == "andrey.api._method"]
     assert 'metadata["possibly_separable"]' in notice
-    assert "3 drawn edges (A and X, B and X, X and Z) are flagged." in notice
+    assert "3 kept edges (A and X, B and X, X and Z) are flagged." in notice
 
 
 def _merged_cohorts(seed: int = 0) -> pd.DataFrame:
@@ -639,10 +637,10 @@ def test_a_flagged_side_is_vetoed_only_by_a_set_within_an_ends_adjacencies():
     with it, cannot be the separating set the search missed; one within an end's other
     adjacencies or undecided partners, or one not known, can. A search that allows latent
     variables reads every flagged pair. The sets are kept only while flags are read."""
-    # Pairs (0, 1), (1, 2), (2, 3) are drawn; 4 and 5 are adjacent to 3 only.
-    drawn = np.zeros((6, 6), dtype=bool)
+    # Pairs (0, 1), (1, 2), (2, 3) are kept; 4 and 5 are adjacent to 3 only.
+    output_adjacency = np.zeros((6, 6), dtype=bool)
     for a, b in ((0, 1), (1, 2), (2, 3), (3, 4), (3, 5)):
-        drawn[a, b] = drawn[b, a] = True
+        output_adjacency[a, b] = output_adjacency[b, a] = True
     tested = [(0, 1), (1, 2), (2, 3)]
     rows = ci_missing.RowCounts()
     rows.add([50] * 3, [0.01] * 3, *zip(*tested))
@@ -652,20 +650,20 @@ def test_a_flagged_side_is_vetoed_only_by_a_set_within_an_ends_adjacencies():
         rows.add([1], [ci_missing.NOT_TESTED], [0], [1], [[4]])  # 4 is beside neither 0 nor 1
         rows.add([1], [ci_missing.NOT_TESTED], [1], [2], [[0]])  # 0 is beside 1
         rows.add([1], [ci_missing.NOT_TESTED], [2], [3], [[4, 5]])  # 4 and 5 are beside 3
-        assert sorted(rows.possibly_separable(drawn)) == tested
-        assert sorted(rows.separable_within(drawn)) == [(1, 2), (2, 3)]
+        assert sorted(rows.possibly_separable(output_adjacency)) == tested
+        assert sorted(rows.separable_within(output_adjacency)) == [(1, 2), (2, 3)]
         # 4 never shares rows with 0: the pair is undecided, so 4 may be adjacent to 0.
         undecided = ci_missing.RowCounts()
         undecided.merge(rows)
         undecided.add([1], [ci_missing.NOT_TESTED], [0], [4], [[]])
-        assert sorted(undecided.separable_within(drawn)) == tested
+        assert sorted(undecided.separable_within(output_adjacency)) == tested
         # A set not known is kept as the empty set, within every end's adjacencies.
         rows.add([1], [ci_missing.NOT_TESTED], [0], [1])
-        assert sorted(rows.separable_within(drawn)) == tested
+        assert sorted(rows.separable_within(output_adjacency)) == tested
     narrowed = ci_missing.RowCounts()
     narrowed.add([50] * 3, [0.01] * 3, *zip(*tested))
     with ci_missing.rows_tested() as running, ci_missing.reading_flags():
         running.merge(narrowed)
         running.add([1], [ci_missing.NOT_TESTED], [0], [1], [[4]])
-        assert ci_missing.running_flags(drawn) == []
-        assert ci_missing.running_flags(drawn, latent=True) == [(0, 1)]
+        assert ci_missing.running_flags(output_adjacency) == []
+        assert ci_missing.running_flags(output_adjacency, latent=True) == [(0, 1)]

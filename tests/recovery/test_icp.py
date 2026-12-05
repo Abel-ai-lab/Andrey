@@ -36,8 +36,8 @@ PARENTS = ["a", "b"]
 def sample(rng: np.random.Generator, n: int, changes: dict[str, tuple[str, float]]) -> np.ndarray:
     """``n`` rows of the SEM, with each named variable changed.
 
-    ``("do", m)`` sets it to ``N(m, 1)`` draws, ``("scale", f)`` multiplies its noise by ``f``, and
-    ``("shift", s)`` adds ``s``.
+    ``("do", m)`` sets it to values sampled from ``N(m, 1)``, ``("scale", f)`` multiplies its noise
+    by ``f``, and ``("shift", s)`` adds ``s``.
     """
     X = np.zeros((n, len(COLUMNS)))
     for j, column in enumerate(COLUMNS):

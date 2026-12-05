@@ -83,7 +83,8 @@ To work on Andrey itself, `uv sync` in the clone sets up a development environme
 Sachs and colleagues (2005) measured 11 proteins and phospholipids in 853 single human immune
 cells. Biologists had already mapped how these molecules signal to one another, so a graph learned
 from the measurements can be checked against a known network of 17 links. `load_dataset` downloads
-the measurements on first use and caches them.
+the measurements on first use and caches them; `dataset_info("sachs")` returns their source, license,
+and citation without downloading.
 
 ```{code-cell} ipython3
 import numpy as np
@@ -270,7 +271,7 @@ ges.structure.oriented_edges() == out.structure.oriented_edges()
 
 On these data GES returns the same graph as PC. Agreement between methods is reassuring but not
 proof: GES's score assumes linear-Gaussian data too. The {doc}`../examples/index` compare more
-methods, and draw the learned graph beside the known one.
+methods, and plot the learned graph beside the known one.
 
 ### Resampling
 
@@ -322,9 +323,9 @@ assert 0.9 < adjacent[columns.index("erk"), columns.index("pka")] <= 0.95
 
 That drops the link between plc and pip3, in 54 of the 100 resamples, and the one between erk and
 pka, in 93. Treat the counts as a ranking of the links, not as probabilities.
-`resampling="bootstrap"` draws all the cells with replacement instead; a resample then repeats some
-cells, so PC's tests see more evidence than it holds and keep weak links more often than they do on
-the data.
+`resampling="bootstrap"` samples as many cells as the dataset contains, with replacement; a resample
+then repeats some cells, so PC's tests see more evidence than it holds and keep weak links more
+often than they do on the data.
 
 ### Checking a result against the data
 
@@ -734,8 +735,12 @@ if __name__ == "__main__":
     main()
 ```
 
-Without the guard the re-imported script starts the search again, the workers fail to start, and
-the fit stops with `RuntimeError: parallel-search workers failed to start`.
+Without the guard the re-imported script starts the fit again, the workers fail to start, and the
+fit stops with `RuntimeError: parallel-search workers failed to start`. A fit starts workers only
+when a pass reaches its work cutoff, so an unguarded script runs on small inputs and fails on
+larger ones. `andrey.bootstrap` starts its workers on any input. On Windows, an unguarded script
+with large inputs, such as GES or PC on 120 variables, can hang instead of stopping with this
+error.
 
 ## Known limits
 

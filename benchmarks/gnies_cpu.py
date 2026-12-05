@@ -65,12 +65,12 @@ from andrey_bench.adapters import andrey_gnies, gnies_gnies
 
 @dataclass(frozen=True, kw_only=True)
 class PaperLinear(Linear):
-    """Linear equations with positive weights: the absolute value of the stock signed draw."""
+    """Linear equations with positive weights: the absolute value of the stock signed weights."""
 
     name: str = "linear_positive"
 
-    def draw_weights(self, draw, rng):
-        return np.abs(super().draw_weights(draw, rng))
+    def sample_weights(self, draw, rng):
+        return np.abs(super().sample_weights(draw, rng))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,7 +79,7 @@ class PaperGaussian(Gaussian):
 
     name: str = "gaussian_u12"
 
-    def draw_scales(self, d, rng):
+    def sample_scales(self, d, rng):
         return np.sqrt(rng.uniform(1.0, 2.0, d))
 
 
@@ -213,7 +213,10 @@ def draw(cell: Cell, seed: int, cell_id: int | None = None) -> Draw:
     for row in chosen:
         env = {}
         for j in (int(j) for j in row):
-            v = rng.uniform(*cell.variance)
+            # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's
+            # arm64 macOS build of ``rng.uniform`` rounds the two as one, changing the last bits.
+            lo, hi = cell.variance
+            v = lo + (hi - lo) * rng.random()
             if cell.intervention == "hard":
                 env[j] = hard(0.0, sd=float(np.sqrt(v)))
             elif cell.intervention == "shift":
