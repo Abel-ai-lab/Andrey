@@ -31,6 +31,7 @@ from andrey.core import ARROW, LATENT, OBSERVED, TAIL
 from andrey.data import DatasetInfo
 from andrey.data.interventions import essential_graph, hard, soft
 from andrey.data.real import SACHS_ARCS, SACHS_NODES
+from andrey.search.gies import cut_pairs, replace_unprotected
 
 # The regimes of simulators that only the benchmark harness has, with their truths.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
@@ -172,10 +173,15 @@ KNOWN_TARGET_CELLS: dict[str, str] = {
     "known_targets_one_setting_gauss_er_d20": "W_K1_p20_n1000",
     "known_targets_two_settings_gauss_er_d20": "W_K2_p20_n1000",
 }
-#: Each cell's number of settings and of targets in a setting.
-KNOWN_TARGET_DESIGNS: dict[str, tuple[int, int]] = {
-    "W_K1_p20_n1000": (1, 10),
-    "W_K2_p20_n1000": (2, 8),
+#: Each cell's number of variables, of settings, and of targets in a setting, its smallest weight,
+#: and the standard deviation a target is set to at mean 0. The cells of Wang et al. split a
+#: permutation of the variables among the settings. ``O1``, 10 settings of one target each at 50
+#: variables, a cell of the comparison that the gate does not run, sets a target to the noise's own
+#: law, so a target without causes is no target of the truth.
+KNOWN_TARGET_DESIGNS: dict[str, tuple[int, int, int, float, float]] = {
+    "W_K1_p20_n1000": (20, 1, 10, 0.1, 0.2**0.5),
+    "W_K2_p20_n1000": (20, 2, 8, 0.1, 0.2**0.5),
+    "O1_perfect_k10_p50_n1000": (50, 10, 1, 0.25, 1.0),
 }
 
 #: The published regimes that :mod:`andrey_bench.regime_models` generates, as its model and noise,
@@ -429,25 +435,37 @@ def known_target_unstack(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[li
 def known_target_datasets(cell: str, count: int | None = None) -> tuple[Dataset, ...]:
     """The stacked data (:func:`known_target_stack`) with the interventional essential graph of
     the true DAG under the targets."""
-    settings, size = KNOWN_TARGET_DESIGNS[cell]
-    d = 20
+    d, settings, size, weight, sd = KNOWN_TARGET_DESIGNS[cell]
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d, avg_degree=1.5),
-        functional=data.functional.linear(weight_range=(0.1, 1.0)),
+        functional=data.functional.linear(weight_range=(weight, 1.0)),
         noise=data.noise.gaussian(),
     )
-    cut = hard(0.0, sd=0.2**0.5)
+    cut = hard(0.0, sd=sd)
     out = []
     for seed in SEEDS[:count]:
-        order = np.random.default_rng([seed, 655]).permutation(d)
-        targets = [
-            sorted(int(v) for v in order[k * size : (k + 1) * size]) for k in range(settings)
-        ]
+        rng = np.random.default_rng([seed, 655])
+        if cell.startswith("W_"):
+            order = rng.permutation(d)
+            targets = [
+                sorted(int(v) for v in order[k * size : (k + 1) * size]) for k in range(settings)
+            ]
+        else:
+            targets = [[int(v)] for v in rng.choice(d, settings, replace=False)]
         envs = [{}] + [dict.fromkeys(setting, cut) for setting in targets]
         ds = scm.sample(n=[1000] * (settings + 1), seed=seed, scale="raw", envs=envs)
+        dag = ds.graph.to_numpy().astype(np.int8)
+        changed = np.zeros((settings + 1, d), dtype=bool)
+        for k, setting in enumerate(targets, start=1):
+            changed[k, setting] = True
+        if sd == 1.0:
+            changed[:, ~(dag == ARROW).any(axis=1)] = False
+        truth = replace_unprotected(dag.copy(), cut_pairs(changed))
         out.append(
             Dataset(
-                known_target_stack(ds.data, ds.env, targets), _cpdag(essential_graph(ds)), seed=seed
+                known_target_stack(ds.data, ds.env, targets),
+                GraphStructure.from_numpy(truth, kind="cpdag"),
+                seed=seed,
             )
         )
     return tuple(out)
