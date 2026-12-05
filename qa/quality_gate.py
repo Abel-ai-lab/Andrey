@@ -67,6 +67,7 @@ from qa.datasets import (
     WEAK_EDGE_CELLS,
     Dataset,
     RegimeSeries,
+    intervention_unstack,
     known_target_unstack,
     load_dataset,
     parents_of,
@@ -85,7 +86,6 @@ from andrey_bench import (  # noqa: E402
 from andrey_bench.adapters.andrey_cdnod import AndreyCDNOD  # noqa: E402
 from andrey_bench.adapters.andrey_dynotears import AndreyDYNOTEARS  # noqa: E402
 from andrey_bench.adapters.andrey_fci_jci import AndreyFCIJCI  # noqa: E402
-from andrey_bench.adapters.andrey_gies import unstack  # noqa: E402
 from andrey_bench.adapters.andrey_jpcmciplus import AndreyJPCMCIPlus  # noqa: E402
 from andrey_bench.adapters.andrey_lingam_ts import (  # noqa: E402
     AndreyLongitudinalLiNGAM,
@@ -226,7 +226,7 @@ UNKNOWN_TARGET_DATA = tuple(UNKNOWN_TARGET_CELLS)
 def gies_fit(x: np.ndarray) -> Any:
     """``andrey.gies`` on the observations in a GIES dataset, its intervention matrix as
     ``targets``."""
-    samples, mask = unstack(x)
+    samples, mask = intervention_unstack(x)
     return andrey.gies(samples, targets=mask)
 
 
