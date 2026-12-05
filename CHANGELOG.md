@@ -48,6 +48,10 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- `pc`, `fci`, `fci_jci`, `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `rsmax2(restrict="pc")`
+  take less time with the `fisherz` test on complete data: the conditioning-size-1 skeleton pass
+  computes a query's p-value only when its partial correlation can separate the pair. Every output
+  is unchanged. ([#1535])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
@@ -3924,3 +3928,4 @@ First alpha release.
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
