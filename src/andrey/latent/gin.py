@@ -26,8 +26,9 @@ The search runs on the columns sorted by :func:`~andrey.core.ties.tie_ranks`, a 
 the data, so every column order of the same data gives the same clusters and order, and lists the
 unordered clusters, which number their latents, by their lowest-ranked column.
 
-Each column's HSIC kernel matrix is built once per fit and reused by every test, so a fit holds one
-``n x n`` matrix per column for ``n`` rows.
+Each column's HSIC kernel matrix and its transpose are built once per fit and reused by every test.
+For ``n`` rows, a fit holds two ``n x n`` matrices per column, plus one more that each test writes
+its products into.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ from itertools import combinations, count, islice
 import numpy as np
 from scipy.special import gammaincc
 
-from andrey.core.independence import gamma_gram, hsic_gamma_log_p
+from andrey.core.independence import gamma_gram, hsic_gamma_log_p, keep_grams
 from andrey.core.output import StructureOutput
 from andrey.core.structure import ARROW, LATENT, OBSERVED, TAIL, GraphStructure
 from andrey.core.ties import KEY_DP, tie_ranks
@@ -249,7 +250,7 @@ def gin(data: np.ndarray, *, alpha: float = 0.05) -> GINResult:
     ranked -= ranked.mean(axis=0)
     unit = ranked * unit_factors(ranked, standardize=True)
     cov = np.cov(unit, rowvar=False)
-    grams = [gamma_gram(ranked[:, j]) for j in range(ranked.shape[1])]
+    grams = keep_grams([gamma_gram(ranked[:, j]) for j in range(ranked.shape[1])])
     clusters = _find_clusters(unit, cov, grams, alpha)
     ordered, unordered = _order_clusters(unit, cov, grams, clusters, alpha)
 
