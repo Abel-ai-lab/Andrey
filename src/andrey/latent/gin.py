@@ -26,8 +26,9 @@ The search runs on the columns sorted by :func:`~andrey.core.ties.tie_ranks`, a 
 the data, so every column order of the same data gives the same clusters and order, and lists the
 unordered clusters, which number their latents, by their lowest-ranked column.
 
-Each column's HSIC kernel matrix is built once per fit and reused by every test, so a fit holds one
-``n x n`` matrix per column for ``n`` rows.
+Each column's HSIC kernel matrix and its transpose are built once per fit and reused by every test.
+For ``n`` rows, a fit holds two ``n x n`` matrices per column, plus one more that each test writes
+its products into.
 """
 
 from __future__ import annotations
