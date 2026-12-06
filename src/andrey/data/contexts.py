@@ -260,28 +260,29 @@ def sample_contexts(
     with probability ``confounder_prob``, with those two variables as its only children. Each
     context variable targets one system variable, with distinct targets while enough system
     variables remain. Every weight is uniform on ``[-1.5, -0.5]`` or ``[0.5, 1.5]``, and every
-    noise term is standard normal. Each system variable's incoming weights are divided by the
-    square root of 1 plus the sum of its squared weights from system variables and confounders,
-    which would give it variance 1 if those causes were independent standard normal.
+    noise term is standard normal. As in the authors' code, each system variable's incoming
+    weights are divided by the square root of 1 plus the sum of its squared weights from system
+    variables and confounders.
 
     The design is diagonal, with ``n_contexts + 1`` contexts of ``n`` rows each. Context 0 is
     observational. In context ``k``, context variable ``k`` is 1 and all others are 0. When a
     context variable is 1, its target's noise has mean 1, and the context variable adds its weight
-    to the target. A ``"perfect"`` intervention also sets all other incoming weights of the target
-    to 0. As in the paper's simulations, JCI Assumptions 1 to 3 hold: no system variable or
-    confounder causes a context variable.
+    to the target. A ``"perfect"`` intervention instead sets every incoming weight of the target to
+    0, the context variable's included, so the target is its noise alone. As in the paper's
+    simulations, JCI Assumptions 1 to 3 hold: no system variable or confounder causes a context
+    variable.
 
     Parameters
     ----------
     n_system : int, default=4
-        The number of system variables, the columns of the data, at least 2. The paper uses 4 for
+        The number of system variables, the columns of the data, at least 1. The paper uses 4 for
         its small models and 10 for its larger ones.
     n_contexts : int, default=2
-        The number of context variables, at least 1. The paper uses 2 by default for its small
-        models and 10 for its larger ones. With more context variables than system variables,
-        targets repeat.
+        The number of context variables, at least 0. The paper uses 0 to 4 for its small models,
+        2 by default, and 10 for its larger ones. With more context variables than system
+        variables, targets repeat.
     n : int, default=500
-        The number of rows per context, at least 2. The default is the paper's.
+        The number of rows per context, at least 1. The default is the paper's.
     edge_prob : float, default=0.5
         The probability of each edge between system variables (epsilon in the paper), in
         ``[0, 1]``. The paper uses 0.5 for its small models and 0.25 for its larger ones.
@@ -313,16 +314,17 @@ def sample_contexts(
     Raises
     ------
     ValueError
-        If ``n_system`` is below 2, ``n_contexts`` below 1, ``n`` below 2, a probability is outside
+        If ``n_system`` or ``n`` is below 1, ``n_contexts`` below 0, a probability is outside
         ``[0, 1]``, or ``intervention`` or ``scale`` is not one of its choices.
 
     Notes
     -----
     **When to use.** Generate data for :func:`~andrey.fci_jci`, which takes ``data`` with ``env``
-    as its environment, and score the fit against :func:`~andrey.data.interventions.domain_pag`
-    of the dataset. The environment is a single index, so with more than one context variable it
-    stands for all of them. For other interventions or another graph, use ``envs=`` on
-    :meth:`~andrey.data.SCM.sample`.
+    as its environment. Score the fit against :func:`~andrey.data.interventions.domain_pag` of
+    the dataset. ``env`` is one index for all context variables. With more than one, it numbers
+    the contexts 0 to ``n_contexts``, and under its default test :func:`~andrey.fci_jci` reads
+    those values as numbers, as its ``env`` parameter describes. For other interventions or
+    another graph, use ``envs=`` on :meth:`~andrey.data.SCM.sample`.
 
     References
     ----------
@@ -337,9 +339,9 @@ def sample_contexts(
     ((1500, 4), [0, 1, 2], [])
     """
     for name, value, least in (
-        ("n_system", n_system, 2),
-        ("n_contexts", n_contexts, 1),
-        ("n", n, 2),
+        ("n_system", n_system, 1),
+        ("n_contexts", n_contexts, 0),
+        ("n", n, 1),
     ):
         if isinstance(value, bool) or not isinstance(value, int | np.integer) or value < least:
             raise ValueError(f"{name} must be a whole number of at least {least}, got {value!r}")

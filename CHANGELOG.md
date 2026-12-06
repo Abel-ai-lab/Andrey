@@ -46,8 +46,7 @@ names its pull request.
   2020): linear-Gaussian data from multiple contexts, a hidden confounder per confounded pair of
   variables, and context variables in a diagonal design. Each context variable shifts one target by
   a mechanism change or a perfect intervention. It returns each row's context, the targets, and the
-  true DAG, so `andrey.data.interventions.domain_pag` gives the truth for `fci_jci`. With
-  `scale="raw", shuffle=False`, it returns the same values as the authors' simulator. ([#1538])
+  true DAG, so `andrey.data.interventions.domain_pag` gives the truth for `fci_jci`. ([#1538])
 - `andrey.data.SCM.sample` accepts `screen` with `envs` instead of raising. The screen checks the
   rows of environment 0, which must have no interventions. ([#1538])
 

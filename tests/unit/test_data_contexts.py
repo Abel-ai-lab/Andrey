@@ -147,9 +147,9 @@ def test_the_domain_pag_of_the_contexts_has_an_arrowhead_from_the_index_at_each_
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"n_system": 1},
-        {"n_contexts": 0},
-        {"n": 1},
+        {"n_system": 0},
+        {"n_contexts": -1},
+        {"n": 0},
         {"n": 2.0},
         {"edge_prob": 1.5},
         {"confounder_prob": -0.1},
