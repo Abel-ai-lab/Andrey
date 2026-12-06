@@ -9,18 +9,18 @@ meta:
 
 # Testing
 
-Every pull request, from a fork too, runs the test suite on Linux with every extra, on Python 3.11
-and 3.14, and the recovery tests without the extras. That suite holds the unit tests, the tests of
+Every pull request, from a fork too, runs the test suite on Linux with every extra on Python 3.11
+and 3.14, plus the recovery tests without the extras. The suite holds the unit tests, the tests of
 the repository's own tools, at least one cheap recovery check per method, and the fast consistency
 tests. The heavy accuracy checks, such as large-input repeats and campaign-style recovery cells, are
-marked `release`: a pull request into a release or topic branch skips them, and the release pull
-request into `main`, a push to `main`, a manual run, and the tag's site deploy run them. Each job
-uses all of the runner's cores with pytest-xdist, and the suite is split into three jobs per Python
-version, which together run every test once with the same results as one core. A pull request that
-changes the code also builds and installs the wheel, and one that changes the code, the
-documentation, or the notebooks builds this website and reruns every notebook, which must reproduce
-the outputs the website shows. NumPy in float64 is the reference: the PyTorch paths must match its
-results and repeat exactly.
+marked `release`: CI never runs them, and we run them with the whole suite before each release. The
+suite runs in ten jobs per Python version and the recovery tests without the extras in two; they
+start beside the lint and type checks and together run every test once. Each job uses all of the
+runner's cores with pytest-xdist and gives the same results as one core. A pull request that changes
+the code also builds and installs the wheel, and one that changes the code, the documentation, or
+the notebooks builds this website and reruns every notebook, which must reproduce the outputs the
+website shows. NumPy in float64 is the reference: the PyTorch paths must match its results and
+repeat exactly.
 
 A pull request into a release or topic branch also has its changes to `tests/` and `qa/` read for
 tests that it skips, loosens, or removes. The `check-test-changes` job compares the head with the
@@ -56,14 +56,12 @@ that was deleted, or an existing test pointed at a new baseline file. A pass is 
 sufficient, so it does not replace review. To see the flags before you push, run `uv run python
 scripts/check_test_changes.py --base origin/<release branch>`.
 
-No CI run takes the `release`-marked checks; they run with the whole suite before each release,
-outside CI. Each release's pull request into `main` also runs a quality gate that fits every
-supported method ({{ n_supported }}) and the supported nonlinear tests to data with known graphs,
-and many of them to the Sachs data too, and the release merges only when every method passes. A push
-that changes only the documentation, the website's files, or a top-level Markdown file such as the
-CHANGELOG reuses the last passing run instead of fitting the methods again. The publish reuses a run
-when the tagged commit has the same files as the commit the gate checked, and runs the gate again
-when it does not.
+Each release's pull request into `main` also runs a quality gate that fits every supported method
+({{ n_supported }}) and the supported nonlinear tests to data with known graphs, and many of them to
+the Sachs data too, and the release merges only when every method passes. A push that changes only
+the documentation, the website's files, or a top-level Markdown file such as the CHANGELOG reuses
+the last passing run instead of fitting the methods again. The publish reuses a run when the tagged
+commit has the same files as the commit the gate checked, and runs the gate again when it does not.
 
 The quality gate also reads the published benchmarks and flags any row where the reference package
 makes significantly fewer errors: the paired 95% interval of the difference in errors, over at

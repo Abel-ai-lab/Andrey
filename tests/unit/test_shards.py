@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.conftest import parse_shard, shard_of
 
@@ -49,3 +51,29 @@ def test_the_parts_of_a_run_are_disjoint_and_together_hold_every_test():
     assert all(parts)
     assert set().union(*parts) == everything
     assert sum(len(part) for part in parts) == len(everything)
+
+
+def _sharded_jobs() -> dict[str, dict]:
+    """Every job of the workflows whose matrix has a ``shard`` axis, by ``workflow:job``."""
+    jobs = {}
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for name, job in yaml.safe_load(path.read_text())["jobs"].items():
+            if "shard" in job.get("strategy", {}).get("matrix", {}):
+                jobs[f"{path.name}:{name}"] = job
+    return jobs
+
+
+def test_every_sharded_job_runs_each_part_of_one_split():
+    """A part missing from a matrix would leave its tests unrun with every job green."""
+    jobs = _sharded_jobs()
+    assert {"ci.yml:checks", "ci.yml:extras"} <= set(jobs)
+    for name, job in jobs.items():
+        listed = job["strategy"]["matrix"]["shard"]
+        parts = [parse_shard(spec) for spec in listed]
+        count = parts[0][1]
+        assert sorted(parts) == [(k, count) for k in range(1, count + 1)], name
+        runs = [step["run"] for step in job["steps"] if "pytest" in step.get("run", "")]
+        assert any("--shard ${{ matrix.shard }}" in run for run in runs), name
+        for step in job["steps"]:
+            for spec in re.findall(r"matrix\.shard == '([^']*)'", step.get("if", "")):
+                assert spec in listed, (name, step["name"])
