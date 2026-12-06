@@ -66,6 +66,9 @@ names its pull request.
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
   schema, only descriptive text changes. ([#1531])
+- For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
+  version instead of three and the recovery tests without the extras in two, and both start beside
+  the lint job instead of after it. The same tests run. ([#1540])
 - For contributors, `scripts/execute_notebooks.py` runs N notebooks at a time with `--jobs N`, or
   only the notebooks named on its command line, and the docs workflow checks the stored notebook
   outputs four notebooks at a time. The comparison is unchanged. ([#1544])
@@ -98,7 +101,12 @@ names its pull request.
   that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
   it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
   of memory, depending on the Python version. The error for a worker that dies mid-pass also names
-  the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
+  the guard. ([#1522])
+- On Windows, a script without the `if __name__ == "__main__":` guard no longer hangs when its fit
+  starts workers on a large input, such as PC or GES on 120 variables: it stops with the same
+  `RuntimeError` as on Linux and macOS. Workers on Windows now read the data they start with, such
+  as the input's covariance, from a temporary file that is removed when they stop, so the data sent
+  to start each worker stay small. Results do not change. ([#1537])
 - On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` to match x86-64 Linux
   when generating edge weights in `weight_range`, noise scales in `variance_range`, uniform noise,
   and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
@@ -3932,4 +3940,6 @@ First alpha release.
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
 [#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
+[#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
+[#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
 [#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
