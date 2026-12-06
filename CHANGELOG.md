@@ -69,7 +69,7 @@ names its pull request.
 - The `fci` docstring states how rule R4 decides the endpoint on a discriminating path: tests of
   the path's ends given its inner nodes, with and without the node, then the recorded separating
   set when neither test separates them, and no mark when no set is recorded. Outputs are
-  unchanged. ([#PR])
+  unchanged. ([#1546])
 - For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
   version instead of three and the recovery tests without the extras in two, and both start beside
   the lint job instead of after it. The same tests run. ([#1540])
@@ -3947,3 +3947,4 @@ First alpha release.
 [#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
 [#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
 [#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
+[#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546
