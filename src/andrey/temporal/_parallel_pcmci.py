@@ -49,9 +49,10 @@ if TYPE_CHECKING:
 #: :data:`POOLED_TESTS` to the pool), and a fit with workers warns once on the default when it nears
 #: it; ``andrey calibrate --method pcmci`` measures the value for a machine. The default is measured
 #: on an AMD EPYC 7713 server with 2, 4, and 8 workers on the series of ``andrey calibrate`` (1,000
-#: steps, ``tau_max=3``), each fit the first of a fresh process, so it includes the pool start: with
-#: up to 140 variables (58,800 links) the pool ran slower than the calling process on some worker
-#: count, and with 160 (76,800 links) faster on every count.
+#: steps, ``tau_max=3``), each fit the first of a fresh process, so it includes the pool start, in
+#: two runs: 160 variables (76,800 links) is the smallest size at which the pool ran faster than the
+#: calling process on every worker count in both. In the second run, 140 variables (58,800 links)
+#: did as well.
 MIN_POOL_PCMCI_WORK: int = 76_800
 
 #: The factories of the tests whose fits can run on the pool, as Andrey registers them: each test

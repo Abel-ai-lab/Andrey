@@ -49,12 +49,12 @@ names its pull request.
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
 - `pcmci` runs PC1 and then MCI on the `andrey.config(n_jobs=...)` worker processes, one variable
-  per task, with the same result bit for bit at any number of workers, metadata included. A fit
-  uses the workers only when its `n * n * tau_max` candidate links reach
-  `ANDREY_PCMCI_PARALLEL_MIN_WORK`, by default 76,800, where the workers repay the cost of starting
-  them; many fits in one process gain from a smaller value, which `andrey calibrate --method pcmci`
-  measures. A fit with more than one worker warns once when it nears the default. Fits with `kci`,
-  `rcot`, `cmiknn`, or `degen_gauss` stay in the calling process. ([#1501])
+  per task, with bit-identical results and metadata for any number of workers. A fit uses workers
+  only when its `n * n * tau_max` candidate links reach `ANDREY_PCMCI_PARALLEL_MIN_WORK` (default
+  76,800); `andrey calibrate --method pcmci` measures a value for your machine. A fit with more than
+  one worker warns once when it nears the default. Fits using `kci`, `rcot`, `cmiknn`,
+  `degen_gauss`, a test registered outside Andrey, or a backend pinned to a torch device run in the
+  calling process. ([#1501])
 - `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
   conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
   correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
