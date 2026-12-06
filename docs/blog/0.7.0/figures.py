@@ -32,7 +32,7 @@ from andrey.viz import LIGHT, Palette, layout, plot
 
 HERE = Path(__file__).parent
 LABELS = ("A", "B", "C", "D", "E")
-# The drawn columns, in causal order: A causes B, C, and D, which cause E.
+# The data's columns, in causal order: A causes B, C, and D, which cause E.
 CAUSAL = [4, 0, 1, 3, 2]
 PALETTE = Palette(
     **{
@@ -57,7 +57,7 @@ def fit(data: np.ndarray, order: tuple[int, ...], rule: str) -> np.ndarray:
 def svg(graph: GraphStructure, positions: dict, highlight: list, size: tuple[int, int]) -> str:
     """One graph over fixed node positions, without the XML declaration."""
     width, height = size
-    drawn = plot(
+    plotted = plot(
         graph,
         palette=PALETTE,
         positions=positions,
@@ -66,7 +66,7 @@ def svg(graph: GraphStructure, positions: dict, highlight: list, size: tuple[int
         width=width,
         height=height,
     )
-    return str(drawn).split("?>", 1)[-1].strip()
+    return str(plotted).split("?>", 1)[-1].strip()
 
 
 def collider_steps(data: np.ndarray, order: tuple[int, ...], rule: str) -> list[tuple[str, bool]]:
@@ -88,11 +88,11 @@ def order_figure() -> str:
     truth = dataset.graph.adjacency[np.ix_(CAUSAL, CAUSAL)]
     positions = layout(GraphStructure.from_numpy(truth, kind="dag", labels=LABELS), "builtin")
 
-    def draw_one(matrix: np.ndarray, kind: str, highlight: list) -> str:
+    def plot_one(matrix: np.ndarray, kind: str, highlight: list) -> str:
         graph = GraphStructure.from_numpy(matrix, kind=kind, labels=LABELS)
         return svg(graph, positions, highlight, (240, 130))
 
-    def draw_collider(key: str) -> str:
+    def plot_collider(key: str) -> str:
         """A collider x -> y <- z as a line of text, its middle node marked."""
         x, y, z = key.split()
         return (
@@ -194,7 +194,7 @@ def order_figure() -> str:
     variants = "".join(
         f'<div class="co-graph" data-graph="{k}" data-count="{counts[k]}" '
         f'data-why="{escape(why(example[k]))}"{"" if k == first else " hidden"}>'
-        f"{draw_one(g, 'cpdag', wrong(g))}</div>"
+        f"{plot_one(g, 'cpdag', wrong(g))}</div>"
         for k, g in enumerate(graphs)
     )
     # The p-value rule's list, with a bar as long as each p-value and the significance level.
@@ -220,7 +220,7 @@ def order_figure() -> str:
     return (
         f'<figure class="co" data-states="{states_json}">'
         '<div class="co-setup"><div class="co-graph">'
-        f'{draw_one(truth, "dag", [])}</div><p class="co-note"><b>The data.</b> A causes B, '
+        f'{plot_one(truth, "dag", [])}</div><p class="co-note"><b>The data.</b> A causes B, '
         "C, and D, and each of them causes E. PC proposes five colliders; two are false.</p></div>"
         '<section class="co-lane co-old"><div class="co-head">'
         '<p class="co-title">0.6.0: column-order rule</p><div class="co-actions">'
@@ -241,7 +241,7 @@ def order_figure() -> str:
         "clearly separated pair goes first, wherever its columns sit.</p>"
         f'<div class="co-body"><ol class="co-rank" aria-label="Colliders by p-value">{rank}'
         f'{axis}</ol><div class="co-side"><div class="co-graph">'
-        f"{draw_one(cpdag, 'cpdag', [])}</div>"
+        f"{plot_one(cpdag, 'cpdag', [])}</div>"
         '<p class="co-note">The true graph, from all 120 orders.</p></div></div></section>'
         f"<figcaption>{escape(caption)}</figcaption></figure>\n"
     )
@@ -256,7 +256,7 @@ def generator_figure() -> str:
     assert degree[0] == degree.max(), "the generator writes the biggest hub first"
     shuffled = np.random.default_rng(7).permutation(10)
 
-    def draw_numbered(columns: np.ndarray) -> str:
+    def plot_numbered(columns: np.ndarray) -> str:
         labels = tuple(str(int(c) + 1) for c in columns)
         graph = GraphStructure.from_numpy(truth, kind="dag", labels=labels)
         return svg(graph, positions, [], (300, 210))
@@ -281,9 +281,9 @@ def generator_figure() -> str:
     return (
         '<figure class="cg"><div class="cg-panels">'
         '<div class="cg-panel"><p class="co-title">Before 0.7.0: column 1 is the hub</p>'
-        f"{draw_numbered(np.arange(10))}</div>"
+        f"{plot_numbered(np.arange(10))}</div>"
         '<div class="cg-panel"><p class="co-title">0.7.0: columns shuffled</p>'
-        f"{draw_numbered(shuffled)}</div>"
+        f"{plot_numbered(shuffled)}</div>"
         '<div class="cg-panel cg-chart"><p class="co-title">p-value rule minus column-order rule, '
         "endpoint errors</p>"
         f'{bars}<p class="cg-axis"><span>fewer errors</span><span>more errors</span></p></div>'
