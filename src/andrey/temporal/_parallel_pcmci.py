@@ -47,8 +47,12 @@ if TYPE_CHECKING:
 #: needs to run its variables on the worker pool; a smaller fit runs them in the caller's process.
 #: ``ANDREY_PCMCI_PARALLEL_MIN_WORK`` overrides it (0 sends every fit of a test of
 #: :data:`POOLED_TESTS` to the pool), and a fit with workers warns once on the default when it nears
-#: it; ``andrey calibrate --method pcmci`` measures the value for a machine.
-MIN_POOL_PCMCI_WORK: int = 20_000
+#: it; ``andrey calibrate --method pcmci`` measures the value for a machine. The default is measured
+#: on an AMD EPYC 7713 server with 2, 4, and 8 workers on the series of ``andrey calibrate`` (1,000
+#: steps, ``tau_max=3``), each fit the first of a fresh process, so it includes the pool start: with
+#: up to 140 variables (58,800 links) the pool ran slower than the calling process on some worker
+#: count, and with 160 (76,800 links) faster on every count.
+MIN_POOL_PCMCI_WORK: int = 76_800
 
 #: The factories of the tests whose fits can run on the pool, as Andrey registers them: each test
 #: pickles with the data it holds and computes every query on NumPy, unless the backend is pinned

@@ -49,12 +49,12 @@ names its pull request.
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
 - `pcmci` runs PC1 and then MCI on the `andrey.config(n_jobs=...)` worker processes, one variable
-  per task, so it runs faster with more than one worker, with the same result bit for bit at any
-  number of workers, metadata included. A fit uses the workers only when its `n * n * tau_max`
-  candidate links reach `ANDREY_PCMCI_PARALLEL_MIN_WORK`; `andrey calibrate --method pcmci`
-  measures the value for a machine, and a fit with more than one worker warns once when it nears
-  the default. Fits with `kci`, `rcot`, `cmiknn`, or `degen_gauss` stay in the calling process.
-  ([#1501])
+  per task, with the same result bit for bit at any number of workers, metadata included. A fit
+  uses the workers only when its `n * n * tau_max` candidate links reach
+  `ANDREY_PCMCI_PARALLEL_MIN_WORK`, by default 76,800, where the workers repay the cost of starting
+  them; many fits in one process gain from a smaller value, which `andrey calibrate --method pcmci`
+  measures. A fit with more than one worker warns once when it nears the default. Fits with `kci`,
+  `rcot`, `cmiknn`, or `degen_gauss` stay in the calling process. ([#1501])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
