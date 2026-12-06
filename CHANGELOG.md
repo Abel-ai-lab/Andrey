@@ -62,6 +62,9 @@ names its pull request.
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
   schema, only descriptive text changes. ([#1531])
+- For contributors, the quality gate starts its wGCM and PCM cells first, with its other slowest
+  cells, so no worker is left fitting one of them after the others finish. It fits the same cells
+  and reports the same verdicts. ([#1542])
 
 ### Deprecated
 
@@ -3924,3 +3927,4 @@ First alpha release.
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1542]: https://github.com/Abel-ai-lab/Andrey/pull/1542
