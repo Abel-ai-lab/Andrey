@@ -1,4 +1,4 @@
-"""Check topology, reproducibility, and finite samples across functional and noise families."""
+"""Check topology, reproducibility, and finite values across functional and noise families."""
 
 from __future__ import annotations
 
@@ -209,7 +209,7 @@ def test_location_scale_rejects_unitless():
         data.sample_scm(functional="location_scale", d=6, n=10, seed=0, scale="unitless")
 
 
-#: The first row of each functional's raw sample at ``d=5, n=20, seed=0, density=2.0``.
+#: The first row of each functional's raw data at ``d=5, n=20, seed=0, density=2.0``.
 RECORDED_FIRST_ROWS = {
     "linear": [-1.294827865, -1.902191957, -1.754535235, -0.5607019596, -3.662228292],
     "additive_noise": [-2.728147483, -1.902191957, -3.095045662, -1.759770999, -9.021055629],
@@ -219,7 +219,7 @@ RECORDED_FIRST_ROWS = {
 
 
 @pytest.mark.parametrize("functional", sorted(RECORDED_FIRST_ROWS))
-def test_each_functional_keeps_its_recorded_draws(functional):
+def test_each_functional_keeps_its_recorded_values(functional):
     """A change to a weight, noise, or column stream moves these values by far more than the
     tolerance, which only absorbs last-bit differences between CPUs."""
     ds = data.sample_scm(functional=functional, d=5, n=20, seed=0, density=2.0, scale="raw")
@@ -240,11 +240,11 @@ def test_non_gaussian_noise_finite_and_centered(noise_name):
     assert np.all(np.isfinite(ds.data))
     # Every noise family is normalized to ~unit variance, so column spreads stay well-scaled.
     assert 0.5 < np.median(ds.data.std(axis=0)) < 20
-    # Unit-variance draws: a column's mean over n rows has standard error 1 / sqrt(n), and 5 of
+    # Unit-variance samples: a column's mean over n rows has standard error 1 / sqrt(n), and 5 of
     # them is far below the means of uncentered exponential (1) or Gumbel (0.45) noise.
     n = 4000
-    draws = getattr(data.noise, noise_name)().draw(n, np.ones(20), np.random.default_rng(0))
-    assert np.abs(draws.mean(axis=0)).max() < 5 / np.sqrt(n)
+    sampled = getattr(data.noise, noise_name)().sample(n, np.ones(20), np.random.default_rng(0))
+    assert np.abs(sampled.mean(axis=0)).max() < 5 / np.sqrt(n)
 
 
 def test_positive_weights_are_the_signed_weights_in_absolute_value():
@@ -266,7 +266,7 @@ def test_positive_weights_are_the_signed_weights_in_absolute_value():
 
 
 @pytest.mark.parametrize("noise_name", ["gaussian", "uniform", "laplace", "exponential", "gumbel"])
-def test_variance_range_draws_each_noise_variance_from_it(noise_name):
+def test_variance_range_samples_each_noise_variance_from_it(noise_name):
     from scipy import stats
 
     noise = getattr(data.noise, noise_name)(variance_range=(1.0, 2.0))
@@ -304,7 +304,7 @@ def test_bad_variance_ranges_raise(build, match):
         (data.functional.linear(), data.noise.gaussian(variance_range=(1.0, 2.0))),
     ],
 )
-def test_unitless_rejects_the_weights_and_variances_it_draws_itself(functional, noise):
+def test_unitless_rejects_the_weights_and_variances_it_samples_itself(functional, noise):
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=6, avg_degree=2.0), functional=functional, noise=noise
     )

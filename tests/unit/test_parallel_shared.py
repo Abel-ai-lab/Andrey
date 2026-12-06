@@ -1,23 +1,28 @@
 """One shared read-only matrix per worker pool: the bytes workers read, the shared file's life,
-and the pickled route.
+the pickled route, and the spawn route.
 
 On Linux with the forkserver, the GES, skeleton, and target-list pools give their workers one copy
 of the covariance or correlation matrix in an unnamed ``/dev/shm`` file (:class:`~andrey.search.
 _parallel.PoolMatrix`); elsewhere, or when the file cannot be made, each worker's start pickles the
 matrix. A worker must read the parent's exact bytes either way and hold no private copy on the
 shared route. The file never has a name, and no process of the pool holds it once its pool closes,
-fails to start, or fails a task.
+fails to start, or fails a task. On Windows, each pool's initializer arguments travel in a
+temporary file instead of each worker's start data, and the file is removed with the pool; the
+tests take that route on spawn elsewhere too.
 """
 
 from __future__ import annotations
 
 import os
 import pickle
+import sys
 import tempfile
 import tracemalloc
 import types
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from multiprocessing import reduction
+from multiprocessing.process import BaseProcess
 
 import numpy as np
 import pytest
@@ -395,6 +400,68 @@ def test_a_target_worker_rebuilds_the_callers_search(name):
     same(rebuilt, search)
 
 
+# --- on Windows, the initializer's arguments travel in a file -------------------------------------
+
+
+def test_only_windows_takes_the_file_route():
+    """Elsewhere, an argument whose pickle serves only one process, such as a torch tensor shared by
+    file descriptor, must travel in each worker's start data."""
+    for context in (par.mp.get_context("spawn"), par.pick_context()):
+        assert par._args_in_file(context) == (sys.platform == "win32")
+
+
+@pytest.fixture
+def spawned(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every pool starts its workers with spawn and hands them its initializer's arguments in a
+    file, as on Windows; the paths of the files, in the order the pools write them."""
+    monkeypatch.setattr(par, "_forkserver_starts", lambda: False)
+    monkeypatch.setattr(par, "fork_safe", lambda: False)
+    monkeypatch.setattr(par, "_args_in_file", lambda context: context.get_start_method() == "spawn")
+    written: list[str] = []
+    real = par._write_initargs
+
+    def spy(initargs: tuple) -> str:
+        written.append(real(initargs))
+        return written[-1]
+
+    monkeypatch.setattr(par, "_write_initargs", spy)
+    return written
+
+
+def test_a_spawned_workers_start_data_do_not_grow_with_its_arguments(spawned, monkeypatch):
+    """The parent writes a worker's start data whole; on Windows, writing more than the pipe's
+    buffer to a worker that died at start never returns, so the start data must stay small."""
+    sizes: list[int] = []
+    real = reduction.dump
+
+    def dump(obj: object, file, protocol: int | None = None) -> None:
+        start = file.tell()
+        real(obj, file, protocol)
+        if isinstance(obj, BaseProcess):
+            sizes.append(file.tell() - start)
+
+    monkeypatch.setattr(reduction, "dump", dump)
+    for matrix in (np.eye(1), np.cov(_data(d=200), rowvar=False)):
+        with par.ProcessPool(1, par.pick_context(), _keep, (matrix,)) as pool:
+            assert pool.submit(_kept_probe).result()[0] == par.digest(matrix)
+    small, large = sizes
+    assert abs(large - small) < 64  # a 320 KB covariance adds nothing to the start data
+
+
+def test_no_spawned_pools_file_outlives_it(spawned):
+    cov = BICScore(_data(d=20)).cov
+    wset = _ges_pool(cov, workers=3)
+    try:
+        assert len(spawned) == 3 and all(os.path.exists(path) for path in spawned)
+        probes = [pool.submit(_ges_probe).result() for pool in wset._pools]
+    finally:
+        wset.close()
+    assert {found for found, _, _ in probes} == {par.digest(cov)}
+    with pytest.raises(RuntimeError, match="failed to start"):
+        _ges_pool(cov, penalty=-1.0)  # each worker's score rejects the penalty
+    assert len(spawned) == 5 and not any(os.path.exists(path) for path in spawned)
+
+
 # --- no shared file outlives its pool -------------------------------------------------------------
 
 
@@ -407,14 +474,14 @@ def test_no_shared_file_outlives_a_failed_start(files):
     pool = sk.SkeletonWorkerPool(test, 2)
     pool._n = "bad"  # each worker's test rejects the sample count
     try:
-        executor, _ = pool._ensure()
-        with pytest.raises(BrokenProcessPool):
-            executor.submit(int).result()
+        with pytest.raises(RuntimeError, match="failed to start") as failed:
+            pool._ensure()
+        assert isinstance(failed.value.__cause__, BrokenProcessPool)
     finally:
         pool.close()
     search = local_search(_data(d=20), alpha=0.05, indep_test="fisherz")
     search.test._n = "bad"
-    with pytest.raises(RuntimeError, match="worker died"):
+    with pytest.raises(RuntimeError, match="failed to start"):
         tg._pooled(search, _target_probe, list(range(4)), 2)
     assert len(files) == 3
     assert all(handle.closed and not _holders(file) for file, handle in files)
@@ -533,3 +600,12 @@ def test_the_pickled_route_answers_as_the_shared_one(pooled, request):
     shared = _fits(x)
     request.getfixturevalue("no_room")
     assert _fits(x) == shared
+
+
+def test_the_spawn_route_answers_as_one_process(pooled, spawned):
+    x = _data(n=400, d=14, seed=5)
+    serial = _fits(x, n_jobs=1)
+    assert not spawned
+    assert _fits(x) == serial
+    assert len(spawned) == 4  # GES's two single-worker pools, the skeleton, and the targets
+    assert not any(os.path.exists(path) for path in spawned)

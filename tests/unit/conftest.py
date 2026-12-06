@@ -147,11 +147,11 @@ def pools(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     from andrey.constraint import _parallel_skeleton
 
     created: list[int] = []
-    real = _parallel_skeleton.ProcessPoolExecutor
+    real = _parallel_skeleton.ProcessPool
 
     def spy(*args, **kwargs):
         created.append(kwargs["max_workers"])
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(_parallel_skeleton, "ProcessPoolExecutor", spy)
+    monkeypatch.setattr(_parallel_skeleton, "ProcessPool", spy)
     return created

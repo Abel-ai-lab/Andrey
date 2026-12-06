@@ -25,6 +25,7 @@ from andrey.core import ci, ci_missing, score_delta
 from andrey.core.ci import make_indep_test
 from andrey.core.score import BICScore
 from andrey.temporal import lpcmci_lattice
+from qa import datasets as qd
 from qa import identity
 from qa import quality_gate as qg
 
@@ -153,7 +154,7 @@ def test_igsp_moves_its_targets_with_the_columns_and_keeps_its_environments(monk
     rng = np.random.default_rng(1)
     samples = rng.standard_normal((150, 4))
     env = np.arange(150) * 3 // 150
-    x = qg.known_target_stack(samples, env, [[1], [2, 3]])
+    x = qd.known_target_stack(samples, env, [[1], [2, 3]])
     calls = spy(monkeypatch, "igsp")
     refit = identity.FITS["IGSP"].refit
     assert refit is not None
@@ -367,8 +368,8 @@ def test_a_documented_exception_is_not_a_failure_under_a_column_order(monkeypatc
     monkeypatch.setitem(
         identity.DOCUMENTED, "PCMCIplus", (frozenset({"metadata.p_values"}), "a documented reason")
     )
-    draw = iter([("PCMCIplus", "d", 0, np.zeros((3, 2)))])
-    monkeypatch.setattr(identity, "corpus", lambda methods, seeds: draw)
+    corpus = iter([("PCMCIplus", "d", 0, np.zeros((3, 2)))])
+    monkeypatch.setattr(identity, "corpus", lambda methods, seeds: corpus)
     _, findings = identity.run(["PCMCIplus"], 1, shuffle=1)
     assert [kind for kind, _ in findings] == ["documented"]
     assert "a documented reason" in findings[0][1]
@@ -640,7 +641,7 @@ def test_a_deletion_test_over_reordered_columns_counts_in_the_columns_of_its_sou
 
 
 def test_a_fit_on_data_with_missing_values_records_its_query_counts() -> None:
-    rows, findings = identity.run(["PC-ambiguous"], seeds=1)
+    rows, findings = identity.run(["PC-ambiguous"], count=1)
     assert findings == [] and rows[0]["ci_queries"] > 0
     assert rows[0]["ci_sets"]
 
@@ -777,9 +778,9 @@ def test_each_option_fit_names_a_supported_method_and_its_own_data() -> None:
     assert set(options.values()) == {"possibly_separable", "degrees_of_freedom"}
     for name, option in identity.OPTIONS.items():
         assert option.method in qg.SUPPORTED
-        assert option.dataset in identity.OPTION_DRAWS
+        assert option.dataset in identity.OPTION_DATASETS
         assert identity.datasets(name) == (option.dataset,)
-        x = identity.draws(option.dataset)[0].data
+        x = identity.load(option.dataset)[0].data
         if options[name] == "possibly_separable":
             assert np.isnan(x).any()
         else:
@@ -789,24 +790,24 @@ def test_each_option_fit_names_a_supported_method_and_its_own_data() -> None:
     assert {n.split("-")[1] for n in nonempty} == {"chisq", "gsq"}
 
 
-def test_no_row_of_the_cohort_draws_measures_both_ends_of_the_cohorts() -> None:
+def test_no_row_of_the_cohort_datasets_measures_both_ends_of_the_cohorts() -> None:
     """No row observes a column of 4-6 with one of 10-13: those pairs stay undecided."""
-    for draw in identity.draws("cohorts_d14_n2000"):
-        observed = ~np.isnan(draw.data)
+    for generated in identity.load("cohorts_d14_n2000", None):
+        observed = ~np.isnan(generated.data)
         assert observed[:, :4].all()
         assert not (observed[:, 4:7].any(axis=1) & observed[:, 10:14].any(axis=1)).any()
         assert observed.any(axis=1).all() and (~observed).any(axis=1).all()
 
 
 @pytest.mark.parametrize("name", list(identity.OPTIONS))
-def test_each_option_changes_the_answer_on_a_draw_of_its_data(name: str) -> None:
+def test_each_option_changes_the_answer_on_a_generated_dataset_of_its_setting(name: str) -> None:
     """The option is fitted where it matters: the same call at the option's default returns a
-    different answer on at least one of the first two draws."""
+    different answer on at least one of the first two generated datasets."""
     option = identity.OPTIONS[name]
     with andrey.config(backend="numpy", n_jobs=1):
         differs = []
-        for draw in identity.draws(option.dataset)[: identity.SEEDS]:
-            x = np.ascontiguousarray(draw.data)
+        for generated in identity.load(option.dataset):
+            x = np.ascontiguousarray(generated.data)
             differs.append(
                 identity.digest(option.call(x)) != identity.digest(option.call(x, **option.options))
             )
@@ -820,7 +821,7 @@ def test_an_option_fit_gives_the_same_graph_in_any_column_order_on_any_workers(n
     assert {"possibly_separable", "undecided_pairs", "never_observed_together"} <= set(
         identity.NODE_LISTS
     )
-    rows, findings = identity.run([name], seeds=1, shuffle=2, workers=2)
+    rows, findings = identity.run([name], count=1, shuffle=2, workers=2)
     assert findings == []
     assert {r["method"] for r in rows} == {name}
     assert {(r["permutation"], r["workers"]) for r in rows} == {(0, 1), (1, 1), (2, 1), (0, 2)}
@@ -828,7 +829,7 @@ def test_an_option_fit_gives_the_same_graph_in_any_column_order_on_any_workers(n
 
 def test_pnl_is_refitted_on_workers_and_gives_the_same_bits() -> None:
     assert "PNL" in identity.WORKER_METHODS
-    rows, findings = identity.run(["PNL"], seeds=1, workers=2)
+    rows, findings = identity.run(["PNL"], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
 
@@ -884,7 +885,7 @@ FAMILY_STAGES: dict[str, tuple[str, set[str]]] = {
 
 
 def _fit_on(name: str, dataset: str, *, checkpoints: bool) -> tuple[Any, dict, list]:
-    x = np.ascontiguousarray(identity.draws(dataset)[0].data)
+    x = np.ascontiguousarray(identity.load(dataset)[0].data)
     fit = identity.FITS[name]
     with identity.counting(fit.alpha) as counts, identity.checkpointing(checkpoints) as recorder:
         out = fit.call(x)
@@ -933,7 +934,7 @@ def test_a_checkpointed_fit_gives_the_answer_and_counts_of_the_plain_fit_and_the
 def test_a_skeleton_search_records_every_size_from_zero_in_order_and_then_its_end(
     name: str,
 ) -> None:
-    dataset = min(identity.datasets(name), key=lambda d: identity.draws(d)[0].data.shape[1])
+    dataset = min(identity.datasets(name), key=lambda d: identity.load(d)[0].data.shape[1])
     _, _, records = _fit_on(name, dataset, checkpoints=True)
     skeleton = [(r.stage, r.level) for r in records if r.stage.startswith("skeleton.")]
     sizes = [level for stage, level in skeleton if stage == "skeleton.size"]
@@ -996,7 +997,7 @@ def test_ges_records_only_the_moves_the_knowledge_admits(monkeypatch) -> None:
         return verdicts[-1]
 
     monkeypatch.setattr(ges_module, "admits", rejecting_every_other_move)
-    data = np.ascontiguousarray(identity.draws("linear_gauss_er_d20")[0].data)
+    data = np.ascontiguousarray(identity.load("linear_gauss_er_d20")[0].data)
     with identity.checkpointing(True) as recorder:
         andrey.ges(data, knowledge=andrey.Knowledge(forbidden=[(0, 1)]))
     stages = [r.stage for r in recorder.records if r.stage != "ges.total"]
@@ -1096,7 +1097,7 @@ def test_the_refits_run_with_the_sink_unset(monkeypatch) -> None:
 
     monkeypatch.setitem(identity.FITS, "GES", identity.Fit(call))
     monkeypatch.setattr(identity, "datasets", lambda method: ("asia_gauss",))
-    identity.run(["GES"], seeds=1, shuffle=2, checkpoints={})
+    identity.run(["GES"], count=1, shuffle=2, checkpoints={})
     assert seen == [True, False, False]
 
 
@@ -1446,14 +1447,14 @@ def test_a_fit_with_equal_stages_and_equal_output_or_no_stages_is_not_reported(c
 # ---- a stage a planted change reaches --------------------------------------------------------
 
 
-def _recorded(method, datasets, monkeypatch, *patches, seeds=1) -> tuple[dict, dict]:
+def _recorded(method, datasets, monkeypatch, *patches, count=1) -> tuple[dict, dict]:
     """The manifest and the stages of ``method`` on ``datasets`` with ``patches`` applied."""
     with monkeypatch.context() as patched:
         patched.setattr(identity, "datasets", lambda _method: datasets)
         for patch in patches:
             patch(patched)
         records: dict[tuple, list] = {}
-        rows, _ = identity.run([method], seeds, checkpoints=records)
+        rows, _ = identity.run([method], count, checkpoints=records)
     return {"header": {}, "rows": rows}, {k: identity.stages_of(v) for k, v in records.items()}
 
 
@@ -1540,10 +1541,10 @@ def test_one_planted_change_on_two_datasets_gives_two_fingerprints_and_one_stage
     assert "by stage 2 rows: pc.meek cpdag value -- PC (asia_gauss, linear_gauss_er_d20)" in out
 
 
-def test_one_planted_change_on_two_fits_of_one_draw_gives_one_fingerprint(
+def test_one_planted_change_on_two_fits_of_one_dataset_gives_one_fingerprint(
     monkeypatch, capsys
 ) -> None:
-    monkeypatch.setitem(identity.LARGER_DATASETS, "again", lambda: identity.draws("asia_gauss"))
+    monkeypatch.setitem(identity.LARGER_DATASETS, "again", ("asia", {"noise": "gaussian"}))
     pair = ("asia_gauss", "again")
     base, base_stages = _recorded("PC", pair, monkeypatch)
     head, head_stages = _recorded("PC", pair, monkeypatch, _end_the_first_directed_edge_after_meek)
@@ -1561,9 +1562,9 @@ def test_with_the_mode_off_a_row_gains_nothing_and_with_it_on_only_the_two_field
 ) -> None:
     monkeypatch.setattr(identity, "datasets", lambda method: ("asia_gauss",))
     for method in ("PC", "GES", "IAMB"):
-        plain, _ = identity.run([method], seeds=1)
+        plain, _ = identity.run([method], count=1)
         records: dict[tuple, list] = {}
-        recorded, _ = identity.run([method], seeds=1, checkpoints=records)
+        recorded, _ = identity.run([method], count=1, checkpoints=records)
         assert all(not k.startswith("checkpoint") for r in plain for k in r)
         fields = ("checkpoints", "checkpoint_records")
         assert [{k: v for k, v in r.items() if k not in fields} for r in recorded] == plain
@@ -1575,10 +1576,10 @@ def test_with_the_mode_off_a_row_gains_nothing_and_with_it_on_only_the_two_field
 def test_a_manifest_and_its_sidecar_compare_end_to_end(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(identity, "datasets", lambda method: ("asia_gauss",))
     base, head = tmp_path / "base.json", tmp_path / "head.json"
-    assert identity.main(["PC", "-o", str(base), "--checkpoints", "--seeds", "1"]) == 0
+    assert identity.main(["PC", "-o", str(base), "--checkpoints", "--count", "1"]) == 0
     with monkeypatch.context() as patched:
         _end_the_first_directed_edge_after_meek(patched)
-        assert identity.main(["PC", "-o", str(head), "--checkpoints", "--seeds", "1"]) == 0
+        assert identity.main(["PC", "-o", str(head), "--checkpoints", "--count", "1"]) == 0
     sidecar = tmp_path / "base.json.checkpoints.npz"
     assert (
         sidecar.is_file() and json.loads(base.read_text())["header"]["checkpoints"] == sidecar.name
@@ -1597,10 +1598,10 @@ def _checkpointed_pc_manifests(tmp_path, monkeypatch) -> tuple[Path, Path, Path]
     monkeypatch.setattr(identity, "datasets", lambda method: ("asia_gauss",))
     paths = tuple(tmp_path / f"{name}.json" for name in ("base", "head", "other"))
     for path in paths[:2]:
-        assert identity.main(["PC", "-o", str(path), "--checkpoints", "--seeds", "1"]) == 0
+        assert identity.main(["PC", "-o", str(path), "--checkpoints", "--count", "1"]) == 0
     with monkeypatch.context() as patched:
         _end_the_first_directed_edge_after_meek(patched)
-        assert identity.main(["PC", "-o", str(paths[2]), "--checkpoints", "--seeds", "1"]) == 0
+        assert identity.main(["PC", "-o", str(paths[2]), "--checkpoints", "--count", "1"]) == 0
     return paths
 
 
@@ -1721,20 +1722,18 @@ def test_the_full_graph_searches_are_refitted_on_workers_through_the_pool(
 
     assert name in identity.WORKER_METHODS
     started: list[int] = []
-    real = tg.ProcessPoolExecutor
-    monkeypatch.setattr(
-        tg, "ProcessPoolExecutor", lambda *a, **k: started.append(1) or real(*a, **k)
-    )
-    rows, findings = identity.run([name], seeds=1, workers=2)
+    real = tg.ProcessPool
+    monkeypatch.setattr(tg, "ProcessPool", lambda *a, **k: started.append(1) or real(*a, **k))
+    rows, findings = identity.run([name], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
     assert started
 
 
 def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypatch) -> None:
-    """Both draws of LPCMCI's path dataset build a lattice at the constants as shipped, and the
-    lattice's answers are counted and hashed as the inversion's are: the fit equals the batched
-    one in bits and in queries."""
+    """Both generated datasets of LPCMCI's path dataset build a lattice at the constants as shipped,
+    and the lattice's answers are counted and hashed as the inversion's are: the fit equals the
+    batched one in bits and in queries."""
     (dataset,) = identity.PATH_DATASETS["LPCMCI"]
     assert identity.datasets("LPCMCI")[-1] == dataset
     builds: list[bool] = []
@@ -1747,13 +1746,13 @@ def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypat
     monkeypatch.setattr(lpcmci_lattice.SubsetLattice, "build", build)
     fit = identity.FITS["LPCMCI"]
     with andrey.config(backend="numpy", n_jobs=1):
-        x0, x1 = (np.ascontiguousarray(d.data) for d in identity.draws(dataset))
+        x0, x1 = (np.ascontiguousarray(d.data) for d in identity.load(dataset, None))
         fit.call(x0)
-        assert builds  # draw 0 reaches the lattice
+        assert builds  # the first generated dataset reaches the lattice
         builds.clear()
         with identity.counting(fit.alpha) as lattice_counts:
             on_lattice = fit.call(x1)
-        assert builds  # draw 1 reaches it too
+        assert builds  # the second reaches it too
         monkeypatch.setattr(lpcmci_lattice, "MIN_SUBSETS", 10**9)
         with identity.counting(fit.alpha) as batched_counts:
             batched = fit.call(x1)
@@ -1763,7 +1762,7 @@ def test_lpcmci_is_fitted_on_a_series_whose_searches_reach_the_lattice(monkeypat
 
 
 def test_regime_pcmci_is_fitted_on_series_that_switch_between_regimes() -> None:
-    """Beside the gate's series, the corpus draws two of its own: its fit has failed starts and
+    """Beside the gate's series, the corpus generates two of its own: its fit has failed starts and
     ties on both, and the second has variable ranks that differ from its positions."""
     assert identity.datasets("RPCMCI") == (
         *qg.SUPPORTED["RPCMCI"].datasets,
@@ -1771,14 +1770,14 @@ def test_regime_pcmci_is_fitted_on_series_that_switch_between_regimes() -> None:
         "regime_sign_d2_n600",
     )
     *_, (_, _, _, wide), (_, _, _, x) = [
-        c for c in identity.corpus(["RPCMCI"], seeds=1)
-    ]  # one draw of each series
+        c for c in identity.corpus(["RPCMCI"], count=1)
+    ]  # one dataset of each series
     assert x.shape == (600, 2) and wide.shape == (600, 3)
     assert not identity.FITS["RPCMCI"].shuffled
 
 
 def test_the_parts_of_a_regime_output_name_its_weights_and_each_regime() -> None:
-    x = identity.draws("regime_sign_d2_n600")[0].data
+    x = identity.load("regime_sign_d2_n600")[0].data
     out = identity.FITS["RPCMCI"].call(x)
     names = identity.parts(out)
     assert {"regimes", "0.graph", "1.graph", "metadata.objective"} <= set(names)
@@ -1797,14 +1796,31 @@ def test_regime_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> No
 
     assert "RPCMCI" in identity.WORKER_METHODS
     started: list[int] = []
-    real = pr.ProcessPoolExecutor
+    real = pr.ProcessPool
     monkeypatch.setattr(
-        pr, "ProcessPoolExecutor", lambda **k: started.append(k["max_workers"]) or real(**k)
+        pr, "ProcessPool", lambda **k: started.append(k["max_workers"]) or real(**k)
     )
-    rows, findings = identity.run(["RPCMCI"], seeds=1, workers=2)
+    rows, findings = identity.run(["RPCMCI"], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
     assert started == [2] * len(identity.datasets("RPCMCI"))  # one pool for each series
+
+
+def test_pcmci_is_refitted_on_workers_through_the_pool(monkeypatch) -> None:
+    """The refit sends every PCMCI fit to the pool, so the check compares pooled fits, not serial
+    ones; the corpus series are below the default cutoff."""
+    from andrey.temporal import _parallel_pcmci as pp
+
+    assert "PCMCI" in identity.WORKER_METHODS
+    started: list[int] = []
+    real = pp.ProcessPool
+    monkeypatch.setattr(
+        pp, "ProcessPool", lambda **k: started.append(k["max_workers"]) or real(**k)
+    )
+    rows, findings = identity.run(["PCMCI"], count=1, workers=2)
+    assert findings == []
+    assert {r["workers"] for r in rows} == {1, 2}
+    assert started == [2] * len(identity.datasets("PCMCI"))  # one pool for each series
 
 
 @pytest.mark.parametrize(
@@ -1819,14 +1835,12 @@ def test_the_fcm_regressions_are_refitted_on_workers_through_the_pool(
 
     assert name in identity.WORKER_METHODS
     assert dataset in identity.datasets(name)
-    assert identity.draws(dataset)[0].data.shape[1] <= (4 if name == "CPCMGraph" else 5)
+    assert identity.load(dataset)[0].data.shape[1] <= (4 if name == "CPCMGraph" else 5)
     started: list[int] = []
-    real = fcm_pool.ProcessPoolExecutor
-    monkeypatch.setattr(
-        fcm_pool, "ProcessPoolExecutor", lambda *a, **k: started.append(1) or real(*a, **k)
-    )
+    real = fcm_pool.ProcessPool
+    monkeypatch.setattr(fcm_pool, "ProcessPool", lambda *a, **k: started.append(1) or real(*a, **k))
     monkeypatch.setattr(identity, "datasets", lambda method: (dataset,))
-    rows, findings = identity.run([name], seeds=1, workers=2)
+    rows, findings = identity.run([name], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
     assert started

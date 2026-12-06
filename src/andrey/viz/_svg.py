@@ -1,8 +1,8 @@
 """Pure-Python SVG-string emitter for ``andrey.viz`` scenes. No third-party dependencies.
 
-Every mark is drawn by shape -- an arrowhead (``ARROW``), a hollow circle (``CIRCLE``), or a plain
+Every mark is a shape -- an arrowhead (``ARROW``), a hollow circle (``CIRCLE``), or a plain
 tail (nothing) -- so the grammar is colorblind-safe and the emitted string is self-contained. A
-2-cycle is drawn as two parallel curved edges (feedback), distinct from a single double-headed
+2-cycle is plotted as two parallel curved edges (feedback), distinct from a single double-headed
 bidirected edge (a latent confounder). An edge that would cross another node bends around it. An
 intervened node is a square, and a cross marks the middle of each edge with an arrowhead into it,
 whether the intervention cuts that edge (hard) or keeps it (soft).
@@ -72,12 +72,12 @@ def _path(d: str, stroke: str) -> str:
     )
 
 
-LABEL_W = 7.0  # the widest a label character draws at font-size 11, weight 600
+LABEL_W = 7.0  # the widest label character at font-size 11, weight 600
 LABEL_H = 16.0  # a label's drop below its node: 12 to the baseline, 4 of descender
 
 
 def footprint(label: str, inside: bool) -> tuple[float, float]:
-    """Width and height of what a node draws: its circle, and the label under it unless inside."""
+    """Width and height of a node: its circle, and the label under it unless inside."""
     if inside:
         return 2 * NODE_R, 2 * NODE_R
     return max(2 * NODE_R, len(label) * LABEL_W), 2 * (NODE_R + LABEL_H)
@@ -86,7 +86,7 @@ def footprint(label: str, inside: bool) -> tuple[float, float]:
 def _text(
     x: float, y: float, s: str, color: str, *, center: bool = False, halo: str | None = None
 ) -> str:
-    """Draw a label; ``halo`` outlines its letters in that color under the fill, over any edge."""
+    """Render a label; ``halo`` outlines its letters in that color under the fill, over any edge."""
     baseline = ' dominant-baseline="central"' if center else ""
     outline = (
         f' stroke="{halo}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"'
@@ -100,7 +100,7 @@ def _text(
 
 
 def _head(px: float, py: float, dx: float, dy: float, glyph: str, color: str, surface: str) -> str:
-    """Draw the endpoint glyph at node boundary ``(px, py)``; ``(dx, dy)`` points into the edge."""
+    """Render the glyph at node boundary ``(px, py)``; ``(dx, dy)`` points into the edge."""
     if glyph == "arrow":
         nx, ny = -dy, dx
         b1 = (px + dx * ALEN + nx * AW, py + dy * ALEN + ny * AW)
@@ -119,7 +119,7 @@ def _reach(ux: float, uy: float, square: bool) -> float:
 
 
 def _cut(cx: float, cy: float, ux: float, uy: float, color: str) -> str:
-    """Draw the cross on an edge into an intervened node, centered on ``(cx, cy)``.
+    """Render the cross on an edge into an intervened node, centered on ``(cx, cy)``.
 
     ``(ux, uy)`` is the edge's direction there; each stroke lies 45 degrees off it.
     """
@@ -181,11 +181,11 @@ def _edge(
     halo: tuple[bool, bool] = (False, False),
     square: tuple[bool, bool] = (False, False),
 ) -> str:
-    """Draw marks ``ma`` at A and ``mb`` at B on a line, or on a quadratic arc when ``bend`` is set.
+    """Render marks ``ma`` at A and ``mb`` at B on a line, or a quadratic arc when ``bend`` is set.
 
     A highlighted end lights its half of the edge: a soft, wide accent stroke under the edge, the
     half itself in the accent color and a little heavier, and the mark in the accent color. Every
-    width scales with the drawing, so the highlight keeps its proportions at any size. An end at
+    width scales with the plot, so the highlight keeps its proportions at any size. An end at
     an intervened node (``square``) meets its square, and an arrowhead there puts a cross on the
     edge's middle.
     """
@@ -290,7 +290,7 @@ def _widen(
 
 
 def _self_loop(x: float, y: float, color: str) -> str:
-    """Draw a small loop above a node, arrowhead returning into it (a temporal / digraph loop)."""
+    """Render a small loop above a node, arrowhead returning into it (a temporal / digraph loop)."""
     top = y - NODE_R
     d = (
         f"M {_f(x - 4)} {_f(top)} C {_f(x - 13)} {_f(top - 16)} "

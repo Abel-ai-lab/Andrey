@@ -25,7 +25,7 @@ import andrey
 from andrey import GraphStructure
 from andrey.core.ci import make_indep_test
 from andrey.data import sample_scm
-from andrey.viz import LIGHT, Palette, draw
+from andrey.viz import LIGHT, Palette, plot
 
 HERE = Path(__file__).parent
 SUMMARY = HERE.parents[3] / "benchmarks" / "published" / "0.8.0" / "summary.json"
@@ -122,7 +122,7 @@ def graphs_figure() -> str:
     edges |= edges.T
 
     def picture(graph: GraphStructure) -> str:
-        drawn = draw(graph, palette=PALETTE, positions=positions, background=False,
+        drawn = plot(graph, palette=PALETTE, positions=positions, background=False,
                      width=200, height=200)  # fmt: skip
         return str(drawn).split("?>", 1)[-1].strip()
 

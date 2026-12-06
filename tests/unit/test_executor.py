@@ -135,7 +135,7 @@ def _fake_cgroup_v1(monkeypatch, tmp_path, *, proc_self, files):
         (d / "cpu.cfs_quota_us").write_text(quota)
         (d / "cpu.cfs_period_us").write_text(period)
     real_open = open
-    v1_root = "/sys/fs/cgroup/cpu/"
+    v1_root = os.path.join("/sys/fs/cgroup/cpu", "")  # with the separator os.path.join appends
 
     def fake_open(path, *a, **kw):
         p = str(path)

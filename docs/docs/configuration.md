@@ -62,21 +62,26 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   list of two or more targets over them with the `fisherz`, `student_t`, and `normal_scores` tests
   on complete data, with the same results for any number of workers, and with those tests and no
   target they send the search of every variable to them, as do MMHC and RSMAX2 for a restrict phase
-  that reads those sets, only when the data hold enough variables to repay them. `rpcmci` runs its
-  starts on them, one per task, only when the fit holds enough starts and time steps to repay them,
-  with the same result for any number of workers, whichever worker finishes first. A fit on a
-  backend pinned to a `cuda` or `mps` device the machine has, or on `auto` once a CUDA runtime is
-  running in the calling process, runs its starts in the calling process. `resit` sends the
-  regressions and tests of its causal order and of its edge removal to them, and the exact search of
-  `cpcm_graph` (up to 4 variables) its fits of every variable on every set of the others, with the
-  same results bit for bit, only when the fit has enough regressions to repay them.
+  that reads those sets, only when the data hold enough variables to repay them. `pcmci` runs PC1
+  and then MCI on them, one variable per task, with any test but `kci`, `rcot`, `cmiknn`,
+  `degen_gauss`, and one registered outside Andrey, only when the fit has enough candidate links to
+  repay them, with the same result bit for bit for any number of workers. A PCMCI fit on a backend
+  pinned to any torch device, `cpu` included, or on `auto` once a CUDA runtime is running in the
+  calling process, stays in the calling process. `rpcmci` runs its starts on them, one per task,
+  only when the fit holds enough starts and time steps to repay them, with the same result for any
+  number of workers, whichever worker finishes first. A fit on a backend pinned to a `cuda` or `mps`
+  device the machine has, or on `auto` once a CUDA runtime is running in the calling process, runs
+  its starts in the calling process. `resit` sends the regressions and tests of its causal order and
+  of its edge removal to them, and the exact search of `cpcm_graph` (up to 4 variables) its fits of
+  every variable on every set of the others, with the same results bit for bit, only when the fit
+  has enough regressions to repay them.
   `andrey.bootstrap` fits one resample per worker, with the same result at any number. `1` (the
   default) and `0` run serially; `-1` uses every usable core. `pnl` runs on one BLAS thread with any
   number of workers, so its p-values and statistics do not depend on the worker count or on the
   machine's BLAS thread count. Each `pnl` thread holds three n x n float64 matrices; when the
   threads you ask for would hold more than 4 GiB, fewer run, with a `PerformanceWarning`. `skewd`
   runs its two directions and their searches on the threads, and `skewd_mv` its conditional models
-  and their searches; every search draws from its own random stream, so on NumPy and on a GPU the
+  and their searches; every search uses its own random stream, so on NumPy and on a GPU the
   results are the same bit for bit with any number of workers. Like `pnl`, both run on one BLAS
   thread with any number of workers, so their results do not depend on the BLAS thread count
   either; the limit applies to the whole process while a fit runs. `anm` runs on one BLAS thread
@@ -84,7 +89,10 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   BLAS threads it can take longer in wall time than a multithreaded run, while it uses less CPU
   time.
 - `ANDREY_GES_PARALLEL_MIN_WORK`: a GES pass uses the workers only when it expects to evaluate more
-  candidates than this. The default is `10000`; `0` always uses them.
+  candidates than this. The default is the larger of `10000` and `d * (d - 1)` for `d` variables:
+  a pass on the workers sends the whole graph to each of them, so a pass with about one candidate
+  per pair of variables runs faster in one process. A value you set is used as given at every size,
+  and `0` always uses the workers.
 - `ANDREY_SKELETON_PARALLEL_MIN_WORK`: a conditioning-size pass of the skeleton search of PC, FCI,
   GFCI, BOSS-FCI, GRaSP-FCI, CD-NOD, and RSMAX2 with `restrict="pc"` uses the workers only when it
   holds at least this many conditional-independence tests. The default is `500000`, measured on an
@@ -107,6 +115,14 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   workers and less with more. The default is above both, so no fit runs slower than on one process,
   and a long series gains from a smaller value. More variables or lags make a start cost more, so
   the workers repay themselves sooner.
+- `ANDREY_PCMCI_PARALLEL_MIN_WORK`: `pcmci` runs PC1 and then MCI on the workers, one variable per
+  task, only when `n * n * tau_max` for `n` variables is at least this. The default is `76800`,
+  measured on an AMD EPYC 7713 server running Linux with 2, 4, and 8 workers on a series of 1,000
+  steps with `tau_max=3`; `0` always uses them. A fit with `kci`, `rcot`, `cmiknn`, `degen_gauss`,
+  a test registered outside Andrey, or a backend pinned to a torch device stays in the calling
+  process, as does the false discovery rate correction. Each worker holds its own copy of the lagged
+  series, about `T * n * (2 * tau_max + 1)` values for `T` steps, so `k` workers hold `k + 1`
+  copies.
 - `ANDREY_RESIT_PARALLEL_MIN_WORK`: `resit` sends the regressions and tests of its causal order and
   edge removal to the workers only when the regressions of the causal order times the rows reach
   this value, `(d * (d + 1) / 2 - 1) * n` for `d` variables and `n` rows. The default is `50000`,
@@ -126,14 +142,17 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   far more than a Fisher's z test and its cost grows with the rows. The default is `2000000`,
   measured on an Intel Core i7-7820X running Linux with 4 workers; `0` always uses them.
 
-The cutoffs matter only with more than one worker. `andrey calibrate` measures all eight for your
-machine and prints the values to set; `andrey calibrate --method skeleton` measures the skeleton's
-alone, `--method rcot` RCoT's, `--method possible_dsep` the possible-d-separation search's,
-`--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method rpcmci` the starts
-of Regime-PCMCI, `--method resit` RESIT's, and `--method cpcm` the exact search of CPCM. With more
-than one worker and a default cutoff, a fit warns once when a pass, a possible-d-separation search,
-a full-graph search, the starts of a Regime-PCMCI fit, or the regressions of RESIT or of the CPCM
-search reach a tenth of it; setting the variable, to any value, silences the warning.
+The cutoffs matter only with more than one worker. `andrey calibrate` measures all nine for your
+machine and prints the values to set. When the GES pool is not faster at any size it measures, it
+prints no GES value, and GES keeps its default. `andrey calibrate --method skeleton` measures the
+skeleton's alone, `--method rcot` RCoT's, `--method possible_dsep` the possible-d-separation
+search's, `--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method pcmci`
+the variables of PCMCI, `--method rpcmci` the starts of Regime-PCMCI, `--method resit` RESIT's, and
+`--method cpcm` the exact search of CPCM. With more than one worker and a default cutoff, a fit
+warns once when a pass, a possible-d-separation search, a full-graph search, the candidate links of
+a PCMCI fit, the starts of a Regime-PCMCI fit, or the regressions of RESIT or of the CPCM search
+reach a tenth of it. Setting the variable silences the warning, and the value you set is used as
+given.
 
 The workers start from a forkserver, whose socket goes in your temporary directory (`TMPDIR`). If
 that directory is on a file system that rejects the socket, as some cluster file systems do, we
@@ -230,7 +249,7 @@ already running in the process, so a CPU fit never pays to start a GPU. The sear
 
 ## Reproducibility
 
-- `ANDREY_SEED`: the seed of every method that draws random numbers when the call gives no `seed=`:
+- `ANDREY_SEED`: the seed of every method that uses random numbers when the call gives no `seed=`:
   BOSS, GRaSP, ICA-LiNGAM, CALM, IGSP and UT-IGSP with `n_starts` above 1 (the default), hill
   climbing and tabu search with `n_starts` above 1, and the searches that test independence, with
   the `rcot`, `cmiknn`, `gpdc`, `gcm`, `wgcm`, and `pcm` tests. The default is `0`; it takes any

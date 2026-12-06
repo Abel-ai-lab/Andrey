@@ -11,7 +11,50 @@ meta:
 Andrey is in alpha, so a release may rename an argument or change a default. A call that passes a
 former name fails as it does for any unknown argument, and the error gives the current name and the
 release that renamed it. The [changelog](../changelog.md) lists each release's renamed arguments,
-changed defaults, and changed outputs under **Breaking**.
+changed defaults, and changed outputs under **Breaking**. A former name that still works for one
+release warns with an `andrey.DeprecatedArgumentWarning` instead, and the changelog lists it under
+**Deprecated**.
+
+## From 0.21 to 0.22
+
+### `andrey.viz.draw` is now `andrey.viz.plot`
+
+Replace `andrey.viz.draw` with `andrey.viz.plot`; the arguments and the SVG are unchanged. `draw`
+still works in 0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0.
+
+```python
+# 0.21
+svg = andrey.viz.draw(out.structure)
+# 0.22
+svg = andrey.viz.plot(out.structure)
+```
+
+### Renames in `andrey.data`
+
+`missingness.draw` and `soft(weights="redraw")` still work in 0.22 with an
+`andrey.DeprecatedArgumentWarning` and will be removed in 0.23. Custom `Noise` and `Functional`
+override methods have new names. A subclass that still defines an old name raises `TypeError`
+because the old name is no longer called:
+
+```python
+# 0.21
+class Positive(data.functional.Linear):
+    def draw_weights(self, dag, rng):
+        return np.abs(super().draw_weights(dag, rng))
+# 0.22
+class Positive(data.functional.Linear):
+    def sample_weights(self, dag, rng):
+        return np.abs(super().sample_weights(dag, rng))
+```
+
+| Old name | New name |
+| --- | --- |
+| `andrey.data.missingness.draw` | `andrey.data.missingness.generate` |
+| `soft(weights="redraw")` | `soft(weights="new")` |
+| `Noise.draw`, `Noise.draw_scales` | `Noise.sample`, `Noise.sample_scales` |
+| `Functional.draw_weights`, `Functional.draw_scale_weights` | `Functional.sample_weights`, `Functional.sample_scale_weights` |
+| `Linear.draw_unitless` | `Linear.sample_unitless` |
+| `andrey.data.temporal.draw_lag_stack`, `draw_autocorrelated_stack` | `sample_lag_stack`, `sample_autocorrelated_stack` |
 
 ## From 0.19 to 0.20
 
@@ -19,7 +62,7 @@ changed defaults, and changed outputs under **Breaking**.
 
 `andrey.data.generate` and `andrey.data.Ensemble` are gone: they warned with
 `andrey.DeprecatedArgumentWarning` from 0.15, and `andrey.data` no longer has either name. A loop
-over `SCM.sample` draws the same datasets:
+over `SCM.sample` generates the same datasets:
 
 ```python
 # 0.19

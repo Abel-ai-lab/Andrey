@@ -340,8 +340,8 @@ def cli_meta() -> dict:
             "environment": "andrey config --help --json -- environment defaults and effects",
             "calibrate": (
                 "andrey calibrate -- measure the worker-pool cutoffs (GES, skeleton, RCoT, "
-                "possible-d-separation, IAMB-family full-graph search, Regime-PCMCI, RESIT, CPCM "
-                "exact search) here"
+                "possible-d-separation, IAMB-family full-graph search, PCMCI, Regime-PCMCI, RESIT, "
+                "CPCM exact search) here"
             ),
             "skill": "andrey --skill -- the SKILL.md guide",
         },
@@ -378,8 +378,8 @@ def cli_meta() -> dict:
             "invocation": BOOTSTRAP_INVOCATION,
             "what": (
                 "refits the method on resamples of the rows and reports how often each edge "
-                "appears: by default subsamples of --sample-fraction (0.5) of the rows drawn "
-                "without replacement, or with --resampling bootstrap, bootstrap resamples drawn "
+                "appears: by default subsamples of --sample-fraction (0.5) of the rows sampled "
+                "without replacement, or with --resampling bootstrap, bootstrap resamples taken "
                 "with replacement. A time-series method on one series subsamples one stretch of "
                 "consecutive rows, or bootstraps blocks of rows; jpcmciplus does so with the same "
                 "rows of every dataset. Takes the inputs, params, "
@@ -601,9 +601,9 @@ def render_skill() -> str:
         "frequent first, with its `source`, `target`, `type`, `count`, and `frequency` (a "
         "time-series method adds `lag`). Report an edge with its frequency: 0.95 is stable, 0.3 "
         "is not; a frequency ranks the edges and is not a probability. Each resample is a "
-        "subsample of `--sample-fraction` (default 0.5) of the rows, drawn without replacement "
+        "subsample of `--sample-fraction` (default 0.5) of the rows, sampled without replacement "
         "(one stretch of consecutive rows for a time-series method on one series or `jpcmciplus`); "
-        "`--resampling bootstrap` draws as many rows with replacement (blocks of "
+        "`--resampling bootstrap` samples as many rows with replacement (blocks of "
         "`--block-length` rows for such a method). Set `--seed` when the "
         "result must repeat; `ANDREY_N_JOBS` spreads the fits over processes without "
         "changing it."
@@ -642,7 +642,7 @@ def render_skill() -> str:
         "`metadata.not_tested` counts the conditioning sets not tested, including those the "
         "search skipped because no row can test them, `metadata.undecided_pairs` lists the pairs "
         "no tested query could decide, which the graph leaves out and no orientation reads, "
-        "`metadata.possibly_separable` the edges drawn although a conditioning set that could not "
+        "`metadata.possibly_separable` the edges kept although a conditioning set that could not "
         "be tested might have separated their pair (in the PC and FCI family, the blanket "
         "learners, and the PCMCI family; a flag of what the data could not check, not a finding "
         "that the edge is false), and `metadata.never_observed_together` the pairs of columns no "
@@ -710,7 +710,8 @@ def render_skill() -> str:
         "rather than installing it. On many cores, `ANDREY_N_JOBS=-1` runs GES on all "
         "of them, and `andrey calibrate` measures the pool cutoffs of GES, the skeleton "
         "search, the possible-d-separation search, the full-graph search of IAMB, "
-        "Inter-IAMB, and MMPC, the starts of Regime-PCMCI, RESIT, and the exact search of CPCM "
+        "Inter-IAMB, and MMPC, the variables of PCMCI, the starts of Regime-PCMCI, RESIT, and the "
+        "exact search of CPCM "
         "on this machine. Set "
         "`ANDREY_SEED` when a stochastic method's result must repeat."
     )

@@ -10,7 +10,7 @@ Ground-truth tests establish whether the recovered structure is correct.
 
 - `baselines/` holds small recorded outputs and hashes of their seeded inputs.
 - `helpers/` holds the fixed generators, output projection, tolerance ledger, and comparisons. Each
-  generated case lists its variables in a column order drawn from its seed, so the column order
+  generated case lists its variables in a random order set by its seed, so the column order
   says nothing about the causal order; the truth helpers and each baseline's `column_order` give
   the variable in each column.
 - `test_quality_gate.py` self-checks the pre-publish gate of `qa/quality_gate.py`: the gate covers

@@ -253,7 +253,7 @@ def test_a_task_carries_one_bit_per_adjacency_entry(monkeypatch: pytest.MonkeyPa
     """Each task of a pass holds its adjacency snapshot at one bit per entry (a byte per eight in a
     row), not a ``d`` x ``d`` array of bytes, and the pooled skeleton is still the serial one."""
     sent: list[np.ndarray] = []
-    real = _parallel_skeleton.ProcessPoolExecutor
+    real = _parallel_skeleton.ProcessPool
 
     class Spy(real):
         def submit(self, fn, payload, *args, **kwargs):
@@ -261,7 +261,7 @@ def test_a_task_carries_one_bit_per_adjacency_entry(monkeypatch: pytest.MonkeyPa
                 sent.append(payload[1])
             return super().submit(fn, payload, *args, **kwargs)
 
-    monkeypatch.setattr(_parallel_skeleton, "ProcessPoolExecutor", Spy)
+    monkeypatch.setattr(_parallel_skeleton, "ProcessPool", Spy)
     x = _gaussian_dag(1, 600, 20, 0.25)
     serial = _search(x, workers=1)
     pooled = _search(x, workers=3)

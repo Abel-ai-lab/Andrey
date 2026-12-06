@@ -16,7 +16,7 @@ import numpy as np
 
 from andrey import GraphStructure, TemporalStructure
 from andrey.core import ARROW, CIRCLE, LATENT, OBSERVED, TAIL
-from andrey.viz import LIGHT, Palette, draw
+from andrey.viz import LIGHT, Palette, plot
 
 STATIC = Path(__file__).parent / "_static"
 MARKS = {0: "NULL", TAIL: "TAIL", ARROW: "ARROW", CIRCLE: "CIRCLE"}
@@ -44,9 +44,9 @@ def svg(
 ) -> str:
     """Render a fluid SVG with an accessible description and theme-aware colors.
 
-    ``options`` go to ``draw``, such as ``targets`` or ``highlight``.
+    ``options`` go to ``plot``, such as ``targets`` or ``highlight``.
     """
-    markup = str(draw(g, palette=PALETTE, width=width, height=height, background=False, **options))
+    markup = str(plot(g, palette=PALETTE, width=width, height=height, background=False, **options))
     ET.register_namespace("", "http://www.w3.org/2000/svg")
     root = ET.fromstring(markup)
     root.set("role", "img")
@@ -184,7 +184,7 @@ def comparison() -> str:
 
 
 def legend() -> str:
-    """One small drawing per mark ``draw`` uses, each with what it says about the variables."""
+    """One small plot per mark ``plot`` uses, each with what it says about the variables."""
     xy = ("X", "Y")
     latent = GraphStructure.from_numpy(
         np.array([[0, 1], [2, 0]], dtype=np.int8),

@@ -3,7 +3,7 @@ truth.
 
 The fixed cases have one certain answer: independent columns give no edge, a cause with a
 nonlinear effect points to it in either column order, and a chain of two nonlinear effects is found
-with its order. The ground truth is the simulation of the method's paper at test size, links drawn
+with its order. The ground truth is the simulation of the method's paper at test size, links sampled
 from a Gaussian process on a random graph, with enough variables that the edge screen tests some
 candidates: the errors stay within half the empty graph's, the edges follow the causal order, and
 the order is SCORE's.

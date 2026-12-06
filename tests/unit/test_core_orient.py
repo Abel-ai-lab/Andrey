@@ -260,7 +260,7 @@ def test_pdag2dag_keeps_directed_edges():
 def _perturbed_cpdag(rng: np.random.Generator, d: int, p: float | None = None) -> np.ndarray:
     """A random DAG's CPDAG with some undirected edges directed and some directed edges undirected.
 
-    ``p`` is the DAG's edge density, drawn from ``[0.1, 0.7]`` when not given. Some of these PDAGs
+    ``p`` is the DAG's edge density, sampled from ``[0.1, 0.7]`` when not given. Some of these PDAGs
     have no consistent extension.
     """
     p = float(rng.uniform(0.1, 0.7)) if p is None else p

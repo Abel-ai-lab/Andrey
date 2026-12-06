@@ -1,7 +1,7 @@
 /* The Examples gallery and the interactive example pages. Colors are --andrey-* tokens. */
 
-/* A card's thumbnail is an image drawn in the light palette on its paper, the same in both themes,
-   like a printed figure. */
+/* A card's thumbnail is an image rendered in the light palette on its paper, the same in both
+   themes, like a printed figure. */
 .example-gallery .sd-card-img-top {
   aspect-ratio: 4 / 3;
   object-fit: contain;

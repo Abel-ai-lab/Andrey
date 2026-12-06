@@ -1,7 +1,7 @@
 """``sample_cpcm``: its conditional laws, its recorded parameters, and its spline basis.
 
-The distribution checks draw one large sample per family on a fixed seed and compare each variable
-with its family at the recorded parameters, at a level of ``1e-3``.
+The distribution checks generate one large dataset per family with a fixed seed and compare each
+variable with its family at the recorded parameters, at a level of ``1e-3``.
 """
 
 from __future__ import annotations
@@ -165,11 +165,11 @@ def test_the_inverse_sum_rate_is_that_of_the_graphs_of_the_paper():
     assert ds.provenance["config"]["parameter"] == "inverse_sum"
     assert spline.provenance["config"]["parameter"] == "spline"
     assert ds.params.weights.size == 0
-    # The option changes the rate alone: the graph, the roots, and each variable's uniform draw
+    # The option changes the rate alone: the graph, the roots, and each variable's uniform sample
     # are those of the default.
     np.testing.assert_array_equal(ds.params.edges, spline.params.edges)
     theta, second = parameters(ds)
-    drawn = -np.expm1(-spline.data * parameters(spline)[0])
+    sampled = -np.expm1(-spline.data * parameters(spline)[0])
     assert np.isnan(second).all()
     children = np.unique(ds.params.edges[:, 1])
     assert children.size == 2
@@ -182,7 +182,7 @@ def test_the_inverse_sum_rate_is_that_of_the_graphs_of_the_paper():
         np.testing.assert_allclose(theta[:, c], rate, rtol=1e-12)
         assert rate.min() >= 0.1 and (ds.data[:, c] > 0).all()
         p = -np.expm1(-ds.data[:, c] * rate)
-        np.testing.assert_allclose(p, drawn[:, c], rtol=1e-9, atol=1e-12)
+        np.testing.assert_allclose(p, sampled[:, c], rtol=1e-9, atol=1e-12)
         assert stats.kstest(p, "uniform").pvalue > ALPHA
         for parent in parents:
             assert stats.spearmanr(p, ds.data[:, parent]).pvalue > ALPHA
@@ -201,7 +201,7 @@ def test_the_second_parameter_is_the_constant_or_follows_the_parents():
     assert np.isnan(parameters(_sample("poisson", n=200, seed=0))[1]).all()
 
 
-def test_a_seed_fixes_the_draw():
+def test_a_seed_fixes_the_generated_data():
     first, again = (_sample("gamma", d=5, n=300, seed=7) for _ in range(2))
     assert first.data.tobytes() == again.data.tobytes()
     assert first.graph.oriented_edges() == again.graph.oriented_edges()
@@ -236,7 +236,7 @@ def test_the_default_is_a_pair_with_its_one_edge(seed):
     assert (np.abs(ds.params.weights) <= 2.0).all()
 
 
-def test_the_default_density_draws_as_many_edges_as_variables():
+def test_the_default_density_generates_as_many_edges_as_variables():
     for d in (3, 5, 8):
         ds = _sample("exponential", d=d, n=50, seed=0)
         assert len(ds.graph.oriented_edges()) == d

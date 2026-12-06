@@ -1659,7 +1659,7 @@ def _result(search: LPCMCISearch, kept: list[tuple[Key, bool]]) -> LPCMCIResult:
     undecided = tuple(sorted(key for key in search.untested() if key in search.edges))
     for (i, j, lag), (start, _, end) in search.edges.items():
         if (i, j, lag) in undecided and (i, j, lag) not in search.required:
-            continue  # no test with rows decided the link: it is not drawn
+            continue  # no test with rows decided the link: it is not kept
         start_marks[lag, i, j], end_marks[lag, i, j] = start, end
         if lag == 0:
             start_marks[0, j, i], end_marks[0, j, i] = end, start
@@ -1680,7 +1680,7 @@ def _result(search: LPCMCISearch, kept: list[tuple[Key, bool]]) -> LPCMCIResult:
     parents: list[list[Node]] = [[] for _ in range(n)]
     for (i, j, lag), start_is_tail in kept:
         if (i, j, lag) in undecided and (i, j, lag) not in search.required:
-            continue  # not drawn, so no parent
+            continue  # not kept, so no parent
         if start_is_tail:
             parents[j].append((i, lag))
         else:

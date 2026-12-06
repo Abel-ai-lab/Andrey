@@ -9,10 +9,10 @@ same order: RESIT's sink and its ties, and the exact search of CPCM and its scor
 
 - :func:`resit_pool` serves a RESIT fit from one pool: each candidate sink's regression and test of
   a step of the causal order, and each variable's edge removal.
-- :func:`prefit` makes the residual of every column under a gaussian, gamma, or gumbel family on
-  every set of parents of the exact search of CPCM (:func:`~andrey.fcm.cpcm.search`) before the
-  search reads them. A fit that fails in a worker is left out, so the search makes it in the
-  calling process and raises what it raises without workers.
+- :func:`prefit` makes the residual of every column under a gaussian, gamma, gumbel, or negative
+  binomial family on every set of parents of the exact search of CPCM
+  (:func:`~andrey.fcm.cpcm.search`) before the search reads them. A fit that fails in a worker is
+  left out, so the search makes it in the calling process and raises what it raises without workers.
 
 A fit uses the workers only when its work reaches a cutoff: for RESIT the regressions of the causal
 order times the rows, ``ANDREY_RESIT_PARALLEL_MIN_WORK`` or :data:`MIN_POOL_RESIT_WORK`; for CPCM
@@ -25,13 +25,13 @@ machine.
 from __future__ import annotations
 
 import itertools
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import AbstractContextManager, nullcontext
 from typing import TYPE_CHECKING, Self
 
 import numpy as np
 
 from andrey.core import backend, env
+from andrey.search._parallel import ProcessPool
 
 if TYPE_CHECKING:
     from andrey.fcm.cpcm import Residuals
@@ -49,9 +49,10 @@ if TYPE_CHECKING:
 #: crossovers.
 MIN_POOL_RESIT_WORK: int = 50_000
 
-#: The default for the fewest fits of the exact search of CPCM under a gaussian, gamma, or gumbel
-#: family times rows, ``d * (2 ** (d - 1) - 1) * n`` for ``d`` variables of such families and ``n``
-#: rows, a fit needs to use the worker pool; a smaller fit runs in the calling process.
+#: The default for the fewest fits of the exact search of CPCM under a gaussian, gamma, gumbel, or
+#: negative binomial family times rows, ``d * (2 ** (d - 1) - 1) * n`` for ``d`` variables of such
+#: families and ``n`` rows, a fit needs to use the worker pool; a smaller fit runs in the calling
+#: process.
 #: ``ANDREY_CPCM_PARALLEL_MIN_WORK`` overrides it (0 sends every fit to the pool), and a fit with
 #: workers warns once on the default when it nears it; ``andrey calibrate --method cpcm`` measures
 #: the value for a machine. On an AMD EPYC 9534 server with 2, 4, and 8 workers, a fit of 3 or 4
@@ -97,10 +98,10 @@ def _uses_workers(method: str, setting: env.Setting[int], default: int, work: in
     return work >= cutoff
 
 
-def _pool(workers: int, initializer, initargs: tuple) -> ProcessPoolExecutor:
+def _pool(workers: int, initializer, initargs: tuple) -> ProcessPool:
     from andrey.search._parallel import pick_context
 
-    return ProcessPoolExecutor(
+    return ProcessPool(
         max_workers=workers, mp_context=pick_context(), initializer=initializer, initargs=initargs
     )
 
@@ -231,11 +232,13 @@ def _residual(j: int, parents: tuple[int, ...]) -> np.ndarray | None:
 
 
 def prefit(res: Residuals) -> None:
-    """Fit the residual of each column under a gaussian, gamma, or gumbel family on every nonempty
-    set of the others on worker processes and keep them in ``res``, so the exact search reads them.
+    """Fit the residual of each column under a gaussian, gamma, gumbel, or negative binomial family
+    on every nonempty set of the others on worker processes and keep them in ``res``, so the exact
+    search reads them.
 
-    Only the columns whose family has a scale or shape that changes with the parents
-    (``"gaussian"``, ``"gamma"``, and ``"gumbel"``) are fitted here: a fit under any other family
+    Only the columns whose family has a scale, shape, or size that changes with the parents
+    (``"gaussian"``, ``"gamma"``, ``"gumbel"``, and ``"negative_binomial"``) are fitted here: a fit
+    under any other family
     costs less than starting the workers, and the scoring that follows in the calling process
     grows faster with the rows than those fits do, so they stay in the calling process.
 

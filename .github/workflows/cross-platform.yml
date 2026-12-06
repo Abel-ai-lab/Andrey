@@ -118,6 +118,51 @@ jobs:
           uv run --no-project python workers.py
           uv run --no-project andrey run ges --data smoke.csv > ges-workers.json
           uv run --no-project python -c "import json; a, b = (json.load(open(p))['structure'] for p in ('ges.json', 'ges-workers.json')); assert a == b, (a, b)"
+      - name: PC and GES on 120 variables, with and without the main guard
+        # Starting a worker re-imports the script, so without the guard the fit must stop with the
+        # guard error within a minute; a stack dump shows where a run that hangs waits. With the
+        # guard, the fit on two workers must equal the fit in one process.
+        env:
+          ANDREY_N_JOBS: "2"
+          ANDREY_GES_PARALLEL_MIN_WORK: "0"
+          ANDREY_SKELETON_PARALLEL_MIN_WORK: "0"
+        run: |
+          cat > fits.py <<'EOF'
+          import faulthandler
+          import sys
+
+          import numpy as np
+
+          import andrey
+
+
+          def fit():
+              x = np.random.default_rng(0).standard_normal((300, 120))
+              for j in range(1, 120):
+                  x[:, j] += 0.6 * x[:, j - 1]
+              return getattr(andrey, sys.argv[1])(x)
+
+
+          if sys.argv[2] == "unguarded":
+              faulthandler.dump_traceback_later(60, exit=True)
+              fit()
+          elif __name__ == "__main__":
+              pooled = fit()
+              with andrey.config(n_jobs=1):
+                  assert fit().structure == pooled.structure
+              print(sys.argv[1], "on two workers equals the fit in one process")
+          EOF
+          for method in pc ges; do
+            start=$SECONDS
+            rc=0
+            uv run --no-project python fits.py "$method" unguarded 2> unguarded.err || rc=$?
+            echo "$method without the guard: exit $rc after $((SECONDS - start)) s: $(tail -n 1 unguarded.err)"
+            if [ "$rc" -eq 0 ] || ! tail -n 1 unguarded.err | grep -q "^RuntimeError: parallel-search workers failed to start"; then
+              cat unguarded.err
+              exit 1
+            fi
+            uv run --no-project python fits.py "$method" guarded
+          done
 
   unit-tests:
     # The unit suite with the torch extra on the CPU: torch's results must equal numpy's and repeat

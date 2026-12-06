@@ -1,18 +1,18 @@
 """Check that a change returns the same answers, bit for bit, by hashing each method's full output.
 
-Every supported method of the quality gate (:mod:`qa.quality_gate`) is fitted on the first draws of
-its gate datasets and of one larger dataset (:data:`LARGER`), and UT-IGSP and GnIES on the gate's
-smaller interventional dataset (:data:`UNKNOWN_TARGETS`), on the numpy backend with one worker and
-one BLAS thread. Regime-PCMCI is also fitted on two series of its own, with failed starts and ties
-(:data:`LARGER`, :data:`PATH_DATASETS`). The options 0.19.0 added (:data:`OPTIONS`) have fits of
-their own on data where they change the answer, and LPCMCI is fitted on a series whose searches
-reach the subset lattice (:data:`PATH_DATASETS`). A fit's hash covers its whole output: the graph,
-the edge weights, the causal order, and every metadata value, such as a score, a p-value, or a list
-of nodes. Floats enter as their bytes, never as printed text, NaN as one bit pattern, and mappings
-in key order, so equal hashes mean equal bits. A second hash covers only the endpoint marks of the
-graphs, and each part of the output has its own digest (:func:`parts`), so a difference reads as a
-changed graph, as changed bits under the same graph, or as changed metadata values alone, named by
-key.
+Every supported method of the quality gate (:mod:`qa.quality_gate`) is fitted on the first generated
+datasets of its gate datasets and of one larger dataset (:data:`LARGER`), and UT-IGSP and GnIES on
+the gate's smaller interventional dataset (:data:`UNKNOWN_TARGETS`), on the numpy backend with one
+worker and one BLAS thread. Regime-PCMCI is also fitted on two series of its own, with failed starts
+and ties (:data:`LARGER`, :data:`PATH_DATASETS`). The options 0.19.0 added (:data:`OPTIONS`) have
+fits of their own on data where they change the answer, and LPCMCI is fitted on a series whose
+searches reach the subset lattice (:data:`PATH_DATASETS`). A fit's hash covers its whole output: the
+graph, the edge weights, the causal order, and every metadata value, such as a score, a p-value, or
+a list of nodes. Floats enter as their bytes, never as printed text, NaN as one bit pattern, and
+mappings in key order, so equal hashes mean equal bits. A second hash covers only the endpoint marks
+of the graphs, and each part of the output has its own digest (:func:`parts`), so a difference reads
+as a changed graph, as changed bits under the same graph, or as changed metadata values alone, named
+by key.
 
 The manifest holds one row per fit, keyed by method, dataset, seed, permutation, and worker count,
 under a header naming the commit, the imported Andrey package's directory and commit, the Python,
@@ -22,12 +22,12 @@ queries a CI test or a local score also records two deterministic counts (:class
 compare names every row where one changed and fails on any change, a fall as well as a rise, unless
 ``--allow-fewer-queries`` accepts a fall.
 
-``--shuffle K`` refits each draw (:class:`Fit`) on ``K`` seeded column orders, moving the targets
-of ICP and IGSP and the contexts of J-PCMCI+ with the columns, and maps each answer back to the
-original columns before hashing it;
+``--shuffle K`` refits each generated dataset (:class:`Fit`) on ``K`` seeded column orders, moving
+the targets of ICP and IGSP and the contexts of J-PCMCI+ with the columns, and maps each answer back
+to the original columns before hashing it;
 ``--workers N`` refits the methods that run worker processes or threads (:data:`WORKER_METHODS`) on
 ``N`` workers, with every GES pass, every skeleton pass of conditioning size two or more, every
-possible-d-sep search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of
+possible-d-sep search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of PCMCI and
 Regime-PCMCI, and every regression of RESIT and of the exact search of CPCM sent to the pool. Both
 report each refit whose answer differs from the first fit. A different worker count must not change
 a bit, so any difference fails it. A column order fails the check when a graph or a causal order
@@ -36,8 +36,8 @@ metadata value differs by more than rounding (:data:`RTOL`, or :data:`ATOL` near
 bits of such values, such as p-values, depend on the order a sum runs in, so a refit that differs
 only by rounding is reported as information.
 
-``--checkpoints`` (with ``-o``) also records, for each draw's first fit, a digest of the
-algorithm's state at its stages (:class:`Checkpoints`), the stages the package passes to its
+``--checkpoints`` (with ``-o``) also records, for each generated dataset's first fit, a digest of
+the algorithm's state at its stages (:class:`Checkpoints`), the stages the package passes to its
 private sink, ``andrey.core._checkpoint.TAKE``, which :func:`checkpointing` sets for the fit. The
 manifest row gains two fields, the pieces' bytes go to a sidecar file next to the manifest, and
 ``--compare`` of two such manifests names, for each fit that differs, the first stage and piece
@@ -85,30 +85,32 @@ from andrey.core import ci, ci_cmiknn, ci_gpdc, ci_kernel, ci_missing, score, sc
 from andrey.data import missingness
 from andrey.search import hc, xges
 from andrey.temporal.lpcmci_lattice import SubsetLattice
+from qa import datasets as qd
 from qa import quality_gate as qg
 
 # ==================================================================================================
 # The corpus -- each method's public call, on the gate's datasets and one larger dataset.
 # ==================================================================================================
 
-#: Draws per dataset, the first of the gate's ten seeds.
-SEEDS = 2
+#: Datasets per id: the first two of the gate's ten.
+COUNT = 2
 #: The significance level of the CI-test methods, passed to each; the counts read it.
 ALPHA = 0.05
 
 
 @dataclass(frozen=True)
 class Fit:
-    """A method's public call on one draw, returning its full output.
+    """A method's public call on one generated dataset, returning its full output.
 
-    ``blocks`` is the number of side-by-side copies of the variables in the data: GIES's samples
+    ``blocks`` is the number of side-by-side copies of the variables in the data: GIES's data
     and intervention indicators, MultiGroupDirectLiNGAM's groups; a column order moves each copy
-    the same way. ``refit`` is set for the methods whose draws hold more than the variables, ICP,
-    IGSP, FCI-JCI, and J-PCMCI+: ``refit(x, rng)`` draws a column order from ``rng``, fits the draw
-    with its columns in that order, moving the targets and contexts the call names along with them
-    while each row's environment stays, and returns the answer mapped back to the original columns
-    (:func:`unpermute`). ``shuffled`` is ``False`` for a method whose draws a column order does not
-    apply to. ``alpha`` is the significance level of a CI-test method.
+    the same way. ``refit`` is set for the methods whose generated datasets hold more than the
+    variables, ICP, IGSP, FCI-JCI, and J-PCMCI+: ``refit(x, rng)`` takes a random column order from
+    ``rng``, fits the dataset with its columns in that order, moving the targets and contexts the
+    call names along with them while each row's environment stays, and returns the answer mapped
+    back to the original columns (:func:`unpermute`). ``shuffled`` is ``False`` for a method whose
+    generated datasets a column order does not apply to. ``alpha`` is the significance level of a
+    CI-test method.
     """
 
     call: Callable[[np.ndarray], Any]
@@ -123,17 +125,17 @@ _GROUPS = qg.AndreyMultiGroupDirectLiNGAM().params()["n_groups"]
 _VARMA = qg.AndreyVarmaLiNGAM().params()
 _DYNOTEARS = qg.DYNOTEARS.params()
 #: Regime-PCMCI's settings: 20 starts, so ties and failed starts occur, and up to 8 switches per
-#: regime, the most the series of :func:`regime_draws` hold.
+#: regime, the most the series of :func:`switching_datasets` hold.
 _RPCMCI = {"n_starts": 20, "max_transitions": 8, "tau_max": 1, "seed": 0}
 
 
 def _domains(x: np.ndarray) -> Any:
-    index = qg.regime_models.domain_index(len(x), _CDNOD["n_domains"])
+    index = qd.regime_models.domain_index(len(x), _CDNOD["n_domains"])
     return andrey.cdnod(x, index, alpha=_CDNOD["alpha"], indep_test=_CDNOD["indep_test"])
 
 
 def _environments(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
-    """The samples of a GIES draw, each row's environment, and the observational one's label.
+    """The data from a GIES dataset, each row's environment, and the observational one's label.
 
     An environment is the rows of one target set, labeled ``0, 1, ...`` in the order of its first
     row, so the labels do not depend on the column order.
@@ -145,7 +147,7 @@ def _environments(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
 
 
 def _fci_jci(x: np.ndarray) -> StructureOutput:
-    """FCI-JCI with the draw's last column as the environment, as the gate fits it."""
+    """FCI-JCI with the dataset's last column as the environment, as the gate fits it."""
     return andrey.fci_jci(x[:, :-1], x[:, -1], alpha=ALPHA)
 
 
@@ -177,7 +179,7 @@ def _pcmci(x: np.ndarray) -> StructureOutput:
 
 
 def _jpcmciplus(x: np.ndarray) -> StructureOutput:
-    """J-PCMCI+ at the gate's settings on a draw of its datasets, the contexts at the gate's
+    """J-PCMCI+ at the gate's settings on one of its generated datasets, the contexts at the gate's
     positions."""
     contexts = qg.context_columns(x)
     return andrey.jpcmciplus(
@@ -191,8 +193,8 @@ def _jpcmciplus(x: np.ndarray) -> StructureOutput:
 
 
 def _icp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """ICP on a draw with its variables in a drawn order: each row's environment (the first column)
-    stays, and the target, the last variable, moves to where the order puts it."""
+    """ICP on a generated dataset with its variables in a random order: each row's environment (the
+    first column) stays, and the target, the last variable, moves to where the order puts it."""
     n = x.shape[1] - 1
     order = rng.permutation(n)
     moved = np.ascontiguousarray(x[:, [0, *(order + 1)]])
@@ -201,9 +203,9 @@ def _icp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
 
 
 def _igsp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """IGSP on a stacked draw (:func:`qg.known_target_stack`) with its variables in a drawn order:
-    the samples and the matrix marking each setting's targets move alike, and each row's
-    environment, the column between them, stays."""
+    """IGSP on a stacked dataset (:func:`qa.datasets.known_target_stack`) with its variables in a
+    random order: the data and the matrix marking each setting's targets move alike, and each
+    row's environment, the column between them, stays."""
     p = (x.shape[1] - 1) // 2
     order = rng.permutation(p)
     moved = np.ascontiguousarray(x[:, [*order, p, *(order + p + 1)]])
@@ -211,17 +213,17 @@ def _igsp_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
 
 
 def _fci_jci_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """FCI-JCI on a draw with its variables in a drawn order; each row's environment, the last
-    column, stays."""
+    """FCI-JCI on a generated dataset with its variables in a random order; each row's environment,
+    the last column, stays."""
     order = rng.permutation(x.shape[1] - 1)
     moved = np.ascontiguousarray(x[:, [*order, x.shape[1] - 1]])
     return unpermute(_fci_jci(moved), order)
 
 
 def _jpcmciplus_refit(x: np.ndarray, rng: np.random.Generator) -> StructureOutput:
-    """J-PCMCI+ on a draw with its columns, contexts among them, in a drawn order: the context lists
-    name the contexts' new columns, and the answer's system variables follow their order among
-    the columns."""
+    """J-PCMCI+ on a generated dataset with its columns, contexts among them, in a random order: the
+    context lists name the contexts' new columns, and the answer's system variables follow their
+    order among the columns."""
     contexts = qg.context_columns(x)
     order = rng.permutation(x.shape[-1])
     new = np.argsort(order)  # the column each original column moves to
@@ -283,7 +285,7 @@ FITS: dict[str, Fit] = {
     "DirectLiNGAM": Fit(andrey.direct_lingam),
     "ICA-LiNGAM": Fit(functools.partial(andrey.ica_lingam, seed=0)),
     "MultiGroupDirectLiNGAM": Fit(
-        lambda x: andrey.multi_group_direct_lingam(qg.regime_models.split_groups(x, _GROUPS)),
+        lambda x: andrey.multi_group_direct_lingam(qd.regime_models.split_groups(x, _GROUPS)),
         blocks=_GROUPS,
     ),
     "RCD": Fit(andrey.rcd),
@@ -353,14 +355,14 @@ COHORT_COLUMNS: tuple[tuple[int, ...], ...] = (
 #: The columns of a gapped series: the first is not measured in the first half of the steps and the
 #: second not in the second half, so no step measures both.
 SERIES_GAPS = ((0, slice(None, 300)), (1, slice(300, None)))
-#: A draw is sparse in the sense of ``degrees_of_freedom``'s docstring, which separates the two
+#: A dataset is sparse in the sense of ``degrees_of_freedom``'s docstring, which separates the two
 #: rules on sparse tables: each variable has 3 to 5 categories and a table of two variables given
 #: two more has 81 to 625 cells for 250 rows.
 SPARSE_DISCRETE = {"d": 12, "n": 250, "categories": (3, 5)}
 
 
-def cohort_draws(n: int) -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of ``n`` rows stacked from the cohorts of :data:`COHORT_COLUMNS`.
+def cohort_datasets(n: int, count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of ``n`` rows stacked from the cohorts of :data:`COHORT_COLUMNS`.
 
     The values of a model of the gate's ``linear_gauss_er`` regime, with each cohort's rows missing
     the columns it does not measure.
@@ -368,68 +370,69 @@ def cohort_draws(n: int) -> tuple[qg.Draw, ...]:
     d = 1 + max(max(columns) for columns in COHORT_COLUMNS)
     cohort = cohort_index(n)[:, 0]
     out = []
-    for seed in qg.SEEDS:
-        sample = data.sample_scm(**qg.regime_kwargs("linear_gauss_er", d, n, seed))
+    for seed in qd.SEEDS[:count]:
+        sample = data.sample_scm(**qd.regime_kwargs("linear_gauss_er", d, n, seed))
         x = sample.data.copy()
         for k, columns in enumerate(COHORT_COLUMNS):
             x[np.ix_(cohort == k, np.setdiff1d(np.arange(d), columns))] = np.nan
-        out.append(qg.Draw(x, sample.graph))
+        out.append(qd.Dataset(x, sample.graph, seed=seed))
     return tuple(out)
 
 
 def cohort_index(n: int) -> np.ndarray:
-    """Return the ``(n, 1)`` cohort of each row of a draw of :func:`cohort_draws`."""
-    return qg.regime_models.domain_index(n, len(COHORT_COLUMNS))
+    """Return the ``(n, 1)`` cohort of each row of a dataset from :func:`cohort_datasets`."""
+    return qd.regime_models.domain_index(n, len(COHORT_COLUMNS))
 
 
-def gapped_series_draws(d: int, n: int) -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of the gate's ``pcmciplus_paper`` series with the gaps of
+def gapped_series_datasets(d: int, n: int, count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of the gate's ``pcmciplus_paper`` series with the gaps of
     :data:`SERIES_GAPS`."""
     out = []
-    for draw in qg.series_draws("pcmciplus_paper", d, n):
-        x = draw.data.copy()
+    for series in qd.load_dataset("pcmciplus_paper", d=d, n=n, count=count):
+        x = series.data.copy()
         for column, steps in SERIES_GAPS:
             x[steps, column] = np.nan
-        out.append(qg.Draw(x, draw.truth))
+        out.append(dataclasses.replace(series, data=x, info=None))
     return tuple(out)
 
 
-def sparse_discrete_draws() -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of a discrete network of :data:`SPARSE_DISCRETE`, its categories'
+def sparse_discrete_datasets(count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of a discrete network of :data:`SPARSE_DISCRETE`, its categories'
     codes as the columns."""
-    out = (data.sample_discrete(**SPARSE_DISCRETE, seed=seed) for seed in qg.SEEDS)
-    return tuple(qg.Draw(sample.data, sample.graph) for sample in out)
+    seeds = qd.SEEDS[:count]
+    out = (data.sample_discrete(**SPARSE_DISCRETE, seed=seed) for seed in seeds)
+    return tuple(qd.Dataset(s.data, s.graph, seed=seed) for seed, s in zip(seeds, out))
 
 
-#: The seeds of the series of :func:`lattice_series_draws`, each with a link whose search of
+#: The seeds of the series of :func:`lattice_series_datasets`, each with a link whose search of
 #: separating sets reaches subsets of four or more nodes in the thousands.
 LATTICE_SEEDS = (0, 7)
 
 
-def lattice_series_draws() -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of :data:`LATTICE_SEEDS` of a vector autoregression of 10 variables
-    and 1,000 steps, with its lagged links as the truth.
+def lattice_series_datasets(count: int | None = None) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of :data:`LATTICE_SEEDS` of a vector autoregression of 10
+    variables and 1,000 steps, with its lagged links as the truth.
 
     LPCMCI's search on each reaches the subsets of four or more nodes that it reads from a
     :class:`~andrey.temporal.lpcmci_lattice.SubsetLattice`, which the gate's series do not.
     """
-    out = (
-        data.sample_scm(functional="var", d=10, n=1000, seed=seed, density=2)
-        for seed in LATTICE_SEEDS
-    )
-    return tuple(qg.Draw(sample.data, sample.graph) for sample in out)
+    seeds = LATTICE_SEEDS[:count]
+    out = (data.sample_scm(functional="var", d=10, n=1000, seed=seed, density=2) for seed in seeds)
+    return tuple(qd.Dataset(s.data, s.graph, seed=seed) for seed, s in zip(seeds, out))
 
 
-def regime_draws(kind: str, n_steps: int, n_vars: int) -> tuple[qg.Draw, ...]:
-    """Return a draw per seed of a series that switches between two regimes in runs of 70 to 100
-    steps, with no true graph.
+def switching_datasets(
+    kind: str, n_steps: int, n_vars: int, count: int | None = None
+) -> tuple[qd.Dataset, ...]:
+    """Return a dataset per seed of a series that switches between two regimes in runs of 70 to
+    100 steps, with no true graph.
 
     ``"sign"``: two variables, the first driving the second at lag 1 with a coefficient that
     changes sign between the regimes; ``"wide"``: a chain of ``n_vars`` variables whose first-lag
     links change sign, and whose variable ranks differ from their positions.
     """
     out = []
-    for seed in qg.SEEDS:
+    for seed in qd.SEEDS[:count]:
         rng = np.random.default_rng(seed)
         path: list[int] = []
         while len(path) < n_steps:
@@ -443,19 +446,19 @@ def regime_draws(kind: str, n_steps: int, n_vars: int) -> tuple[qg.Draw, ...]:
             else:
                 x[t, 0] += 0.2 * x[t - 1, 0]
                 x[t, 1] += sign[t] * 0.8 * x[t - 1, 0] + 0.2 * x[t - 1, 1]
-        out.append(qg.Draw(x, None))
+        out.append(qd.Dataset(x, None, seed=seed))
     return tuple(out)
 
 
-#: The datasets the gate does not draw: those of the option fits and of the fits on a path the
-#: gate's datasets do not reach.
-OPTION_DRAWS: dict[str, Callable[[], tuple[qg.Draw, ...]]] = {
-    "cohorts_d14_n2000": functools.partial(cohort_draws, 2000),
-    "gapped_series_d6_n600": functools.partial(gapped_series_draws, 6, 600),
-    "discrete_sparse_d12_n250": sparse_discrete_draws,
-    "lpcmci_var_d10_n1000": lattice_series_draws,
-    "regime_sign_d2_n600": functools.partial(regime_draws, "sign", 600, 2),
-    "regime_wide_d3_n600": functools.partial(regime_draws, "wide", 600, 3),
+#: The datasets outside the gate's: those of the option fits and of the fits on a path the gate's
+#: datasets do not reach, each built from ``count``.
+OPTION_DATASETS: dict[str, Callable[..., tuple[qd.Dataset, ...]]] = {
+    "cohorts_d14_n2000": functools.partial(cohort_datasets, 2000),
+    "gapped_series_d6_n600": functools.partial(gapped_series_datasets, 6, 600),
+    "discrete_sparse_d12_n250": sparse_discrete_datasets,
+    "lpcmci_var_d10_n1000": lattice_series_datasets,
+    "regime_sign_d2_n600": functools.partial(switching_datasets, "sign", 600, 2),
+    "regime_wide_d3_n600": functools.partial(switching_datasets, "wide", 600, 3),
 }
 #: The methods fitted on one more dataset, whose fit takes a path that their gate and larger
 #: datasets do not reach: LPCMCI's separating-set search of subsets of four or more nodes reads
@@ -471,8 +474,8 @@ PATH_DATASETS: dict[str, tuple[str, ...]] = {
 class OptionFit:
     """A supported method's call with one of the options 0.19.0 added, on data where it matters.
 
-    ``call(x, **options)`` fits a draw of ``dataset``; ``call(x)`` is the same fit at the option's
-    default. ``method`` names the supported method it is a call of, and ``alpha`` is the
+    ``call(x, **options)`` fits data generated from ``dataset``; ``call(x)`` is the same fit at the
+    option's default. ``method`` names the supported method it is a call of, and ``alpha`` is the
     significance level of a CI-test method.
     """
 
@@ -568,11 +571,13 @@ FITS |= {name: option.fit for name, option in OPTIONS.items()}
 # --------------------------------------------------------------------------------------------------
 
 #: The gate dataset of the structural-EM fits, and the share of its values removed completely at
-#: random (:func:`andrey.data.missingness.mcar`) with the draw's seed 0, the rate the EM tests use.
+#: random (:func:`andrey.data.missingness.mcar`) with the generated dataset's seed 0, the rate the
+#: EM tests use.
 EM_DATASET, EM_RATE = "linear_gauss_er_d10", 0.3
 #: The structural-EM fits, one with a search over graphs and one with a search over weights: each
-#: method's ``missing="em"`` on a draw of :data:`EM_DATASET` with values removed. A column order
-#: moves the draw's missing values, so they are not refitted under ``--shuffle``.
+#: method's ``missing="em"`` on a generated dataset from :data:`EM_DATASET` with values removed. A
+#: column order moves the generated dataset's missing values, so they are not refitted under
+#: ``--shuffle``.
 EM_FITS: dict[str, Callable[..., StructureOutput]] = {
     "GES-em": andrey.ges,
     "NOTEARS-em": andrey.notears,
@@ -583,7 +588,7 @@ def _with_missing(
     search: Callable[..., StructureOutput],
 ) -> Callable[[np.ndarray], StructureOutput]:
     def fit(x: np.ndarray) -> StructureOutput:
-        mask = missingness.draw(x, missingness.mcar(EM_RATE), seed=0).mask
+        mask = missingness.generate(x, missingness.mcar(EM_RATE), seed=0).mask
         return search(np.where(mask, np.nan, x), missing="em")
 
     return fit
@@ -594,10 +599,10 @@ FITS |= {name: Fit(_with_missing(search), shuffled=False) for name, search in EM
 #: The methods that run on ``andrey.config(n_jobs=...)``: GES, GES in each structural-EM round of
 #: ``GES-em``, GFCI's GES phase, the skeleton searches of PC, FCI, FCI-JCI, GFCI, CD-NOD, and
 #: RSMAX2's PC phase, the possible-d-sep searches of FCI, FCI-JCI, and GFCI, the full-graph
-#: searches of IAMB, Inter-IAMB, and MMPC, which MMHC and RSMAX2's restrict phase run, and the
-#: starts of Regime-PCMCI and the regressions of RESIT and of the exact search of CPCM, in worker
-#: processes, PNL's two directions on threads, and the lists of targets of :data:`TARGET_LISTS`, and
-#: the option fits of those methods.
+#: searches of IAMB, Inter-IAMB, and MMPC, which MMHC and RSMAX2's restrict phase run, the variables
+#: of PCMCI, and the starts of Regime-PCMCI and the regressions of RESIT and of the exact search of
+#: CPCM, in worker processes, PNL's two directions on threads, and the lists of targets of
+#: :data:`TARGET_LISTS`, and the option fits of those methods.
 _WORKERS = (
     "PC",
     "FCI",
@@ -612,6 +617,7 @@ _WORKERS = (
     "InterIAMB",
     "MMPC",
     "MMHC",
+    "PCMCI",
     "RPCMCI",
     "RESIT",
     "CPCMGraph",
@@ -627,53 +633,52 @@ WORKER_METHODS = (
 #: step's lagged dynamics stays below 1 and the panel stays bounded.
 PANEL_SCALE = 0.3
 
-#: One dataset per method beyond the gate's sizes, drawn as the gate draws its regime, at a size
-#: that keeps the whole corpus quick on one core; the panel's coefficients take
-#: :data:`PANEL_SCALE`.
-LARGER_DATASETS: dict[str, Callable[[], tuple[qg.Draw, ...]]] = {
-    "linear_gauss_er_d100": functools.partial(qg.regime_draws, "linear_gauss_er", 100, 5000),
-    "latent_gauss_er_d100": functools.partial(qg.regime_draws, "latent_gauss_er", 100, 5000),
-    "lingam_sf_d70": functools.partial(qg.regime_draws, "lingam_sf", 70, 3500),
-    "latent_lingam_er_d17": functools.partial(qg.regime_draws, "latent_lingam_er", 17, 2000),
-    "linear_gauss_er_d16": functools.partial(qg.regime_draws, "linear_gauss_er", 16, 800),
-    "anm_er_n1000_d30": functools.partial(qg.regime_draws, "anm_er_n1000", 30, 1000),
-    "anm_er_n1000_d12": functools.partial(qg.regime_draws, "anm_er_n1000", 12, 1000),
-    "anm_er_n1000_d6": functools.partial(qg.regime_draws, "anm_er_n1000", 6, 1000),
-    "anm_er_n300_d4": functools.partial(qg.regime_draws, "anm_er_n1000", 4, 300),
-    "score_paper_standardized_d15_er1": functools.partial(
-        qg.order_draws, "score_paper_standardized", 15, "er1"
+#: One dataset per method beyond the gate's sizes, as the name and parameters
+#: :func:`qa.datasets.load_dataset` takes, at a size that keeps the whole corpus quick on one core;
+#: the panel's coefficients take :data:`PANEL_SCALE`.
+LARGER_DATASETS: dict[str, tuple[str, dict[str, Any]]] = {
+    "linear_gauss_er_d100": ("linear_gauss_er", {"d": 100, "n": 5000}),
+    "latent_gauss_er_d100": ("latent_gauss_er", {"d": 100, "n": 5000}),
+    "lingam_sf_d70": ("lingam_sf", {"d": 70, "n": 3500}),
+    "latent_lingam_er_d17": ("latent_lingam_er", {"d": 17, "n": 2000}),
+    "linear_gauss_er_d16": ("linear_gauss_er", {"d": 16, "n": 800}),
+    "anm_er_n1000_d30": ("anm_er_n1000", {"d": 30, "n": 1000}),
+    "anm_er_n1000_d12": ("anm_er_n1000", {"d": 12, "n": 1000}),
+    "anm_er_n1000_d6": ("anm_er_n1000", {"d": 6, "n": 1000}),
+    "anm_er_n300_d4": ("anm_er_n1000", {"d": 4, "n": 300}),
+    "score_paper_standardized_d15_er1": ("score_paper_standardized", {"d": 15, "density": "er1"}),
+    "score_paper_laplace_standardized_d12_er1": (
+        "score_paper_laplace_standardized",
+        {"d": 12, "density": "er1"},
     ),
-    "score_paper_laplace_standardized_d12_er1": functools.partial(
-        qg.order_draws, "score_paper_laplace_standardized", 12, "er1"
+    "notears_paper_standardized_d60": ("notears_paper", {"scale": "standardized", "d": 60}),
+    "notears_paper_raw_d40": ("notears_paper", {"scale": "raw", "d": 40}),
+    "ages_paper_qs0.5_qw0.5_n10000": ("ages_paper", {"qs": 0.5, "qw": 0.5, "n": 10000}),
+    "interventional_gauss_er_d100": ("interventional_gauss_er", {"d": 100, "n": 5000}),
+    "domain_shift_er_d70": ("domain_shift_er", {"d": 70, "n": 2000}),
+    "fci_jci_x100": ("fci_jci", {"cell": "X100"}),
+    "multi_group_er_d30": ("multi_group_er", {"d": 30, "n": 1000}),
+    "latent_measurement_d16": ("latent_measurement", {"d": 16, "n": 1000}),
+    "anm_pair_n1500": ("anm_pair", {"n": 1500}),
+    "pnl_pair_n1500": ("pnl_pair", {"n": 1500}),
+    "lsnm_pair_n1500": ("lsnm_pair", {"n": 1500}),
+    "pcmci_paper_d20_n1000": ("pcmci_paper", {"d": 20, "n": 1000}),
+    "pcmciplus_paper_d40_n1000": ("pcmciplus_paper", {"d": 40, "n": 1000}),
+    "lpcmci_paper_d20_n1000": ("lpcmci_paper", {"d": 20, "n": 1000}),
+    "varma_lingam_paper_d8_n300": ("varma_lingam_paper", {"d": 8, "n": 300}),
+    "longitudinal_lingam_stable_d10_n20_m500": (
+        "longitudinal_lingam_paper",
+        {"d": 10, "n": 20, "m": 500, "scale": PANEL_SCALE},
     ),
-    "notears_paper_standardized_d60": functools.partial(qg.linear_sem_draws, "standardized", 60),
-    "notears_paper_raw_d40": functools.partial(qg.linear_sem_draws, "raw", 40),
-    "ages_paper_qs0.5_qw0.5_n10000": functools.partial(qg.weak_edge_draws, 0.5, 0.5, 10000),
-    "interventional_gauss_er_d100": functools.partial(qg.intervention_draws, 100, 5000),
-    "domain_shift_er_d70": functools.partial(qg.model_draws, "domain_shift_er", 70, 2000),
-    "fci_jci_x100": functools.partial(qg.index_pag_draws, "X100"),
-    "multi_group_er_d30": functools.partial(qg.model_draws, "multi_group_er", 30, 1000),
-    "latent_measurement_d16": functools.partial(qg.model_draws, "latent_measurement", 16, 1000),
-    "anm_pair_n1500": functools.partial(qg.pair_draws, "anm_pair", 1500),
-    "pnl_pair_n1500": functools.partial(qg.pair_draws, "pnl_pair", 1500),
-    "lsnm_pair_n1500": functools.partial(qg.pair_draws, "lsnm_pair", 1500),
-    "pcmci_paper_d20_n1000": functools.partial(qg.series_draws, "pcmci_paper", 20, 1000),
-    "pcmciplus_paper_d40_n1000": functools.partial(qg.series_draws, "pcmciplus_paper", 40, 1000),
-    "lpcmci_paper_d20_n1000": functools.partial(qg.series_draws, "lpcmci_paper", 20, 1000),
-    "varma_lingam_paper_d8_n300": functools.partial(qg.series_draws, "varma_lingam_paper", 8, 300),
-    "longitudinal_lingam_stable_d10_n20_m500": functools.partial(
-        qg.panel_draws, 10, 20, 500, scale=PANEL_SCALE
+    "var2_lagged_d10_n1000": ("var2_lagged", {"d": 10, "n": 1000}),
+    "icp_do_d16": ("icp_do", {"d": 16, "n": 200}),
+    "known_targets_ten_settings_gauss_er_d50": (
+        "known_targets",
+        {"cell": "O1_perfect_k10_p50_n1000"},
     ),
-    "var2_lagged_d10_n1000": functools.partial(qg.granger_draws, 10, 1000),
-    "icp_do_d16": functools.partial(qg.invariance_draws, 16, 200),
-    "known_targets_ten_settings_gauss_er_d50": functools.partial(
-        qg.known_target_draws, "O1_perfect_k10_p50_n1000"
-    ),
-    "latent_anm_er_tenth_d33_n1000": functools.partial(
-        qg.hidden_cause_draws, "latent_anm_er_tenth", 33, 1000
-    ),
-    "dynotears_paper_d40_n1000": functools.partial(qg.series_draws, "dynotears_paper", 40, 1000),
-    "jpcmciplus_half_m200_t10": functools.partial(qg.context_draws, "half-M200-T10"),
+    "latent_anm_er_tenth_d33_n1000": ("latent_anm_er_tenth", {"d": 33, "n": 1000}),
+    "dynotears_paper_d40_n1000": ("dynotears_paper", {"d": 40, "n": 1000}),
+    "jpcmciplus_half_m200_t10": ("jpcmciplus", {"cell": "half-M200-T10"}),
 }
 LARGER: dict[str, str] = {
     **dict.fromkeys(
@@ -773,19 +778,56 @@ def datasets(method: str) -> tuple[str, ...]:
 
 
 @functools.cache
-def draws(dataset: str) -> tuple[qg.Draw, ...]:
-    """Return the draws of a gate, larger, or option dataset, generated once per process."""
-    if dataset in OPTION_DRAWS:
-        return OPTION_DRAWS[dataset]()
-    return LARGER_DATASETS[dataset]() if dataset in LARGER_DATASETS else qg.draws(dataset)
+def load(dataset: str, count: int | None = COUNT) -> tuple[qd.Dataset, ...]:
+    """Return the first ``count`` datasets for a gate, larger, or option id (or all of them when
+    ``count`` is ``None``), built once per process."""
+    if count is not None and count < 1:
+        raise ValueError(f"count must be at least 1, not {count}")
+    if dataset in OPTION_DATASETS:
+        return OPTION_DATASETS[dataset](count=count)
+    if dataset in LARGER_DATASETS:
+        name, params = LARGER_DATASETS[dataset]
+        return qd.load_dataset(name, count=count, **params)
+    return qd.load_dataset(dataset, count=count)
 
 
-def corpus(methods: Iterable[str], seeds: int) -> Iterator[tuple[str, str, int, np.ndarray]]:
-    """Yield ``(method, dataset, seed, data)`` for the first ``seeds`` draws of each dataset."""
+def corpus(methods: Iterable[str], count: int) -> Iterator[tuple[str, str, int, np.ndarray]]:
+    """Yield ``(method, dataset, seed, data)`` for the first ``count`` datasets of each id, where
+    ``seed`` is the dataset's position, the rows' key."""
     for method in methods:
         for dataset in datasets(method):
-            for seed, draw in enumerate(draws(dataset)[:seeds]):
-                yield method, dataset, seed, np.ascontiguousarray(draw.data)
+            for position, ds in enumerate(load(dataset, count)):
+                yield method, dataset, position, np.ascontiguousarray(ds.data)
+
+
+def dataset_digest(dataset: qd.Dataset) -> str:
+    """Return the digest of a dataset's data, truth, and targets.
+
+    A graph enters as its kind, endpoint marks, and node types, as in :func:`graph_digest`, and
+    any other dataclass as its field values, so a renamed class or field leaves it unchanged.
+    """
+    return digest((np.asarray(dataset.data), _content(dataset.truth), _content(dataset.targets)))
+
+
+def _content(obj: Any) -> Any:
+    if isinstance(obj, GraphStructure):
+        return (obj.kind, obj.to_numpy(), obj.node_types)
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        return tuple(_content(getattr(obj, field.name)) for field in dataclasses.fields(obj))
+    if isinstance(obj, (list, tuple)):
+        return tuple(_content(item) for item in obj)
+    return obj
+
+
+def dataset_digests(methods: Iterable[str], count: int) -> dict[str, str]:
+    """Return the :func:`dataset_digest` of each dataset of the corpus, keyed
+    ``"<id> <position>"``."""
+    return {
+        f"{dataset} {position}": dataset_digest(ds)
+        for method in methods
+        for dataset in datasets(method)
+        for position, ds in enumerate(load(dataset, count))
+    }
 
 
 # ==================================================================================================
@@ -862,7 +904,7 @@ def graphs(obj: Any) -> Iterator[GraphStructure]:
 
 def graph_digest(out: Any) -> str:
     """Return the digest of the kind, endpoint marks, and node types of every graph in ``out``."""
-    return digest([(g.kind, g.to_numpy(), g.node_types) for g in graphs(out)])
+    return digest([_content(g) for g in graphs(out)])
 
 
 def parts(out: Any) -> dict[str, str]:
@@ -1093,6 +1135,11 @@ CI_QUERIES: dict[str, Callable[..., Iterable[tuple[int, int, Any, float]]]] = {
         (target, x, condition_set, p) for x, p in zip(xs, ps)
     ],
     "_canonical_pvalues": lambda ps, test, xs, ys, sets: list(zip(xs, ys, sets, ps)),
+    # FisherZ's first-order queries: NaN, which never separates, where the partial correlation
+    # alone puts the p-value at or below alpha.
+    "_first_order_pvalues_within": lambda ps, test, xs, ys, sets, bound: list(
+        zip(xs, ys, sets, ps)
+    ),
     "marginal_pvalues": lambda ps, test: [
         (x, y, (), ps[x, y]) for x, y in zip(*np.triu_indices(len(ps), 1))
     ],
@@ -1559,7 +1606,7 @@ def commit() -> dict[str, Any]:
 
 
 def header(
-    code: dict[str, Any], seeds: int, shuffle: int, workers: int, checkpoints: str | None = None
+    code: dict[str, Any], count: int, shuffle: int, workers: int, checkpoints: str | None = None
 ) -> dict[str, Any]:
     """Return ``code`` (:func:`commit`, read before the fits), the versions, the BLAS and OpenMP
     libraries loaded by now, the CPU, and the thread settings; with ``checkpoints``, the name of
@@ -1583,15 +1630,17 @@ def header(
             "n_jobs": 1,
             **{name: os.environ.get(name) for name in THREAD_VARIABLES},
         },
-        "corpus": {"seeds": seeds, "shuffle": shuffle, "workers": workers},
+        "corpus": {"count": count, "shuffle": shuffle, "workers": workers},
         # A refit on more workers sends every GES pass, every skeleton pass, every possible-d-sep
-        # search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of Regime-PCMCI, and
-        # every regression of RESIT and of the exact search of CPCM to the worker pool.
+        # search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of PCMCI and
+        # Regime-PCMCI, and every regression of RESIT and of the exact search of CPCM to the worker
+        # pool.
         "refit_ges_parallel_min_work": "0" if workers > 1 else None,
         "refit_skeleton_min_pool_queries": 0 if workers > 1 else None,
         "refit_possible_dsep_min_pool_subsets": 0 if workers > 1 else None,
         "refit_blanket_parallel_min_work": 0 if workers > 1 else None,
         "refit_rpcmci_parallel_min_work": 0 if workers > 1 else None,
+        "refit_pcmci_parallel_min_work": 0 if workers > 1 else None,
         "refit_resit_parallel_min_work": 0 if workers > 1 else None,
         "refit_cpcm_parallel_min_work": 0 if workers > 1 else None,
         **({} if checkpoints is None else {"checkpoints": checkpoints}),
@@ -1742,33 +1791,33 @@ def documented(method: str, changed: list[str]) -> str | None:
 
 def run(
     methods: list[str],
-    seeds: int,
+    count: int,
     shuffle: int = 0,
     workers: int = 1,
     checkpoints: dict[tuple, list[Record]] | None = None,
 ) -> tuple[list[dict], list[tuple[str, str]]]:
     """Fit ``methods`` on the corpus; return the manifest's rows and the refits that differ.
 
-    Each draw is fitted once with its queries counted. ``shuffle`` refits it on that many column
-    orders, the k-th drawn from ``(seed, k)``, unless its :class:`Fit` is not ``shuffled``, and
-    hashes each answer mapped back (:func:`unpermute`). ``workers`` above 1 refits
+    Each generated dataset is fitted once with its queries counted. ``shuffle`` refits it on that
+    many column orders, the k-th set by ``(seed, k)``, unless its :class:`Fit` is not ``shuffled``,
+    and hashes each answer mapped back (:func:`unpermute`). ``workers`` above 1 refits
     :data:`WORKER_METHODS` on that many workers, with every GES pass, every skeleton pass of
     conditioning size two or more, every possible-d-sep search, every full-graph fit of IAMB,
-    Inter-IAMB, and MMPC, every fit of Regime-PCMCI, and every regression of RESIT and of the exact
-    search of CPCM sent to the worker pool. A refit
+    Inter-IAMB, and MMPC, every fit of PCMCI and Regime-PCMCI, and every regression of RESIT and of
+    the exact search of CPCM sent to the worker pool. A refit
     differs when one of its
     :func:`parts` differs from the first fit's, mapped back the same way for a column order; each
     difference is reported as ``(kind, description)``, naming the parts that changed, with the kind
     of :func:`classify`.
 
-    With a dict as ``checkpoints``, each draw's first fit, one worker and no column order, also
-    records the stages of the algorithm (:func:`checkpointing`): the dict gets the records by the
-    row's :data:`KEY` values, and the row the two fields of :func:`checkpoint_fields`. The refits
-    run with the sink unset.
+    With a dict as ``checkpoints``, each generated dataset's first fit, one worker and no column
+    order, also records the stages of the algorithm (:func:`checkpointing`): the dict gets the
+    records by the row's :data:`KEY` values, and the row the two fields of
+    :func:`checkpoint_fields`. The refits run with the sink unset.
     """
     rows, findings = [], []
     with andrey.config(backend="numpy", n_jobs=1), threadpool_limits(limits=1):
-        for method, dataset, seed, x in corpus(methods, seeds):
+        for method, dataset, seed, x in corpus(methods, count):
             fit = FITS[method]
             with counting(fit.alpha) as counts, checkpointing(checkpoints is not None) as recorder:
                 out = fit.call(x)
@@ -1799,6 +1848,7 @@ def run(
                     _environ("ANDREY_RCOT_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_BLANKET_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_RPCMCI_PARALLEL_MIN_WORK", "0"),
+                    _environ("ANDREY_PCMCI_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_RESIT_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_CPCM_PARALLEL_MIN_WORK", "0"),
                 ):
@@ -1824,11 +1874,16 @@ def _brief(r: dict) -> str:
     return ", ".join(f"{key} {r[key]}" for key in keys if key in r)
 
 
-def write(path: Path, head: dict, rows: list[dict]) -> None:
-    """Write the manifest, one row per line, so a diff shows one line per changed fit."""
+def write(path: Path, head: dict, rows: list[dict], datasets: dict[str, str] | None = None) -> None:
+    """Write the manifest, one row per line, so a diff shows one line per changed fit, and the
+    :func:`dataset_digests`, when given, one per line after the rows."""
     lines = ",\n".join(f"    {json.dumps(r)}" for r in rows)
     head_text = json.dumps(head, indent=2).replace("\n", "\n  ")
-    path.write_text(f'{{\n  "header": {head_text},\n  "rows": [\n{lines}\n  ]\n}}\n')
+    tail = ""
+    if datasets is not None:
+        entries = ",\n".join(f"    {json.dumps(k)}: {json.dumps(v)}" for k, v in datasets.items())
+        tail = f',\n  "datasets": {{\n{entries}\n  }}'
+    path.write_text(f'{{\n  "header": {head_text},\n  "rows": [\n{lines}\n  ]{tail}\n}}\n')
 
 
 # ==================================================================================================
@@ -1918,6 +1973,13 @@ def compare(
     elif any(with_records):
         reason = "only one manifest has them" if not all(with_records) else "no sidecar was read"
         print(f"checkpoints: {reason}, so there is no checkpoint report")
+    changed = []
+    if "datasets" in before and "datasets" in after:  # manifests written before 0.22.0 have none
+        old_data, new_data = before["datasets"], after["datasets"]
+        changed = sorted(k for k in old_data.keys() & new_data.keys() if old_data[k] != new_data[k])
+        for key in changed:
+            print(f"data or truth differs: {key}")
+        print(f"{len(old_data.keys() & new_data.keys())} datasets in both: {len(changed)} differ.")
     named = f" ({', '.join(sorted(keys))})" if keys else ""
     print(
         f"\n{len(old.keys() & new.keys())} rows in both: {len(graph)} with a different graph, "
@@ -1925,7 +1987,7 @@ def compare(
         f"{len(kind)} with only a different kind{named}; {len(only)} in one only; "
         f"{len(raised)} counts rose, {len(lowered)} fell."
     )
-    differs = graph or kind or bits or metadata or only or raised
+    differs = graph or kind or bits or metadata or only or raised or changed
     return 1 if differs or (lowered and not allow_fewer) else 0
 
 
@@ -2213,7 +2275,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Hash every supported method's full output.")
     ap.add_argument("methods", nargs="*", help="methods to fit (default: all supported)")
     ap.add_argument("-o", "--out", type=Path, help="write the manifest to this file")
-    ap.add_argument("--seeds", type=int, default=SEEDS, help="draws per dataset")
+    ap.add_argument("--count", type=int, default=COUNT, help="datasets per id")
     ap.add_argument("--shuffle", type=int, default=0, metavar="K", help="refit on K column orders")
     ap.add_argument("--workers", type=int, default=1, metavar="N", help="refit on N workers")
     ap.add_argument("--compare", nargs=2, type=Path, metavar=("BEFORE", "AFTER"))
@@ -2247,11 +2309,12 @@ def main(argv: list[str] | None = None) -> int:
     code = commit()
     records: dict[tuple, list[Record]] | None = {} if args.checkpoints else None
     rows, findings = run(
-        args.methods or list(FITS), args.seeds, args.shuffle, args.workers, records
+        args.methods or list(FITS), args.count, args.shuffle, args.workers, records
     )
     if args.out:
         name = sidecar_name(args.out) if args.checkpoints else None
-        write(args.out, header(code, args.seeds, args.shuffle, args.workers, name), rows)
+        head = header(code, args.count, args.shuffle, args.workers, name)
+        write(args.out, head, rows, dataset_digests(args.methods or list(FITS), args.count))
         if records is not None and name is not None:
             write_checkpoints(args.out.with_name(name), records)
     for kind, line in findings:

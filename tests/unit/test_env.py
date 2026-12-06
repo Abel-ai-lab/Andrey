@@ -44,13 +44,13 @@ def global_generators():
 def test_seed_all_seeds_every_global_generator_from_one_number(global_generators, monkeypatch):
     torch = global_generators
 
-    def draws() -> tuple:
+    def random_values() -> tuple:
         return random.random(), np.random.rand(), None if torch is None else float(torch.rand(1))
 
     assert seed_all(5) == 5
-    first = draws()
+    first = random_values()
     seed_all(5)
-    assert draws() == first
+    assert random_values() == first
     monkeypatch.setenv("ANDREY_SEED", "7")
     assert seed_all() == 7
     monkeypatch.delenv("ANDREY_SEED")

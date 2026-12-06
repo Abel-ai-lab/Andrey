@@ -149,7 +149,7 @@ def test_gies_refuses_targets_it_cannot_read(case):
         GIES_ERRORS[case]()
 
 
-def test_bootstrap_draws_within_the_environments_of_env_in_every_form():
+def test_bootstrap_resamples_within_the_environments_of_env_in_every_form():
     """A resample takes the same share of each environment's rows, whatever form names them."""
     fits = [
         andrey.bootstrap("gies", DATA, n_resamples=2, env=ENV, targets=TARGETS),
@@ -253,7 +253,7 @@ def test_bootstrap_carries_a_column_of_env_with_its_rows():
     assert np.array_equal(by_column.frequency("->"), by_values.frequency("->"))
 
 
-def test_bootstrap_draws_cdnod_rows_within_domains_for_text():
+def test_bootstrap_resamples_cdnod_rows_within_domains_for_text():
     frame = pd.DataFrame(X, columns=["x", "y"])
     one_row = np.array(["a", "b", "c"])[DOMAIN.astype(int)]
     one_row[0] = "d"  # a domain of one row stays in every subsample
@@ -501,7 +501,7 @@ def test_bootstrap_resamples_environments_apart_as_their_stacked_rows():
     assert apart.structure.labels == ("x0", "x1", "x2")
     assert np.array_equal(apart.frequency("->"), pooled.frequency("->"))
     domains = andrey.bootstrap("cdnod", DOMAINS, n_resamples=2)
-    labeled = np.array(["a", "b", "c"])[DOMAIN.astype(int)]  # coded 0, 1, 2, drawn within each
+    labeled = np.array(["a", "b", "c"])[DOMAIN.astype(int)]  # coded 0, 1, 2, resampled within each
     assert np.array_equal(
         domains.frequency("->"),
         andrey.bootstrap("cdnod", X, n_resamples=2, env=labeled).frequency("->"),
@@ -509,9 +509,9 @@ def test_bootstrap_resamples_environments_apart_as_their_stacked_rows():
 
 
 @pytest.mark.parametrize("form", ["list", "mapping"])
-def test_bootstrap_draws_within_each_domain_given_apart(form):
-    """Tables apart are one domain each, so cdnod's numbered positions draw within each domain,
-    as text labels do, where a numeric index of one table draws its rows as a whole."""
+def test_bootstrap_resamples_within_each_domain_given_apart(form):
+    """Tables apart are one domain each, so cdnod's numbered positions resample within each domain,
+    as text labels do, where a numeric index of one table resamples its rows as a whole."""
     data = DOMAINS if form == "list" else dict(enumerate(DOMAINS))
     job = build_job(get_spec("cdnod"), data, {}, None, 0, "subsample", 0.5)
     assert job.strata is not None

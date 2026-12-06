@@ -83,16 +83,16 @@ def test_the_gaussian_p_value_is_the_least_squares_one(y, S):
 
 def test_the_gaussian_level_holds_under_the_null():
     """Equal conditionals, unequal marginals of the conditioning variable: the rejection rate at
-    0.05 is within the 99% binomial interval of 2,000 draws."""
+    0.05 is within the 99% binomial interval of 2,000 generated datasets."""
     rng = np.random.default_rng(2)
-    draws = 2000
+    n_datasets = 2000
     rejected = 0
-    for _ in range(draws):
+    for _ in range(n_datasets):
         X, groups = two_groups(rng, 60, 40)
         rejected += (
             make_invariance_test("gaussian", X, groups, indep_test="fisherz")(2, [0]) <= 0.05
         )
-    low, high = stats.binom.interval(0.99, draws, 0.05)
+    low, high = stats.binom.interval(0.99, n_datasets, 0.05)
     assert low <= rejected <= high
 
 

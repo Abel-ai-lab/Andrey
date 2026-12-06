@@ -5,7 +5,7 @@ The LiNGAM coefficient matrix ``B`` follows ``x_i = sum_j B[i, j] x_j``, so ``B[
 ``j -> i`` -- the transpose of a standard adjacency. Andrey exposes one convention:
 ``weighted_adjacency[i, j]`` is the weight of edge ``i -> j`` (row = source), matching
 ``GraphStructure`` and every other adapter -- so the adapter stores ``B.T`` and builds the ``dag``
-from it (:func:`_canonical_weights`). ``ica_lingam`` is the one estimator that draws random numbers;
+from it (:func:`_canonical_weights`). ``ica_lingam`` is the one estimator that uses random numbers;
 it takes a ``seed``, resolved from the explicit argument else the global ``ANDREY_SEED``.
 
 ``multi_group_direct_lingam`` is the one multi-output member: joint estimation over a list of
@@ -527,8 +527,8 @@ def multi_group_direct_lingam(
     >>> [round(float(out.weighted_adjacency[1, 0]), 1) for out in outs]
     [0.8, -1.5]
 
-    :func:`~andrey.data.sample_groups` draws groups of this kind along with their shared graph and
-    each group's true weights.
+    :func:`~andrey.data.sample_groups` generates groups of this kind along with their shared graph
+    and each group's true weights.
     """
     from andrey.lingam.multi_group import multi_group_direct_lingam as _native
 

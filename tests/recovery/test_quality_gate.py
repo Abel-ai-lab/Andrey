@@ -13,6 +13,7 @@ from andrey import GraphStructure, data
 from andrey.core import LATENT
 from andrey.data import real
 from andrey.data.sortability import causal_depth, index_correlation
+from qa import datasets as qd
 from qa import quality_gate as qg
 
 
@@ -25,20 +26,20 @@ def test_every_cell_has_a_baseline_and_every_method_a_tolerance() -> None:
     }
 
 
-def empty_answer(draw: qg.Draw, target: qg.Target) -> object:
-    return qg.empty_estimate(draw, target)
+def empty_answer(generated: qd.Dataset, target: qg.Target) -> object:
+    return qg.empty_estimate(generated, target)
 
 
-def shifted_truth(draw: qg.Draw, target: qg.Target) -> object:
+def shifted_truth(generated: qd.Dataset, target: qg.Target) -> object:
     """The true graph with each variable moved one column: an off-by-one in column handling. A
     measurement model moves its indicators and keeps its latents last; learned targets move to
     the next variable."""
     if target == "targets":
-        p = draw.truth.n_nodes
-        return [sorted((v + 1) % p for v in t) for t in draw.targets]
+        p = generated.truth.n_nodes
+        return [sorted((v + 1) % p for v in t) for t in generated.targets]
     if target in qg.SERIES_TARGETS:
-        return shifted_series_truth(draw.truth, target)
-    truth = qg.target_truth(draw.truth, target)
+        return shifted_series_truth(generated.truth, target)
+    truth = qg.target_truth(generated.truth, target)
     marks = truth.to_numpy()
     shift = np.arange(len(marks))
     types = None if target != "clusters" else np.asarray(truth.node_types)
@@ -75,7 +76,7 @@ def shifted_series_truth(truth: object, target: qg.Target) -> object:
 def test_gate_rejects_the_empty_graph(method: str) -> None:
     target = qg.CHECKS[method].target
     for dataset in qg.CHECKS[method].datasets:
-        result = qg.evaluate(method, dataset, fit=lambda draw: empty_answer(draw, target))
+        result = qg.evaluate(method, dataset, fit=lambda generated: empty_answer(generated, target))
         assert any("empty graph" in f for f in result.failures), f"{method} on {dataset}"
 
 
@@ -83,7 +84,9 @@ def test_gate_rejects_the_empty_graph(method: str) -> None:
 def test_gate_rejects_a_broken_result(method: str) -> None:
     target = qg.CHECKS[method].target
     for dataset in qg.CHECKS[method].datasets:
-        result = qg.evaluate(method, dataset, fit=lambda draw: shifted_truth(draw, target))
+        result = qg.evaluate(
+            method, dataset, fit=lambda generated: shifted_truth(generated, target)
+        )
         assert not result.passed, f"{method} on {dataset} accepted SHD {result.shd}"
 
 
@@ -128,12 +131,11 @@ def test_several_jobs_return_the_same_results_in_the_same_order(
 
 
 def test_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The gate draws each regime with the arguments the published benchmarks used."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
+    """The gate generates data for each regime with the arguments the published benchmarks used."""
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
-    for regime in qg.REGIMES:
-        harness = qg.BENCHMARK_REGIME.get(regime, regime)
+    for regime in qd.REGIMES:
+        harness = qd.BENCHMARK_REGIME.get(regime, regime)
         topology, functional, noise, standardize = bench.REGIMES[harness]
         for d, n in qg.sizes(regime):
             key = bench.DatasetKey(
@@ -147,19 +149,19 @@ def test_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) ->
                 standardize=standardize,
                 latents=bench.latents_for(harness, d),
             )
-            assert qg.regime_kwargs(regime, d, n, 3) == bench.generation_kwargs(key)
+            assert qd.regime_kwargs(regime, d, n, 3) == bench.generation_kwargs(key)
 
 
 def test_model_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The gate draws CD-NOD's, MultiGroupDirectLiNGAM's, and GIN's regimes as the harness does."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
+    """The gate generates data for CD-NOD's, MultiGroupDirectLiNGAM's, and GIN's regimes as the
+    harness does."""
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
-    for regime, (model, noise) in qg.MODEL_REGIMES.items():
+    for regime, (model, noise) in qd.MODEL_REGIMES.items():
         topology, functional, bench_noise, standardize = bench.REGIMES[regime]
         assert (functional, bench_noise) == (model, noise)
         d, n = qg.MODEL_SIZES[regime][0]
-        spec = qg.regime_models.MODELS[model]
+        spec = qd.regime_models.MODELS[model]
         key = bench.DatasetKey(
             topology=topology,
             functional=functional,
@@ -172,85 +174,85 @@ def test_model_regimes_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPat
             latents=bench.latents_for(regime, d),
         )
         data, marks, kind, _ = bench.generate_one(key)
-        draw = qg.model_draws(regime, d, n)[3]
-        assert np.array_equal(draw.data, data) and np.array_equal(draw.truth.to_numpy(), marks)
-        assert draw.truth.kind == kind
+        generated = qd.model_datasets(regime, d, n)[3]
+        assert np.array_equal(generated.data, data) and np.array_equal(
+            generated.truth.to_numpy(), marks
+        )
+        assert generated.truth.kind == kind
 
 
 def test_pairs_match_the_benchmark_drivers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The gate draws each cause-effect pair with the arguments its benchmark driver used."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
+    """The gate generates each cause-effect pair with the arguments its benchmark driver used."""
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
     drivers = {"anm_pair": "anm_pairs", "pnl_pair": "pnl_pairs"}
-    assert {*drivers, "lsnm_pair"} == set(qg.PAIRS)
+    assert {*drivers, "lsnm_pair"} == set(qd.PAIRS)
     for regime, driver in drivers.items():
         module = importlib.import_module(driver)
         assert module.REGIME == regime
         for key in module.pair_keys([qg.PAIR_N], 3):
-            assert qg.pair_kwargs(regime, qg.PAIR_N, key.seed) == bench.generation_kwargs(key)
+            assert qd.pair_kwargs(regime, qg.PAIR_N, key.seed) == bench.generation_kwargs(key)
     loci = importlib.import_module("loci_pairs")
     for key in loci.regime_keys("lsnm_pair", qg.PAIR_N, 3):
-        assert qg.pair_kwargs("lsnm_pair", qg.PAIR_N, key.seed) == bench.generation_kwargs(key)
+        assert qd.pair_kwargs("lsnm_pair", qg.PAIR_N, key.seed) == bench.generation_kwargs(key)
 
 
 @pytest.mark.parametrize("cell", sorted(qg.WEAK_EDGE_CELLS))
 def test_weak_edge_cells_are_settings_of_the_ages_driver(cell: str) -> None:
-    """AGES's cells are settings of its benchmark driver at one of its sample sizes, each draw with
-    its true DAG, which has weak edges."""
+    """AGES's cells are settings of its benchmark driver at one of its sample sizes, each dataset
+    with its true DAG, which has weak edges."""
     qs, qw, n = qg.WEAK_EDGE_CELLS[cell]
-    assert (qs, qw) in qg.ages_cpu.CELLS and n in qg.ages_cpu.ROWS and qw > 0
+    assert (qs, qw) in qd.ages_cpu.CELLS and n in qd.ages_cpu.ROWS and qw > 0
     assert cell == f"ages_paper_qs{qs}_qw{qw}_n{n}"
-    for seed, draw in zip(qg.SEEDS, qg.draws(cell), strict=True):
-        x, dag = qg.ages_cpu.sample(qs, qw, n, seed)
-        assert draw.truth.kind == "dag" and np.array_equal(draw.truth.to_numpy(), dag)
-        assert np.array_equal(draw.data, x) and x.shape == (n, qg.ages_cpu.D)
+    for seed, generated in zip(qd.SEEDS, qd.load_dataset(cell), strict=True):
+        x, dag = qd.ages_cpu.sample(qs, qw, n, seed)
+        assert generated.truth.kind == "dag" and np.array_equal(generated.truth.to_numpy(), dag)
+        assert np.array_equal(generated.data, x) and x.shape == (n, qd.ages_cpu.D)
 
 
-@pytest.mark.parametrize("cell", sorted(qg.ORDER_CELLS))
+@pytest.mark.parametrize("cell", sorted(qd.ORDER_CELLS))
 def test_order_cells_are_the_papers_simulation_at_the_drivers_size(cell: str) -> None:
-    """SCORE's and NoGAM's cells are regimes of their benchmark driver, drawn with z-scored
-    columns, 1,000 rows, and ``d`` edges (``er1``) or ``4 d`` (``er4``)."""
-    regime, d, density = qg.ORDER_CELLS[cell]
-    assert regime in qg.stein_cpu.REGIMES
+    """SCORE's and NoGAM's cells are regimes of their benchmark driver, with data generated with
+    z-scored columns, 1,000 rows, and ``d`` edges (``er1``) or ``4 d`` (``er4``)."""
+    regime, d, density = qd.ORDER_CELLS[cell]
+    assert regime in qd.stein_cpu.REGIMES
     assert regime.endswith("_standardized")
     assert cell == f"{regime}_d{d}_{density}"
-    edges = d * qg.stein_cpu.DENSITIES[density] / 2
-    for draw in qg.draws(cell):
-        assert draw.data.shape == (qg.stein_cpu.ROWS, d)
-        assert np.allclose(draw.data.mean(axis=0), 0, atol=1e-9)
-        assert np.allclose(draw.data.std(axis=0), 1)
-        assert len(draw.truth.oriented_edges()) == edges
+    edges = d * qd.stein_cpu.DENSITIES[density] / 2
+    for generated in qd.load_dataset(cell):
+        assert generated.data.shape == (qd.stein_cpu.ROWS, d)
+        assert np.allclose(generated.data.mean(axis=0), 0, atol=1e-9)
+        assert np.allclose(generated.data.std(axis=0), 1)
+        assert len(generated.truth.oriented_edges()) == edges
 
 
 def test_time_series_match_the_benchmark_harness(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The gate's time-series regimes are the harness's, and its Granger draws its driver's."""
-    pytest.importorskip("fcntl")  # the harness's dataset store locks files with fcntl
+    """The gate's time-series regimes are the harness's, and its Granger datasets its driver's."""
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     bench = importlib.import_module("andrey_bench.datasets")
-    for regime, model in qg.SERIES_MODELS.items():
+    for regime, model in qd.SERIES_MODELS.items():
         assert bench.REGIMES[regime][1] == model
-    assert bench.REGIMES["longitudinal_lingam_paper"][1] == qg.PANEL_MODEL
+    assert bench.REGIMES["longitudinal_lingam_paper"][1] == qd.PANEL_MODEL
     driver = importlib.import_module("granger_var")
-    assert (driver.LAGS, driver.LAG_DEGREE) == (qg.GRANGER_LAGS, qg.GRANGER_LAG_DEGREE)
+    assert (driver.LAGS, driver.LAG_DEGREE) == (qg.GRANGER_LAGS, qd.GRANGER_LAG_DEGREE)
     d, n = qg.GRANGER_SIZES[0]
-    draw = qg.granger_draws(d, n)[3]
+    generated = qd.granger_datasets(d, n)[3]
     data, truth = driver.sample(d, n, 3)
-    assert np.array_equal(draw.data, data) and np.array_equal(draw.truth, truth)
+    assert np.array_equal(generated.data, data) and np.array_equal(generated.truth, truth)
 
 
 def test_regime_series_are_the_agreement_harness_models_and_matched_by_their_best_regimes() -> None:
-    """Each cell draws one model of the agreement harness; a fit that names the regimes the other
-    way round, or in a different order, makes the errors of the right one."""
+    """Each cell generates data from one model of the agreement harness; a fit that names the
+    regimes the other way round, or in a different order, makes the errors of the right one."""
     for name, model in qg.REGIME_SERIES_MODELS.items():
-        draw = qg.draws(f"rpcmci_paper_{name}_n{qg.REGIME_SERIES_STEPS}")[3]
-        series, path = qg.rpcmci_agreement.simulate(model, qg.REGIME_SERIES_STEPS, 3)
-        assert np.array_equal(draw.data, series) and np.array_equal(draw.truth.path, path)
-        assert draw.truth.graphs.shape == (2, qg.REGIME_TAU_MAX, 2, 2)
-        swapped = qg.RegimeSeries(1 - draw.truth.path, draw.truth.graphs[::-1])
-        assert qg.regime_error(swapped, draw.truth) == 0
-        assert qg.regime_error(qg.empty_estimate(draw, "regimes"), draw.truth) == int(
-            draw.truth.graphs.sum()
+        generated = qd.load_dataset(f"rpcmci_paper_{name}_n{qg.REGIME_SERIES_STEPS}")[3]
+        series, path = qd.rpcmci_agreement.simulate(model, qg.REGIME_SERIES_STEPS, 3)
+        assert np.array_equal(generated.data, series) and np.array_equal(generated.truth.path, path)
+        assert generated.truth.graphs.shape == (2, qg.REGIME_TAU_MAX, 2, 2)
+        swapped = qg.RegimeSeries(1 - generated.truth.path, generated.truth.graphs[::-1])
+        assert qg.regime_error(swapped, generated.truth) == 0
+        assert qg.regime_error(qg.empty_estimate(generated, "regimes"), generated.truth) == int(
+            generated.truth.graphs.sum()
         )
 
 
@@ -263,7 +265,7 @@ def test_the_projection_holds_the_edges_and_pairs_the_benchmarks_score(
     found = 0
     for d, n in qg.sizes("latent_lingam_er"):
         for seed in range(5):
-            truth = qg.data.sample_scm(**qg.regime_kwargs("latent_lingam_er", d, n, seed)).graph
+            truth = qd.data.sample_scm(**qd.regime_kwargs("latent_lingam_er", d, n, seed)).graph
             edges = qg.projection(truth).oriented_edges()
             pairs = scoring.true_confounded_pairs(truth, "hidden_cause")
             projected = {
@@ -273,15 +275,15 @@ def test_the_projection_holds_the_edges_and_pairs_the_benchmarks_score(
             assert {(i, j) for i, j, kind in edges if kind == "bidirected"} == pairs
             assert {kind for _, _, kind in edges} <= {"directed", "bidirected"}
             found += len(pairs)
-    assert found, "no draw has a confounded pair, so the check above tests nothing"
+    assert found, "no generated dataset has a confounded pair, so the check above tests nothing"
 
 
 def test_the_gates_asia_is_bnlearns():
-    """The gate keeps its own arc order, which fixes each seed's weights; the arcs are bnlearn's."""
+    """The gate keeps its own arc order, which fixes each run's weights; the arcs are bnlearn's."""
     bif = Path(__file__).resolve().parents[1] / "unit" / "fixtures" / "asia.bif.gz"
     nodes, arcs = real.read_bif(gzip.decompress(bif.read_bytes()).decode("utf-8"))
-    assert nodes == qg.ASIA_NODES and set(arcs) == set(qg.ASIA_ARCS) and len(arcs) == 8
-    assert len(set(qg.ASIA_ARCS)) == len(qg.ASIA_ARCS)
+    assert nodes == qd.ASIA_NODES and set(arcs) == set(qd.ASIA_ARCS) and len(arcs) == 8
+    assert len(set(qd.ASIA_ARCS)) == len(qd.ASIA_ARCS)
 
 
 #: Seeds of the column-order checks, in place of the gate's ten; the bound is four standard
@@ -289,16 +291,16 @@ def test_the_gates_asia_is_bnlearns():
 _ORDER_SEEDS = range(200)
 
 
-def _correlations(draws, by_depth: bool = False) -> tuple[float, float]:
-    """The mean rank correlation of column index and causal depth over ``draws``, and its bound.
+def _correlations(datasets, by_depth: bool = False) -> tuple[float, float]:
+    """The mean rank correlation of column index and causal depth over ``datasets``, and its bound.
 
     Under a uniform column order the correlation on ``k`` columns has mean 0 and variance
-    ``1 / (k - 1)``. ``by_depth`` sorts each draw's columns by causal depth first: an order that
-    follows the graph, the positive control where the drawn order is random already.
+    ``1 / (k - 1)``. ``by_depth`` sorts each dataset's columns by causal depth first: an order that
+    follows the graph, the positive control where the column order is already random.
     """
     rhos, ks = [], []
-    for draw in draws:
-        truth, k = draw.truth, draw.data.shape[1]
+    for dataset in datasets:
+        truth, k = dataset.truth, dataset.data.shape[1]
         edges = np.array([e[:2] for e in truth.oriented_edges(index=True)], dtype=np.int64)
         edges = edges.reshape(-1, 2)
         if by_depth:
@@ -313,51 +315,52 @@ def _correlations(draws, by_depth: bool = False) -> tuple[float, float]:
     return float(np.mean(rhos)), 4 * float(np.sqrt(np.sum(1 / (np.array(ks) - 1)))) / len(ks)
 
 
-def _regime_draws(regime: str) -> list:
-    """The gate's draws of ``regime`` at its smaller size, skipping a seed that hides too many."""
+def _regime_datasets(regime: str) -> list:
+    """The gate's datasets of ``regime`` at its smaller size, skipping a seed that hides too
+    many."""
     d = qg.sizes(regime)[0][0]
     out = []
     for seed in _ORDER_SEEDS:
         try:
-            ds = data.sample_scm(**{**qg.regime_kwargs(regime, d, 5, seed), "n": 5})
+            ds = data.sample_scm(**{**qd.regime_kwargs(regime, d, 5, seed), "n": 5})
         except ValueError as err:  # fewer nodes with two children than nodes to hide
             assert "cannot hide" in str(err)
             continue
-        out.append(qg.Draw(ds.data, ds.graph))
+        out.append(qd.Dataset(ds.data, ds.graph))
     return out
 
 
 @pytest.mark.parametrize(
-    "cell", [*qg.REGIMES, *qg.PAIRS, *qg.LINEAR_SEM_CELLS, *qg.WEAK_EDGE_CELLS, "asia"]
+    "cell", [*qd.REGIMES, *qd.PAIRS, *qg.LINEAR_SEM_CELLS, *qg.WEAK_EDGE_CELLS, "asia"]
 )
 def test_the_gates_columns_say_nothing_of_the_causal_order(cell, monkeypatch) -> None:
     """The gate's regimes, pairs, NOTEARS cells, AGES cells, and ASIA list their columns in an order
-    drawn from the seed.
+    set by the seed.
 
     The control: ASIA's unshuffled columns, which follow its file; for the regimes and pairs, the
-    same draws sorted by causal depth, since an Erdos-Renyi draw already numbers its nodes at
-    random. Sachs is measured data in its file's order, a correlation of -0.08 with the depth of
-    its consensus network.
+    same datasets sorted by causal depth, since a generated Erdos-Renyi graph already numbers its
+    nodes at random. Sachs is measured data in its file's order, a correlation of -0.08 with the
+    depth of its consensus network.
     """
-    monkeypatch.setattr(qg, "SEEDS", _ORDER_SEEDS)
-    monkeypatch.setattr(qg, "ASIA_N", 5)
+    monkeypatch.setattr(qd, "SEEDS", _ORDER_SEEDS)
+    monkeypatch.setattr(qd, "ASIA_N", 5)
     if cell == "asia":
-        draws = qg.asia_draws("gaussian")
+        datasets = qd.asia_datasets("gaussian")
         scm = data.SCM(
-            graph=data.graphs.FixedDAG(nodes=qg.ASIA_NODES, arcs=qg.ASIA_ARCS),
+            graph=data.graphs.FixedDAG(nodes=qd.ASIA_NODES, arcs=qd.ASIA_ARCS),
             functional=data.functional.linear(),
             noise=data.noise.gaussian(),
         )
         plain = [scm.sample(n=5, seed=s, shuffle=False, scale="raw") for s in _ORDER_SEEDS]
-        control, _ = _correlations(qg.Draw(ds.data, ds.graph) for ds in plain)
+        control, _ = _correlations(qd.Dataset(ds.data, ds.graph) for ds in plain)
     else:
         if cell in qg.LINEAR_SEM_CELLS:
-            draws = qg.linear_sem_draws(*qg.LINEAR_SEM_CELLS[cell])
+            datasets = qd.linear_sem_datasets(*qg.LINEAR_SEM_CELLS[cell])
         elif cell in qg.WEAK_EDGE_CELLS:
-            draws = qg.weak_edge_draws(*qg.WEAK_EDGE_CELLS[cell])
+            datasets = qd.weak_edge_datasets(*qg.WEAK_EDGE_CELLS[cell])
         else:
-            draws = qg.pair_draws(cell, 5) if cell in qg.PAIRS else _regime_draws(cell)
-        control, _ = _correlations(draws, by_depth=True)
-    mean, bound = _correlations(draws)
+            datasets = qd.pair_datasets(cell, 5) if cell in qd.PAIRS else _regime_datasets(cell)
+        control, _ = _correlations(datasets, by_depth=True)
+    mean, bound = _correlations(datasets)
     assert abs(mean) < bound
     assert abs(control) > bound

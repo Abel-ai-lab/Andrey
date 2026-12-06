@@ -41,7 +41,7 @@ RECORDING = Path(__file__).with_name("compare-causal-learn.json")
 CAUSAL_LEARN = "0.1.4.8"
 
 # Node order is topological and sets each layout column's top-to-bottom order. The data list the
-# variables in an order drawn from the seed, so their order says nothing about the causal order.
+# variables in a random order set by the seed, so their order says nothing about the causal order.
 LABELS = (
     "sunlight",
     "rain",
@@ -54,7 +54,7 @@ LABELS = (
     "growth",
     "yield",
 )
-# Edge order fixes which weight each edge draws from the seed.
+# Edge order determines which weight is generated for each edge using the seed.
 EDGES = (
     ("rain", "moisture"),
     ("irrigation", "moisture"),
@@ -87,7 +87,7 @@ STATUSES = {
 }
 METRICS = {"shd": "SHD", "skeleton_f1": "Skeleton F1", "arrow_f1": "Arrow F1"}
 
-# Drawing units: a panel renders near this width, so these sizes are close to screen pixels.
+# Plot units: a panel renders near this width, so these sizes are close to screen pixels.
 # The left pad fits the widest first-column name; the last column holds a short one.
 WIDTH, HEIGHT = 460, 345
 PAD_LEFT, PAD_RIGHT, PAD_TOP, PAD_BOTTOM = 48, 28, 22, 44
@@ -96,7 +96,7 @@ FONT = 16
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
 class FixedDAG(GraphSpec):
-    """A hand-written DAG listed in topological order, so sampling draws no graph."""
+    """A hand-written DAG listed in topological order, reused when generating data."""
 
     name: str = "fixed"
     d: int
@@ -130,7 +130,7 @@ def labeled(marks, kind="cpdag"):
 
 @functools.cache
 def sample():
-    """The model's sample at the seed, its columns in an order drawn from the seed."""
+    """The data the model generates at the seed, its columns in a random order set by the seed."""
     return MODEL.sample(n=N_SAMPLES, seed=SEED, scale="standardize")
 
 
@@ -213,14 +213,14 @@ def record(path=RECORDING):
         lambda match: "[" + ", ".join(match.group(1).replace(",", " ").split()) + "]",
         text,
     )
-    path.write_text(text + "\n")
-    causal_learn_graphs(json.loads(path.read_text()))
+    path.write_text(text + "\n", encoding="utf-8")
+    causal_learn_graphs(json.loads(path.read_text(encoding="utf-8")))
 
 
 def causal_learn_graphs(recording=None):
     """Return causal-learn's recorded graphs; refuse a recording made from other data."""
     if recording is None:
-        recording = json.loads(RECORDING.read_text())
+        recording = json.loads(RECORDING.read_text(encoding="utf-8"))
     data, _ = dataset()
     expected = {
         "labels": list(LABELS),
@@ -338,7 +338,7 @@ def categorical_css():
 
 
 def panel_svg(graph, positions, palette, *, label, truth=None, ground=None, size=None, font=FONT):
-    """Draw ``graph`` over fixed node positions; with ``truth``, color each edge by its status.
+    """Plot ``graph`` over fixed node positions; with ``truth``, color each edge by its status.
 
     ``ground`` paints a background and outlines labels in the same color; ``size`` sets the SVG's
     width and height attributes, which an ``<img>`` needs; ``font`` is the label size.
@@ -417,7 +417,7 @@ def count_text(tally):
 
 
 def estimate_panel(package, method, estimate, truth, positions):
-    """One estimate: its drawing, its three numbers, and its differences in words."""
+    """One estimate: its plot, its three numbers, and its differences in words."""
     statuses = edge_statuses(estimate, truth)
     tally = count_text(counts(statuses))
     svg = panel_svg(
@@ -447,7 +447,7 @@ def estimate_panel(package, method, estimate, truth, positions):
 
 
 def truth_panel(truth, positions):
-    """The reference drawing, in the neutral edge color only."""
+    """The reference plot, in the neutral edge color only."""
     marks = truth.to_numpy()
     edges = int(np.count_nonzero(np.triu(marks | marks.T)))
     undirected = int(np.count_nonzero(np.triu((marks == TAIL) & (marks.T == TAIL))))
@@ -456,7 +456,7 @@ def truth_panel(truth, positions):
         '<figure class="panel truth" data-package="truth">'
         "<figcaption><h2>True graph</h2><span>CPDAG</span></figcaption>"
         f"{panel_svg(truth, positions, PAGE_PALETTE, label=label)}"
-        "<p>The truth is drawn as its CPDAG, the graph the data can identify. Edges without "
+        "<p>The truth is shown as its CPDAG, the graph the data can identify. Edges without "
         "arrowheads are undirected.</p></figure>"
     )
 
@@ -532,7 +532,7 @@ def compare_page(heading=True):
     truth = truth_cpdag()
     positions = layout()
     ours, theirs = andrey_graphs(), causal_learn_graphs()
-    version = json.loads(RECORDING.read_text())["causal-learn"]
+    version = json.loads(RECORDING.read_text(encoding="utf-8"))["causal-learn"]
     choices = "".join(
         f'<label><input type="radio" name="method" value="{method}"'
         f"{' checked' if method == METHODS[0] else ''}><span>{method}</span></label>"
@@ -551,14 +551,14 @@ def compare_page(heading=True):
     intro = (
         "<h1>Compare on one dataset</h1>"
         "<p>Andrey and causal-learn each learn a graph from the same simulated crop data. Each "
-        "estimate is drawn beside the true graph, with every edge colored by how it compares with "
+        "estimate is shown beside the true graph, with every edge colored by how it compares with "
         "the truth.</p>"
     )
     body = (
         f"<main>{intro if heading else ''}"
         f'<p class="note">{n:,} samples of {d} variables from a linear-Gaussian model, '
-        f"standardized and rounded to six decimals, seed {SEED}, the columns in an order drawn "
-        "from the seed. causal-learn's graphs were "
+        f"standardized and rounded to six decimals, seed {SEED}, the columns in a random order "
+        "set by the seed. causal-learn's graphs were "
         "recorded with causal-learn "
         f"{escape(version)} on the same data.</p>"
         f'<div class="controls"><fieldset><legend>Method</legend>'
@@ -614,8 +614,8 @@ def main(argv=None):
         record()
         return
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "compare.html").write_text(compare_page())
-    (args.out / "compare-thumbnail.svg").write_text(compare_thumbnail())
+    (args.out / "compare.html").write_text(compare_page(), encoding="utf-8")
+    (args.out / "compare-thumbnail.svg").write_text(compare_thumbnail(), encoding="utf-8")
 
 
 if __name__ == "__main__":

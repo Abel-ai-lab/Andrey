@@ -46,6 +46,40 @@ def test_rules_leave_an_endpoint_two_firings_mark_differently_a_circle():
     np.testing.assert_array_equal(marks, expected)
 
 
+@pytest.mark.parametrize("in_column_order", [False, True])
+@pytest.mark.parametrize("middle_in_set", [False, True])
+@pytest.mark.parametrize("r4_tests", [False, True])
+def test_r4_reads_the_separating_set_unless_it_tests(r4_tests, middle_in_set, in_column_order):
+    """On the discriminating path ``0 *-> 1 <-* 2`` for ``2`` toward ``3``, with ``1 -> 3``, a
+    test that separates 0 and 3 given the path puts a tail at 2 only under ``r4_tests``; without
+    it, the separating set of 0 and 3 decides and no test runs."""
+    marks = _circle_graph(4, [(0, 1), (1, 2), (2, 3), (1, 3)])
+    marks[1, 0] = marks[1, 2] = marks[3, 1] = ARROW
+    marks[1, 3] = TAIL
+    sepsets = {(0, 3): (1, 2) if middle_in_set else (1,)}
+    test = (lambda x, y, condition_set=(): 0.9) if r4_tests else _no_test
+    fci_orient(marks, test, 0.05, sepsets, in_column_order=in_column_order, r4_tests=r4_tests)
+    if middle_in_set or r4_tests:
+        assert marks[2, 3] == TAIL
+    else:
+        assert marks[2, 1] == marks[2, 3] == ARROW
+
+
+@pytest.mark.parametrize("in_column_order", [False, True])
+def test_r4_sets_arrowheads_when_only_the_test_without_the_node_separates(in_column_order):
+    """On the same discriminating path, a test that separates 0 and 3 given the path without 2
+    but not with it puts arrowheads at 2, though the separating set of 0 and 3 holds 2."""
+    marks = _circle_graph(4, [(0, 1), (1, 2), (2, 3), (1, 3)])
+    marks[1, 0] = marks[1, 2] = marks[3, 1] = ARROW
+    marks[1, 3] = TAIL
+
+    def test(x, y, condition_set=()):
+        return 0.0 if 2 in condition_set else 0.9
+
+    fci_orient(marks, test, 0.05, {(0, 3): (1, 2)}, in_column_order=in_column_order)
+    assert marks[2, 1] == marks[2, 3] == ARROW
+
+
 def test_separating_sets_that_no_mag_fits_leave_a_graph_that_is_not_a_pag():
     """Test errors can give separating sets that no MAG fits; the rules then return no PAG.
 
@@ -92,8 +126,8 @@ def test_rules_ignore_node_labels():
             skeleton |= skeleton.T
             sepsets = {}
             for x, y in zip(*np.nonzero(np.triu(~skeleton, 1))):
-                drawn = tuple(v for v in range(d) if v not in (x, y) and rng.random() < 0.4)
-                sepsets[(int(x), int(y))] = sepsets[(int(y), int(x))] = drawn
+                subset = tuple(v for v in range(d) if v not in (x, y) and rng.random() < 0.4)
+                sepsets[(int(x), int(y))] = sepsets[(int(y), int(x))] = subset
             names = np.arange(d)
             want = _orient(skeleton, sepsets, names, False)
             want_in_order = _orient(skeleton, sepsets, names, True)

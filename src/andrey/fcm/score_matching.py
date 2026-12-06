@@ -22,7 +22,7 @@ The choices Algorithm 1 leaves open:
 - The estimator reads the columns' units, and :func:`andrey.score_matching` passes them centered
   and divided by their standard deviations.
 
-The fit draws no random numbers.
+The fit uses no random numbers.
 
 References
 ----------

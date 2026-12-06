@@ -735,7 +735,7 @@ ul.ablog-archive {
   color: var(--andrey-muted);
 }
 
-/* A wrong arrowhead's glow (andrey.viz.draw's highlight) breathes, so the eye finds it. */
+/* A wrong arrowhead's glow (andrey.viz.plot's highlight) breathes, so the eye finds it. */
 .co .highlight {
   animation: co-glow 1.6s ease-in-out infinite alternate;
 }

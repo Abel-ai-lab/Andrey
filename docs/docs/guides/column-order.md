@@ -51,11 +51,11 @@ the rank order of their possible-d-separation step.
 ```
 
 The table omits the CI tests `kci`, `rcot`, `cmiknn`, `gpdc`, `gcm`, `wgcm`, and `pcm`, which are
-not methods. They seed their random draws and order their variables by the same rank, so a p-value
+not methods. They seed their random numbers and order their variables by the same rank, so a p-value
 depends on neither the argument order nor the column order, and `tie_break="position"` ranks their
 columns by position instead. Every method using one through `indep_test` follows the setting.
 
-`bootstrap` is not a method either. Its resamples draw the same rows whatever the column order, so
+`bootstrap` is not a method either. Its resamples take the same rows whatever the column order, so
 its edge frequencies relabel like the method's. The averaged graph of a DAG method relabels too:
 when the fits split evenly between the two directions of an edge, the columns' ranks point it, or
 their positions under `tie_break="position"`. A CPDAG or a PAG needs no rank, as every order of the
@@ -138,14 +138,14 @@ export ANDREY_TIE_BREAK=position
 
 What it trades: ranking reads each column once per fit, so `position` saves little time next to the
 search itself. The exception is `fci`, `gfci`, and `fci_jci`, where the setting also orders the
-possible-d-separation step. On simulated graphs, an `fci` or `gfci` fit with the order-free step
-took 0.99 to 1.05 times as long as one in column order at up to 200 variables and 0.78 to 1.42 times
-as long at 400 and 800. On some dense graphs from 400 variables, though, the order-free step's
-visiting order needs more tests: one `gfci` dataset with 400 variables took 407 s, against 120 to
-336 s in column order over five column orders. `position` is not more or less accurate, since a tie
-is a choice the data cannot make. Scores are still compared at the same rounding, so with a fixed
-column order you get the same graph on every machine where the default does. But reordering the
-columns can change the graph, and the column order can leak into it;
+possible-d-separation step. On simulated graphs, an `fci` or `gfci` fit with the order-independent
+step took 0.99 to 1.05 times as long as one in column order at up to 200 variables and 0.78 to 1.42
+times as long at 400 and 800. On some dense graphs from 400 variables, though, the order-independent
+step's visiting order needs more tests: one `gfci` dataset with 400 variables took 407 s, against
+120 to 336 s in column order over five column orders. `position` is not more or less accurate, since
+a tie is a choice the data cannot make. Scores are still compared at the same rounding, so with a
+fixed column order you get the same graph on every machine where the default does. But reordering
+the columns can change the graph, and the column order can leak into it;
 `andrey.data.sortability.index_correlation` measures how much a dataset's column order reveals of
 its causal order.
 

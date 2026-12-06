@@ -304,7 +304,7 @@ def test_a_featured_row_takes_the_largest_sample_size_at_each_size():
         assert all(r["n"] is not None for r in m["rows"] if r["d"] in repeated), m["method"]
 
 
-def test_every_chart_draws_its_comparisons():
+def test_every_chart_plots_its_comparisons():
     summaries = placeholder_summaries()
     groups = build.time_groups(summaries)
     assert sum(len(methods) for _, methods in groups) == len(build.claimed_comparisons(summaries))
@@ -319,14 +319,14 @@ def test_every_chart_draws_its_comparisons():
         for d in {d for t in times for d in t}:
             seen = [t[d] for t in times if d in t]
             assert all(s == seen[0] for s in seen), (name, d)
-        # The chart draws every Andrey time its comparisons record.
-        drawn = build.andrey_rows(methods)
+        # The chart plots every Andrey time its comparisons record.
+        plotted = build.andrey_rows(methods)
         assert {(r["d"], r["andrey_s"]) for m in methods for r in m["rows"]} <= {
-            (r["d"], r["andrey_s"]) for r in drawn
+            (r["d"], r["andrey_s"]) for r in plotted
         }
         chart = build.time_chart(name, methods, (1e-4, 1e5))
         assert chart.count('class="tc-point tc-andrey') == sum(
-            r["andrey_s"] is not None for r in drawn
+            r["andrey_s"] is not None for r in plotted
         )
 
 
@@ -390,7 +390,7 @@ def test_page_shows_no_internal_locations(placeholder_page):
                 assert not text or text not in page
 
 
-def test_the_example_fits_pc_and_draws_in_the_palette():
+def test_the_example_fits_pc_and_plots_in_the_palette():
     source, _, svg = build.run_example()
     assert "andrey.pc(df)" in source
     assert svg.startswith("<svg") and "var(--andrey-" in svg
@@ -412,7 +412,7 @@ def test_the_example_copy_counts_the_links_pc_finds_in_the_known_network(placeho
         assert claim in " ".join(text.split())
 
 
-def test_a_graph_in_parts_is_drawn_part_by_part():
+def test_a_graph_in_parts_is_plotted_part_by_part():
     marks = np.zeros((4, 4), np.int8)
     marks[0, 1] = marks[1, 0] = marks[2, 3] = marks[3, 2] = TAIL  # two undirected pairs
     positions = build.parts_layout(GraphStructure.from_numpy(marks, kind="cpdag"))
@@ -423,7 +423,7 @@ def test_a_graph_in_parts_is_drawn_part_by_part():
 def test_wordmark_takes_the_palette_ink_and_its_a_one_amber_stroke():
     # The word uses the palette's ink, with the A's right stroke in the art's amber. The icon is
     # that A alone, white on the art's navy, so it reads on a light or a dark browser bar.
-    pytest.importorskip("PIL")  # site/grain.py, which holds the navy, draws with Pillow
+    pytest.importorskip("PIL")  # site/grain.py, which holds the navy, renders with Pillow
     amber = andrey.viz.LIGHT.categorical[1]
     for name, palette in (("light", andrey.viz.LIGHT), ("dark", andrey.viz.DARK)):
         svg = (ROOT / "site" / "brand" / f"wordmark-{name}.svg").read_text()
@@ -829,7 +829,7 @@ def test_interface_example_returns_every_kind_of_graph():
     for name, edges in expected.items():
         assert sorted(map(tuple, graphs[name].to_edges().tolist())) == edges
     # Day by day, VARMA-LiNGAM finds the rain wetting the lawn the same day and the sprinkler and
-    # the lawn driving each other a day later, which time collapsed draws as a cycle.
+    # the lawn driving each other a day later, which the collapsed graph shows as a cycle.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", andrey.ExperimentalWarning)
         over_time = build.run_script("interface.py")[2]["over_time"]
@@ -841,7 +841,7 @@ def test_interface_example_returns_every_kind_of_graph():
     assert summary.lags_of(sprinkler, wet) == summary.lags_of(wet, sprinkler) == (1,)
     others = [(i, j) for i in range(3) for j in range(3) if summary.lags_of(i, j)]
     assert sorted(others) == sorted([(rain, wet), (sprinkler, wet), (wet, sprinkler)])
-    # Drawn as two days, the lag-1 edges cross from the first day into the second.
+    # Plotted as two days, the lag-1 edges cross from the first day into the second.
     days, _ = build.two_days(over_time)
     edges = days.oriented_edges()
     assert {kind for *_, kind in edges} == {"directed"}
@@ -935,9 +935,9 @@ def test_code_and_its_output_sit_in_windows_named_for_the_file(placeholder_page)
     assert "uv add andrey-core" in blocks
 
 
-def test_the_graphs_tile_draws_every_kind_of_causal_graph(placeholder_page):
-    # Every kind a supported method returns has the homepage's name for it, and the tile draws each
-    # one, with graphs over time; its dialog draws them with captions, and
+def test_the_graphs_tile_shows_every_kind_of_causal_graph(placeholder_page):
+    # Every kind a supported method returns has the homepage's name for it, and the tile plots each
+    # one, with graphs over time; its dialog shows them with captions, and
     # leads to the guide that explains them. The homepage shows supported methods only, so a kind
     # that only experimental methods return is not on the tile, and neither is a conversion's kind
     # (a MAG). A skeleton is not a causal graph: a supported method may return one by default, as
@@ -957,11 +957,11 @@ def test_the_graphs_tile_draws_every_kind_of_causal_graph(placeholder_page):
     tile = placeholder_page[placeholder_page.index('data-tile="graphs"') :]
     tile = tile[: tile.index("</li>")]
     assert f">{build.graph_title()}<" in tile
-    drawn = ["DAG", "CPDAG", "PAG", "Graph over time", "Cyclic graph"]
-    assert re.findall(r"<figcaption>([^<]+)</figcaption>", tile) == drawn
-    assert len(drawn) == len(kinds) and tile.count('role="img"') == len(kinds)
+    plotted = ["DAG", "CPDAG", "PAG", "Graph over time", "Cyclic graph"]
+    assert re.findall(r"<figcaption>([^<]+)</figcaption>", tile) == plotted
+    assert len(plotted) == len(kinds) and tile.count('role="img"') == len(kinds)
     dialog = _dialog(placeholder_page, "graphs")
-    assert re.findall(r"<figcaption><strong>([^<]+)</strong>,", dialog) == drawn
+    assert re.findall(r"<figcaption><strong>([^<]+)</strong>,", dialog) == plotted
     assert '<a href="docs/guides/graph-types.html">' in dialog
     assert (ROOT / "docs" / "docs" / "guides" / "graph-types.md").is_file()
     assert "<pre" not in dialog  # examples, not code
@@ -1049,7 +1049,7 @@ def test_the_hero_pill_copies_the_agent_prompt_the_readme_and_the_faq_give(place
     for name in build.AGENTS.values():  # each agent's mark, named
         assert f"<title>{html.escape(name)}</title>" in placeholder_page
     for page in (ROOT / "README.md", ROOT / "docs" / "docs" / "faq.md"):
-        assert build.AGENT_PROMPT in " ".join(page.read_text().split()), page.name
+        assert build.AGENT_PROMPT in " ".join(page.read_text(encoding="utf-8").split()), page.name
 
 
 def test_the_hero_and_the_first_section_share_one_art(placeholder_page):
@@ -1312,7 +1312,7 @@ def test_link_preview_fonts_ship_with_their_license():
 
 @pytest.fixture(scope="module")
 def cards():
-    """``site/cards.py``, which draws with Pillow: in the viz extra and the docs group, not dev."""
+    """``site/cards.py``, which renders with Pillow: in the viz extra and docs group, not dev."""
     pytest.importorskip("PIL")
     spec = importlib.util.spec_from_file_location("site_cards", ROOT / "site" / "cards.py")
     module = importlib.util.module_from_spec(spec)
@@ -1504,11 +1504,11 @@ def test_the_readme_banner_is_the_committed_rounded_svg_the_readme_links(cards):
     # One JPEG, clipped to the README chart's corner radius, under the cards' byte limit.
     assert f'rx="{cards.BANNER_RADIUS}"' in committed and committed.count("<image ") == 1
     assert len(committed.encode()) <= cards.MAX_BYTES
-    # Matches a fresh draw. Another platform's renderer shifts a few pixels by a few levels; a
+    # Matches a fresh render. Another platform's renderer shifts a few pixels by a few levels; a
     # one-letter tagline edit shifts about 500 pixels by more than 64.
     moved = np.abs(pixels(committed) - pixels(cards.readme_banner())).max(axis=2)
     assert (moved > 64).sum() < 100, "run apps/build_launch.py --banner"
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     header = readme[: readme.index("</p>")]
     # One tagline: the banner carries the name and the line, so no heading repeats a slogan.
     assert 'src=".github/readme/banner.svg"' in header
@@ -1520,7 +1520,9 @@ def test_the_readme_banner_is_the_committed_rounded_svg_the_readme_links(cards):
 
 
 @pytest.mark.parametrize("kind", ["pair", "lanes", "iceberg", "contour", "hourglass", "ground"])
-def test_a_post_cover_preview_and_thumbnail_are_small_jpegs_drawn_the_same_every_build(cards, kind):
+def test_a_post_cover_preview_and_thumbnail_are_small_jpegs_rendered_the_same_every_build(
+    cards, kind
+):
     import io
 
     from PIL import Image
@@ -1531,17 +1533,17 @@ def test_a_post_cover_preview_and_thumbnail_are_small_jpegs_drawn_the_same_every
         "preview": (cards.W, cards.H),
         "thumb": (cards.THUMB_W, cards.THUMB_W * cards.COVER_H // cards.COVER_W),
     }
-    draw = {
+    render = {
         "cover": lambda: cards.cover_jpeg(kind),
         "preview": lambda: cards.preview_jpeg(kind, "Hidden common causes", "Release 0.2.0"),
         "thumb": lambda: cards.thumb_jpeg(kind),
     }
-    data = {name: make() for name, make in draw.items()}
+    data = {name: make() for name, make in render.items()}
     for name, image_bytes in data.items():
         with Image.open(io.BytesIO(image_bytes)) as image:
             assert (image.format, image.size) == ("JPEG", sizes[name]), name
         assert len(image_bytes) <= cards.MAX_BYTES, name
-        assert draw[name]() == image_bytes, name
+        assert render[name]() == image_bytes, name
     # The front page loads every earlier post's thumbnail, so each is a small part of a cover.
     assert len(data["thumb"]) <= len(data["cover"]) // 4
     assert cards.cover_alt(kind).strip()
@@ -1558,7 +1560,7 @@ def test_every_published_art_is_stored_in_the_brand_tones(cards):
         toned = cards.brand_tones(art, match_ground=match_ground)
         return np.abs(np.asarray(art, float) - np.asarray(toned, float)).mean()
 
-    # Art already in the tones moves a few levels when recolored again (JPEG noise); art drawn in
+    # Art already in the tones moves a few levels when recolored again (JPEG noise); art in
     # other blues or ambers moves tens of levels. A failure: store the file through
     # cards.brand_tones (match_ground=False for a release card's art).
     ground = cards._ground_lightness()[1]
@@ -1703,8 +1705,8 @@ def test_every_hand_written_copy_of_the_claim_is_the_builds():
 def test_the_citation_title_is_the_tagline(cards):
     # The package's own line, as on the README banner; the FAQ cites what the README cites.
     title = f"Andrey: {cards.TAGLINE}"
-    assert f'title: "{title}"' in (ROOT / "CITATION.cff").read_text()
-    assert f"title = {{{title}}}," in (ROOT / "README.md").read_text()
+    assert f'title: "{title}"' in (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert f"title = {{{title}}}," in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_a_method_whose_graph_never_beats_the_empty_graph_is_not_featured():
@@ -1855,7 +1857,7 @@ def test_amber_text_reads_on_the_paper_in_both_themes():
     assert "color: var(--andrey-amber-text);" in rule[: rule.index("}")]
 
 
-def test_each_figure_draws_every_featured_method_beside_every_package_it_is_compared_with(
+def test_each_figure_plots_every_featured_method_beside_every_package_it_is_compared_with(
     published,
 ):
     featured = build.featured_methods(published)

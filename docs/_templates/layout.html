@@ -3,7 +3,7 @@
     block the first paint. It adds the icon's PNGs at the site's root (conf.py, _write_discovery). -#}
 {%- extends "!layout.html" %}
 {%- import "static/webpack-macros.html" as _webpack with context %}
-{#- The theme's head, without its Font Awesome script: the theme's stylesheet already draws every
+{#- The theme's head, without its Font Awesome script: the theme's stylesheet already renders every
     icon with Font Awesome's web fonts, and the 633 KB script only swaps them for SVGs. The theme's
     two scripts load at the end of the body, as before, without a preload hint. #}
 {%- block css %}

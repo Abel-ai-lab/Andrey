@@ -1,7 +1,7 @@
 // The dot on the navbar's Release cards announces a new release: it shows for a week after the
 // release's post (`data-date`), and only until the reader opens the release cards, which this
 // browser's local storage records; nothing is sent anywhere. The navbar and the phone's drawer each
-// draw the link, so every dot on the page follows the same record. Without storage the dot stays
+// render the link, so every dot on the page follows the same record. Without storage the dot stays
 // hidden.
 (() => {
   const dots = document.querySelectorAll(".nav-new[data-release]");

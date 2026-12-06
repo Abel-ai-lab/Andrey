@@ -30,7 +30,9 @@ def figure_1b(seed: int = 0, n: int = 3000) -> np.ndarray:
     rng = np.random.default_rng(seed)
     x, y = rng.standard_normal(n), rng.standard_normal(n)
     X = np.column_stack([x, y, x + y + 0.5 * rng.standard_normal(n)])
-    mask = missingness.draw(X, missingness.mar(0.4, form="quantile", parents={1: [2]}), seed=seed)
+    mask = missingness.generate(
+        X, missingness.mar(0.4, form="quantile", parents={1: [2]}), seed=seed
+    )
     return np.where(mask.mask, np.nan, X)
 
 
@@ -77,7 +79,7 @@ def test_a_seeded_fit_of_figure_1b_records_its_output():
 
 def test_independent_columns_with_a_mar_mask_give_no_edge():
     X = np.random.default_rng(0).standard_normal((2000, 4))
-    mask = missingness.draw(X, missingness.mar(0.3, form="quantile", parents={1: [0]}), seed=0)
+    mask = missingness.generate(X, missingness.mar(0.3, form="quantile", parents={1: [0]}), seed=0)
     out = andrey.pc(np.where(mask.mask, np.nan, X), missing="mvpc")
     assert out.structure.oriented_edges() == []
 
@@ -96,12 +98,12 @@ def two_colliders(seed: int, n: int = 3000) -> np.ndarray:
     v = x - 0.5 * y + 0.5 * rng.standard_normal(n)
     X = np.column_stack([x, y, w, v])
     mechanism = missingness.mnar(0.4, form="quantile", parents=TWO_COLLIDERS)
-    return np.where(missingness.draw(X, mechanism, seed=seed).mask, np.nan, X)
+    return np.where(missingness.generate(X, mechanism, seed=seed).mask, np.nan, X)
 
 
 @pytest.fixture(scope="module")
 def two_collider_fits():
-    """Each seed's test-wise deletion and MVPC fits of :func:`two_colliders`."""
+    """Each dataset's test-wise deletion and MVPC fits of :func:`two_colliders`."""
     return [(andrey.pc(X), andrey.pc(X, missing="mvpc")) for X in map(two_colliders, range(8))]
 
 
@@ -184,7 +186,7 @@ def _extra_edges(structure, truth) -> int:
 
 @pytest.fixture(scope="module")
 def ground_truth():
-    """Each seed's placed parents, found parents, extra edges, and errors, deletion then MVPC."""
+    """Each dataset's placed parents, found parents, extra edges, and errors, deletion then MVPC."""
     return [_ground_truth_row(seed) for seed in range(8)]
 
 

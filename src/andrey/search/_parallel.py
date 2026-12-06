@@ -5,10 +5,11 @@ within a pass are scanned in parallel. :class:`StableWorkerSet` keeps each targe
 worker across passes, so its score caches survive. :func:`even_chunks` and
 :func:`balanced_chunks` split the work, :func:`reduce_best` picks the best move by a total-order
 key, :func:`collect` raises worker failures, :func:`pick_context` chooses the start method, and
-:func:`min_work` reads the crossover gate. Each learner supplies a picklable module-level worker
-initializer and task function. :class:`PoolMatrix` gives a pool's workers one shared read-only copy
-of a matrix, a :class:`SharedMatrix` that each worker maps, and :func:`digest` names a matrix for a
-run token.
+:func:`min_work` reads the crossover gate. :class:`ProcessPool` is the pool every learner starts:
+a failed worker start raises one error, and on Windows the initializer's arguments reach the
+workers in a file. Each learner supplies a picklable module-level worker initializer and task
+function. :class:`PoolMatrix` gives a pool's workers one shared read-only copy of a matrix, a
+:class:`SharedMatrix` that each worker maps, and :func:`digest` names a matrix for a run token.
 """
 
 from __future__ import annotations
@@ -18,15 +19,17 @@ import hashlib
 import mmap
 import multiprocessing as mp
 import os
+import pickle
 import socket
 import sys
 import tempfile
+import weakref
 from collections.abc import Callable, Generator, Sequence
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from multiprocessing import reduction
-from typing import IO, Any, Self
+from typing import IO, Any, ParamSpec, Self, TypeVar
 
 import numpy as np
 
@@ -34,6 +37,16 @@ from andrey.core import env
 from andrey.core.warning_policy import PerformanceWarning, warn_once
 
 _BLAS: object = None  # the held threadpoolctl controller capping this worker's BLAS to one thread
+
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+
+#: What a worker-death error tells the caller: the ``__main__`` guard first, then memory.
+WORKER_DEATH_HINT = (
+    'If a script calls this, guard its entry point with `if __name__ == "__main__":` (starting '
+    "workers re-imports the script). Otherwise the likely cause is running out of memory. Set "
+    "ANDREY_N_JOBS=1 to run without workers."
+)
 
 
 def pin_blas() -> None:
@@ -100,18 +113,17 @@ def reduce_best(
 def collect(futures: list, ordered: bool = False) -> list:
     """Collect every chunk result, propagating task exceptions.
 
-    A killed worker (``BrokenProcessPool``) raises ``RuntimeError``. Dropping a failed chunk would
-    change the argmin. Results come in completion order, or with ``ordered`` in submission order,
-    where the first failing chunk in that order raises its exception.
+    A killed worker (``BrokenProcessPool``) raises ``RuntimeError`` with :data:`WORKER_DEATH_HINT`.
+    Dropping a failed chunk would change the argmin. Results come in completion order, or with
+    ``ordered`` in submission order, where the first failing chunk in that order raises its
+    exception.
     """
     results = []
     try:
         for fut in futures if ordered else as_completed(futures):
             results.append(fut.result())
     except BrokenProcessPool as exc:
-        raise RuntimeError(
-            "a parallel-search worker died mid-pass (e.g. OOM); rerun with ANDREY_N_JOBS=1"
-        ) from exc
+        raise RuntimeError(f"a parallel-search worker died mid-pass. {WORKER_DEATH_HINT}") from exc
     return results
 
 
@@ -140,6 +152,7 @@ _FORKSERVER_PRELOAD = (
     "andrey.fcm._parallel",
     "andrey.fcm.cpcm",
     "andrey.fcm.resit",
+    "andrey.temporal._parallel_pcmci",
     "andrey.temporal._parallel_rpcmci",
     "andrey.temporal.rpcmci",
     "andrey.resample",
@@ -341,8 +354,9 @@ class PoolMatrix:
     of the matrix, and each worker maps it. The owner writes the copy through the file's descriptor
     and does not map it, so a page of the file shows in a process's resident memory only once a
     worker has read it. Otherwise, for a matrix that is not C-contiguous, or when ``/dev/shm``
-    cannot hold the copy, :attr:`payload` is the matrix itself, which each worker's start pickles.
-    Either way the workers read the same bytes in the same layout.
+    cannot hold the copy, :attr:`payload` is the matrix itself, which each worker's start pickles,
+    or on Windows the file of :class:`ProcessPool` holds. Either way the workers read the same
+    bytes in the same layout.
 
     :meth:`close` closes the owner's descriptor; a worker that has mapped the file keeps reading
     it, and the file's memory is freed when the last such worker exits. Close the pool's workers
@@ -375,6 +389,116 @@ def _boot_task() -> None:
     """The no-op each fresh pool runs at construction, forcing its worker process into existence."""
 
 
+def _args_in_file(context: mp.context.BaseContext) -> bool:
+    """Whether a pool on ``context`` passes ``initargs`` to its workers in a file: Windows, where
+    workers start by spawn."""
+    return sys.platform == "win32" and context.get_start_method() == "spawn"
+
+
+def _write_initargs(initargs: tuple) -> str:
+    """Pickle ``initargs`` into a new temporary file, as a worker's start does, and return its path;
+    a failed write removes the file."""
+    fd, path = tempfile.mkstemp(prefix="andrey-pool-", suffix=".pickle")
+    try:
+        with open(fd, "wb") as file:
+            reduction.dump(initargs, file)
+    except BaseException:
+        os.remove(path)
+        raise
+    return path
+
+
+def _remove_initargs(path: str) -> None:
+    """Remove the file :func:`_write_initargs` wrote, unless it is already gone or still held."""
+    with suppress(OSError):
+        os.remove(path)
+
+
+def _start_from_file(path: str, initializer: Callable[..., None]) -> None:
+    """Worker side of :class:`ProcessPool` on Windows: run ``initializer`` on the arguments
+    :func:`_write_initargs` wrote to ``path``."""
+    with open(path, "rb") as file:
+        initargs = pickle.load(file)
+    initializer(*initargs)
+
+
+@contextmanager
+def _worker_start() -> Generator[None]:
+    """Raise ``RuntimeError`` with :data:`WORKER_DEATH_HINT` when a worker fails to start.
+
+    Depending on the start method, Python version, and argument size, a failed start raises
+    ``BrokenProcessPool`` (worker died, as under spawn), ``EOFError`` or ``ConnectionResetError``
+    (forkserver died), or ``BrokenPipeError`` (arguments written to an exited worker).
+    """
+    try:
+        yield
+    except (BrokenProcessPool, EOFError, ConnectionError) as exc:
+        raise RuntimeError(f"parallel-search workers failed to start. {WORKER_DEATH_HINT}") from exc
+
+
+class ProcessPool(ProcessPoolExecutor):
+    """A ``ProcessPoolExecutor`` that raises ``RuntimeError`` with :data:`WORKER_DEATH_HINT` when a
+    worker fails to start.
+
+    Under forkserver and spawn, starting a worker re-imports the calling script; without the
+    ``__main__`` guard, the script starts the fit again and the start fails. The constructor runs a
+    no-op task (:meth:`boot`), so the first worker has started and run ``initializer`` when it
+    returns; with ``boot`` false, the caller calls :meth:`boot`. A later :meth:`submit` that starts
+    another worker raises the same error.
+
+    On Windows, ``initargs`` reach the workers in a temporary file that :meth:`shutdown` removes, so
+    a worker's start data stay small for any input. There, the parent writes the start data into a
+    pipe whose read end it also holds: if the worker dies at start, data larger than the pipe's
+    buffer block the write forever, while small data are written and the death raises the error
+    above. Elsewhere, the start data keep ``initargs``: a write to a dead worker fails and raises
+    the error, and an argument whose pickle serves only one process, such as a torch tensor shared
+    by file descriptor, still reaches every worker.
+    """
+
+    def __init__(
+        self,
+        max_workers: int,
+        mp_context: mp.context.BaseContext,
+        initializer: Callable[..., None],
+        initargs: tuple,
+        boot: bool = True,
+    ) -> None:
+        self._cleanup: weakref.finalize | None = None
+        if _args_in_file(mp_context):
+            path = _write_initargs(initargs)
+            # Runs at a waiting shutdown, when the pool is collected as garbage, or at exit.
+            self._cleanup = weakref.finalize(self, _remove_initargs, path)
+            initializer, initargs = _start_from_file, (path, initializer)
+        super().__init__(
+            max_workers=max_workers,
+            mp_context=mp_context,
+            initializer=initializer,
+            initargs=initargs,
+        )
+        if boot:
+            self.boot()
+
+    def boot(self) -> None:
+        """Start the first worker and wait for a no-op task; on failure, shut down the pool."""
+        try:
+            with _worker_start():
+                super().submit(_boot_task).result()
+        except BaseException:
+            self.shutdown(wait=True, cancel_futures=True)
+            raise
+
+    def submit(self, fn: Callable[_P, _T], /, *args: _P.args, **kwargs: _P.kwargs) -> Future[_T]:
+        with _worker_start():
+            return super().submit(fn, *args, **kwargs)
+
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+        """Shut down as ``ProcessPoolExecutor`` does; on Windows, once the workers have exited,
+        remove the file of ``initargs``."""
+        super().shutdown(wait=wait, cancel_futures=cancel_futures)
+        if wait and self._cleanup is not None:
+            self._cleanup()
+
+
 class StableWorkerSet:
     """Single-process pools with fixed unit partitions for the whole search.
 
@@ -402,28 +526,11 @@ class StableWorkerSet:
         parts = np.array_split(np.arange(n_units, dtype=int), k)
         self.parts = [part.tolist() for part in parts if len(part)]  # fixed, contiguous, disjoint
         ctx = context if context is not None else pick_context()
-        self._pools = [
-            ProcessPoolExecutor(
-                max_workers=1,
-                mp_context=ctx,
-                initializer=initializer,
-                initargs=initargs,
-            )
-            for _ in self.parts
-        ]
+        self._pools = [ProcessPool(1, ctx, initializer, initargs, boot=False) for _ in self.parts]
         try:
             # Overlap the first submit's blocking initialization writes across pools.
             with ThreadPoolExecutor(max_workers=len(self._pools)) as boot:
-                list(boot.map(lambda p: p.submit(_boot_task).result(), self._pools))
-        # A failed start surfaces as any of these, by start method and initargs size.
-        except (BrokenProcessPool, EOFError, ConnectionError) as exc:
-            self.close()
-            raise RuntimeError(
-                "parallel-search workers failed to start. If a script calls this, guard its entry "
-                'point with `if __name__ == "__main__":` (starting workers re-imports the script). '
-                "Otherwise the likely cause is running out of memory. Set ANDREY_N_JOBS=1 to "
-                "run without workers."
-            ) from exc
+                list(boot.map(ProcessPool.boot, self._pools))
         except BaseException:
             self.close()  # never leak live worker processes from a failed constructor
             raise

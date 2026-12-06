@@ -68,7 +68,7 @@ def test_gin_finds_the_same_latents_for_reversed_columns() -> None:
 
 def _latent_model(seed: int, hidden_weight: float, n_samples: int) -> np.ndarray:
     """Three latents, each the hidden cause times a weight near ``hidden_weight`` plus uniform
-    noise, measured by three indicators each, the columns in an order drawn from ``seed``. A
+    noise, measured by three indicators each, the columns in a random order set by ``seed``. A
     strong hidden cause leaves no latent a root, so the latents stay unordered."""
     rng = np.random.default_rng(seed)
     hidden = rng.uniform(-1.0, 1.0, n_samples)

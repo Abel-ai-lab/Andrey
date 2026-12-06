@@ -1,7 +1,7 @@
 """Student-t, Gaussian-mixture, and skew-normal noise, random-feature links, and the outer
 transforms.
 
-The distribution checks draw large samples on fixed seeds and compare them with the family's
+The distribution checks generate large samples on fixed seeds and compare them with the family's
 distribution at a level of ``1e-3``.
 """
 
@@ -20,12 +20,13 @@ N = 200_000
 
 
 def _standard(noise, n=N, seed=0):
-    """Draws of ``noise`` at scale 1, through the public ``draw``."""
-    return noise.draw(n, np.ones(1), np.random.default_rng(seed))[:, 0]
+    """Samples of ``noise`` at scale 1, through the public ``sample``."""
+    return noise.sample(n, np.ones(1), np.random.default_rng(seed))[:, 0]
 
 
 def _pair(functional, noise=None, n=4000, seed=0, **kwargs):
-    """A two-variable sample with its one edge, unshuffled and raw: ``(dataset, parent, child)``."""
+    """A two-variable dataset with its one edge, unshuffled and raw: ``(dataset, parent,
+    child)``."""
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=2, avg_degree=1),
         functional=functional,
@@ -36,11 +37,11 @@ def _pair(functional, noise=None, n=4000, seed=0, **kwargs):
     return ds, parent, child
 
 
-# ---- the draws of seeds without the new options ------------------------------------------------
+# ---- the generated data for seeds without the new options --------------------------------------
 
 
 def test_samples_without_the_new_options_keep_their_recorded_values():
-    """Three small samples equal their recorded values, and name no new option."""
+    """Three small datasets equal their recorded values, and name no new option."""
     linear = data.sample_scm(d=3, n=4, seed=0, density=2)
     np.testing.assert_allclose(
         linear.data,
@@ -200,7 +201,7 @@ def test_a_skew_normal_location_scale_pair_has_its_noise_in_the_residual():
     assert by_name.provenance["config"]["noise_params"] == {"shape": 20.0}
 
 
-def test_root_noise_draws_the_nodes_without_parents_and_leaves_the_others():
+def test_root_noise_generates_noise_for_nodes_without_parents_and_leaves_the_others():
     kwargs = {"functional": "location_scale", "noise": "skew_normal", "d": 8, "n": N // 10}
     kwargs |= {"seed": 5, "density": 2.0, "scale": "raw", "shuffle": False}
     plain = data.sample_scm(**kwargs)
@@ -212,7 +213,7 @@ def test_root_noise_draws_the_nodes_without_parents_and_leaves_the_others():
     for root in roots:  # Gaussian with it, the skew-normal of ``noise`` without
         assert stats.kstest(ds.data[:, root], "norm").pvalue > ALPHA
         assert stats.kstest(plain.data[:, root], _skew_normal_cdf(20.0)).pvalue > ALPHA
-    # A child of roots only reads its parents and its own noise, which is the same draw.
+    # A child of roots only reads its parents and its own noise, which is the same sample.
     child = next(
         c for c in range(8) if c not in roots and set(_parents(plain, c)) <= set(roots.tolist())
     )
@@ -229,7 +230,7 @@ def _parents(ds, child):
 
 
 def _noise_of(ds, child, parents):
-    """The scaled noise of ``child`` in a raw location-scale sample, read back from its row."""
+    """The scaled noise of ``child`` in a raw location-scale dataset, read back from its row."""
     rows = np.isin(ds.params.edges[:, 1], child)
     x = ds.data[:, ds.params.edges[rows, 0]]
     assert ds.params.edges[rows, 0].tolist() == parents
@@ -239,7 +240,7 @@ def _noise_of(ds, child, parents):
     return np.round((ds.data[:, child] - location) / scale, 9)
 
 
-def test_root_noise_draws_each_environment_and_records_its_parameters():
+def test_root_noise_generates_noise_for_each_environment_and_records_its_parameters():
     scm = data.SCM(
         graph=data.graphs.erdos_renyi(d=6, avg_degree=2),
         functional=data.functional.linear(),
@@ -254,7 +255,7 @@ def test_root_noise_draws_each_environment_and_records_its_parameters():
     first, second = ds.data[:size], ds.data[size:]
     assert np.array_equal(
         first, scm.sample(n=size, **kwargs).data
-    )  # environment 0 is the plain draw
+    )  # environment 0 is the data generated without environments
     t_cdf = stats.t(df=7, scale=np.sqrt(5 / 7)).cdf  # Student-t at unit variance
     for root in roots:
         for rows in (first, second):  # each environment's roots follow ``root_noise``
@@ -284,15 +285,15 @@ def test_root_noise_draws_each_environment_and_records_its_parameters():
         ),
     ],
 )
-def test_root_noise_rejects_what_it_cannot_draw(build, match):
+def test_root_noise_rejects_what_it_cannot_generate(build, match):
     with pytest.raises(ValueError, match=match):
         build()
 
 
-#: Three entries, ``[0, 0]``, ``[17, 3]``, and ``[39, 5]``, of ``sample_scm`` data drawn before the
-#: skew-normal family and ``root_noise`` joined, by ``(noise, functional, scale)`` at
+#: Three entries, ``[0, 0]``, ``[17, 3]``, and ``[39, 5]``, of ``sample_scm`` data generated before
+#: the skew-normal family and ``root_noise`` joined, by ``(noise, functional, scale)`` at
 #: ``d=6, n=40, seed=11``.
-RECORDED_DRAWS = {
+RECORDED_VALUES = {
     ("gaussian", "linear", "standardize"): [
         1.6742782301459196,
         -1.854283378415982,
@@ -366,12 +367,12 @@ RECORDED_DRAWS = {
 }
 
 
-@pytest.mark.parametrize("key", RECORDED_DRAWS, ids="-".join)
-def test_draws_of_the_other_noise_families_are_the_recorded_values(key):
+@pytest.mark.parametrize("key", RECORDED_VALUES, ids="-".join)
+def test_generated_values_for_the_other_noise_families_are_the_recorded_values(key):
     noise, functional, scale = key
     ds = data.sample_scm(noise=noise, functional=functional, d=6, n=40, seed=11, scale=scale)
-    drawn = [ds.data[0, 0], ds.data[17, 3], ds.data[39, 5]]
-    np.testing.assert_allclose(drawn, RECORDED_DRAWS[key], rtol=1e-9)
+    values = [ds.data[0, 0], ds.data[17, 3], ds.data[39, 5]]
+    np.testing.assert_allclose(values, RECORDED_VALUES[key], rtol=1e-9)
 
 
 @pytest.mark.parametrize(
@@ -424,7 +425,7 @@ def test_a_sample_records_its_noise_parameters_and_is_reproducible(noise, record
 
 def test_new_noise_families_take_the_scale_arguments_and_every_scale_mode():
     spec = data.noise.student_t(df=6, variance_range=(0.4, 0.8))
-    x = spec.draw(N, spec.draw_scales(3, np.random.default_rng(0)), np.random.default_rng(1))
+    x = spec.sample(N, spec.sample_scales(3, np.random.default_rng(0)), np.random.default_rng(1))
     assert np.all((x.var(axis=0) > 0.36) & (x.var(axis=0) < 0.88))
     for scale in ("standardize", "unitless", "rescale", "raw"):
         ds = data.sample_scm(noise="gaussian_mixture", d=6, n=200, seed=0, scale=scale)
@@ -454,7 +455,7 @@ def _functions(weights, u):
 def test_random_feature_functions_have_the_gaussian_process_covariance(length_scale):
     spec = data.functional.random_features(n_features=50, length_scale=length_scale)
     _, draw = data.graphs.erdos_renyi(d=400, avg_degree=40).materialize(np.random.default_rng(0))
-    weights = spec.draw_weights(draw, np.random.default_rng(1))
+    weights = spec.sample_weights(draw, np.random.default_rng(1))
     assert weights.shape == (draw.parents.shape[0], 3, 50)
     u = np.array([0.0, 0.5, 1.0, 3.0])
     f = _functions(weights, u)
@@ -497,7 +498,7 @@ def test_random_features_samples_are_reproducible_finite_and_valid():
         scm.sample(n=50, seed=0, scale="unitless")
 
 
-def test_a_soft_intervention_scales_the_amplitudes_or_redraws_the_function():
+def test_a_soft_intervention_scales_the_amplitudes_or_regenerates_the_function():
     from andrey.data.interventions import soft
 
     spec = data.functional.random_features(n_features=10)
@@ -518,7 +519,7 @@ def test_a_soft_intervention_scales_the_amplitudes_or_redraws_the_function():
         n=[300, 300], seed=0, scale="raw", shuffle=False, envs=[{}, {child: soft(weight_scale=0.0)}]
     )
     anew = scm.sample(
-        n=[300, 300], seed=0, scale="raw", shuffle=False, envs=[{}, {child: soft(weights="redraw")}]
+        n=[300, 300], seed=0, scale="raw", shuffle=False, envs=[{}, {child: soft(weights="new")}]
     )
     frequencies, phases, amplitudes = plain.params.weights[0]
     x = plain.data[rows, parent]
@@ -592,3 +593,17 @@ def test_outer_transforms_stay_finite_on_a_graph_under_rescale(outer):
 def test_an_unknown_outer_transform_names_the_allowed_ones():
     with pytest.raises(ValueError, match=r"outer must be one of \('tanh', 'cube', 'cube_root'"):
         data.functional.post_nonlinear(outer="exp")
+
+
+@pytest.mark.parametrize(
+    ("base", "former", "now"),
+    [
+        (data.noise.Noise, "draw", "sample"),
+        (data.noise.Noise, "draw_scales", "sample_scales"),
+        (data.functional.Functional, "draw_weights", "sample_weights"),
+        (data.functional.Functional, "draw_scale_weights", "sample_scale_weights"),
+    ],
+)
+def test_a_subclass_overriding_a_former_name_raises_with_the_name_now(base, former, now):
+    with pytest.raises(TypeError, match=f"renamed {now} in 0.22.0"):
+        type("Custom", (base,), {former: lambda self, *args: None})

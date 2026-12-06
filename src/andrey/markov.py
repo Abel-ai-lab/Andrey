@@ -179,7 +179,7 @@ def markov_check(
         labels (a DataFrame's column names), a node is read from the column of its label and the
         two must name the same columns; otherwise the n-th node is the n-th column, and the counts
         must agree. Missing values (``NaN``) are deleted test by test, from the rows each test
-        draws: a test reads the drawn rows where all of its variables are observed, and
+        samples: a test reads the sampled rows where all of its variables are observed, and
         ``metadata["rows_tested"]`` counts them. Test-wise deletion is valid when values are
         missing completely at random, which means that whether a value is missing depends on no
         value in the data; the rows a test reads are then a random sample of all rows, and
@@ -196,11 +196,11 @@ def markov_check(
         reads them from a DataFrame's ``category``, ``bool``, and text columns, and ``[]`` declares
         none.
     sample_fraction : float, default=0.5
-        The share of the rows each test reads, in ``(0, 1]``. Each test reads a random subset drawn
-        without replacement, so that the tests do not all read the same rows [1]_. ``1.0`` reads
-        every row in every test. See Notes. The same meaning as in :func:`~andrey.bootstrap`.
+        The share of the rows each test reads, in ``(0, 1]``. Each test reads a random subset
+        sampled without replacement, so that the tests do not all read the same rows [1]_. ``1.0``
+        reads every row in every test. See Notes. The same meaning as in :func:`~andrey.bootstrap`.
     seed : int or None, default=None
-        The seed of the row draws and of the randomized tests, a non-negative integer. ``None``
+        The seed of the row subsets and of the randomized tests, a non-negative integer. ``None``
         uses ``ANDREY_SEED``, or 0 when it is unset, so a check repeats.
 
     Returns
@@ -210,7 +210,7 @@ def markov_check(
         independence (``table()``). ``metadata`` records ``indep_test``, ``seed``,
         ``sample_fraction``, ``rows_per_test``, the topological ``order`` that fixed the
         independences, and ``rows_tested`` when missing values were deleted. ``rows_per_test`` is
-        the rows each test draws, counted before missing values are deleted.
+        the rows each test samples, counted before missing values are deleted.
 
     Raises
     ------
@@ -237,7 +237,7 @@ def markov_check(
     the rows (the default, as in the text of [1]_), the rate was 6% to 9%, and with each test on new
     rows it was 5%. A subsample costs power: one missing edge was rejected in 96% to 99% of the
     datasets at 1,000 rows (98% to 100% on all rows) and in 72% to 82% at 200 rows (89% to 93%). The
-    verdict also depends on ``seed``, because the row draws do.
+    verdict also depends on ``seed``, because the row subsets do.
 
     **The uniformity p-value.** The Anderson-Darling p-value is exact for one tested independence.
     For two or more it is Marsaglia and Marsaglia's approximation [2]_, which was within 0.002 of
@@ -430,8 +430,8 @@ def _p_values(
 ) -> np.ndarray:
     """Return the p-value of each fact.
 
-    It comes from one test over all rows, or from a test over a random subset of the rows drawn for
-    the fact alone.
+    It comes from one test over all rows, or from a test over a random subset of the rows sampled
+    for the fact alone.
     """
     if sample_fraction == 1.0:
         test = make_indep_test(test_name, X, categorical=mask, seed=seed)

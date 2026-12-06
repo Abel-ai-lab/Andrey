@@ -613,7 +613,7 @@ def test_removals_in_node_order_equal_the_plain_order(max_depth):
 # ---- the methods --------------------------------------------------------------------------------
 
 
-def _draw(seed, d=24, n=600, latents=2):
+def _generate(seed, d=24, n=600, latents=2):
     return sample_scm(d=d, n=n, seed=seed, density=3.0, latents=latents).data
 
 
@@ -622,7 +622,7 @@ def _draw(seed, d=24, n=600, latents=2):
 def test_fci_equals_the_plain_scans(seed, tie_break):
     """FCI in rounds (``rank``) and in column order (``position``), with each of its
     ``possible_dsep`` values, returns the same output bytes."""
-    x = _draw(seed)
+    x = _generate(seed)
     for possible_dsep in ("order_free", "fast"):
 
         def fit():
@@ -635,7 +635,7 @@ def test_fci_equals_the_plain_scans(seed, tie_break):
 
 @pytest.mark.parametrize("seed", range(2))
 def test_the_hybrids_equal_the_plain_scans(seed):
-    x = _draw(seed, d=16, n=500)
+    x = _generate(seed, d=16, n=500)
     cohort = np.random.default_rng(seed).integers(0, 3, size=len(x))
     fits = {
         "gfci": lambda: andrey.gfci(x),

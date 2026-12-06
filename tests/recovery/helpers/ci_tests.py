@@ -1,8 +1,8 @@
 """The nonlinear conditional-independence tests as the recovery tests and recorded outputs run them.
 
-CMIknn and GPDC draw fewer permutations than their defaults, which keeps the suite fast: a
-permutation p-value is calibrated at any number of draws, only coarser. :class:`PValueOnly` is the
-smallest registered test: the one call, nothing else.
+CMIknn and GPDC use fewer permutations than their defaults, which keeps the suite fast: a
+permutation p-value is calibrated at any number of permutations, only coarser. :class:`PValueOnly`
+is the smallest registered test: the one call, nothing else.
 """
 
 from __future__ import annotations

@@ -7,6 +7,8 @@ file there, and the other jobs skip it.
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -120,6 +122,32 @@ def test_a_tagged_cell_still_runs_and_still_fails_when_it_raises(script, tmp_pat
     nbformat.write(notebook(failing), path)
     with pytest.raises(Exception, match="broken"):
         script.execute(path)
+
+
+def _check_in_two_jobs(tmp_path, **cells) -> subprocess.CompletedProcess:
+    """Run ``--check --jobs 2`` on one notebook per keyword, each holding its one cell."""
+    paths = []
+    for name, code in cells.items():
+        paths.append(tmp_path / f"{name}.ipynb")
+        nbformat.write(notebook(code), paths[-1])
+    script = ROOT / "scripts" / "execute_notebooks.py"
+    command = [sys.executable, str(script), "--check", "--jobs", "2", *map(str, paths)]
+    return subprocess.run(command, capture_output=True, text=True, timeout=600)
+
+
+def test_notebooks_run_at_the_same_time_are_each_compared(tmp_path):
+    stale = cell("4 edges")
+    stale.source = "print('5 edges')"
+    run = _check_in_two_jobs(tmp_path, first=cell("3 edges"), stale=stale, last=cell("2 edges"))
+    assert run.returncode == 1, run.stderr
+    assert "Outputs differ in stale.ipynb;" in run.stdout
+
+
+def test_a_notebook_that_fails_in_a_job_fails_the_check(tmp_path):
+    failing = nbformat.v4.new_code_cell("raise RuntimeError('broken')")
+    run = _check_in_two_jobs(tmp_path, first=cell("3 edges"), failing=failing)
+    assert run.returncode == 1
+    assert "broken" in run.stderr and "Outputs differ" not in run.stdout
 
 
 def test_the_contributor_guide_names_the_tag(script):

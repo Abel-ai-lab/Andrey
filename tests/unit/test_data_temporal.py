@@ -1,4 +1,4 @@
-"""Check VAR/VARMA samples, temporal truth, reproducibility, and size limits."""
+"""Check VAR/VARMA data, temporal truth, reproducibility, and size limits."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def test_var_valid_temporal_structure():
 
 
 def test_var_stationary():
-    """A sampled VAR has finite values and bounded spread."""
+    """VAR data have finite values and bounded spread."""
     ds = _var_scm(d=10, n_lags=2).sample(n=2000, seed=1, scale="raw")
     assert np.all(np.isfinite(ds.data))
     assert ds.data.std() < 1e3  # a stable VAR does not blow up
@@ -93,9 +93,9 @@ def test_stabilize_stationary_at_high_lag_order():
 
 def test_lag_matrices_have_self_memory():
     """Every generated lag matrix has a nonzero diagonal."""
-    from andrey.data.temporal import draw_lag_stack
+    from andrey.data.temporal import sample_lag_stack
 
-    stack = draw_lag_stack(
+    stack = sample_lag_stack(
         8, 2, density=0.05, weight_range=(0.5, 2.0), rng=np.random.default_rng(0)
     )
     for k in range(stack.shape[0]):
@@ -104,7 +104,7 @@ def test_lag_matrices_have_self_memory():
 
 @pytest.mark.parametrize("n_lags", [1, 2])
 def test_truth_weights_sit_on_the_truth_edges(n_lags):
-    """``lag_weights[k, i, j]`` is the weight of ``i -> j``, the edge the lag's graph draws."""
+    """``lag_weights[k, i, j]`` is the weight of ``i -> j``, the edge the lag's graph has."""
     truth = _var_scm(d=6, n_lags=n_lags).sample(n=50, seed=3, scale="raw").graph
     for position, lag in enumerate(truth.lags):
         weights = truth.lag_weights[position]
@@ -156,7 +156,8 @@ def test_shuffle_relabels_every_lag(functional):
 
 
 def _autocorrelated(seed: int, n: int = 60, **changes):
-    """A draw with stated autodependencies: seven series, three same-step and four lagged links."""
+    """A generated dataset with stated autodependencies: seven series, three contemporaneous and
+    four lagged links."""
     options = {
         "n_lags": 3,
         "lag_density": 4 / 42,
@@ -171,7 +172,7 @@ def _autocorrelated(seed: int, n: int = 60, **changes):
     return scm.sample(n=n, seed=seed, scale="raw", shuffle=False)
 
 
-def test_autocorrelation_keeps_the_coefficients_as_drawn():
+def test_autocorrelation_keeps_the_coefficients_as_sampled():
     off_diagonal = ~np.eye(7, dtype=bool)
     lags_used = set()
     for seed in range(20):
@@ -230,6 +231,6 @@ def test_autocorrelation_raises_without_room_for_the_links():
         _autocorrelated(seed=0, lag_density=1.0)
 
 
-def test_autocorrelation_raises_when_no_draw_is_stationary():
+def test_autocorrelation_raises_when_no_generated_process_is_stationary():
     with pytest.raises(ValueError, match="stationary"):
         _autocorrelated(seed=0, lag_density=0.9, weight_range=(5.0, 6.0), n_lags=1)

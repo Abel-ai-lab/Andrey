@@ -8,9 +8,9 @@ summary's ``parity_rule`` sets how its rows are judged:
   mean of D = SHD(Andrey) - SHD(reference) over its paired datasets (``paired``, the datasets where
   both finished). A row with at least ``MIN_PAIRS`` paired datasets fails only when that interval
   lies entirely above 0, and a row with fewer is reported, not gated. A row of a randomized test
-  with several draws per dataset (``multi_draw``) is judged by those draws, with D per dataset the
-  mean over the draws.
-- ``replication``: a row whose setting came out worse may hold its rerun on fresh seeds, with the
+  with several runs per dataset (``multi_draw``) is judged by those runs, with D per dataset the
+  mean over the runs.
+- ``replication``: a row whose setting came out worse may hold its rerun on new datasets, with the
   same fields (``paired``, ``andrey_shd_mean``, ``comparator_shd_mean``, ``mean_D``,
   ``bootstrap_95``, ``above_zero``) and the ``seeds`` it ran. A worse setting counts only if it
   replicates, so a row with a replication is judged by the replication's own interval, and a
@@ -130,11 +130,11 @@ class Row:
     field, or, under the ``series`` rule, the number of series where the other side has fewer
     errors. Under the ``paired bootstrap`` rule they are each side's mean SHD over the ``pairs``
     paired datasets, ``mean_d`` is the mean of their difference, and ``interval`` its bootstrap 95%
-    interval, over ``draws`` draws per dataset. A row of a ``paired bootstrap`` summary with fewer
+    interval, over ``draws`` runs per dataset. A row of a ``paired bootstrap`` summary with fewer
     than ``MIN_PAIRS`` paired datasets keeps its counts or errors and its ``pairs``, and is
     reported. ``column`` holds the column-order arm's ``(reference fewer, Andrey fewer)`` series
     counts, which are printed but not judged. ``replicated`` marks a row judged by its
-    ``replication`` on fresh seeds: its numbers are the rerun's. ``out_of_claim`` marks a row
+    ``replication`` on new datasets: its numbers are the rerun's. ``out_of_claim`` marks a row
     measured outside its method's claim and ``context`` a row against a comparator the method is
     not judged by: both are reported with their numbers and never gated. ``metric`` names the
     error the row compares, ``andrey_short`` the datasets the reference finished and Andrey did
@@ -153,7 +153,7 @@ class Row:
     pairs: int | None = None
     mean_d: float | None = None
     interval: tuple[float, float] | None = None
-    draws: int = 1
+    n_runs: int = 1
     column: tuple[int, int] | None = None
     replicated: bool = False
     out_of_claim: bool = False
@@ -187,12 +187,12 @@ class Row:
 
     def numbers(self) -> str:
         text = self._numbers()
-        return f"replication on fresh seeds: {text}" if self.replicated else text
+        return f"replication on new datasets: {text}" if self.replicated else text
 
     def _numbers(self) -> str:
         if self.interval is not None:
             lo, hi = self.interval
-            each = f", the mean of {self.draws} draws each" if self.draws > 1 else ""
+            each = f", the mean of {self.n_runs} runs each" if self.n_runs > 1 else ""
             text = (
                 f"mean D {self.mean_d:+.2f}, bootstrap 95% [{lo:+.2f}, {hi:+.2f}], over "
                 f"{self.pairs} paired datasets{each} (mean {METRICS[self.metric]} Andrey "
@@ -437,7 +437,7 @@ def _judged(
         pairs=fields["paired"],
         mean_d=fields["mean_D"],
         interval=(lo, hi),
-        draws=fields.get("draws", 1),
+        n_runs=fields.get("draws", 1),
         column=column,
     )
 
@@ -449,7 +449,7 @@ def _replicated(
     where: str,
     metric: str = "shd",
 ) -> Row:
-    """Return the row as its replication judges it, the rerun on fresh seeds.
+    """Return the row as its replication judges it, the rerun on new datasets.
 
     The replication names the ``seeds`` it ran. With ``MIN_PAIRS`` paired datasets it is judged by
     its own interval, like any row; with fewer, it keeps its means and is reported, not gated.

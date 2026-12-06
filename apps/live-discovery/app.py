@@ -9,7 +9,7 @@ from pathlib import Path
 
 import gradio as gr
 from data import explore_preset, fingerprint, new_seed, preset, read_csv, upload_path
-from learn import HOST_SCRIPT, drawing, dsep_html, estimate_and_truth, iframe, preset_dag
+from learn import HOST_SCRIPT, dsep_html, estimate_and_truth, iframe, preset_dag, themed_plot
 from results import measure, results_html, status_text
 from runners import PACKAGES
 from style import css, theme
@@ -36,7 +36,7 @@ def limits():
     path = HERE / "data" / "calibration.json"
     if not path.exists():
         return {m: {"default": d, "cap": d} for m, d in INITIAL.items()}
-    return json.loads(path.read_text())["methods"]
+    return json.loads(path.read_text(encoding="utf-8"))["methods"]
 
 
 def race(pool, method, size, seed):
@@ -67,13 +67,13 @@ def race(pool, method, size, seed):
         if row["status"] == "ok":
             graphs += (
                 f'<details class="graph-pair"><summary>{escape(package)} graph '
-                f"({escape(row['version'])})</summary>{drawing(row['graph'])}</details>"
+                f"({escape(row['version'])})</summary>{themed_plot(row['graph'])}</details>"
             )
         yield results_html(rows, method), detail, graphs
 
 
 def explore(pool, method, upload, seed):
-    """Recover a graph from a preset, drawn beside its truth, or from a validated CSV."""
+    """Recover a graph from a preset, plotted beside its truth, or from a validated CSV."""
     if method not in (*PACKAGES, "GES"):
         raise gr.Error("Choose a listed method.")
     try:
@@ -90,7 +90,7 @@ def explore(pool, method, upload, seed):
         return "", f"{status_text(result)}."
     fit = f"Fit: {result['seconds']:.4g} s."
     if truth is None:
-        return drawing(result["graph"]), (
+        return themed_plot(result["graph"]), (
             f"{observations.shape[1]} variables, {len(observations):,} observations. {fit} "
             "Accuracy is unavailable without a known truth graph."
         )
@@ -107,7 +107,7 @@ def build_app(pool):
     with gr.Blocks(title="Andrey | Causal discovery, fast") as demo:
         logos = "".join(
             f'<span class="wordmark wordmark-{mode}">'
-            + (HERE / "brand" / f"wordmark-{mode}.svg").read_text()
+            + (HERE / "brand" / f"wordmark-{mode}.svg").read_text(encoding="utf-8")
             + "</span>"
             for mode in ("light", "dark")
         )
@@ -166,7 +166,7 @@ def build_app(pool):
             with gr.Tab("Benchmarks"):
                 gr.HTML(
                     iframe(
-                        (HERE / "data" / "benchmarks.html").read_text(),
+                        (HERE / "data" / "benchmarks.html").read_text(encoding="utf-8"),
                         "Controlled benchmarks",
                         1500,
                     )
@@ -192,10 +192,20 @@ def build_app(pool):
                     api_name="explore",
                 )
             with gr.Tab("Learn"):
-                gr.HTML(iframe((HERE / "data" / "pc.html").read_text(), "PC step by step", 900))
-                gr.HTML(iframe((HERE / "data" / "meek.html").read_text(), "Meek's rules"))
+                gr.HTML(
+                    iframe(
+                        (HERE / "data" / "pc.html").read_text(encoding="utf-8"),
+                        "PC step by step",
+                        900,
+                    )
+                )
+                gr.HTML(
+                    iframe(
+                        (HERE / "data" / "meek.html").read_text(encoding="utf-8"), "Meek's rules"
+                    )
+                )
                 gr.Markdown("## Explore d-separation\nChoose two nodes and a conditioning set.")
-                gr.HTML(drawing(GraphStructure.from_networkx(preset_dag())))
+                gr.HTML(themed_plot(GraphStructure.from_networkx(preset_dag())))
                 with gr.Row():
                     x = gr.Dropdown(list(range(5)), value=1, label="From")
                     y = gr.Dropdown(list(range(5)), value=2, label="To")

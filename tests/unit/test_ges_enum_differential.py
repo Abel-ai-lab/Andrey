@@ -382,7 +382,7 @@ def test_screening_bounds_cover_batch_differences() -> None:
 class _BatchShiftedDelta:
     """A delta engine whose add deltas change with the batch by up to the bounds it reports.
 
-    An add's delta is two full scores plus a shift drawn from the target, base, source, and whole
+    An add's delta is two full scores plus a shift taken from the target, base, source, and whole
     batch. The shift stays within half the reported bound, so two batches differ by at most the
     bound. A third of the sources report an infinite bound and shift anywhere in ``spread``.
     Removes are two full scores.

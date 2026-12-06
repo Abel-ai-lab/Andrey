@@ -106,7 +106,7 @@ NOT_TESTED_CLAIM = (
 #: The sentence on edges untested conditioning sets might remove, shared by the notice and
 #: docstrings of methods listing them.
 POSSIBLY_SEPARABLE_CLAIM = (
-    "An edge drawn although a conditioning set that could not be tested might have separated its "
+    "An edge kept although a conditioning set that could not be tested might have separated its "
     'pair is listed in metadata["possibly_separable"]: the flag says what the data could not '
     "check, not that the edge is false."
 )
@@ -204,6 +204,10 @@ class RowCounts(Counter[int]):
         #: another matrix asks them.
         self.not_tested_elsewhere = 0
 
+    def __reduce__(self) -> tuple:
+        # Counter's own reduce passes the counts to __init__, which takes none here.
+        return type(self), (), self.__dict__, None, iter(self.items())
+
     def absorb(self, other: RowCounts) -> None:
         """Add the counts of ``other``, whose tests ran over another matrix: its row counts, its
         ``p = 1`` answers, and its queries not tested, without their pairs."""
@@ -277,18 +281,21 @@ class RowCounts(Counter[int]):
         when they are never observed together."""
         return [pair for pair in self.not_tested if pair not in self.largest]
 
-    def possibly_separable(self, drawn: np.ndarray) -> list[tuple[int, int]]:
-        """Pairs adjacent in boolean ``drawn`` with both tested and untested queries: an untested
-        conditioning set might have separated them. Pairs outside ``drawn`` are omitted."""
-        d = len(drawn)
+    def possibly_separable(self, output_adjacency: np.ndarray) -> list[tuple[int, int]]:
+        """Pairs adjacent in boolean ``output_adjacency`` with both tested and untested queries: an
+        untested conditioning set might have separated them. Pairs outside ``output_adjacency`` are
+        omitted."""
+        d = len(output_adjacency)
         return [
-            (a, b) for a, b in self.not_tested if b < d and (a, b) in self.largest and drawn[a, b]
+            (a, b)
+            for a, b in self.not_tested
+            if b < d and (a, b) in self.largest and output_adjacency[a, b]
         ]
 
-    def separable_within(self, drawn: np.ndarray) -> list[tuple[int, int]]:
+    def separable_within(self, output_adjacency: np.ndarray) -> list[tuple[int, int]]:
         """The pairs of :meth:`possibly_separable` with a conditioning set not tested that lies
         within the possible adjacencies of one of its ends: the other columns adjacent to it in
-        ``drawn``, and those it forms an undecided pair with (:meth:`untested`).
+        ``output_adjacency``, and those it forms an undecided pair with (:meth:`untested`).
 
         When every variable is measured, a separating set lies within an endpoint's parents. A
         search removing no true edge keeps each parent adjacent or undecided for lack of rows, so an
@@ -299,10 +306,14 @@ class RowCounts(Counter[int]):
             undecided.setdefault(a, set()).add(b)
             undecided.setdefault(b, set()).add(a)
         kept = []
-        for a, b in self.possibly_separable(drawn):
+        for a, b in self.possibly_separable(output_adjacency):
             sets = self.untested_sets.get((a, b), {frozenset()})
-            near_a = (set(np.flatnonzero(drawn[a]).tolist()) | undecided.get(a, set())) - {b}
-            near_b = (set(np.flatnonzero(drawn[b]).tolist()) | undecided.get(b, set())) - {a}
+            near_a = (
+                set(np.flatnonzero(output_adjacency[a]).tolist()) | undecided.get(a, set())
+            ) - {b}
+            near_b = (
+                set(np.flatnonzero(output_adjacency[b]).tolist()) | undecided.get(b, set())
+            ) - {a}
             if any(s <= near_a or s <= near_b for s in sets):
                 kept.append((a, b))
         return kept
@@ -445,7 +456,7 @@ def search_outcomes() -> Generator[RowCounts]:
 def rows_metadata(
     counter: Mapping[int, int],
     name: Callable[[int], Any] | None = None,
-    drawn: np.ndarray | None = None,
+    output_adjacency: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Return the metadata of the tests ``counter`` holds; ``{}`` when it holds none.
 
@@ -459,9 +470,9 @@ def rows_metadata(
     (:data:`NOT_TESTED`), including those the search skipped because no row can test them
     (:meth:`TestwiseDeletion.count_not_tested`). With ``name``, ``"undecided_pairs"``
     lists the pairs no tested query could decide, those of :meth:`RowCounts.untested`, as
-    ``[a, b]`` lists of ``name(column)`` by :func:`named_pairs`. With ``drawn`` too, the boolean
-    adjacency of the graph returned, ``"possibly_separable"``, present when it is not empty, lists
-    the same way the adjacent pairs a conditioning set not tested might have separated
+    ``[a, b]`` lists of ``name(column)`` by :func:`named_pairs`. With ``output_adjacency`` too, the
+    boolean adjacency of the graph returned, ``"possibly_separable"``, present when it is not empty,
+    lists the same way the adjacent pairs a conditioning set not tested might have separated
     (:meth:`RowCounts.possibly_separable`).
     """
     skipped = counter.total_not_tested() if isinstance(counter, RowCounts) else 0
@@ -469,7 +480,7 @@ def rows_metadata(
         return {}
     if not counter:
         metadata: dict[str, Any] = {"rows_tested": {"min": 0, "median": 0}}
-        return metadata | _not_tested_metadata(counter, skipped, name, drawn)
+        return metadata | _not_tested_metadata(counter, skipped, name, output_adjacency)
     counts = sorted(counter.items())
     total = sum(n for _, n in counts)
     middle = [(total - 1) // 2, total // 2]
@@ -482,14 +493,14 @@ def rows_metadata(
     metadata = {"rows_tested": {"min": counts[0][0], "median": (values[0] + values[1]) / 2}}
     p_one = getattr(counter, "p_one", 0)
     metadata |= {"p_one_tests": p_one} if p_one else {}
-    return metadata | _not_tested_metadata(counter, skipped, name, drawn)
+    return metadata | _not_tested_metadata(counter, skipped, name, output_adjacency)
 
 
 def _not_tested_metadata(
     counter: Mapping[int, int],
     skipped: int,
     name: Callable[[int], Any] | None,
-    drawn: np.ndarray | None,
+    output_adjacency: np.ndarray | None,
 ) -> dict[str, Any]:
     """``"not_tested"``, ``"undecided_pairs"``, and ``"possibly_separable"`` of
     :func:`rows_metadata`."""
@@ -498,7 +509,7 @@ def _not_tested_metadata(
     metadata: dict[str, Any] = {"not_tested": skipped}
     if name is not None and isinstance(counter, RowCounts):
         metadata["undecided_pairs"] = named_pairs(counter.untested(), name)
-        if drawn is not None and (pairs := counter.possibly_separable(drawn)):
+        if output_adjacency is not None and (pairs := counter.possibly_separable(output_adjacency)):
             metadata["possibly_separable"] = named_pairs(pairs, name)
     return metadata
 
@@ -1485,16 +1496,11 @@ def testwise_deletion(
     """
     arr = np.asarray(data, dtype=np.float64)
     mask = None if categorical is None else np.asarray(categorical, dtype=bool)
-    if mixed:
-
-        def build(block: np.ndarray, columns: list[int]) -> CITest:
-            return factory(block, None if mask is None else mask[columns], **options)
-
-    else:
-
-        def build(block: np.ndarray, columns: list[int]) -> CITest:
-            return factory(block, **options)
-
+    build = (
+        partial(_build_mixed, factory, mask, options)
+        if mixed
+        else partial(_build, factory, options)
+    )
     test_class = _shipped_class(factory)
     if test_class is None:
         continuous = None
@@ -1524,9 +1530,36 @@ def testwise_deletion(
         test_class=test_class,
         continuous=continuous,
         check_copies=check_copies,
-        least=None if floor is None else lambda size: int(floor(size, **floor_options)),
+        least=None if floor is None else partial(_least_rows, floor, floor_options),
         **extra,
     )
+
+
+def _build(
+    factory: Callable[..., CITest],
+    options: Mapping[str, Any],
+    block: np.ndarray,
+    columns: list[int],
+) -> CITest:
+    """The test ``factory`` builds over ``block`` with ``options``; module-level, so a test-wise
+    deletion test pickles for a worker process."""
+    return factory(block, **options)
+
+
+def _build_mixed(
+    factory: Callable[..., CITest],
+    mask: np.ndarray | None,
+    options: Mapping[str, Any],
+    block: np.ndarray,
+    columns: list[int],
+) -> CITest:
+    """:func:`_build` with the slice of the categorical ``mask`` for ``columns``."""
+    return factory(block, None if mask is None else mask[columns], **options)
+
+
+def _least_rows(floor: Callable[..., int], options: Mapping[str, Any], size: int) -> int:
+    """The fewest rows ``floor`` allows a test given ``size`` conditioners, with ``options``."""
+    return int(floor(size, **options))
 
 
 def _row_floor(

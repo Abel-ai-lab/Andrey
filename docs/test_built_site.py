@@ -58,7 +58,7 @@ MATH_UNICODE = set(
     "µℝℕℤℚℂ𝔼"  # the micro sign (looks like μ) and blackboard-bold sets
 )
 # The public surface the reference must cover, module by module, each with the prefix its
-# autosummary pages carry (`andrey.viz.draw.html` -> `viz.draw`).
+# autosummary pages carry (`andrey.viz.plot.html` -> `viz.plot`).
 PUBLIC_MODULES = (
     (andrey, ""),
     (andrey.core.ci, "core.ci."),
@@ -84,8 +84,9 @@ PUBLIC_MODULES = (
     (andrey.viz, "viz."),
     (andrey.viz.mpl, "viz.mpl."),
 )
-# Documented in prose instead of an autosummary page: a str, and module-level instances.
-COVERAGE_SKIP = {"__version__", "config", "viz.LIGHT", "viz.DARK"}
+# Documented in prose instead of an autosummary page: a str, module-level instances, and a former
+# name the upgrade guide lists.
+COVERAGE_SKIP = {"__version__", "config", "viz.LIGHT", "viz.DARK", "data.missingness.draw"}
 # The longest description a page may carry: search results show about this many characters, and
 # docs/conf.py cuts a description it takes from a page's first paragraph to this length.
 DESCRIPTION_LENGTH = 160

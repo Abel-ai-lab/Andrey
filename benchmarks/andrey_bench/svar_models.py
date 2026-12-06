@@ -100,7 +100,10 @@ def _signed(
     rng: np.random.Generator, flags: np.ndarray, magnitude: tuple[float, float]
 ) -> np.ndarray:
     """Weights uniform in magnitude on `magnitude` with a random sign, where `flags` is set."""
-    weights = rng.uniform(*magnitude, flags.shape) * rng.choice([-1.0, 1.0], flags.shape)
+    # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's arm64
+    # macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
+    lo, hi = magnitude
+    weights = (lo + (hi - lo) * rng.random(flags.shape)) * rng.choice([-1.0, 1.0], flags.shape)
     return np.where(flags, weights, 0.0)
 
 

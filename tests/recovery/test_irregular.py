@@ -62,7 +62,7 @@ def test_the_larger_p_value_decides_far_below_1e_16():
     assert out.structure.oriented_edges() == [((0, 1) if forward else (1, 0)) + ("directed",)]
 
 
-def test_pnl_draws_no_edge_when_the_statistics_tie_too():
+def test_pnl_returns_no_edge_when_the_statistics_tie_too():
     # Two equal columns fit the same model to the same data in both directions.
     from andrey.api.irregular import pnl as pnl_facade
 
@@ -75,7 +75,7 @@ def test_pnl_draws_no_edge_when_the_statistics_tie_too():
 
 
 def _pairs() -> dict[str, np.ndarray]:
-    """Return three sample pairs: directed, unrelated, and linear Gaussian."""
+    """Return three pairs: directed, unrelated, and linear Gaussian."""
     planted = datagen.generate("anm_pair_cubic")
     rng = np.random.default_rng(0)
     n = planted.shape[0]
@@ -86,7 +86,7 @@ def _pairs() -> dict[str, np.ndarray]:
 
 
 # The measured p-values, the planted pair's from cause to effect first, are (0.226, 0.020), (0.594,
-# 0.298), and (0.881, 0.922): the comparison rule always draws an edge; the threshold rule draws one
+# 0.298), and (0.881, 0.922): the comparison rule always gives an edge; the threshold rule gives one
 # only for the planted pair.
 @pytest.mark.parametrize(
     ("pair", "alpha", "edges"),
@@ -176,8 +176,8 @@ def test_anm_names_the_planted_direction_in_any_units_and_column_order():
 
 
 # The measured p-values, the planted pair's from cause to effect first, are (0.057, 0.0), (0.818,
-# 0.478), and (0.795, 0.785): the comparison rule draws an edge between unrelated variables; the
-# threshold rule draws one only for the planted pair.
+# 0.478), and (0.795, 0.785): the comparison rule gives an edge between unrelated variables; the
+# threshold rule gives one only for the planted pair.
 @pytest.mark.parametrize(
     ("pair", "alpha", "edges"),
     [

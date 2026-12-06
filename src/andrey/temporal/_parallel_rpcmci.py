@@ -1,6 +1,6 @@
 """The starts of Regime-PCMCI on worker processes.
 
-The starts of one fit (:func:`~andrey.temporal.rpcmci.rpcmci`) are independent: start ``a`` draws
+The starts of one fit (:func:`~andrey.temporal.rpcmci.rpcmci`) are independent: start ``a`` takes
 its first weights from ``start_generator(seed, a)`` and reads only the series and the settings. With
 more than one worker (``andrey.config.n_jobs``), at least two starts, and ``n_starts * n_regimes *
 n_steps`` reaching :data:`MIN_POOL_RPCMCI_WORK`, or the ``ANDREY_RPCMCI_PARALLEL_MIN_WORK`` that
@@ -20,10 +20,10 @@ from __future__ import annotations
 
 import os
 from collections import deque
-from concurrent.futures import ProcessPoolExecutor
 from typing import TYPE_CHECKING
 
 from andrey.core import backend, env
+from andrey.search._parallel import ProcessPool
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -144,7 +144,7 @@ def _in_order(max_workers: int, initargs: tuple, n_starts: int) -> Iterator[RPCM
     raises, or the iterator is closed."""
     from andrey.search._parallel import collect, pick_context
 
-    pool = ProcessPoolExecutor(
+    pool = ProcessPool(
         max_workers=max_workers,
         mp_context=pick_context(),
         initializer=_init_worker,

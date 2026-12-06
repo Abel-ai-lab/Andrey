@@ -1,4 +1,4 @@
-"""Sortability diagnostics: avoid unexpected leaks from synthetic DGP.
+"""Sortability diagnostics: avoid unintended synthetic-DGP artifacts.
 
 The module implements two sortability metrics and a column-order check:
 
@@ -11,7 +11,7 @@ The module implements two sortability metrics and a column-order check:
 
 The full all-paths estimators use dense adjacency powers (``O(d^3)``), so they are for
 small/moderate ``d``; :func:`varsortability_edges` is the
-``O(nnz)`` edge-only variant for reporting at scale.
+``O(nnz)`` edge-only variant for evaluating large graphs.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def varsortability(x: np.ndarray, adjacency: np.ndarray, *, tol: float = 1e-9) -
     Parameters
     ----------
     x : np.ndarray of shape (n, d)
-        Data, one row per sample.
+        Data, one row per observation.
     adjacency : np.ndarray of shape (d, d)
         ``adjacency[i, j] != 0`` iff edge ``i -> j``.
     tol : float, default=1e-9
@@ -51,7 +51,7 @@ def varsortability(x: np.ndarray, adjacency: np.ndarray, *, tol: float = 1e-9) -
     Returns
     -------
     float
-        Varsortability in ``[0, 1]``, or ``nan`` for a path-free graph (zero denominator).
+        Varsortability in ``[0, 1]``, or ``nan`` for an edgeless graph (zero denominator).
     """
     e = np.asarray(adjacency) != 0
     d = e.shape[0]
@@ -81,14 +81,14 @@ def r2sortability(x: np.ndarray, adjacency: np.ndarray, *, tol: float = 0.0) -> 
     ``0.5``. R^2 is derived from the correlation matrix, so this is **unchanged by column
     standardization** -- the caveat varsortability cannot see.
 
-    For ``n <= d`` the correlation matrix is singular and this returns ``nan`` (a reported skip)
+    For ``n <= d`` the correlation matrix is singular and this returns ``nan`` (an undefined value)
     rather than switching to a different estimator, so R^2-sortability stays one well-defined
     quantity or is explicitly undefined.
 
     Returns
     -------
     float
-        R^2-sortability in ``[0, 1]``; ``nan`` if ``n <= d`` or the graph is path-free.
+        R^2-sortability in ``[0, 1]``; ``nan`` if ``n <= d`` or the graph has no edges.
     """
     x = np.asarray(x)
     n, d = x.shape
@@ -119,7 +119,7 @@ def varsortability_edges(x: np.ndarray, edges: np.ndarray, *, tol: float = 1e-9)
     """Edge-only varsortability (adjacent pairs), ``O(nnz)`` -- scalable variant for large ``d``.
 
     Unlike :func:`varsortability`, which counts every directed path, this counts only direct edges,
-    so it never materializes a dense ``(d, d)`` adjacency. Comparable across graph sizes; use for
+    so it never constructs a dense ``(d, d)`` adjacency. Comparable across graph sizes; use for
     reporting at ``d`` in the thousands.
 
     Parameters
@@ -243,7 +243,7 @@ def standardize(x: np.ndarray) -> np.ndarray:
     """Z-score each column to zero mean, unit variance (drives varsortability to exactly 0.5).
 
     This removes varsortability but leaves :func:`r2sortability` **unchanged** -- standardized
-    synthetic data is *not* scale-hard.
+    synthetic data is *not* free of sortability artifacts.
     """
     x = np.asarray(x, dtype=np.float64)
     sd = x.std(axis=0)

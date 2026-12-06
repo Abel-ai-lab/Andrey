@@ -305,12 +305,16 @@ def _touched(before: np.ndarray | None, after: np.ndarray) -> np.ndarray:
     Those are the nodes with a changed mark and their undirected neighbors in ``after``; every node
     when there is no ``before``.
     """
+    d = after.shape[0]
     if before is None:
-        return np.ones(after.shape[0], dtype=bool)
-    diff = before != after
-    changed = diff.any(axis=0) | diff.any(axis=1)
-    lines = (after == ops.TAIL) & (after.T == ops.TAIL)
-    return changed | lines[changed].any(axis=0)
+        return np.ones(d, dtype=bool)
+    rows, cols = np.divmod(np.flatnonzero(before.ravel() != after.ravel()), d)
+    changed = np.zeros(d, dtype=bool)
+    changed[rows] = True
+    changed[cols] = True
+    at = np.flatnonzero(changed)
+    lines = (after[at] == ops.TAIL) & (after[:, at].T == ops.TAIL)
+    return changed | lines.any(axis=0)
 
 
 def _kept_reach(
@@ -383,16 +387,24 @@ class _ForwardScan:
         self.sources: Sequence[int] | None = None
         # Per target, the nodes forbidden into it, as bitmasks; None without knowledge.
         self.into = None if forbidden is None else _bitset.row_masks(forbidden.T)
-        self.adj: np.ndarray | None = None  # the graph the kept candidates were enumerated on
+        self.adj: np.ndarray | None = None  # the last pass's graph, in this process or on workers
+        # A mask of the targets touched by worker passes since this scan last ran, to enumerate
+        # again on its next pass (:meth:`skip`); None when there are none.
+        self.stale: np.ndarray | None = None
+        # The result of :meth:`pending` on the current pass's graph, until that pass takes it.
+        self.waiting: tuple[Sequence[int] | None, np.ndarray] | None = None
         # Per target: each base's group; the candidates that can improve, sorted by lowest exact
         # delta; and each base's last exact deltas.
         self.groups: dict[int, dict[tuple[int, ...], _Group]] = {}
         self.screened: dict[int, list[_Screened]] = {}
         self.exact: dict[int, dict[tuple[int, ...], _Exact]] = {}
         # Each (target, clique mask)'s semi-directed reach set on the kept graph, and the graph's
-        # semi-directed successor masks, those of the empty graph before the first pass.
+        # semi-directed successors, adjacent nodes and undirected neighbors as masks, those of the
+        # empty graph before the first pass.
         self.reach: dict[tuple[int, int], int] = {}
         self.succ: list[int] = [0] * n
+        self.adjacent: list[int] = [0] * n
+        self.lines: list[int] = [0] * n
 
     def best(self, adj: np.ndarray, excluded: Excluded = None) -> ForwardResult:
         """The best-improving Insert into the targets not in ``excluded``, by :func:`move_key`."""
@@ -431,11 +443,17 @@ class _ForwardScan:
         return best
 
     def pending(self, adj: np.ndarray) -> tuple[Sequence[int] | None, np.ndarray]:
-        """The sources admitted on ``adj`` and a mask of the targets to enumerate again there.
+        """The sources admitted on ``adj`` and a mask of the targets the move from the last pass's
+        graph touched.
 
-        Those are the targets :func:`_touched` marks and, under ``cover``, the targets whose
-        sources differ from those of the kept graph.
+        Those are the targets :func:`_touched` marks and, under ``cover``, those whose sources
+        differ from the last pass's graph. The next :meth:`best` or :meth:`skip` on the same
+        ``adj`` reuses them.
         """
+        self.waiting = self._pending(adj)
+        return self.waiting
+
+    def _pending(self, adj: np.ndarray) -> tuple[Sequence[int] | None, np.ndarray]:
         redo = _touched(self.adj, adj)
         if not self.cover:
             return self.screen, redo
@@ -445,17 +463,49 @@ class _ForwardScan:
             redo = redo | np.array(moved, dtype=bool)
         return sources, redo
 
+    def skip(self, adj: np.ndarray) -> None:
+        """Record a worker pass on ``adj``.
+
+        ``adj`` becomes the last pass's graph, and the targets the move to it touched join
+        ``stale``. The masks and reach sets stay those of the graph this scan last ran on, which
+        :func:`_kept_reach` compares with the next graph.
+        """
+        self.sources, touched = self._take(adj)
+        self.stale = touched if self.stale is None else self.stale | touched
+        self.adj = adj.copy()
+
+    def _take(self, adj: np.ndarray) -> tuple[Sequence[int] | None, np.ndarray]:
+        """The result of :meth:`pending` on ``adj``, reusing a call's result on it."""
+        found, self.waiting = self.waiting, None
+        return self._pending(adj) if found is None else found
+
     def _refresh(self, adj: np.ndarray) -> None:
-        """Enumerate again the targets whose candidates differ from the kept graph's."""
-        succ = _bitset.row_masks(adj == ops.TAIL)
+        """Enumerate again the targets whose candidates differ from the kept graph's.
+
+        Those are the nodes :meth:`pending` marks and the ``stale`` ones. Together they include
+        every node with a changed mark since this scan last ran, so only their masks are read again
+        from ``adj``; before the first graph :meth:`pending` marks every node.
+        """
+        self.sources, touched = self._take(adj)
+        if self.stale is not None:
+            touched, self.stale = touched | self.stale, None
+        at = np.flatnonzero(touched)
+        rows = adj[at]
+        tails = rows == ops.TAIL
+        succ = self.succ.copy()
+        for v, s, a, line in zip(
+            at.tolist(),
+            _bitset.row_masks(tails),
+            _bitset.row_masks(rows != ops.NULL),
+            _bitset.row_masks(tails & (adj[:, at].T == ops.TAIL)),
+            strict=True,
+        ):
+            succ[v], self.adjacent[v], self.lines[v] = s, a, line
         self.reach = _kept_reach(self.reach, self.succ, succ)
-        self.sources, touched = self.pending(adj)
-        redo = [y for y in self.targets if touched[y]]
-        if redo:
-            adjacent = _bitset.row_masks(adj != ops.NULL)
-            lines = _bitset.row_masks((adj == ops.TAIL) & (adj.T == ops.TAIL))
-            for y in redo:
-                self._enumerate(y, adj, adjacent, lines)
+        flags = touched.tolist()
+        for y in self.targets:
+            if flags[y]:
+                self._enumerate(y, adj, self.adjacent, self.lines)
         self.adj = adj.copy()
         self.succ = succ
 
@@ -688,19 +738,22 @@ def _backward_task(
 # A pass is worth fanning out only when its scan outweighs the worker round-trip (dispatch + pickle
 # + collect). Since the inner cost is exponential in undirected degree (``2^|t0|``), the gate tracks
 # *estimated candidate evaluations*, not a bare ``n`` -- so it is density-aware. A forward pass
-# counts the targets the in-process scan would enumerate again: those touched since the graph it
-# kept, which is every target on the first pass and after the workers ran the passes in between. A
-# backward pass counts every target. It is checked per pass, and the worker set is created lazily
-# on the first pass that crosses. The default is the fixed ``MIN_POOL_GES_WORK`` below;
-# ``ANDREY_GES_PARALLEL_MIN_WORK`` overrides it (0 sends every pass to the workers), and a fit with
-# workers warns once on the default when a pass nears it.
+# counts the targets the in-process scan would enumerate again: every target on a phase's first
+# pass, then those the last move touched and those worker passes touched since the scan last ran.
+# Only a fit that can use workers estimates work, and only for the targets the last move touched. A
+# backward pass counts every target. It is checked per pass, and the worker set is created lazily on
+# the first pass that crosses the cutoff. The default is ``MIN_POOL_GES_WORK`` below or
+# ``d * (d - 1)`` for ``d`` variables, whichever is larger (:func:`_min_work`).
+# ``ANDREY_GES_PARALLEL_MIN_WORK`` overrides it (0 sends every pass to the workers). On the default,
+# a fit with workers warns once when a pass nears it.
 
-# Estimated candidate evaluations below which a pass runs in-process. The default is a starting
-# point, not tuned for any machine; `andrey calibrate` measures the value for this one.
+# The smallest default of the gate, in estimated candidate evaluations (:func:`_min_work`). It is a
+# starting point, not tuned for any machine; `andrey calibrate` measures a value for this one when
+# the pool is faster at a size it probes.
 MIN_POOL_GES_WORK = 10_000
 
-# The largest estimated work of a pass in the last fit with more than one worker; `andrey calibrate`
-# reads it to state a measured crossover in the gate's units.
+# The largest estimated work of a pass in the last fit that could use the workers (BIC, more than
+# one worker); `andrey calibrate` reads it to state a measured crossover in the gate's units.
 largest_pass_work = 0
 
 _DEGREE_CAP = (
@@ -708,39 +761,47 @@ _DEGREE_CAP = (
 )
 
 
-def _min_work() -> int:
-    """The crossover gate in estimated candidate evals (env override, fixed default)."""
-    return par.min_work(env.GES_PARALLEL_MIN_WORK, MIN_POOL_GES_WORK)
+def _min_work(n: int) -> int:
+    """The crossover gate in estimated candidate evaluations for a graph over ``n`` variables.
+
+    An explicit setting is used as given. The default is ``MIN_POOL_GES_WORK`` or ``n * (n - 1)``,
+    whichever is larger: a worker pass sends the whole graph to each worker, so a pass with at most
+    one candidate per ordered pair runs faster in this process.
+    """
+    return par.min_work(env.GES_PARALLEL_MIN_WORK, max(MIN_POOL_GES_WORK, n * (n - 1)))
 
 
 def forward_work_per_target(
-    n: int,
-    state: NeighborState,
+    adj: np.ndarray,
     max_parents: float | None,
     cap: float | None = None,
     screen: Sequence[int] | None = None,
+    targets: Sequence[int] | None = None,
 ) -> list[int]:
     """Estimated candidate evaluations for each forward target ``y`` (0 for a parent-capped target).
 
     ``n_nonadj(y) * 2^min(deg(y), CAP)``: ``n_nonadj(y)`` non-adjacent sources enumerate at most
-    ``2^deg(y)`` subsets (``t0(x, y)`` sits in ``y``'s undirected neighbors). Drives both the gate
-    (its sum) and the degree-aware chunker (its per-target profile). Under a ``screen``, the
-    sources are the admitted ones.
+    ``2^deg(y)`` subsets (``t0(x, y)`` sits in ``y``'s undirected neighbors). Under a ``screen``,
+    the sources are the admitted ones. The estimates are of the nodes in ``targets``, in its order,
+    or of every node; only their rows and columns of ``adj`` are read.
     """
-    adj_sets, par_of, nbr = state
+    n = adj.shape[0]
+    at = np.arange(n) if targets is None else np.asarray(targets, dtype=np.intp)
+    rows = adj[at]
+    adjacent = rows != ops.NULL
+    parents = (rows == ops.ARROW).sum(axis=1).tolist()
+    degree = ((rows == ops.TAIL) & (adj[:, at].T == ops.TAIL)).sum(axis=1).tolist()
+    if screen is None:
+        nonadjacent = (n - 1 - adjacent.sum(axis=1)).tolist()
+    else:
+        masks = zip(at.tolist(), _bitset.row_masks(adjacent), strict=True)
+        nonadjacent = [(screen[y] & ~adjacent_y).bit_count() for y, adjacent_y in masks]
     work = []
-    for y in range(n):
-        if screen is None:
-            n_nonadj = n - 1 - len(adj_sets[y])
-        else:
-            n_nonadj = (screen[y] & ~_bitset.bitmask(adj_sets[y])).bit_count()
-        capped = (max_parents is not None and len(par_of[y]) > max_parents) or _over_cap(
-            cap, len(par_of[y]) + 1
+    for n_nonadj, n_parents, deg in zip(nonadjacent, parents, degree, strict=True):
+        capped = (max_parents is not None and n_parents > max_parents) or _over_cap(
+            cap, n_parents + 1
         )
-        if n_nonadj <= 0 or capped:
-            work.append(0)
-        else:
-            work.append(n_nonadj * (1 << min(len(nbr[y]), _DEGREE_CAP)))
+        work.append(0 if n_nonadj <= 0 or capped else n_nonadj * (1 << min(deg, _DEGREE_CAP)))
     return work
 
 
@@ -895,7 +956,7 @@ def run_ges(
     one_edge: bool = False,
     all_pairs: bool = False,
 ) -> np.ndarray:
-    """Both GES phases with per-pass parallelism: a pass fans out only above the fixed work gate.
+    """Both GES phases; each pass uses the worker pool only above the gate of :func:`_min_work`.
 
     The serial and parallel searches are the same code path: below the gate a pass runs in-process
     over the whole target range (``workers=1`` never crosses it, so serial always takes it); above
@@ -930,7 +991,8 @@ def run_ges(
     """
     global largest_pass_work
     workers = 1 if sources else max(1, min(workers, n))
-    w_min = _min_work()
+    w_min = _min_work(n)
+    poolable = isinstance(score, BICScore) and workers > 1  # pooled workers run Schur on BIC only
     engine: DeltaEngine
     lazy: _LazyWorkerSet | None
     if isinstance(score, BICScore):
@@ -941,7 +1003,7 @@ def run_ges(
         lazy = None
     largest = 0
     # Warn once a pass comes near the default cutoff (only a pass that can fan out).
-    warn = workers > 1 and lazy is not None and calibrate.cutoff_is_default("ges")
+    warn = poolable and calibrate.cutoff_is_default("ges")
     insert, delete = ops.insert_cpdag, ops.delete_cpdag
     if sources:
         insert, delete = out_of(ops.apply_insert, sources), out_of(ops.apply_delete, sources)
@@ -977,22 +1039,29 @@ def run_ges(
                 cover=cover,
             )
             excluded.clear()
+            # Estimated work per target; a move changes only those of the targets it touches.
+            target_work = np.zeros(n, dtype=np.int64)
             while True:  # forward phase
-                work = [0]
-                if workers > 1:
-                    # The in-process scan enumerates again every target touched since the graph it
-                    # kept, which after pooled passes is an older one (none before its first pass).
-                    admitted, touched = scan.pending(adj)
-                    per_target = forward_work_per_target(
-                        n, neighborhood_state(adj), max_parents, cap, admitted
+                work = 0
+                pending = None
+                if poolable:
+                    # The targets the in-process scan would enumerate again: those the last move
+                    # touched and the ``stale`` targets.
+                    pending = scan.pending(adj)
+                    sources_at, touched = pending
+                    redo = np.flatnonzero(touched)
+                    target_work[redo] = forward_work_per_target(
+                        adj, max_parents, cap, sources_at, redo.tolist()
                     )
-                    work = [w for w, redo in zip(per_target, touched, strict=True) if redo]
-                largest = max(largest, sum(work))
-                if warn and sum(work) >= calibrate.WARN_FRACTION * w_min:
+                    if scan.stale is not None:
+                        touched = touched | scan.stale
+                    work = int(target_work[touched].sum())
+                largest = max(largest, work)
+                if warn and work >= calibrate.WARN_FRACTION * w_min:
                     calibrate.warn_default_cutoff("ges", w_min)
                     warn = False
-                # The full-score engine never fans out: pooled workers only run Schur on BIC.
-                if lazy is not None and workers > 1 and sum(work) > w_min:
+                # A cutoff of 0 sends every pass to the workers, one that no move touched as well.
+                if lazy is not None and pending is not None and (work > w_min or w_min <= 0):
                     # Each worker scans its own fixed target partition (stable assignment); reduce
                     # keys on the global order, so this is bit-identical to the whole-range scan.
                     wset = lazy.get()
@@ -1009,6 +1078,7 @@ def run_ges(
                             cover,
                         )
                     )
+                    scan.skip(adj)
                 else:
                     best = scan.best(adj, excluded)
                 if best is None:
@@ -1026,14 +1096,12 @@ def run_ges(
             excluded.clear()  # forward and backward moves share the key shape
             while True:  # backward phase
                 state = neighborhood_state(adj)
-                work = backward_work_per_target(n, state) if workers > 1 else [0]
-                largest = max(largest, sum(work))
-                if warn and sum(work) >= calibrate.WARN_FRACTION * w_min:
+                work = sum(backward_work_per_target(n, state)) if poolable else 0
+                largest = max(largest, work)
+                if warn and work >= calibrate.WARN_FRACTION * w_min:
                     calibrate.warn_default_cutoff("ges", w_min)
                     warn = False
-                if (
-                    lazy is not None and workers > 1 and sum(work) > w_min
-                ):  # full scores stay serial
+                if lazy is not None and poolable and work > w_min:
                     wset = lazy.get()
                     best = reduce_best(
                         wset.dispatch(_backward_task, adj, lazy.token, constraints, excluded, cap)
@@ -1067,6 +1135,6 @@ def run_ges(
     finally:
         if lazy is not None:
             lazy.close()
-    if workers > 1:
+    if poolable:
         largest_pass_work = largest
     return adj

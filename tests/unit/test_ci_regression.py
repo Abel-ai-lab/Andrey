@@ -118,8 +118,8 @@ def test_one_sided_statistics_report_zero_below_the_null():
 def test_fixed_weights_on_fixed_input():
     products = np.array([1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0])
     z = np.arange(8.0)[:, None]
-    # The draws use the centered columns: a constant multiplier gives draws of 0, below any
-    # positive statistic, and so the smallest p-value.
+    # The bootstrap replicates use the centered columns: a constant multiplier gives replicates of
+    # 0, below any positive statistic, and so the smallest p-value.
     statistic, p = cr._fixed_answer(products, z, np.full((8, 9), 2.0))
     assert statistic > 0.0
     assert p == 0.1
@@ -592,8 +592,8 @@ def _linear_null(n: int, seed: int) -> np.ndarray:
 
 @pytest.mark.parametrize("variant", ["est", "fix"])
 def test_wgcm_holds_its_level_on_a_null_design(variant):
-    """Of 1,000 draws of a true independence, the share rejected at 0.05 stays within three
-    binomial standard deviations of 5% (29 to 71), with regressions that fit the design."""
+    """Of 1,000 datasets generated under true independence, the share rejected at 0.05 stays within
+    three binomial standard deviations of 5% (29 to 71), with regressions that fit the design."""
     rejected = sum(
         cr.WGCM(_linear_null(200, seed), variant=variant, regression="linear", seed=seed)(0, 1, [2])
         <= 0.05

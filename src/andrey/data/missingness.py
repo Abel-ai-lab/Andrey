@@ -2,10 +2,10 @@
 
 :func:`mcar`, :func:`mar`, :func:`mnar`, and :func:`self_masking` build a :class:`Mechanism`, the
 rule by which values go missing. ``missing=`` on :meth:`~andrey.data.SCM.sample` and
-:func:`~andrey.data.sample_scm` draws its mask over the sampled values, and :func:`draw` draws it
-over any complete data. The missingness indicator ``R_i`` of column ``i`` is 1 where its value is
-missing, and the m-graph adds each indicator to the causal graph with an edge from each of its
-parents [1]_; the returned :class:`Missingness` records them:
+:func:`~andrey.data.sample_scm` generates its mask over the generated values, and :func:`generate`
+generates it over any complete data. The missingness indicator ``R_i`` of column ``i`` is 1 where
+its value is missing, and the m-graph adds each indicator to the causal graph with an edge from each
+of its parents [1]_; the returned :class:`Missingness` records them:
 
 >>> import numpy as np
 >>> import andrey.data as data
@@ -26,13 +26,13 @@ The four mechanisms differ in what an indicator may depend on [1]_:
   distribution of the variables is not recoverable in general [1]_.
 
 An indicator depends on its parents in one of two forms. ``"logistic"``: ``P(R_i = 1)`` is the
-logistic function of a weighted sum of its parents, with weights drawn from a standard normal and
+logistic function of a weighted sum of its parents, with weights sampled from a standard normal and
 scaled so that the sum has standard deviation 1 over the rows, and an intercept solved so that the
 column's mean missing probability over the rows is ``rate``, as in the masks of Muzellec et al.
 [2]_. ``"quantile"``: an indicator has one parent, and a value is missing with probability 0.9
 when that parent is below its ``q`` quantile over the rows and with probability 0.01 otherwise, the
-form of the simulations of Tu et al. [3]_; ``q`` is set so that the expected missing share is
-``rate``.
+form of the simulations of Tu et al. [3]_; ``q`` is set so that the expected proportion of missing
+values is ``rate``.
 
 References
 ----------
@@ -55,10 +55,13 @@ import numpy.typing as npt
 from scipy.optimize import brentq
 from scipy.special import expit
 
+from andrey.core.warning_policy import DeprecatedArgumentWarning, warn_each
+
 from .dataset import Missingness
 from .scm import MISSING, component_rng
 
-__all__ = ["Mechanism", "Missingness", "draw", "mar", "mcar", "mnar", "self_masking"]
+# ``draw``, the name of ``generate`` before 0.22.0, stays importable with ``*`` until 0.23.0.
+__all__ = ["Mechanism", "Missingness", "draw", "generate", "mar", "mcar", "mnar", "self_masking"]
 
 MECHANISMS = ("mcar", "mar", "mnar", "self_masking")
 FORMS = ("logistic", "quantile")
@@ -67,18 +70,18 @@ FORMS = ("logistic", "quantile")
 # in the quantile form: p_missing_h and p_missing_l of the simulation code of Tu et al. (2019),
 # github.com/TURuibo/MVPC, src/SyntheticDataGeneration.R.
 P_HIGH, P_LOW = 0.9, 0.01
-# The fewest observed values a column that can go missing keeps; a draw that leaves fewer is
-# drawn again, at most MAX_DRAWS times in all.
+# The fewest observed values a column that can go missing keeps; a mask that leaves fewer is
+# generated again, at most MAX_ATTEMPTS times in all.
 MIN_OBSERVED = 2
-MAX_DRAWS = 100
+MAX_ATTEMPTS = 100
 
 
 @dataclass(frozen=True, kw_only=True)
 class Mechanism:
     """How values go missing.
 
-    Built by :func:`mcar`, :func:`mar`, :func:`mnar`, or :func:`self_masking`, and drawn by
-    :func:`draw` or ``missing=`` on :meth:`~andrey.data.SCM.sample`.
+    Built by :func:`mcar`, :func:`mar`, :func:`mnar`, or :func:`self_masking`, and applied by
+    :func:`generate` or ``missing=`` on :meth:`~andrey.data.SCM.sample`.
     """
 
     name: str
@@ -100,7 +103,7 @@ def mcar(rate: float, *, observed: float = 0.0) -> Mechanism:
         The probability that a value is missing, in ``(0, 1)``.
     observed : float, default=0.0
         The share of the columns that are always observed, in ``[0, 1)``, rounded to a whole
-        number of columns; which ones is drawn.
+        number of columns; the columns are chosen at random.
 
     Returns
     -------
@@ -138,17 +141,17 @@ def mar(
         in ``(0.01, 0.9)`` for ``form="quantile"``.
     observed : float, default=0.3
         The share of the columns that are always observed, in ``(0, 1)``, rounded to a whole number
-        of columns and at least one; which ones is drawn. ``parents``, when given, decides the
-        columns instead.
+        of columns and at least one; the columns are chosen at random. ``parents``, when given,
+        decides the columns instead.
     form : {"logistic", "quantile"}, default="logistic"
-        How an indicator depends on its parents (see :mod:`andrey.data.missingness`). Drawn parents
-        are every always-observed column under ``"logistic"``, and one of them under
-        ``"quantile"``.
+        How an indicator depends on its parents (see :mod:`andrey.data.missingness`). With
+        ``parents=None``, parents are every always-observed column under ``"logistic"``, and one of
+        them under ``"quantile"``.
     parents : mapping of int to sequence of int, or None, default=None
         The columns that can go missing, each mapped to the always-observed columns its indicator
         depends on, by column of the data: ``{3: [0]}`` makes column 3 go missing with column 0.
         Every other column is always observed, and no parent can go missing. ``"quantile"`` takes
-        one parent per column. ``None`` draws them.
+        one parent per column. ``None`` selects parents according to ``form``.
 
     Returns
     -------
@@ -188,16 +191,17 @@ def mnar(
         in ``(0.01, 0.9)`` for ``form="quantile"``.
     observed : float, default=0.3
         The share of the columns that are always observed, in ``[0, 1)``, rounded to a whole number
-        of columns; at least two columns must be able to go missing. Which ones is drawn.
-        ``parents``, when given, decides the columns instead.
+        of columns; at least two columns must be able to go missing. The columns are chosen at
+        random. ``parents``, when given, decides the columns instead.
     form : {"logistic", "quantile"}, default="logistic"
-        How an indicator depends on its parents (see :mod:`andrey.data.missingness`). Drawn parents
-        are every other column that can go missing under ``"logistic"``, and one of them under
-        ``"quantile"``.
+        How an indicator depends on its parents (see :mod:`andrey.data.missingness`). With
+        ``parents=None``, parents are every other column that can go missing under ``"logistic"``,
+        and one of them under ``"quantile"``.
     parents : mapping of int to sequence of int, or None, default=None
         The columns that can go missing, each mapped to the other columns that can go missing its
         indicator depends on, by column of the data: ``{3: [5], 5: [3]}``. Every other column is
-        always observed. ``"quantile"`` takes one parent per column. ``None`` draws them.
+        always observed. ``"quantile"`` takes one parent per column. ``None`` selects parents
+        according to ``form``.
 
     Returns
     -------
@@ -231,7 +235,7 @@ def self_masking(rate: float, *, observed: float = 0.3, form: str = "logistic") 
         in ``(0.01, 0.9)`` for ``form="quantile"``.
     observed : float, default=0.3
         The share of the columns that are always observed, in ``[0, 1)``, rounded to a whole
-        number of columns; which ones is drawn.
+        number of columns; the columns are chosen at random.
     form : {"logistic", "quantile"}, default="logistic"
         How an indicator depends on its own column (see :mod:`andrey.data.missingness`).
 
@@ -253,25 +257,25 @@ def self_masking(rate: float, *, observed: float = 0.3, form: str = "logistic") 
     return _mechanism("self_masking", rate, observed, form, None)
 
 
-def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness:
-    """Draw the missing values of ``mechanism`` over complete ``data``.
+def generate(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness:
+    """Generate a missingness mask for complete ``data`` using ``mechanism``.
 
-    The draw comes from its own stream of ``seed``, the one ``missing=`` on
-    :meth:`~andrey.data.SCM.sample` takes, so ``draw(ds.data, mechanism, seed=s)`` on a complete
-    sample ``ds`` with seed ``s`` and no ``screen`` gives the mask of the sample with
-    ``missing=mechanism``. A draw
-    that leaves a column that can go missing with fewer than 2 observed values is drawn again from
-    the next stream of ``seed``.
+    The mask comes from its own stream of ``seed``, the one ``missing=`` on
+    :meth:`~andrey.data.SCM.sample` takes, so ``generate(ds.data, mechanism, seed=s)`` on a complete
+    dataset ``ds`` with seed ``s`` and no ``screen`` gives the mask of the dataset generated with
+    ``missing=mechanism``. A mask
+    that leaves a column that can go missing with fewer than 2 observed values is generated again
+    from the next stream of ``seed``.
 
     Parameters
     ----------
     data : array-like of shape (n, d)
-        Complete data, one row per sample; the mask reads its values.
+        Complete data, one row per observation; the mask reads its values.
     mechanism : Mechanism
         How values go missing, from :func:`mcar`, :func:`mar`, :func:`mnar`, or
         :func:`self_masking`.
     seed : int
-        The seed of the draw.
+        The seed of the mask.
 
     Returns
     -------
@@ -283,33 +287,49 @@ def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness
     ------
     ValueError
         If ``data`` is not a 2-D array of finite numbers with at least 2 rows, ``parents`` names a
-        column ``data`` lacks, the columns cannot hold the mechanism (a ``"mar"`` mask needs one
-        always-observed column and one that can go missing, an ``"mnar"`` mask two that can go
-        missing), a parent is constant, or no draw in 100 keeps 2 observed values in every column.
+        column ``data`` lacks, the columns cannot satisfy the mechanism's requirements (a ``"mar"``
+        mask needs one always-observed column and one that can go missing, an ``"mnar"`` mask two
+        that can go missing), a parent is constant, or no attempt in 100 keeps 2 observed values in
+        every column.
 
     Examples
     --------
     >>> import numpy as np
-    >>> from andrey.data.missingness import draw, mcar
+    >>> from andrey.data.missingness import generate, mcar
     >>> X = np.random.default_rng(0).standard_normal((200, 3))
-    >>> m = draw(X, mcar(0.1), seed=0)
+    >>> m = generate(X, mcar(0.1), seed=0)
     >>> m.mask.shape, sorted(m.parents)
     ((200, 3), [0, 1, 2])
     """
-    return draw_from(data, mechanism, np.random.SeedSequence(seed))
+    return generate_from(data, mechanism, np.random.SeedSequence(seed))
 
 
-def draw_from(
+def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness:
+    """Run :func:`generate` under its name before 0.22.0, with a warning; removed in 0.23.0.
+
+    Raises
+    ------
+    ValueError
+        As :func:`generate` raises.
+    """
+    warn_each(
+        "andrey.data.missingness.draw was renamed generate in 0.22.0 and is removed in 0.23.0",
+        DeprecatedArgumentWarning,
+    )
+    return generate(data, mechanism, seed=seed)
+
+
+def generate_from(
     data: npt.ArrayLike, mechanism: Mechanism, root: np.random.SeedSequence
 ) -> Missingness:
-    """:func:`draw` from the missingness streams of ``root``, ``(MISSING, k)`` for draw ``k``."""
+    """:func:`generate` from the streams ``(MISSING, k)`` of ``root``, for attempt ``k``."""
     values = np.asarray(data, dtype=np.float64)
     if values.ndim != 2 or values.shape[0] < MIN_OBSERVED or not np.all(np.isfinite(values)):
         raise ValueError(
-            "draw takes complete data, a 2-D array of finite numbers with at least 2 rows"
+            "generate takes complete data, a 2-D array of finite numbers with at least 2 rows"
         )
     n, d = values.shape
-    for k in range(MAX_DRAWS):
+    for k in range(MAX_ATTEMPTS):
         rng = component_rng(root, MISSING, k)
         parents = _parents(mechanism, d, rng)
         mask = np.zeros((n, d), dtype=bool)
@@ -324,8 +344,8 @@ def draw_from(
                 rate=mechanism.rate,
             )
     raise ValueError(
-        f"no draw in {MAX_DRAWS} kept {MIN_OBSERVED} observed values in every column that can go "
-        f"missing; lower rate={mechanism.rate}"
+        f"no attempt in {MAX_ATTEMPTS} kept {MIN_OBSERVED} observed values in every column that "
+        f"can go missing; lower rate={mechanism.rate}"
     )
 
 
@@ -381,7 +401,7 @@ def _check_parents(
 
 
 def _parents(mechanism: Mechanism, d: int, rng: np.random.Generator) -> dict[int, list[int]]:
-    """Return the parents of each indicator over ``d`` columns: the mechanism's own, or drawn."""
+    """Return each indicator's parents among ``d`` columns: the mechanism's, or chosen at random."""
     if mechanism.parents is not None:
         named = {c for c, pa in mechanism.parents for c in (c, *pa)}
         if max(named) >= d or min(named) < 0:

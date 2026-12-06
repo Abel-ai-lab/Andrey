@@ -102,7 +102,14 @@ def sample(qs: float, qw: float, n: int, seed: int) -> tuple[np.ndarray, np.ndar
     upper = np.triu_indices(D, 1)
     draw = rng.random(upper[0].size)
     strong, weak = draw < qs, (draw >= qs) & (draw < qs + qw)
-    magnitude = np.where(strong, rng.uniform(*STRONG, draw.size), rng.uniform(*WEAK, draw.size))
+    # ``lo + (hi - lo) * u`` in two NumPy steps, each rounded on every machine; NumPy's arm64
+    # macOS build of ``rng.uniform`` rounds the two as one, which changes the last bits.
+    (s_lo, s_hi), (w_lo, w_hi) = STRONG, WEAK
+    magnitude = np.where(
+        strong,
+        s_lo + (s_hi - s_lo) * rng.random(draw.size),
+        w_lo + (w_hi - w_lo) * rng.random(draw.size),
+    )
     sign = rng.choice([-1.0, 1.0], draw.size)
     weights = np.zeros((D, D))  # weights[i, j] is the coefficient of i in the equation of j
     weights[upper] = np.where(strong | weak, magnitude * sign, 0.0)

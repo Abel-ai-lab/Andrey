@@ -394,7 +394,7 @@ def separating_unions(
 ) -> dict[int, tuple[int, ...]] | None:
     """The separating set of each non-adjacent pair ``(xs[k], ys[k])``, ``xs[k] < ys[k]``, keyed by
     ``k``: the union of the subsets of the first size that separate it (``p > alpha``), by
-    increasing size from 1, drawn from the other nodes of ``adjacent[x] | adjacent[y]`` and at most
+    increasing size from 1, taken from the other nodes of ``adjacent[x] | adjacent[y]`` and at most
     ``max_depth`` members when one is given. A pair no size separates has no entry. ``separated``
     marks the pairs the empty set separates, whose set is ``()``.
 
@@ -678,11 +678,14 @@ def first_order_removals(
     one stack however many pairs and conditioners it tests: a FisherZ or StudentT test evaluates
     the queries of consecutive pairs in one stack (:func:`_stacked_first_order`), another test
     each pair's candidates in one ``first_order_pvalues`` call. With ``trace`` given, every test
-    is recorded, pair by pair.
+    is recorded, pair by pair. For a FisherZ test, the array pass computes a query's p-value only
+    when its partial correlation can separate the pair (:func:`_screened_route`), with the same
+    removals, separating sets, and p-values.
     """
     canonical = _canonical_route(test)
     if trace is None and canonical is not None and not isinstance(test, TestwiseDeletion):
-        found = _array_first_order(canonical, pairs, neighbors, alpha, record_pvalues)
+        screened = _screened_route(test, alpha)
+        found = _array_first_order(screened or canonical, pairs, neighbors, alpha, record_pvalues)
         if found is not None:
             return found
     queries = _first_order_queries(pairs, neighbors, test if trace is None else None)
@@ -704,6 +707,16 @@ def first_order_removals(
             p = max(pvals[passing].tolist()) if record_pvalues else None
             removals.append((x, y, tuple(candidates[k] for k in passing.tolist()), p))
     return removals
+
+
+def _screened_route(test: CITest, alpha: float) -> Callable[..., np.ndarray] | None:
+    """The first-order p-values of a FisherZ test, computed only below
+    ``FisherZ._separating_bound`` (past which no p-value exceeds ``alpha``), and NaN, which never
+    separates, elsewhere; ``None`` for another test or when no bound is safe."""
+    if type(test) is not FisherZ:
+        return None
+    bound = test._separating_bound(alpha)
+    return None if bound is None else partial(test._first_order_pvalues_within, bound=bound)
 
 
 def _array_first_order(

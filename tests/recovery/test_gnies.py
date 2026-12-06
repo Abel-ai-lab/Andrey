@@ -25,7 +25,7 @@ from andrey.search.gies import replace_unprotected
 from andrey.search.gnies import singleton_cut
 
 
-def _draw(
+def _generate(
     seed: int, sizes: int | list[int], d: int, avg_degree: float, n_targets: int
 ) -> tuple[np.ndarray, np.ndarray, list[int], GraphStructure]:
     """Signed weights in ``[0.5, 1]``, unit noise variance, and ``n_targets`` single-target
@@ -64,7 +64,7 @@ def test_effect_with_a_changed_noise_variance_is_the_target():
 
 @pytest.mark.parametrize("seed", [0, 1, 2, 3, 5])
 def test_recovers_the_class_and_targets(seed):
-    X, env, targets, truth = _draw(seed, 10_000, d=10, avg_degree=2.7, n_targets=3)
+    X, env, targets, truth = _generate(seed, 10_000, d=10, avg_degree=2.7, n_targets=3)
     out = andrey.gnies(X, env)
     assert shd(out.structure, truth) == 0
     assert _targets(out) == targets

@@ -41,7 +41,7 @@ TESTS = [(FisherZ, _ScalarFisherZ), (StudentT, _ScalarStudentT)]
 
 
 def _case(seed: int, d: int = 12, n: int = 300, p: float = 0.35):
-    """A random CPDAG adjacency over a sample with a few linear dependencies."""
+    """A random CPDAG adjacency over a dataset with a few linear dependencies."""
     rng = np.random.default_rng(seed)
     X = rng.standard_normal((n, d))
     X[:, 1] += 0.8 * X[:, 0]

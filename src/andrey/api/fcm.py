@@ -212,7 +212,7 @@ def cam(
 
     The rescaling of a column changes no step: the base learners and the smooth terms read a
     variable through an affine map to a fixed interval, and each gain is a ratio of residual
-    variances. The fit draws no random numbers and runs on one BLAS thread.
+    variances. The fit uses no random numbers and runs on one BLAS thread.
 
     **Ties.** Gains are compared rounded to 9 decimal places, as :func:`~andrey.hc` compares its
     score changes per row, so two gains that differ only in their rounding tie. A tie goes to the
@@ -396,7 +396,7 @@ def resit(
     The kernels read the columns centered and divided by their standard deviations, and each smooth
     term reads a variable through an affine map to a fixed interval, so rescaling or shifting a
     column changes no step; the centering also keeps a large offset from canceling the distances'
-    digits. The fit draws no random numbers and runs on one BLAS thread.
+    digits. The fit uses no random numbers and runs on one BLAS thread.
 
     **Workers.** With ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``), the regressions
     and tests of the causal order and of the edge removal run on that many worker processes, each
@@ -489,8 +489,8 @@ def cpcm_graph(
         parents), ``"gaussian_fixed_scale"`` (the mean alone), ``"exponential"``, ``"pareto"``
         (scale 1, values greater than 1), ``"poisson"``, ``"gamma"`` (mean and shape),
         ``"gamma_fixed_shape"`` (the mean alone), ``"gumbel"`` (location and scale),
-        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (the mean, one
-        size for all rows). A variable without parents is not modeled. See **Families.** in
+        ``"gumbel_fixed_scale"`` (the location alone), or ``"negative_binomial"`` (mean and
+        size). A variable without parents is not modeled. See **Families.** in
         :func:`~andrey.cpcm`.
     edge_penalty : float, default=2.0
         Added to the score per edge, at least ``0``. ``2`` is the paper's value. A larger penalty
@@ -498,8 +498,8 @@ def cpcm_graph(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed for the random draws of the count families, ``"poisson"`` and
-        ``"negative_binomial"``; the other families draw nothing.
+        unset. Seed for the random numbers of the count families, ``"poisson"`` and
+        ``"negative_binomial"``; the other families use none.
 
     Returns
     -------
@@ -556,11 +556,12 @@ def cpcm_graph(
     The columns are read in rank order, so the result does not depend on their order.
 
     **Workers.** With ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``), the exact search
-    over 3 or 4 variables fits every column under ``"gaussian"``, ``"gamma"``, or ``"gumbel"`` on
-    every set of the others on that many worker processes, each on one BLAS thread, when those
-    fits times the rows, ``n_variables * (2 ** (n_variables - 1) - 1) * n_samples`` with all columns
-    under such families, reach ``ANDREY_CPCM_PARALLEL_MIN_WORK``; the fits under any other family
-    cost less than starting the workers and run in the calling process.
+    over 3 or 4 variables fits every column under ``"gaussian"``, ``"gamma"``, ``"gumbel"``, or
+    ``"negative_binomial"`` on every set of the others on that many worker processes, each on one
+    BLAS thread, when those fits times the rows,
+    ``n_variables * (2 ** (n_variables - 1) - 1) * n_samples`` with all columns under such
+    families, reach ``ANDREY_CPCM_PARALLEL_MIN_WORK``; the fits under any other family cost less
+    than starting the workers and run in the calling process.
     ``andrey calibrate --method cpcm`` measures the value for a machine. The scores and the search
     run in the calling process on the same residuals, so the result is the same bit for bit with any
     number of workers. The greedy search above 4 variables runs in the calling process.
@@ -604,7 +605,7 @@ def cpcm_graph(
     >>> out.structure.oriented_edges()
     [(0, 1, 'directed'), (1, 2, 'directed')]
 
-    :func:`~andrey.data.sample_cpcm` draws a graph under each family along with its true DAG.
+    :func:`~andrey.data.sample_cpcm` generates data under each family along with their true DAG.
     """
     from andrey.core.ties import tie_ranks
     from andrey.fcm.cpcm import Residuals, resolve_families, search
@@ -751,7 +752,7 @@ def score_matching(
     model does not: a leaf's entry is constant in any units. The columns are therefore centered
     and divided by their standard deviations before the order search, so rescaling or shifting a
     column changes no step; the pruning reads each variable through an affine map to a fixed
-    interval. The paper's experiments run on the columns as simulated. The fit draws no random
+    interval. The paper's experiments run on the columns as simulated. The fit uses no random
     numbers and runs on one BLAS thread.
 
     **Ties.** The variances are compared rounded to 9 decimal places, as :func:`~andrey.hc`
@@ -922,7 +923,7 @@ def nogam(
     does not. The columns are therefore centered and divided by their standard deviations before
     the order search, so rescaling or shifting a column changes no step; the pruning reads each
     variable through an affine map to a fixed interval. The paper's experiments run on the columns
-    as simulated. The fit draws no random numbers and runs on one BLAS thread.
+    as simulated. The fit uses no random numbers and runs on one BLAS thread.
 
     **Ties.** The errors are compared rounded to 9 decimal places, as :func:`~andrey.hc` compares
     its score changes per row, so two errors that differ only in their rounding tie. A tie goes to
@@ -1102,7 +1103,7 @@ def das(
     The order search reads the columns centered and divided by their standard deviations, as
     :func:`~andrey.score_matching` does, so rescaling or shifting a column changes no step; the
     pruning reads each variable through an affine map to a fixed interval. The paper's
-    experiments run on the columns as simulated. The fit draws no random numbers and runs on one
+    experiments run on the columns as simulated. The fit uses no random numbers and runs on one
     BLAS thread.
 
     **Ties.** The variances and the medians are compared rounded to 9 decimal places, as
@@ -1308,7 +1309,7 @@ def camuv(
     Every step reads the columns divided by their standard deviations, so rescaling a column
     changes no step; the paper's joint kernel reads raw residuals and so weighs each by its units,
     which is the same on standardized data. The kernels read the residuals centered, which keeps an
-    offset from canceling the distances' digits. The fit draws no random numbers and runs on one
+    offset from canceling the distances' digits. The fit uses no random numbers and runs on one
     BLAS thread.
 
     **Ties.** p-values are compared as their logarithms rounded to 9 decimal places, as
@@ -1454,7 +1455,7 @@ def skewd_mv(
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
-        unset. Seed of PC's randomized tests and of the random draws of each fit.
+        unset. Seed of PC's randomized tests and of the random numbers of each fit.
 
     Returns
     -------
@@ -1523,7 +1524,7 @@ def skewd_mv(
     colliders by the separating sets (``collider_rule="sepsets"``).
 
     ``n_jobs`` above 1 (``andrey.config`` or ``ANDREY_N_JOBS``) runs the conditional models, and
-    the searches of each, on that many threads. Each search draws from its own random
+    the searches of each, on that many threads. Each search uses its own random
     stream, split from ``seed`` in a fixed order, so on NumPy and on a GPU the DAG and its
     likelihoods are the same bit for bit with any number of workers. The models are fitted on one
     BLAS thread with any number of workers, so the result does not depend on the machine's BLAS
@@ -1572,8 +1573,9 @@ def skewd_mv(
     >>> out.structure.kind, out.metadata["candidates"]
     ('dag', 3)
 
-    :func:`~andrey.data.sample_scm` draws a graph of this kind along with its true DAG when called
-    with ``functional="location_scale"``, ``noise="skew_normal"``, and ``root_noise="uniform"``.
+    :func:`~andrey.data.sample_scm` generates data of this kind along with their true DAG when
+    called with ``functional="location_scale"``, ``noise="skew_normal"``, and
+    ``root_noise="uniform"``.
     """
     from andrey.api.constraint import pc
     from andrey.core import backend

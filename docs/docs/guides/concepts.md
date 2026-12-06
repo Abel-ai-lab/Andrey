@@ -10,12 +10,12 @@ meta:
 
 This page states the problem that Andrey's {{ method_count }} solve, what data can and cannot
 settle about it, and what the graph a method returns claims. It assumes you know probability and
-regression, not causal graphs. [Graph types](graph-types.md) draws each kind of graph, and
+regression, not causal graphs. [Graph types](graph-types.md) shows each kind of graph, and
 [Getting started](getting-started.md) runs the methods on real data.
 
 ## The data and the model
 
-The data are a sample $\mathcal{D} = \{x^{(1)}, \dots, x^{(n)}\}$ of $n$ rows, drawn i.i.d. from a
+The data are a sample $\mathcal{D} = \{x^{(1)}, \dots, x^{(n)}\}$ of $n$ rows, sampled i.i.d. from a
 distribution $P$ over the variables $V = \{X_1, \dots, X_d\}$, one column each. A column may be
 continuous, categorical, or mixed. For a set of indices $S \subseteq \{1, \dots, d\}$, $X_S$ is the
 vector of the variables $X_i$ with $i \in S$.
@@ -129,7 +129,7 @@ $G$ that holds under the method's assumptions:
   given lags (below).
 - **Undirected skeleton.** $X_i - X_j$: the two are adjacent, with no claim about direction.
 
-[Graph types](graph-types.md#which-methods-return-each-type) draws each kind and lists the methods
+[Graph types](graph-types.md#which-methods-return-each-type) shows each kind and lists the methods
 whose graph reads differently, such as ICP's, whose only edges point into its target.
 
 Each claim rests on assumptions that can fail. Faithfulness fails when effects nearly cancel, and

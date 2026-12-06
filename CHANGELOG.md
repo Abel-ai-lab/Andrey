@@ -10,6 +10,129 @@ names its pull request.
 
 ## [Unreleased]
 
+### Breaking
+
+- `fci_jci`, on data from more than one environment, decides rule R4 by the separating set: on a
+  discriminating path for a node, it puts a tail at the node when the recorded separating set of the
+  path's two ends holds the node, arrowheads when the set leaves it out, and no mark when no set is
+  recorded, and it runs no test. It tested the path's ends with and without the node first. The
+  separating-set rule is the one the FCI-JCI paper's implementation uses, and on data from the
+  authors' simulator the PAGs agree with the authors' code more often. `fci_jci`, and
+  `andrey.bootstrap` when it refits `fci_jci`, can return a different PAG on the same data; `fci`,
+  `gfci`, `boss_fci`, and `grasp_fci` do not change. ([#1508])
+- `cpcm` and `cpcm_graph` fit the size of `family="negative_binomial"` as a function of the cause,
+  as in the paper's model, where the counts determine it, and keep one size for all rows where they
+  do not, as near the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
+  or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
+  direction on most of them. ([#1510])
+- The override methods on `andrey.data` noise and functional classes are renamed for sampling:
+  `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
+  `Functional.draw_weights` and `Functional.draw_scale_weights` are now `Functional.sample_weights`
+  and `Functional.sample_scale_weights`. A subclass that defines an old name raises `TypeError`
+  naming the replacement; this check is removed in 0.23.0. `Linear.draw_unitless`,
+  `andrey.data.temporal.draw_lag_stack`, and `draw_autocorrelated_stack` are renamed to
+  `sample_unitless`, `sample_lag_stack`, and `sample_autocorrelated_stack`, with no aliases. See
+  the [upgrade guide](https://andrey.abel.ai/docs/guides/upgrading.html) for old and new calls.
+  ([#1531])
+
+### Added
+
+- `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
+  it: whether it is measured or simulated on a published network, the kind of data, source URLs,
+  license, and citation. A loaded dataset's `info` is the record of the file read:
+  `dataset_info(name)`, or for `load_dataset("sachs", conditions=True)`, the record of the
+  nine-condition file. ([#1527])
+
+### Changed
+
+- `ges` takes less time on each move of its search on large graphs: the forward search rereads
+  only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
+  search. Every output is unchanged. ([#1500])
+- `pcmci` runs PC1 and then MCI on the `andrey.config(n_jobs=...)` worker processes, one variable
+  per task, with bit-identical results and metadata for any number of workers. A fit uses workers
+  only when its `n * n * tau_max` candidate links reach `ANDREY_PCMCI_PARALLEL_MIN_WORK` (default
+  76,800); `andrey calibrate --method pcmci` measures a value for your machine. A fit with more than
+  one worker warns once when it nears the default. Fits using `kci`, `rcot`, `cmiknn`,
+  `degen_gauss`, a test registered outside Andrey, or a backend pinned to a torch device run in the
+  calling process. ([#1501])
+- `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
+  conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
+  correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
+  `rsmax2(restrict="pc")` run the same pass. Every output is unchanged. ([#1535])
+- `ges`, `fges`, and `gfci` with more than one worker take less time on sparse graphs. A pass
+  estimates its work only when it can use the workers, and only for the targets the last move
+  touched. By default, it uses the workers only when that work exceeds one candidate per pair of
+  variables. A value set in `ANDREY_GES_PARALLEL_MIN_WORK` is used as given, and `andrey calibrate`
+  prints no GES value when the pool is not faster at any size it measures. Every output is
+  unchanged. ([#1536])
+- For contributors, the Windows test failures outside the package are fixed: the benchmark harness
+  imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
+  and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
+  demo's workers need POSIX. ([#1523])
+- For contributors, the quality gate and identity check load datasets through `qa/datasets.py`,
+  with calls modeled on Hugging Face's datasets: `load_dataset(name, config)` or
+  `load_dataset(id)`, `list_datasets`, and `dataset_info`. `draws` and `Draw` are replaced by
+  `load_dataset` and `Dataset`, `qa.identity`'s `--seeds` is replaced by `--count`, and its
+  manifest records a digest of each dataset to distinguish changed data from changed fits. All
+  dataset ids, baselines, and datasets are unchanged. ([#1527])
+- Docs, docstrings, CLI help, notebooks, and error messages use standard terms: `andrey.data`
+  generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
+  means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
+  schema, only descriptive text changes. ([#1531])
+- The `fci` docstring states how rule R4 decides the endpoint on a discriminating path: tests of
+  the path's ends given its inner nodes, with and without the node, then the recorded separating
+  set when neither test separates them, and no mark when no set is recorded. Outputs are
+  unchanged. ([#1546])
+- For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
+  version instead of three and the recovery tests without the extras in two, and both start beside
+  the lint job instead of after it. The same tests run. ([#1540])
+- For contributors, `scripts/execute_notebooks.py` runs N notebooks at a time with `--jobs N`, or
+  only the notebooks named on its command line, and the docs workflow checks the stored notebook
+  outputs four notebooks at a time. The comparison is unchanged. ([#1544])
+- For contributors, the quality gate starts its wGCM and PCM cells first, with its other slowest
+  cells, so no worker is left fitting one of them after the others finish. It fits the same cells
+  and reports the same verdicts. ([#1542])
+
+### Deprecated
+
+- `andrey.viz.draw` is renamed `andrey.viz.plot`; `draw` still works with an
+  `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0. ([#1530])
+- `andrey.data.missingness.draw` is renamed to `missingness.generate`, and `soft(weights="redraw")`
+  is renamed to `soft(weights="new")`. The old name and value still work in this release with an
+  `andrey.DeprecatedArgumentWarning`, and they will be removed in 0.23.0. ([#1531])
+
+### Fixed
+
+- In data generated by `andrey.data.SCM.sample` with `envs`, an environment's rows in raw units no
+  longer depend on the row where it starts, so environment 0 equals the data generated without
+  `envs` bit for bit. The model without interventions was evaluated over the rows of every
+  environment at once, and BLAS rounds a row by its place in the matrix, so an environment that
+  started at a row that is not a multiple of the BLAS row block differed in the last bits; on macOS,
+  Apple's Accelerate splits the rows differently, so environment 0 differed from the data generated
+  without `envs`. Datasets with such an environment change under every `scale`, by about 1e-15
+  relative with the functionals' default settings, among them the GIES data of 100 variables in the
+  identity corpus, on which GIES returns the same graphs. A functional that magnifies small
+  differences, such as `random_features` with `length_scale=0.01`, can change by more. ([#1507])
+- On Windows, concurrent loads of the same dataset no longer fail with `PermissionError`: when
+  Windows refuses to move a download onto the cached file, `andrey.data.load_dataset` keeps the
+  cached file if it already holds the same bytes and otherwise retries the move. ([#1518])
+- A script without the `if __name__ == "__main__":` guard that starts worker processes stops with
+  `RuntimeError: parallel-search workers failed to start`, which names the guard, in every method
+  that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
+  it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
+  of memory, depending on the Python version. The error for a worker that dies mid-pass also names
+  the guard. ([#1522])
+- On Windows, a script without the `if __name__ == "__main__":` guard no longer hangs when its fit
+  starts workers on a large input, such as PC or GES on 120 variables: it stops with the same
+  `RuntimeError` as on Linux and macOS. Workers on Windows now read the data they start with, such
+  as the input's covariance, from a temporary file that is removed when they stop, so the data sent
+  to start each worker stay small. Results do not change. ([#1537])
+- On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` to match x86-64 Linux
+  when generating edge weights in `weight_range`, noise scales in `variance_range`, uniform noise,
+  and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
+  the two steps once. Data using these values change in their last bits on macOS and are unchanged
+  on x86-64 Linux. ([#1524])
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
@@ -92,10 +215,14 @@ names its pull request.
 
 ### Changed
 
-- For contributors, a `release` test that takes several minutes on its own also carries the `gate`
-  mark, and no CI run takes it: the release pull request, a push to `main`, and a manual run select
-  `not gate`. The release gates run the whole suite before each release. SkewD's four checks on data
-  drawn by `andrey.data` carry the mark. ([#1491])
+- `cdnod`'s docstring states a limit: with `indep_test="kci"`, a change of a variable's noise
+  variance alone, drawn anew in each domain, often goes undetected, as with its authors' code,
+  because the domain label enters a Gaussian kernel that treats neighboring labels as similar. The
+  0.21.0 release card has the numbers, and the recovery test in the paper's setting records the
+  detection of the changing variables. ([#1502])
+- For contributors, no CI run takes the heavy accuracy checks marked `release`, on any trigger:
+  the release gates run the whole suite before each release, so every CI job stays near its
+  per-pull-request time. ([#1491], [#1504])
 - `cpcm`'s docstring states a limit: with `family="negative_binomial"` the fit uses one size for
   all rows, and on pairs whose size varies with the cause, as in the paper's own simulation, with
   `"gaussian"` given for the cause, the forced direction is wrong on most pairs, as with its
@@ -3819,3 +3946,24 @@ First alpha release.
 [#1484]: https://github.com/Abel-ai-lab/Andrey/pull/1484
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
+[#1500]: https://github.com/Abel-ai-lab/Andrey/pull/1500
+[#1501]: https://github.com/Abel-ai-lab/Andrey/pull/1501
+[#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
+[#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
+[#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
+[#1508]: https://github.com/Abel-ai-lab/Andrey/pull/1508
+[#1510]: https://github.com/Abel-ai-lab/Andrey/pull/1510
+[#1518]: https://github.com/Abel-ai-lab/Andrey/pull/1518
+[#1522]: https://github.com/Abel-ai-lab/Andrey/pull/1522
+[#1523]: https://github.com/Abel-ai-lab/Andrey/pull/1523
+[#1524]: https://github.com/Abel-ai-lab/Andrey/pull/1524
+[#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
+[#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
+[#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
+[#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
+[#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
+[#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
+[#1542]: https://github.com/Abel-ai-lab/Andrey/pull/1542
+[#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
+[#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546

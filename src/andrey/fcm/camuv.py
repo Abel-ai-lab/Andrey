@@ -59,7 +59,7 @@ Where the steps here differ from the paper's:
   out and failed tests can leave. Every parent edge on a directed cycle is dropped, except a
   required one, and step 3 tests the pair.
 
-The fit draws no random numbers.
+The fit uses no random numbers.
 
 References
 ----------
