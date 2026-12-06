@@ -681,8 +681,9 @@ def pcmci_timers(workers: int) -> Timers:
 
     The serial arm fits in this process; the pooled arm runs ``workers`` processes with the cutoff
     set to 0, so every variable goes to the pool and the time includes starting and closing it.
-    Times are as in :func:`fit_timers`. The third function gives the fit's work, ``d * d *
-    tau_max`` candidate links, as the gate counts it.
+    Both arms run on NumPy, the backend whose fits use the pool. Times are as in
+    :func:`fit_timers`. The third function gives the fit's work, ``d * d * tau_max`` candidate
+    links, as the gate counts it.
     """
     import andrey
 
@@ -690,7 +691,7 @@ def pcmci_timers(workers: int) -> Timers:
 
     def run(d: int, n_workers: int, cutoff: str | None) -> float:
         x = lagged_sample(d)
-        with _cutoff(var, cutoff), andrey.config(n_jobs=n_workers):
+        with _cutoff(var, cutoff), andrey.config(n_jobs=n_workers, backend="numpy"):
             return _time(lambda: andrey.pcmci(x, tau_max=PCMCI_TAU_MAX), _REPEATS)
 
     return (

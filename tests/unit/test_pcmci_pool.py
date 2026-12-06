@@ -21,6 +21,7 @@ from andrey.temporal import _parallel_pcmci as pp
 from andrey.temporal import _parallel_rpcmci as pr
 from andrey.temporal import pcmci as pm
 from qa.identity import digest
+from tests.unit.test_rpcmci_pool import _once
 from tests.unit.test_rpcmci_pool import series as regime_series
 
 VARIABLE = cal.METHODS["pcmci"].variable
@@ -329,3 +330,27 @@ def test_a_regime_pcmci_worker_fits_pcmci_without_a_pool():
         workers, found = pool.submit(_pcmci_in_a_worker, X).result()
     with andrey.config(n_jobs=1):
         assert (workers, found) == (1, digest(andrey.pcmci(X, tau_max=2)))
+
+
+# --- the calibrator -------------------------------------------------------------------------------
+
+
+def test_the_pcmci_timers_fit_serially_and_use_the_pool_only_in_the_pooled_arm(
+    started, monkeypatch
+):
+    monkeypatch.setattr(cal, "_time", _once)
+    serial, pooled, work = cal.pcmci_timers(workers=2)
+    assert serial(4) > 0 and started == []
+    assert pooled(4) > 0 and started == [2]
+    assert work(4) == 4 * 4 * cal.PCMCI_TAU_MAX
+
+
+def test_the_pcmci_timers_run_on_numpy_whatever_the_process_prefers(started, monkeypatch):
+    """A process pinned to a torch device would run both arms in this process, and time nothing."""
+    monkeypatch.setattr(cal, "_time", _once)
+    _, pooled, _ = cal.pcmci_timers(workers=2)
+    monkeypatch.setenv(env.DEVICE.name, "cpu")
+    assert pooled(4) > 0
+    with andrey.config(backend="cuda"):
+        assert pooled(4) > 0
+    assert started == [2, 2]
