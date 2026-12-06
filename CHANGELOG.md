@@ -48,6 +48,13 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- `pcmci` runs PC1 and then MCI on the `andrey.config(n_jobs=...)` worker processes, one variable
+  per task, with bit-identical results and metadata for any number of workers. A fit uses workers
+  only when its `n * n * tau_max` candidate links reach `ANDREY_PCMCI_PARALLEL_MIN_WORK` (default
+  76,800); `andrey calibrate --method pcmci` measures a value for your machine. A fit with more than
+  one worker warns once when it nears the default. Fits using `kci`, `rcot`, `cmiknn`,
+  `degen_gauss`, a test registered outside Andrey, or a backend pinned to a torch device run in the
+  calling process. ([#1501])
 - `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
   conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
   correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
@@ -3940,6 +3947,7 @@ First alpha release.
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
 [#1500]: https://github.com/Abel-ai-lab/Andrey/pull/1500
+[#1501]: https://github.com/Abel-ai-lab/Andrey/pull/1501
 [#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
 [#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
 [#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
