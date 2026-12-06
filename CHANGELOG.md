@@ -48,6 +48,10 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- `ges`, `fges`, and `gfci` with more than one worker take less time on sparse graphs. A pass
+  estimates its work only when it can use the workers, and only for the targets the last move
+  touched. By default, it uses the workers only when that work exceeds one candidate per pair of
+  variables. Every output is unchanged. ([#1536])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
@@ -3924,3 +3928,4 @@ First alpha release.
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
