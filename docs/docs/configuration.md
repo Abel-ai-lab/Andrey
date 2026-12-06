@@ -91,8 +91,8 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
 - `ANDREY_GES_PARALLEL_MIN_WORK`: a GES pass uses the workers only when it expects to evaluate more
   candidates than this. The default is the larger of `10000` and `d * (d - 1)` for `d` variables:
   a pass on the workers sends the whole graph to each of them, so a pass with about one candidate
-  per pair of variables runs faster in one process. A value you set is used as given at every size,
-  and `0` always uses the workers.
+  per ordered pair of variables runs faster in one process. A value you set is used as given at
+  every size, and `0` always uses the workers.
 - `ANDREY_SKELETON_PARALLEL_MIN_WORK`: a conditioning-size pass of the skeleton search of PC, FCI,
   GFCI, BOSS-FCI, GRaSP-FCI, CD-NOD, and RSMAX2 with `restrict="pc"` uses the workers only when it
   holds at least this many conditional-independence tests. The default is `500000`, measured on an
@@ -171,6 +171,10 @@ matrix in `/dev/shm`, where GES, the skeleton and possible-d-separation searches
 targets need one, rather than a copy each. The copy has no name there, so its memory goes back when
 the last worker that reads it exits, even when the fit is killed. If `/dev/shm` cannot hold the
 matrix, each worker gets its own copy. The results do not change.
+
+On Windows, each pool writes the data or covariance its workers start from to `andrey-pool-*.pickle`
+in your temporary directory and removes the file when the pool shuts down. A process that is killed
+leaves the file behind. The results do not change.
 
 ## Scan dispatch
 

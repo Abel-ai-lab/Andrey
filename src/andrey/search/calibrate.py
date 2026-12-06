@@ -154,9 +154,10 @@ NOTE = (
     "This value suits many fits in one process. Starting the first pool in a process costs more, "
     "so a single fit gains from the pool only at larger sizes; the default allows for it."
 )
-# A fit with more than one worker on a default cutoff warns once a pass's estimated work reaches
-# this fraction of the cutoff. The cutoff measured for many fits per process sits within this factor
-# below the default, so a smaller fit would not use the pool under either value.
+# A fit with more than one worker and a default cutoff warns once when a pass's estimated work
+# reaches this fraction of the fit's cutoff. For GES, that is the default for the fit's number of
+# variables, not its smallest value. For a fixed default, the cutoff measured for many fits per
+# process is within this factor below it, so a smaller fit does not use the pool under either value.
 WARN_FRACTION = 0.1
 
 # Probe sizes (variables). Serial GES at d = 256 takes minutes, so the search stops there.
