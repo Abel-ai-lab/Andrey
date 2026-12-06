@@ -91,7 +91,12 @@ names its pull request.
   that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
   it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
   of memory, depending on the Python version. The error for a worker that dies mid-pass also names
-  the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
+  the guard. ([#1522])
+- On Windows, a script without the `if __name__ == "__main__":` guard no longer hangs when its fit
+  starts workers on a large input, such as PC or GES on 120 variables: it stops with the same
+  `RuntimeError` as on Linux and macOS. Under spawn, the start method on Windows, workers read the
+  data they start with, such as the input's covariance, from a temporary file that is removed when
+  they stop, so the data sent to start each worker stay small. Results do not change. ([#PRNUM])
 - On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` to match x86-64 Linux
   when generating edge weights in `weight_range`, noise scales in `variance_range`, uniform noise,
   and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
