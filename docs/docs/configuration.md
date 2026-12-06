@@ -63,18 +63,18 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   on complete data, with the same results for any number of workers, and with those tests and no
   target they send the search of every variable to them, as do MMHC and RSMAX2 for a restrict phase
   that reads those sets, only when the data hold enough variables to repay them. `pcmci` runs PC1
-  and then MCI on them, one variable per task, with any test but `kci`, `rcot`, `cmiknn`, and
-  `degen_gauss`, only when the fit has enough candidate links to repay them, with the same result
-  bit for bit for any number of workers. A PCMCI fit on a backend pinned to any torch device, `cpu`
-  included, or on `auto` once a CUDA runtime is running in the calling process, stays in the calling
-  process. `rpcmci` runs its starts on them, one per task, only when the fit holds enough starts and
-  time steps to repay them, with the same result for any number of workers, whichever worker
-  finishes first. A fit on a backend pinned to a `cuda` or `mps` device the machine has, or on
-  `auto` once a CUDA runtime is running in the calling process, runs its starts in the calling
-  process. `resit` sends the regressions and tests of its causal order and of its edge removal to
-  them, and the exact search of `cpcm_graph` (up to 4 variables) its fits of every variable on every
-  set of the others, with the same results bit for bit, only when the fit has enough regressions to
-  repay them.
+  and then MCI on them, one variable per task, with any test but `kci`, `rcot`, `cmiknn`,
+  `degen_gauss`, and one registered outside Andrey, only when the fit has enough candidate links to
+  repay them, with the same result bit for bit for any number of workers. A PCMCI fit on a backend
+  pinned to any torch device, `cpu` included, or on `auto` once a CUDA runtime is running in the
+  calling process, stays in the calling process. `rpcmci` runs its starts on them, one per task,
+  only when the fit holds enough starts and time steps to repay them, with the same result for any
+  number of workers, whichever worker finishes first. A fit on a backend pinned to a `cuda` or `mps`
+  device the machine has, or on `auto` once a CUDA runtime is running in the calling process, runs
+  its starts in the calling process. `resit` sends the regressions and tests of its causal order and
+  of its edge removal to them, and the exact search of `cpcm_graph` (up to 4 variables) its fits of
+  every variable on every set of the others, with the same results bit for bit, only when the fit
+  has enough regressions to repay them.
   `andrey.bootstrap` fits one resample per worker, with the same result at any number. `1` (the
   default) and `0` run serially; `-1` uses every usable core. `pnl` runs on one BLAS thread with any
   number of workers, so its p-values and statistics do not depend on the worker count or on the
