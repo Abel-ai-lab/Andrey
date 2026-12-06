@@ -3,7 +3,9 @@
 ``uv run --group docs python scripts/execute_notebooks.py`` runs every notebook in ``examples/`` but
 ``speed_on_your_machine.ipynb``, whose timings belong to the reader's machine, and ``calm.ipynb``,
 which needs torch, and writes each one's outputs into the file. With ``--check`` it writes nothing
-and exits 1 when a notebook fails or an output differs from the stored one.
+and exits 1 when a notebook fails or an output differs from the stored one. Notebook paths given on
+the command line run instead of every one, and ``--jobs N`` runs N notebooks at a time, each in a
+process and kernel of its own.
 """
 
 from __future__ import annotations
@@ -11,9 +13,12 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import os
 import re
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import nbformat
@@ -114,24 +119,43 @@ def differences(stored: nbformat.NotebookNode, fresh: nbformat.NotebookNode) -> 
     return list(difflib.unified_diff(before, after, "stored", "fresh", lineterm=""))
 
 
-def main() -> int:
+def refresh(path: Path, check: bool) -> list[str]:
+    """Run the notebook at ``path`` and compare or store its outputs.
+
+    With ``check``, return the :func:`differences` of its outputs from the stored ones; else store
+    the fresh outputs and return nothing.
+    """
+    fresh = execute(path)
+    if check:
+        return differences(nbformat.read(path, as_version=4), fresh)
+    nbformat.write(fresh, path)
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
     """Store the outputs, or with ``--check`` compare them; return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("notebooks", nargs="*", type=Path, help="default: every stored notebook")
     parser.add_argument("--check", action="store_true", help="compare, do not write")
-    check = parser.parse_args().check
+    parser.add_argument(
+        "--jobs", type=int, default=1, metavar="N", help="run N notebooks at a time (default: 1)"
+    )
+    args = parser.parse_args(argv)
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
+    paths = [path.resolve() for path in args.notebooks] or notebooks()
     stale = []
-    for path in notebooks():
-        fresh = execute(path)
-        if not check:
-            nbformat.write(fresh, path)
-            print(f"wrote {path.relative_to(ROOT)}")
-            continue
-        diff = differences(nbformat.read(path, as_version=4), fresh)
-        if diff:
-            stale.append(path.name)
-            print("\n".join(diff[:80]))
+    with ProcessPoolExecutor(args.jobs) as pool:
+        for path, diff in zip(paths, pool.map(partial(refresh, check=args.check), paths)):
+            if not args.check:
+                print(f"wrote {os.path.relpath(path, ROOT)}")
+            elif diff:
+                stale.append(path.name)
+                print("\n".join(diff[:80]))
     if stale:
         print(f"Outputs differ in {', '.join(stale)}; run scripts/execute_notebooks.py.")
+    elif args.check:
+        print(f"The outputs of all {len(paths)} notebooks match a fresh run.")
     return 1 if stale else 0
 
 
