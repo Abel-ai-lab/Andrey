@@ -75,6 +75,9 @@ names its pull request.
 - For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
   version instead of three and the recovery tests without the extras in two, and both start beside
   the lint job instead of after it. The same tests run. ([#1540])
+- For contributors, `scripts/execute_notebooks.py` runs N notebooks at a time with `--jobs N`, or
+  only the notebooks named on its command line, and the docs workflow checks the stored notebook
+  outputs four notebooks at a time. The comparison is unchanged. ([#1544])
 
 ### Deprecated
 
@@ -3946,3 +3949,4 @@ First alpha release.
 [#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
 [#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
 [#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
+[#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544

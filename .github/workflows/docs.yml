@@ -53,6 +53,11 @@ jobs:
           tests/unit/test_why_fast.py tests/unit/test_compare_example.py tests/unit/test_discovery.py
           tests/tools/test_execute_notebooks.py
       - name: Stored notebook outputs match a fresh run
-        run: uv run --group docs python scripts/execute_notebooks.py --check
+        # Four notebooks at a time, one per core of the runner, each with one BLAS thread.
+        env:
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+          MKL_NUM_THREADS: 1
+        run: uv run --group docs python scripts/execute_notebooks.py --check --jobs 4
       - name: Built-site checks (-W build, API coverage, no unicode math, built pages)
         run: uv run --group docs python -m pytest -q docs/test_built_site.py
