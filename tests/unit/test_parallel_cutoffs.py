@@ -563,8 +563,8 @@ class Gate:
     text: str = ""  # what the warning also names
 
 
-def _fit_on(workers, method, *args, **kwargs):
-    with andrey.config(n_jobs=workers):
+def _fit_on(workers, method, *args, backend=None, **kwargs):
+    with andrey.config(n_jobs=workers, backend=backend):
         method(*args, **kwargs)
 
 
@@ -628,12 +628,13 @@ GATES = {
         explicit=((1, 1), (10, 0)),
         text="Regime-PCMCI",
     ),
-    # Four variables at lags 1 and 2 give PCMCI 32 candidate links.
+    # Four variables at lags 1 and 2 give PCMCI 32 candidate links. The fit runs on NumPy: one
+    # pinned to a torch device, as ANDREY_DEVICE=cpu pins it, stays in this process before the gate.
     "pcmci": Gate(
         pp,
         "MIN_POOL_PCMCI_WORK",
         lambda _, workers: _fit_on(
-            workers, andrey.pcmci, cal.lagged_sample(4, rows=200), tau_max=2
+            workers, andrey.pcmci, cal.lagged_sample(4, rows=200), tau_max=2, backend="numpy"
         ),
         32,
         explicit=((1, 1), (10, 0)),

@@ -28,7 +28,10 @@ VARIABLE = cal.METHODS["pcmci"].variable
 
 @pytest.fixture(autouse=True)
 def unset_settings(monkeypatch):
-    for name in (VARIABLE, cal.METHODS["rpcmci"].variable, *(s.name for s in pp.ENVIRONMENT)):
+    """No cutoff or query setting from the environment, and no backend: a fit pinned to a torch
+    device, as ``ANDREY_DEVICE=cpu`` pins it, stays in this process."""
+    settings = (VARIABLE, cal.METHODS["rpcmci"].variable, *(s.name for s in pp.ENVIRONMENT))
+    for name in (*settings, env.BACKEND.name, env.DEVICE.name):
         monkeypatch.delenv(name, raising=False)
 
 
