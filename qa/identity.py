@@ -1135,6 +1135,11 @@ CI_QUERIES: dict[str, Callable[..., Iterable[tuple[int, int, Any, float]]]] = {
         (target, x, condition_set, p) for x, p in zip(xs, ps)
     ],
     "_canonical_pvalues": lambda ps, test, xs, ys, sets: list(zip(xs, ys, sets, ps)),
+    # FisherZ's first-order queries: NaN, which never separates, where the partial correlation
+    # alone puts the p-value at or below alpha.
+    "_first_order_pvalues_within": lambda ps, test, xs, ys, sets, bound: list(
+        zip(xs, ys, sets, ps)
+    ),
     "marginal_pvalues": lambda ps, test: [
         (x, y, (), ps[x, y]) for x, y in zip(*np.triu_indices(len(ps), 1))
     ],

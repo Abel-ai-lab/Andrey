@@ -55,6 +55,10 @@ names its pull request.
   them; many fits in one process gain from a smaller value, which `andrey calibrate --method pcmci`
   measures. A fit with more than one worker warns once when it nears the default. Fits with `kci`,
   `rcot`, `cmiknn`, or `degen_gauss` stay in the calling process. ([#1501])
+- `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
+  conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
+  correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
+  `rsmax2(restrict="pc")` run the same pass. Every output is unchanged. ([#1535])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
@@ -69,6 +73,9 @@ names its pull request.
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
   schema, only descriptive text changes. ([#1531])
+- For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
+  version instead of three and the recovery tests without the extras in two, and both start beside
+  the lint job instead of after it. The same tests run. ([#1540])
 
 ### Deprecated
 
@@ -3932,3 +3939,5 @@ First alpha release.
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
+[#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
