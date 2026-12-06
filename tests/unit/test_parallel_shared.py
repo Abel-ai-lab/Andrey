@@ -6,15 +6,16 @@ of the covariance or correlation matrix in an unnamed ``/dev/shm`` file (:class:
 _parallel.PoolMatrix`); elsewhere, or when the file cannot be made, each worker's start pickles the
 matrix. A worker must read the parent's exact bytes either way and hold no private copy on the
 shared route. The file never has a name, and no process of the pool holds it once its pool closes,
-fails to start, or fails a task. Under spawn, as on Windows, each pool's initializer arguments
-travel in a temporary file instead of each worker's start data, and the file is removed with the
-pool.
+fails to start, or fails a task. On Windows, each pool's initializer arguments travel in a
+temporary file instead of each worker's start data, and the file is removed with the pool; the
+tests take that route on spawn elsewhere too.
 """
 
 from __future__ import annotations
 
 import os
 import pickle
+import sys
 import tempfile
 import tracemalloc
 import types
@@ -399,15 +400,23 @@ def test_a_target_worker_rebuilds_the_callers_search(name):
     same(rebuilt, search)
 
 
-# --- under spawn, the initializer's arguments travel in a file ------------------------------------
+# --- on Windows, the initializer's arguments travel in a file -------------------------------------
+
+
+def test_only_windows_takes_the_file_route():
+    """Elsewhere, an argument whose pickle serves only one process, such as a torch tensor shared by
+    file descriptor, must travel in each worker's start data."""
+    for context in (par.mp.get_context("spawn"), par.pick_context()):
+        assert par._args_in_file(context) == (sys.platform == "win32")
 
 
 @pytest.fixture
 def spawned(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every pool starts its workers with spawn, as on Windows; the paths of the files of
-    initializer arguments, in the order the pools write them."""
+    """Every pool starts its workers with spawn and hands them its initializer's arguments in a
+    file, as on Windows; the paths of the files, in the order the pools write them."""
     monkeypatch.setattr(par, "_forkserver_starts", lambda: False)
     monkeypatch.setattr(par, "fork_safe", lambda: False)
+    monkeypatch.setattr(par, "_args_in_file", lambda context: context.get_start_method() == "spawn")
     written: list[str] = []
     real = par._write_initargs
 
@@ -598,5 +607,5 @@ def test_the_spawn_route_answers_as_one_process(pooled, spawned):
     serial = _fits(x, n_jobs=1)
     assert not spawned
     assert _fits(x) == serial
-    assert len(spawned) >= 3  # GES, the skeleton, and the targets each wrote one
+    assert len(spawned) == 4  # GES's two single-worker pools, the skeleton, and the targets
     assert not any(os.path.exists(path) for path in spawned)

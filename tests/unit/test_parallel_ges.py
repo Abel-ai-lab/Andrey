@@ -747,8 +747,8 @@ _PC = "andrey.pc(X @ rng.standard_normal((X.shape[1], X.shape[1])))"
 
 # Where a worker's start data hold the 120-variable matrix and exceed the pipe buffer, as on macOS,
 # the parent's write finds no reader (``BrokenPipeError``). Where they stay small (d=8; the shared
-# matrix on Linux; spawn, whose arguments travel in a file), the parent waits for a pid or result
-# that never arrives (``EOFError`` under forkserver, ``BrokenProcessPool`` under spawn).
+# matrix on Linux; Windows, where the arguments travel in a file), the parent waits for a pid or
+# result that never arrives (``EOFError`` under forkserver, ``BrokenProcessPool`` under spawn).
 # GIES and GFCI call ``ges()``, so GES stands for them. PC's skeleton pool stands for the other
 # methods, which also start their workers through ``ProcessPool``.
 @pytest.mark.parametrize(

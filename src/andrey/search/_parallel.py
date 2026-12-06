@@ -6,7 +6,7 @@ worker across passes, so its score caches survive. :func:`even_chunks` and
 :func:`balanced_chunks` split the work, :func:`reduce_best` picks the best move by a total-order
 key, :func:`collect` raises worker failures, :func:`pick_context` chooses the start method, and
 :func:`min_work` reads the crossover gate. :class:`ProcessPool` is the pool every learner starts:
-a failed worker start raises one error, and under spawn the initializer's arguments reach the
+a failed worker start raises one error, and on Windows the initializer's arguments reach the
 workers in a file. Each learner supplies a picklable module-level worker initializer and task
 function. :class:`PoolMatrix` gives a pool's workers one shared read-only copy of a matrix, a
 :class:`SharedMatrix` that each worker maps, and :func:`digest` names a matrix for a run token.
@@ -354,7 +354,7 @@ class PoolMatrix:
     and does not map it, so a page of the file shows in a process's resident memory only once a
     worker has read it. Otherwise, for a matrix that is not C-contiguous, or when ``/dev/shm``
     cannot hold the copy, :attr:`payload` is the matrix itself, which each worker's start pickles,
-    or under spawn the file of :class:`ProcessPool` holds. Either way the workers read the same
+    or on Windows the file of :class:`ProcessPool` holds. Either way the workers read the same
     bytes in the same layout.
 
     :meth:`close` closes the owner's descriptor; a worker that has mapped the file keeps reading
@@ -388,6 +388,12 @@ def _boot_task() -> None:
     """The no-op each fresh pool runs at construction, forcing its worker process into existence."""
 
 
+def _args_in_file(context: mp.context.BaseContext) -> bool:
+    """Whether a pool on ``context`` passes ``initargs`` to its workers in a file: Windows, where
+    workers start by spawn."""
+    return sys.platform == "win32" and context.get_start_method() == "spawn"
+
+
 def _write_initargs(initargs: tuple) -> str:
     """Pickle ``initargs`` into a new temporary file, as a worker's start does, and return its path;
     a failed write removes the file."""
@@ -408,7 +414,7 @@ def _remove_initargs(path: str) -> None:
 
 
 def _start_from_file(path: str, initializer: Callable[..., None]) -> None:
-    """Worker side of a spawned :class:`ProcessPool`: run ``initializer`` on the arguments
+    """Worker side of :class:`ProcessPool` on Windows: run ``initializer`` on the arguments
     :func:`_write_initargs` wrote to ``path``."""
     with open(path, "rb") as file:
         initargs = pickle.load(file)
@@ -439,11 +445,13 @@ class ProcessPool(ProcessPoolExecutor):
     returns; with ``boot`` false, the caller calls :meth:`boot`. A later :meth:`submit` that starts
     another worker raises the same error.
 
-    Under spawn, ``initargs`` reach the workers in a temporary file that :meth:`shutdown` removes,
-    so a worker's start data stay small for any input. On Windows, the parent writes the start data
-    into a pipe whose read end it also holds: if the worker dies at start, data larger than the
-    pipe's buffer block the write forever, while small data are written and the death raises the
-    error above.
+    On Windows, ``initargs`` reach the workers in a temporary file that :meth:`shutdown` removes, so
+    a worker's start data stay small for any input. There, the parent writes the start data into a
+    pipe whose read end it also holds: if the worker dies at start, data larger than the pipe's
+    buffer block the write forever, while small data are written and the death raises the error
+    above. Elsewhere, the start data keep ``initargs``: a write to a dead worker fails and raises
+    the error, and an argument whose pickle serves only one process, such as a torch tensor shared
+    by file descriptor, still reaches every worker.
     """
 
     def __init__(
@@ -455,7 +463,7 @@ class ProcessPool(ProcessPoolExecutor):
         boot: bool = True,
     ) -> None:
         self._cleanup: weakref.finalize | None = None
-        if mp_context.get_start_method() == "spawn":
+        if _args_in_file(mp_context):
             path = _write_initargs(initargs)
             # Runs at a waiting shutdown, when the pool is collected as garbage, or at exit.
             self._cleanup = weakref.finalize(self, _remove_initargs, path)
@@ -483,7 +491,7 @@ class ProcessPool(ProcessPoolExecutor):
             return super().submit(fn, *args, **kwargs)
 
     def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
-        """Shut down as ``ProcessPoolExecutor`` does; under spawn, once the workers have exited,
+        """Shut down as ``ProcessPoolExecutor`` does; on Windows, once the workers have exited,
         remove the file of ``initargs``."""
         super().shutdown(wait=wait, cancel_futures=cancel_futures)
         if wait and self._cleanup is not None:
