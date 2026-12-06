@@ -211,15 +211,16 @@ def test_bracket_extends_above_the_grid_and_stops_at_the_cap():
     serial, pooled = _timers(lambda d: 1.0, lambda d: 2.0, calls)  # the pool never pays
     c = cal.bracket(serial, pooled, grid=(16, 32, 64, 128))
     assert (c.below, c.above) == (cal._MAX_D, None)
-    assert c.cutoff == max(cal._MAX_D * (cal._MAX_D - 1), pg.MIN_POOL_GES_WORK)  # never below it
+    assert c.cutoff is None  # GES keeps its default, which grows with the variables
     assert max(calls) == cal._MAX_D
 
 
 def test_a_never_faster_cutoff_keeps_the_slowest_measured_pass_off_the_pool(monkeypatch):
-    """GES uses the pool above its cutoff and the skeleton search at it, so a calibration that
-    never finds the pool faster sets the skeleton's cutoff one past the slowest pass measured."""
+    """The skeleton search uses the pool at its cutoff, so a calibration that never finds the pool
+    faster sets its cutoff one past the slowest pass measured. GES sets none: its default grows
+    with the variables, and a set value is used as given."""
     ges = cal.Crossover(256, None, (), ((256, 2_000_000),), "ges")
-    assert ges.cutoff == 2_000_000
+    assert ges.cutoff is None
     p = cal.skeleton_pass(100, 2)
     assert p.tests > sk.MIN_POOL_QUERIES
     never = cal.Crossover(256, None, (), ((256, p.tests),), "skeleton")
@@ -272,6 +273,33 @@ def test_calibrate_command_prints_the_settings(capsys, monkeypatch):
     assert report["settings"] == {"ANDREY_N_JOBS": "4", "ANDREY_GES_PARALLEL_MIN_WORK": "1100"}
     assert report["methods"]["ges"]["pool_faster_at"] == {"d": 35, "work": 1190}
     assert report["schema_version"] == "2"
+
+
+def test_calibrate_prints_no_ges_value_when_the_pool_never_wins(capsys, monkeypatch):
+    """A set GES cutoff replaces the default, which grows with the variables, at every size. A
+    value from a probe where the pool never won would send larger sparse fits to the pool, so the
+    command prints none for GES and says the default stays; the other cutoffs still print."""
+
+    def fake(workers, methods):
+        return {
+            "ges": cal.Crossover(256, None, ((256, 0.52, 0.67),), ((256, 112_797),), "ges"),
+            "skeleton": cal.Crossover(
+                32, 35, ((32, 0.2, 0.25), (35, 0.27, 0.26)), method="skeleton"
+            ),
+        }
+
+    monkeypatch.setattr(cal, "calibrate", fake)
+    assert main(["calibrate", "--workers", "4", "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["methods"]["ges"]["cutoff"] is None
+    assert report["methods"]["ges"]["serial_faster_at"] == {"d": 256, "work": 112_797}
+    assert set(report["settings"]) == {"ANDREY_N_JOBS", SKELETON_VARIABLE}
+    text = render_calibration(report)
+    assert "ANDREY_GES_PARALLEL_MIN_WORK=" not in text and f"export {SKELETON_VARIABLE}=" in text
+    [ges_line] = [line for line in text.splitlines() if line.startswith("GES:")]
+    assert "d=256" in ges_line and "default" in ges_line and cal.NOTE in text
+    ges_only = render_calibration(calibration_report({"ges": fake(4, ["ges"])["ges"]}, 4))
+    assert "MIN_WORK" not in ges_only.split("Set:")[1] and cal.NOTE not in ges_only
 
 
 def test_calibrate_command_rejects_a_malformed_environment(capsys, monkeypatch):

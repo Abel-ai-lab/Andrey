@@ -747,8 +747,9 @@ def _backward_task(
 # ``ANDREY_GES_PARALLEL_MIN_WORK`` overrides it (0 sends every pass to the workers). On the default,
 # a fit with workers warns once when a pass nears it.
 
-# Estimated candidate evaluations below which a pass runs in-process. The default is a starting
-# point, not tuned for any machine; `andrey calibrate` measures the value for this one.
+# The smallest default of the gate, in estimated candidate evaluations (:func:`_min_work`). It is a
+# starting point, not tuned for any machine; `andrey calibrate` measures a value for this one when
+# the pool is faster at a size it probes.
 MIN_POOL_GES_WORK = 10_000
 
 # The largest estimated work of a pass in the last fit that could use the workers (BIC, more than
@@ -955,7 +956,7 @@ def run_ges(
     one_edge: bool = False,
     all_pairs: bool = False,
 ) -> np.ndarray:
-    """Both GES phases with per-pass parallelism: a pass fans out only above the fixed work gate.
+    """Both GES phases; each pass uses the worker pool only above the gate of :func:`_min_work`.
 
     The serial and parallel searches are the same code path: below the gate a pass runs in-process
     over the whole target range (``workers=1`` never crosses it, so serial always takes it); above

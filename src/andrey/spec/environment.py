@@ -88,13 +88,14 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
         values="integer (estimated candidate evaluations)",
         default=str(MIN_POOL_GES_WORK),
         effect=(
-            "Per-pass crossover gate for parallel GES: a greedy pass fans out to the worker pool "
-            "only when its estimated candidate-evaluation count (density-aware, ~2^degree) exceeds "
-            "this, else in-process. If unset, the cutoff is at least d*(d-1) for d variables. "
-            "`0` sends every pass to the pool. No effect "
+            "Per-pass crossover cutoff for parallel GES: a greedy pass uses the worker pool only "
+            "when its estimated candidate evaluations (density-aware, ~2^degree) exceed this "
+            "value; otherwise it runs in-process. If unset, the cutoff is at least d*(d-1) for d "
+            "variables. A set value is used as given; `0` sends every pass to the pool. No effect "
             "unless the worker count (`n_jobs` / `ANDREY_N_JOBS`) is above 1. A fit with "
             "more than one worker warns once on the default when a pass reaches a tenth of it; "
-            "`andrey calibrate` measures a value for a process that runs many fits."
+            "`andrey calibrate` measures a value for a process that runs many fits, or prints none "
+            "when the pool is not faster at any size it measures."
         ),
         group="backend",
     ),

@@ -54,7 +54,8 @@ Windows on the CPU, and the unit tests on macOS; the rest of the test suite ther
 
 The defaults of the speed cutoffs, such as how large a pass must be to use the worker processes, are
 measured on Linux servers. On another machine, run `andrey calibrate` once and set the values it
-prints; [Configuration](configuration.md#parallel-search) lists the variables.
+prints; if it prints no GES value, GES keeps its default.
+[Configuration](configuration.md#parallel-search) lists the variables.
 
 ### What is the quickest way to try it?
 
@@ -152,7 +153,8 @@ processes: set
 [Configuration](configuration.md#parallel-search) lists the methods and tests that use them. A
 pass or search uses the workers only above a work cutoff. The defaults suit one fit per process;
 for a process that runs many fits, `andrey calibrate` measures the cutoffs on your machine and
-prints the settings. Starting the workers re-imports your script, so put its entry point under
+prints the settings. It prints no GES setting when the GES pool is not faster at any size it
+measures. Starting the workers re-imports your script, so put its entry point under
 `if __name__ == "__main__":`; [Getting started](guides/getting-started.md#backends-and-parallelism)
 shows how. Without the guard, your script runs on inputs below the cutoffs and fails on larger
 ones.

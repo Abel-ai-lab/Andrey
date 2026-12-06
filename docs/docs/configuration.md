@@ -84,9 +84,10 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   BLAS threads it can take longer in wall time than a multithreaded run, while it uses less CPU
   time.
 - `ANDREY_GES_PARALLEL_MIN_WORK`: a GES pass uses the workers only when it expects to evaluate more
-  candidates than this. The default is `10000` or `d * (d - 1)` for `d` variables, whichever is
-  larger: a pass on the workers sends the whole graph to each of them, so a pass with about one
-  candidate per pair of variables runs faster in one process. `0` always uses them.
+  candidates than this. The default is the larger of `10000` and `d * (d - 1)` for `d` variables:
+  a pass on the workers sends the whole graph to each of them, so a pass with about one candidate
+  per pair of variables runs faster in one process. A value you set is used as given at every size,
+  and `0` always uses the workers.
 - `ANDREY_SKELETON_PARALLEL_MIN_WORK`: a conditioning-size pass of the skeleton search of PC, FCI,
   GFCI, BOSS-FCI, GRaSP-FCI, CD-NOD, and RSMAX2 with `restrict="pc"` uses the workers only when it
   holds at least this many conditional-independence tests. The default is `500000`, measured on an
@@ -129,13 +130,15 @@ the same in every case we measured. `cpu` runs the same searches with PyTorch on
   measured on an Intel Core i7-7820X running Linux with 4 workers; `0` always uses them.
 
 The cutoffs matter only with more than one worker. `andrey calibrate` measures all eight for your
-machine and prints the values to set; `andrey calibrate --method skeleton` measures the skeleton's
-alone, `--method rcot` RCoT's, `--method possible_dsep` the possible-d-separation search's,
-`--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method rpcmci` the starts
-of Regime-PCMCI, `--method resit` RESIT's, and `--method cpcm` the exact search of CPCM. With more
-than one worker and a default cutoff, a fit warns once when a pass, a possible-d-separation search,
-a full-graph search, the starts of a Regime-PCMCI fit, or the regressions of RESIT or of the CPCM
-search reach a tenth of it; setting the variable, to any value, silences the warning.
+machine and prints the values to set. When the GES pool is not faster at any size it measures, it
+prints no GES value, and GES keeps its default. `andrey calibrate --method skeleton` measures the
+skeleton's alone, `--method rcot` RCoT's, `--method possible_dsep` the possible-d-separation
+search's, `--method blanket` the full-graph search of IAMB, Inter-IAMB, and MMPC, `--method rpcmci`
+the starts of Regime-PCMCI, `--method resit` RESIT's, and `--method cpcm` the exact search of CPCM.
+With more than one worker and a default cutoff, a fit warns once when a pass, a
+possible-d-separation search, a full-graph search, the starts of a Regime-PCMCI fit, or the
+regressions of RESIT or of the CPCM search reach a tenth of it. Setting the variable silences the
+warning, and the value you set is used as given.
 
 The workers start from a forkserver, whose socket goes in your temporary directory (`TMPDIR`). If
 that directory is on a file system that rejects the socket, as some cluster file systems do, we
