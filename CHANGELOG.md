@@ -72,6 +72,9 @@ names its pull request.
 - For contributors, `scripts/execute_notebooks.py` runs N notebooks at a time with `--jobs N`, or
   only the notebooks named on its command line, and the docs workflow checks the stored notebook
   outputs four notebooks at a time. The comparison is unchanged. ([#1544])
+- For contributors, the quality gate starts its wGCM and PCM cells first, with its other slowest
+  cells, so no worker is left fitting one of them after the others finish. It fits the same cells
+  and reports the same verdicts. ([#1542])
 
 ### Deprecated
 
@@ -3942,4 +3945,5 @@ First alpha release.
 [#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
 [#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
 [#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
+[#1542]: https://github.com/Abel-ai-lab/Andrey/pull/1542
 [#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
