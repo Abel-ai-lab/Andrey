@@ -67,6 +67,15 @@ def test_the_default_cutoff_warns_once_the_largest_pass_reaches_a_tenth_of_it(d,
     assert len(_cutoff_warnings(caught)) == int(reached)
 
 
+def test_the_default_cutoff_warns_once_whatever_the_size():
+    """The default cutoff depends on the number of variables; the warning still comes once."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        _fit("ges", workers=2, d=120)
+        _fit("ges", workers=2, d=150)
+    assert len(_cutoff_warnings(caught)) == 1
+
+
 @pytest.mark.parametrize("method, offset, pooled", [("ges", -1, True), ("ges", 0, None)])
 def test_serial_and_pooled_fits_agree_around_a_forced_cutoff(method, offset, pooled, monkeypatch):
     """A first pass over d variables has work d * (d - 1); a cutoff one below it pools that pass.

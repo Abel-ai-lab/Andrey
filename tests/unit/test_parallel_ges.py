@@ -568,12 +568,22 @@ def test_forward_scan_refreshed_moves_apart_enumerates_as_a_fresh_scan(monkeypat
             }
 
 
-@pytest.mark.parametrize("cover", [False, True])
-def test_forward_scan_after_worker_passes_selects_as_a_fresh_scan(monkeypatch, cover):
+@pytest.mark.parametrize("option", ["plain", "cover", "max_parents", "forbidden"])
+def test_forward_scan_after_worker_passes_selects_as_a_fresh_scan(monkeypatch, option):
     """A scan that leaves runs of a fit's passes to the workers (:meth:`skip`) keeps the masks and
     groups of a new scan on each graph it scans, and selects the same move."""
     d = 70
     x = _gaussian_sem(7, 600, d, 0.06)
+    options: dict = {}
+    forbidden = None
+    if option == "max_parents":
+        options["max_parents"] = 2
+    if option == "forbidden":
+        forbidden = np.random.default_rng(3).random((d, d)) < 0.2
+        np.fill_diagonal(forbidden, False)
+        options["constraints"] = Constraints(
+            forbidden, np.zeros((d, d), dtype=bool), np.full(d, -1)
+        )
     graphs = []
     real_refresh = pg._ForwardScan._refresh
 
@@ -583,11 +593,23 @@ def test_forward_scan_after_worker_passes_selects_as_a_fresh_scan(monkeypatch, c
 
     monkeypatch.setattr(pg._ForwardScan, "_refresh", record)
     with threadpool_limits(limits=1):
-        ges(x, workers=1)
+        ges(x, workers=1, **options)
     monkeypatch.setattr(pg._ForwardScan, "_refresh", real_refresh)
-    rng = np.random.default_rng(7)
     engine = DeltaBICScore(BICScore(x, penalty_discount=1.0))
-    kept = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+
+    def scan() -> pg._ForwardScan:
+        return pg._ForwardScan(
+            range(d),
+            engine,
+            d,
+            options.get("max_parents"),
+            range(d),
+            forbidden,
+            cover=option == "cover",
+        )
+
+    rng = np.random.default_rng(7)
+    kept = scan()
     scanned = skipped = 0
     for adj in graphs:
         kept.pending(adj)
@@ -596,7 +618,7 @@ def test_forward_scan_after_worker_passes_selects_as_a_fresh_scan(monkeypatch, c
             skipped += 1
             continue
         best = kept.best(adj)
-        fresh = pg._ForwardScan(range(d), engine, d, None, range(d), cover=cover)
+        fresh = scan()
         assert best == fresh.best(adj)
         assert (kept.succ, kept.adjacent, kept.lines) == (fresh.succ, fresh.adjacent, fresh.lines)
         for y in range(d):

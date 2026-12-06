@@ -205,6 +205,7 @@ def warn_default_cutoff(method: str, default: int) -> None:
         f"fits, `{COMMAND}` measures a value for this machine; any explicit value silences this "
         "warning.",
         PerformanceWarning,
+        key=f"default cutoff of {method}",
     )
 
 

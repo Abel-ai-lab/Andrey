@@ -751,8 +751,8 @@ def _backward_task(
 # point, not tuned for any machine; `andrey calibrate` measures the value for this one.
 MIN_POOL_GES_WORK = 10_000
 
-# The largest estimated work of a pass in the last fit with more than one worker; `andrey calibrate`
-# reads it to state a measured crossover in the gate's units.
+# The largest estimated work of a pass in the last fit that could use the workers (BIC, more than
+# one worker); `andrey calibrate` reads it to state a measured crossover in the gate's units.
 largest_pass_work = 0
 
 _DEGREE_CAP = (
@@ -1134,6 +1134,6 @@ def run_ges(
     finally:
         if lazy is not None:
             lazy.close()
-    if workers > 1:
+    if poolable:
         largest_pass_work = largest
     return adj
