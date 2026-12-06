@@ -48,6 +48,10 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
+  conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
+  correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
+  `rsmax2(restrict="pc")` run the same pass. Every output is unchanged. ([#1535])
 - `ges`, `fges`, and `gfci` with more than one worker take less time on sparse graphs. A pass
   estimates its work only when it can use the workers, and only for the targets the last move
   touched. By default, it uses the workers only when that work exceeds one candidate per pair of
@@ -66,6 +70,9 @@ names its pull request.
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
   schema, only descriptive text changes. ([#1531])
+- For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
+  version instead of three and the recovery tests without the extras in two, and both start beside
+  the lint job instead of after it. The same tests run. ([#1540])
 
 ### Deprecated
 
@@ -3928,4 +3935,6 @@ First alpha release.
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
 [#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
+[#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
