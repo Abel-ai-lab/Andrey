@@ -176,21 +176,13 @@ def _changing_modules(seed: int, rng: np.random.Generator) -> data.CausalDataset
     return scm.sample(n=[100] * 15, seed=seed, envs=envs)
 
 
-def _shifted_context(seed: int, rng: np.random.Generator) -> data.CausalDataset:
-    """Two contexts after Sections 5.2 and 5.4 of Mooij et al. (2020).
+def _shifted_context(seed: int, _rng: np.random.Generator) -> data.CausalDataset:
+    """Two contexts of the small models of Mooij et al. (2020, Sections 5.2 and 5.4).
 
-    Four variables and three hidden ones with edge probability 0.5, coefficients of size
-    ``U(0.5, 1.5)``, and 500 rows per context: one without interventions, and one that adds 1 to
-    one variable.
+    ``andrey.data.sample_contexts`` with four variables, edge and confounder probabilities 0.5,
+    one context variable that shifts its target, and 500 rows per context.
     """
-    scm = data.SCM(
-        graph=data.graphs.erdos_renyi(d=7, avg_degree=3.0),
-        functional=data.functional.linear(weight_range=(0.5, 1.5)),
-        noise=data.noise.gaussian(),
-        latents=3,
-    )
-    envs = [{}, {int(rng.choice(4)): soft(shift=1.0)}]
-    return scm.sample(n=[500, 500], seed=seed, envs=envs)
+    return data.sample_contexts(4, 1, seed=seed)
 
 
 def _index_dag(ds: data.CausalDataset) -> nx.DiGraph:

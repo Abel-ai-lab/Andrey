@@ -1,11 +1,15 @@
-"""Time series from several datasets with shared contexts, and their true links.
+"""Data from several contexts, and their true graphs.
 
-:func:`sample_context_series` generates the linear model that Gunther, Ninad, and Runge (2023)
-describe: each system variable depends on its own past, on other system variables at lag ``0`` or a
-positive lag, and on at most one context. A time context varies over time and is the same in every
-dataset; a space context is fixed within a dataset. Contexts are standard normal and have no
-parents. Each context drives exactly one system variable here, so no hidden context is a common
-cause of two.
+:func:`sample_context_series` generates the linear time series that Gunther, Ninad, and Runge
+(2023) describe: each system variable depends on its own past, on other system variables at lag
+``0`` or a positive lag, and on at most one context. A time context varies over time and is the
+same in every dataset; a space context is fixed within a dataset. Contexts are standard normal and
+have no parents. Each context drives exactly one system variable here, so no hidden context is a
+common cause of two.
+
+:func:`sample_contexts` generates pooled data from the linear-Gaussian model that Mooij,
+Magliacane, and Claassen (2020) simulate, with hidden confounders and context variables in a
+diagonal design.
 """
 
 from __future__ import annotations
@@ -14,12 +18,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from andrey.core.structure import TemporalStructure
+import andrey
+from andrey.core.structure import LATENT, OBSERVED, TemporalStructure
 
+from . import qa
+from .dataset import CausalDataset, SCMParams
 from .graphs import dag_truth
+from .scm import column_order
+from .sortability import standardize
 from .temporal import _lag_digraph
 
-__all__ = ["ContextSeries", "sample_context_series"]
+__all__ = ["ContextSeries", "sample_context_series", "sample_contexts"]
 
 _ATTEMPTS = 1000  # attempts to sample the weights before giving up on a stationary model
 _BURN_IN = 100  # steps dropped from the start of each series
@@ -225,4 +234,197 @@ def sample_context_series(
             (column[k], lags[k], targets[k]) for k in range(n_contexts) if k in column
         ),
         hidden_links=frozenset((lags[k], targets[k]) for k in range(n_contexts) if k not in column),
+    )
+
+
+_INTERVENTIONS = ("mechanism", "perfect")
+
+
+def sample_contexts(
+    n_system: int = 4,
+    n_contexts: int = 2,
+    *,
+    n: int = 500,
+    edge_prob: float = 0.5,
+    confounder_prob: float = 0.5,
+    intervention: str = "mechanism",
+    scale: str = "standardize",
+    shuffle: bool = True,
+    seed: int,
+) -> CausalDataset:
+    """Generate data from multiple contexts as in the simulations of Mooij et al. (2020).
+
+    The model is the acyclic linear-Gaussian model of Section 5.2 of the paper, as the authors'
+    ``simul_linear_stochastic.R`` generates it. Each pair of system variables ``i < j`` gets the
+    edge ``i -> j`` with probability ``edge_prob``. Each unordered pair gets a hidden confounder
+    with probability ``confounder_prob``, with those two variables as its only children. Each
+    context variable targets one system variable, with distinct targets while enough system
+    variables remain. Every weight is uniform on ``[-1.5, -0.5]`` or ``[0.5, 1.5]``, and every
+    noise term is standard normal. As in the authors' code, each system variable's incoming
+    weights are divided by the square root of 1 plus the sum of its squared weights from system
+    variables and confounders.
+
+    The design is diagonal, with ``n_contexts + 1`` contexts of ``n`` rows each. Context 0 is
+    observational. In context ``k``, context variable ``k`` is 1 and all others are 0. When a
+    context variable is 1, its target's noise has mean 1, and the context variable adds its weight
+    to the target. A ``"perfect"`` intervention instead sets every incoming weight of the target to
+    0, the context variable's included, so the target is its noise alone. As in the paper's
+    simulations, JCI Assumptions 1 to 3 hold: no system variable or confounder causes a context
+    variable.
+
+    Parameters
+    ----------
+    n_system : int, default=4
+        The number of system variables, the columns of the data, at least 1. The paper uses 4 for
+        its small models and 10 for its larger ones.
+    n_contexts : int, default=2
+        The number of context variables, at least 0. The paper uses 0 to 4 for its small models,
+        2 by default, and 10 for its larger ones. With more context variables than system
+        variables, targets repeat.
+    n : int, default=500
+        The number of rows per context, at least 1. The default is the paper's.
+    edge_prob : float, default=0.5
+        The probability of each edge between system variables (epsilon in the paper), in
+        ``[0, 1]``. The paper uses 0.5 for its small models and 0.25 for its larger ones.
+    confounder_prob : float, default=0.5
+        The probability that a pair of system variables shares a hidden confounder (eta in the
+        paper), in ``[0, 1]``. The paper sets it equal to ``edge_prob``.
+    intervention : {"mechanism", "perfect"}, default="mechanism"
+        The effect of a context variable that is 1 on its target, as in the paper: ``"mechanism"``
+        shifts the target and keeps its causes; ``"perfect"`` also removes its causes.
+    scale : {"standardize", "raw"}, default="standardize"
+        ``"standardize"`` scales each column to mean 0 and variance 1 over all rows; ``"raw"``
+        keeps the generated values.
+    shuffle : bool, default=True
+        Whether the columns come in a random order set by the seed. With ``False``, column ``i``
+        is system variable ``i``, and every edge points from a lower column to a higher one.
+    seed : int
+        The seed of every random choice. The same arguments and seed give the same dataset.
+
+    Returns
+    -------
+    CausalDataset
+        ``data`` holds the rows of every context, context 0 first, and ``env`` the context of each
+        row. ``targets[k]`` lists the target column of context variable ``k`` for ``k >= 1``, and
+        ``targets[0]`` is empty. ``graph`` is the true DAG over the columns and then the hidden
+        confounders, which are marked latent. The context variables are not in the graph.
+        ``params`` holds the graph's edges and their weights in the units of ``"raw"``.
+        ``provenance["column_order"][j]`` is the index column ``j`` has with ``shuffle=False``.
+
+    Raises
+    ------
+    ValueError
+        If ``n_system`` or ``n`` is below 1, ``n_contexts`` below 0, a probability is outside
+        ``[0, 1]``, or ``intervention`` or ``scale`` is not one of its choices.
+
+    Notes
+    -----
+    **When to use.** Generate data for :func:`~andrey.fci_jci`, which takes ``data`` with ``env``
+    as its environment. Score the fit against :func:`~andrey.data.interventions.domain_pag` of
+    the dataset. ``env`` is one index for all context variables. With more than one, it numbers
+    the contexts 0 to ``n_contexts``, and under its default test :func:`~andrey.fci_jci` reads
+    those values as numbers, as its ``env`` parameter describes. For other interventions or
+    another graph, use ``envs=`` on :meth:`~andrey.data.SCM.sample`.
+
+    References
+    ----------
+    Mooij, J. M., Magliacane, S., and Claassen, T. (2020). Joint causal inference from multiple
+    contexts. JMLR 21(99), 1-108.
+
+    Examples
+    --------
+    >>> from andrey.data import sample_contexts
+    >>> ds = sample_contexts(seed=0)
+    >>> ds.data.shape, sorted(set(ds.env.tolist())), ds.targets[0]
+    ((1500, 4), [0, 1, 2], [])
+    """
+    for name, value, least in (
+        ("n_system", n_system, 1),
+        ("n_contexts", n_contexts, 0),
+        ("n", n, 1),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int | np.integer) or value < least:
+            raise ValueError(f"{name} must be a whole number of at least {least}, got {value!r}")
+    for name, value in (("edge_prob", edge_prob), ("confounder_prob", confounder_prob)):
+        if not 0.0 <= value <= 1.0:
+            raise ValueError(f"{name} must be in [0, 1], got {value!r}")
+    if intervention not in _INTERVENTIONS:
+        raise ValueError(f"intervention must be one of {_INTERVENTIONS}, got {intervention!r}")
+    if scale not in ("standardize", "raw"):
+        raise ValueError(f"scale must be 'standardize' or 'raw', got {scale!r}")
+
+    # The authors' order of random choices, on one stream: confounded pairs, edges, targets,
+    # weights, then each context's noise. Nodes are the system variables, the context variables,
+    # then the confounders, one per confounded pair.
+    p, q = int(n_system), int(n_contexts)
+    rng = np.random.default_rng(seed)
+    pairs = np.argwhere(np.triu(rng.random((p, p)) < confounder_prob, 1))
+    h = len(pairs)
+    m = p + q + h
+    adjacency = np.zeros((m, m))
+    adjacency[:p, :p] = np.triu(rng.random((p, p)) < edge_prob, 1)
+    for i, pair in enumerate(pairs):
+        adjacency[p + q + i, pair] = 1
+    targets = rng.choice(p, size=q, replace=q > p)
+    adjacency[p + np.arange(q), targets] = 1
+    weights = np.sign(rng.standard_normal((m, m))) * (rng.random((m, m)) + 0.5)
+    b = adjacency * weights
+    system = np.r_[0:p, p + q : m]
+    for i in range(p):
+        b[:, i] /= np.sqrt((b[system, i] ** 2).sum() + 1)
+    blocks = []
+    for k in range(q + 1):
+        noise = rng.standard_normal((n, m))
+        noise[:, p : p + q] = np.arange(1, q + 1) == k
+        b_k = b.copy()
+        if k > 0:
+            target = targets[k - 1]
+            noise[:, target] = rng.standard_normal(n) + 1.0
+            if intervention == "perfect":
+                b_k[:, target] = 0.0
+        blocks.append(np.linalg.solve(np.eye(m) - b_k.T, noise.T).T[:, :p])
+
+    # Output nodes are the columns, then the confounders; ``node[j]`` is output node j's node.
+    columns = column_order(np.random.SeedSequence(seed), p, shuffle)
+    node = np.r_[columns, p + q + np.arange(h)]
+    output = np.full(m, -1)
+    output[node] = np.arange(p + h)
+    parents, children = np.nonzero(adjacency[:, :p])
+    keep = (parents < p) | (parents >= p + q)  # the context variables leave the graph
+    parents, children = parents[keep], children[keep]
+    edges = np.stack([output[parents], output[children]], axis=1)
+    data = np.take(np.vstack(blocks), columns, axis=1)
+    if scale == "standardize":
+        data = standardize(data)
+    node_types = np.r_[np.full(p, OBSERVED), np.full(h, LATENT)].astype(np.int8)
+    observed = (edges < p).all(axis=1)
+    return CausalDataset(
+        data=data,
+        graph=dag_truth(edges[:, 0], edges[:, 1], p + h, node_types=node_types),
+        report=qa.report(data, edges[observed], p, scale=scale),
+        provenance={
+            "seed": int(seed),
+            "column_order": columns.tolist(),
+            "config": {
+                "simulation": "contexts",
+                "n_system": p,
+                "n_contexts": q,
+                "n": int(n),
+                "edge_prob": float(edge_prob),
+                "confounder_prob": float(confounder_prob),
+                "intervention": intervention,
+                "scale": scale,
+                "shuffle": bool(shuffle),
+            },
+            "versions": {"andrey": andrey.__version__, "numpy": np.__version__},
+        },
+        params=SCMParams(
+            edges=edges,
+            weights=b[parents, children],
+            noise_scales=np.ones(p + h),
+            functional="linear",
+            noise="gaussian",
+        ),
+        env=np.repeat(np.arange(q + 1, dtype=np.int64), n),
+        targets={0: [], **{k: [int(output[targets[k - 1]])] for k in range(1, q + 1)}},
     )

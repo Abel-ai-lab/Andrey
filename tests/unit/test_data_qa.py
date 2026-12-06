@@ -7,6 +7,8 @@ import pytest
 
 import andrey.data as data
 from andrey.data.functional import UNITLESS_MAX_NODES
+from andrey.data.interventions import hard, soft
+from andrey.data.qa import faithfulness_margin
 from andrey.data.sortability import directed_adjacency, varsortability
 
 
@@ -133,6 +135,27 @@ def test_faithfulness_screen_accepts_and_records():
     ).sample(n=500, seed=0, screen=screen, scale="raw")
     assert ds.report.faithfulness_accept_rate is not None
     assert 0.0 < ds.report.faithfulness_accept_rate <= 1.0
+
+
+def test_faithfulness_screen_with_envs_reads_environment_0():
+    """At ``scale="raw"`` environment 0 equals the dataset generated without ``envs``, so the
+    screen accepts the same attempt; here it rejects several first."""
+    scm = data.SCM(
+        graph=data.graphs.erdos_renyi(8, 3.0),
+        functional=data.functional.linear(),
+        noise=data.noise.gaussian(),
+    )
+    screen = data.FaithfulnessScreen(min_abs_corr=0.3, max_attempts=50)
+    envs = [{}, {1: hard(2.0)}, {3: soft(shift=1.0)}]
+    pooled = scm.sample(n=[300, 200, 200], seed=0, envs=envs, screen=screen, scale="raw")
+    alone = scm.sample(n=300, seed=0, screen=screen, scale="raw")
+    assert pooled.data[pooled.env == 0].tobytes() == alone.data.tobytes()
+    assert pooled.graph == alone.graph
+    assert pooled.report.faithfulness_accept_rate == alone.report.faithfulness_accept_rate < 0.5
+    edges = pooled.params.edges
+    assert faithfulness_margin(pooled.data[pooled.env == 0], edges) >= 0.3
+    default = scm.sample(n=[300, 200, 200], seed=0, envs=envs, screen=screen)
+    assert default.report.faithfulness_accept_rate == pooled.report.faithfulness_accept_rate
 
 
 def test_faithfulness_screen_bounded_raises():
