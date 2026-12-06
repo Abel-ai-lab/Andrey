@@ -19,6 +19,7 @@ from math import comb
 
 import numpy as np
 import pytest
+from scipy.special import ndtri
 
 from andrey.constraint import _skeleton
 from andrey.constraint._skeleton import (
@@ -33,6 +34,7 @@ from andrey.constraint._skeleton import (
 from andrey.constraint.pc import adjacency_search
 from andrey.core import ci_kernel
 from andrey.core.ci import (
+    ONE_MINUS_EPS,
     DGTest,
     FisherZ,
     NormalScores,
@@ -192,13 +194,13 @@ def test_a_first_order_stack_holds_many_pairs_within_the_cap(
     X, pairs, neighbors = _case(0)
     test = FisherZ(X)
     rows: list[int] = []
-    canonical = test._canonical_pvalues
+    screened = test._first_order_pvalues_within
 
-    def spy(x, y, conditions):
+    def spy(x, y, conditions, bound):
         rows.append(len(x))
-        return canonical(x, y, conditions)
+        return screened(x, y, conditions, bound)
 
-    test._canonical_pvalues = spy
+    test._first_order_pvalues_within = spy
     first_order_removals(test, pairs, neighbors, ALPHA)
     assert sum(rows) == _candidate_rows(pairs, neighbors)
     assert max(rows) <= limit
@@ -645,13 +647,13 @@ def test_the_array_first_order_pass_holds_one_block_and_one_stack(
     assert total > 20 * limit
     test = FisherZ(X)
     rows: list[int] = []
-    canonical = test._canonical_pvalues
+    screened = test._first_order_pvalues_within
 
-    def spy(x, y, conditions):
+    def spy(x, y, conditions, bound):
         rows.append(len(x))
-        return canonical(x, y, conditions)
+        return screened(x, y, conditions, bound)
 
-    test._canonical_pvalues = spy
+    test._first_order_pvalues_within = spy
     first_order_removals(test, pairs, neighbors, ALPHA)
     assert sum(rows) == total
     assert max(rows) == limit
@@ -669,7 +671,7 @@ def test_only_a_p_value_above_alpha_separates_and_a_not_tested_query_never_does(
     X, pairs, neighbors = _case(0)
     results = []
     for trace in (None, []):
-        test = FisherZ(X)
+        test = StudentT(X)  # no screen: both passes read the values patched here
         canonical = test._canonical_pvalues
 
         def patched(x, y, conditions, _canonical=canonical):
@@ -726,14 +728,14 @@ def test_an_error_only_a_large_stack_raises_is_left_to_the_pair_by_pair_pass(
         monkeypatch.setattr(_skeleton, "_STACK_BYTES", cap)
     X, pairs, neighbors = _case(0)
     test = FisherZ(X)
-    canonical = test._canonical_pvalues
+    screened = test._first_order_pvalues_within
 
-    def failing(x, y, conditions):
+    def failing(x, y, conditions, bound):
         if len(x) > len(neighbors):
             raise FloatingPointError(f"a stack of {len(x)} queries")
-        return canonical(x, y, conditions)
+        return screened(x, y, conditions, bound)
 
-    test._canonical_pvalues = failing
+    test._first_order_pvalues_within = failing
     got = first_order_removals(test, pairs, neighbors, ALPHA)
     assert array_pass == [False]
     assert got
@@ -763,7 +765,7 @@ def test_a_query_that_raises_raises_the_pair_by_pair_error(array_pass: list[bool
     failing = pairs[len(pairs) // 2]
     errors = []
     for trace in (None, []):
-        test = FisherZ(X)
+        test = StudentT(X)  # no screen: both passes ask the evaluation patched here
         canonical = test._canonical_pvalues
 
         def raising(x, y, conditions, _canonical=canonical):
@@ -805,6 +807,69 @@ def test_the_skeleton_search_is_the_same_with_and_without_the_array_pass(
     assert list(sepsets.items()) == list(want_sepsets.items())
     assert list(pvalues.items()) == list(want_pvalues.items())
     assert bool(pvalues) == record_pvalues
+
+
+def _ulps_around(value: float, count: int) -> np.ndarray:
+    """``value`` and the ``count`` floats on each side of it."""
+    up, down = [value], [value]
+    for _ in range(count):
+        up.append(np.nextafter(up[-1], 2.0))
+        down.append(np.nextafter(down[-1], -2.0))
+    return np.array(down[::-1] + up[1:])
+
+
+SCREEN_ALPHAS = [1e-300, 1e-12, 1e-6, 0.05, 0.5, 0.99, 1 - 1e-6, 1 - 1e-9, 1 - 1e-12, 0.0, 1.0]
+
+
+@pytest.mark.parametrize("df", [0, 1, 2, 5, 996, 10**6, 10**9])
+@pytest.mark.parametrize("alpha", SCREEN_ALPHAS)
+def test_no_partial_correlation_beyond_the_separating_bound_separates(alpha, df) -> None:
+    """Every partial correlation at or beyond FisherZ's bound, from the floats next to it to the
+    clamp, has a p-value of at most ``alpha``; there is no bound with no degrees of freedom, with
+    ``alpha`` of 0, 1, or within about 1e-6 of 1, or past the clamp."""
+    test = FisherZ.from_corr(np.eye(3), df + 4)
+    bound = test._separating_bound(alpha)
+    if df == 0 or alpha in (0.0, 1.0) or alpha > 1 - 1e-8:
+        assert bound is None
+    if alpha == 0.05 and df > 0:
+        assert bound is not None
+    if bound is None:
+        return
+    r = np.concatenate((_ulps_around(bound, 500), np.geomspace(bound, ONE_MINUS_EPS, 20_000)))
+    r = r[r >= bound]
+    assert (FisherZ._pvalue(np.concatenate((r, -r)), df) <= alpha).all()
+
+
+@pytest.mark.parametrize(("alpha", "n"), [(0.05, 7), (0.2, 1000), (0.99, 5), (1 - 1e-9, 50)])
+def test_the_screen_decides_each_query_at_the_threshold_as_its_p_value_does(
+    array_pass: list[bool], alpha: float, n: int
+) -> None:
+    """Partial correlations on the floats around the threshold and the widened bound give the
+    removals, separating sets, and p-values of the unscreened pair-by-pair pass, with the screen on
+    (the first three) and off (``alpha`` within 1e-6 of 1)."""
+    assert (FisherZ.from_corr(np.eye(3), n)._separating_bound(alpha) is None) == (alpha > 0.999)
+    exact = np.tanh(-ndtri(alpha / 2) / np.sqrt(n - 4))
+    rs = np.concatenate(
+        [_ulps_around(b, 300) for b in (exact, exact * (1.0 + 1e-6))]
+        + [np.linspace(exact * (1 - 1e-3), exact * (1 + 1e-3), 101)]
+    )
+    rs = np.concatenate((rs, -rs))
+    # Column 0 is uncorrelated with all others, so the pair (2k + 1, 2k + 2) given it has
+    # partial correlation rs[k] exactly.
+    d = 2 * len(rs) + 1
+    corr = np.eye(d)
+    xs = np.arange(1, d, 2)
+    corr[xs, xs + 1] = corr[xs + 1, xs] = rs
+    pairs = [(int(x), int(x) + 1) for x in xs]
+    neighbors = [np.arange(1, d)] * d
+    for x in xs:
+        neighbors[x], neighbors[x + 1] = np.array([0, x + 1]), np.array([0, x])
+    test = FisherZ.from_corr(corr, n)
+    got = first_order_removals(test, pairs, neighbors, alpha)
+    want = first_order_removals(FisherZ.from_corr(corr, n), pairs, neighbors, alpha, [])
+    assert got == want
+    assert array_pass == [True]
+    assert 0 < len(got) < len(pairs), "the queries must fall on both sides of alpha"
 
 
 def _want_rows(candidates, size, skip_within):
