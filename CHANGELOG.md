@@ -62,6 +62,9 @@ names its pull request.
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
   schema, only descriptive text changes. ([#1531])
+- For contributors, `scripts/execute_notebooks.py` runs N notebooks at a time with `--jobs N`, or
+  only the notebooks named on its command line, and the docs workflow checks the stored notebook
+  outputs four notebooks at a time. The comparison is unchanged. ([#1544])
 
 ### Deprecated
 
@@ -3924,3 +3927,4 @@ First alpha release.
 [#1527]: https://github.com/Abel-ai-lab/Andrey/pull/1527
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
+[#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
