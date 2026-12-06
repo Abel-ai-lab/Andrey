@@ -8,7 +8,7 @@ cycler==0.12.1
 cython==3.3.1
 decorator==5.3.1
 dodiscover @ git+https://github.com/py-why/dodiscover@6e64456198a5b66e515f250a8f4b143ebc31c9a6
-filelock==4.2.9
+filelock==4.3.0
 fonttools==4.68.0
 formulaic==1.2.2
 fsspec==2026.9.0
