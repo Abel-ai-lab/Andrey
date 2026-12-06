@@ -60,6 +60,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
+from andrey.data import sample_contexts
 from andrey_bench.lingam_models import column_order
 
 #: Domains in a ``domain_shift`` dataset; the CD-NOD adapters rebuild the domain index from it.
@@ -415,58 +416,37 @@ class JCIDraw:
 def jci_diagonal(
     p: int, q: int, eps: float, eta: float, n_per: int, seed: int, surgical: bool = False
 ) -> JCIDraw:
-    """Draw the linear-Gaussian SCM of Mooij, Magliacane, and Claassen (2020, Sec. 5.2).
+    """The linear-Gaussian SCM of Mooij, Magliacane, and Claassen (2020, Sec. 5.2), in this form.
 
-    The draw follows the authors' ``simul_linear_stochastic.R`` in its acyclic form: each ordered
-    pair of system variables ``i < j`` gets the edge ``i -> j`` with probability `eps`; each
-    unordered pair, with probability `eta`, a hidden confounder of its own with exactly those two
-    children; each context variable one system target, distinct when ``q <= p``. Weights are
-    ``+-U[0.5, 1.5]``, and each system variable's incoming weights are divided by the square root
-    of one plus the sum of its squared system and confounder weights. Noise is standard normal.
-    The design is diagonal: ``q + 1`` regimes of `n_per` rows, regime 0 observational and regime
-    ``k`` with context ``k`` set to 1, the target's noise drawn from ``N(1, 1)``, and, with
-    `surgical`, every weight into the target set to 0 (a perfect intervention). No context
-    variable shares a confounder with a system variable, so JCI Assumptions 1-3 hold.
+    The dataset is :func:`andrey.data.sample_contexts` with ``p`` system variables, ``q`` context
+    variables, edge probability `eps`, confounder probability `eta`, `n_per` rows per context, a
+    perfect intervention when `surgical`, and the values and column order the model generates
+    (``scale="raw", shuffle=False``).
     """
-    rng = np.random.default_rng(seed)
-    upper = np.triu((rng.random((p, p)) < eta).astype(float), 1)
-    pairs = np.argwhere(upper != 0)
-    m = p + q + len(pairs)
-    adjacency = np.zeros((m, m))
-    adjacency[:p, :p] = np.triu((rng.random((p, p)) < eps).astype(float), 1)
-    for i, (a, b) in enumerate(pairs):
-        adjacency[p + q + i, [a, b]] = 1
-    targets = rng.choice(p, size=q, replace=q > p)
-    for k in range(q):
-        adjacency[p + k, targets[k]] = 1
-    weights = np.sign(rng.standard_normal((m, m))) * (rng.random((m, m)) + 0.5)
-    B = adjacency * weights
-    system = list(range(p)) + list(range(p + q, m))
-    for i in range(p):
-        B[:, i] /= np.sqrt((B[system, i] ** 2).sum() + 1)
-    data, context = [], []
-    for regime in range(q + 1):
-        E = rng.standard_normal((n_per, m))
-        values = np.zeros(q)
-        if regime > 0:
-            values[regime - 1] = 1.0
-        E[:, p : p + q] = values
-        Br = B.copy()
-        if regime > 0:
-            hit = np.flatnonzero(adjacency[p + regime - 1] != 0)
-            E[:, hit] = rng.standard_normal((n_per, len(hit))) + 1.0
-            if surgical:
-                Br[:, hit] = 0.0
-        X = np.linalg.solve(np.eye(m) - Br.T, E.T).T
-        data.append(X[:, :p])
-        context.append(X[:, p : p + q])
+    ds = sample_contexts(
+        p,
+        q,
+        n=n_per,
+        edge_prob=eps,
+        confounder_prob=eta,
+        intervention="perfect" if surgical else "mechanism",
+        scale="raw",
+        shuffle=False,
+        seed=seed,
+    )
+    hidden = ds.graph.n_nodes - p
+    edges = ds.params.edges + q * (ds.params.edges >= p)  # the context variables come before
+    targets = np.array([ds.targets[k][0] for k in range(1, q + 1)], dtype=int)
+    adjacency = np.zeros((p + q + hidden,) * 2, dtype=np.int8)
+    adjacency[edges[:, 0], edges[:, 1]] = 1
+    adjacency[p + np.arange(q), targets] = 1
     return JCIDraw(
-        data=np.ascontiguousarray(np.vstack(data)),
-        context=np.ascontiguousarray(np.vstack(context)),
-        regime=np.repeat(np.arange(q + 1), n_per),
-        adjacency=adjacency.astype(np.int8),
-        hidden=len(pairs),
-        targets=np.asarray(targets, dtype=int),
+        data=ds.data,
+        context=(ds.env[:, None] == np.arange(1, q + 1)).astype(float),
+        regime=ds.env,
+        adjacency=adjacency,
+        hidden=hidden,
+        targets=targets,
     )
 
 
