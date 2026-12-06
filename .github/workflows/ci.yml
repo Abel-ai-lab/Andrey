@@ -83,6 +83,14 @@ jobs:
         run: uv sync --group dev
       - name: ty (type check)
         run: uv run --no-sync ty check src/andrey tests/recovery/helpers qa/capture_baselines.py
+      - name: The test jobs list every shard and deselect the release tests
+        # These tests also run in a shard of extras; here, in a job without shards, a part dropped
+        # from a matrix cannot drop them too.
+        run: >-
+          uv run --no-sync python -m pytest -q
+          tests/unit/test_shards.py::test_every_sharded_job_runs_each_part_of_one_split
+          tests/tools/test_release_gates.py::test_no_ci_run_selects_the_release_tests
+          tests/tools/test_release_gates.py::test_the_test_jobs_skip_on_the_events_lint_skips
 
   # A required check, by its stable name: a pull request into a release or topic branch whose
   # changes to tests/ and qa/ skip, loosen, or remove an existing test fails here until a

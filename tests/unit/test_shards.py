@@ -72,8 +72,10 @@ def test_every_sharded_job_runs_each_part_of_one_split():
         parts = [parse_shard(spec) for spec in listed]
         count = parts[0][1]
         assert sorted(parts) == [(k, count) for k in range(1, count + 1)], name
-        runs = [step["run"] for step in job["steps"] if "pytest" in step.get("run", "")]
-        assert any("--shard ${{ matrix.shard }}" in run for run in runs), name
+        sharded = [
+            step for step in job["steps"] if "--shard ${{ matrix.shard }}" in step.get("run", "")
+        ]
+        assert sharded and all("if" not in step for step in sharded), name
         for step in job["steps"]:
             for spec in re.findall(r"matrix\.shard == '([^']*)'", step.get("if", "")):
                 assert spec in listed, (name, step["name"])

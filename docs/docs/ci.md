@@ -13,14 +13,14 @@ Every pull request, from a fork too, runs the test suite on Linux with every ext
 and 3.14, plus the recovery tests without the extras. The suite holds the unit tests, the tests of
 the repository's own tools, at least one cheap recovery check per method, and the fast consistency
 tests. The heavy accuracy checks, such as large-input repeats and campaign-style recovery cells, are
-marked `release`: CI never runs them, and we run them with the whole suite before each release. The
-suite runs in ten jobs per Python version and the recovery tests without the extras in two; they
-start beside the lint and type checks and together run every test once. Each job uses all of the
-runner's cores with pytest-xdist and gives the same results as one core. A pull request that changes
-the code also builds and installs the wheel, and one that changes the code, the documentation, or
-the notebooks builds this website and reruns every notebook, which must reproduce the outputs the
-website shows. NumPy in float64 is the reference: the PyTorch paths must match its results and
-repeat exactly.
+marked `release`: pull requests never run them, and we run them with the whole suite before each
+release. Each Python version's suite is split into ten jobs and the recovery tests without the
+extras into two; each split runs every one of its tests once, and the jobs start beside the lint and
+type checks. Each job uses all of the runner's cores with pytest-xdist and gives the same results as
+one core. A pull request that changes the code also builds and installs the wheel, and one that
+changes the code, the documentation, or the notebooks builds this website and reruns every notebook,
+which must reproduce the outputs the website shows. NumPy in float64 is the reference: the PyTorch
+paths must match its results and repeat exactly.
 
 A pull request into a release or topic branch also has its changes to `tests/` and `qa/` read for
 tests that it skips, loosens, or removes. The `check-test-changes` job compares the head with the
