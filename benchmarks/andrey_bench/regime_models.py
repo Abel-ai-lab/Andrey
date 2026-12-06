@@ -60,7 +60,6 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from andrey.data import sample_contexts
 from andrey_bench.lingam_models import column_order
 
 #: Domains in a ``domain_shift`` dataset; the CD-NOD adapters rebuild the domain index from it.
@@ -423,6 +422,8 @@ def jci_diagonal(
     perfect intervention when `surgical`, and the values and column order the model generates
     (``scale="raw", shuffle=False``).
     """
+    from andrey.data import sample_contexts
+
     ds = sample_contexts(
         p,
         q,
