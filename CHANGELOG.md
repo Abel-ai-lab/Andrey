@@ -92,13 +92,10 @@ names its pull request.
 - For contributors, the quality gate starts its wGCM and PCM cells first, with its other slowest
   cells, so no worker is left fitting one of them after the others finish. It fits the same cells
   and reports the same verdicts. ([#1542])
-- The docs and comments on GES's default cutoff and `andrey calibrate` are corrected. The default is
-  the larger of 10,000 and `d * (d - 1)`, one candidate per ordered pair, and `andrey calibrate`
-  prints no GES value when the pool is not faster at any measured size. The docs state that a
-  method's `cutoff` in the calibration report is `null` when it keeps its default, and that a
-  Windows worker pool writes `andrey-pool-*.pickle` files to the temporary directory. The reference
-  has no page for `andrey.viz.draw` and `andrey.data.missingness.draw`, former names listed in the
-  upgrade guide. Outputs are unchanged. ([#1548])
+- In `andrey calibrate`'s report, a method that keeps its default has `cutoff` set to `null`. The
+  configuration page says where a Windows worker pool writes its temporary files. The former names
+  `andrey.viz.draw` and `andrey.data.missingness.draw` have no reference page; the old
+  `andrey.viz.draw` page redirects to `andrey.viz.plot`. Outputs are unchanged. ([#1548])
 
 ### Deprecated
 

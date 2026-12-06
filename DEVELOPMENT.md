@@ -623,8 +623,7 @@ from the Typer app. A change keeps this contract:
 - `andrey calibrate` returns `{schema_version, andrey_version, workers, methods, settings, note}`.
   Each method has `variable`, `cutoff`, `serial_faster_at`, `pool_faster_at`, `pool_start_s`, and
   `timings`. When a method keeps its default, `cutoff` is `null` and `settings` omits its variable.
-  GES does so when the pool is not faster at any measured size. `schema_version` is unchanged, and
-  consumers read `null` as "keep the default".
+  GES does so when the pool is not faster at any measured size.
 - Error envelope: `{error: {code, message, valid_options?, next?}}`, where `next` lists runnable
   follow-up commands when the fix is obvious.
 - Exit codes (`EXIT_CODES`): `0` success, `2` usage or validation, `3` data, `4` algorithm failure,
