@@ -620,6 +620,11 @@ from the Typer app. A change keeps this contract:
   the run's and `markov_check` holds the verdict (`passed`), the uniformity test, and `tests`
   (one row per tested independence, capped at the 1,000 smallest p-values with
   `tests_truncated`); the fields are additive, so `schema_version` stays the same.
+- `andrey calibrate` returns `{schema_version, andrey_version, workers, methods, settings, note}`.
+  Each method has `variable`, `cutoff`, `serial_faster_at`, `pool_faster_at`, `pool_start_s`, and
+  `timings`. When a method keeps its default, `cutoff` is `null` and `settings` omits its variable.
+  GES does so when the pool is not faster at any measured size. `schema_version` is unchanged, and
+  consumers read `null` as "keep the default".
 - Error envelope: `{error: {code, message, valid_options?, next?}}`, where `next` lists runnable
   follow-up commands when the fix is obvious.
 - Exit codes (`EXIT_CODES`): `0` success, `2` usage or validation, `3` data, `4` algorithm failure,

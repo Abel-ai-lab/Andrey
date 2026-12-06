@@ -61,10 +61,10 @@ names its pull request.
   `rsmax2(restrict="pc")` run the same pass. Every output is unchanged. ([#1535])
 - `ges`, `fges`, and `gfci` with more than one worker take less time on sparse graphs. A pass
   estimates its work only when it can use the workers, and only for the targets the last move
-  touched. By default, it uses the workers only when that work exceeds one candidate per pair of
-  variables. A value set in `ANDREY_GES_PARALLEL_MIN_WORK` is used as given, and `andrey calibrate`
-  prints no GES value when the pool is not faster at any size it measures. Every output is
-  unchanged. ([#1536])
+  touched. By default, it uses workers only when that work exceeds both 10,000 and `d * (d - 1)` for
+  `d` variables, one candidate per ordered pair. A value set in `ANDREY_GES_PARALLEL_MIN_WORK` is
+  used as given, and `andrey calibrate` prints no GES value when the pool is not faster at any size
+  it measures. Every output is unchanged. ([#1536])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
