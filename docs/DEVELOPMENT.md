@@ -357,10 +357,9 @@ uv run --group docs python scripts/execute_notebooks.py
 uv run --group docs python scripts/execute_notebooks.py examples/bootstrap.ipynb  # one notebook
 ```
 
-The docs workflow reruns every notebook with `--check --jobs 4`, four at a time, each in a kernel
-of its own with one BLAS thread, and fails when a cell fails or an output differs from the stored
-one; a decimal number may move by one in its last digit, as Linux and macOS round a few results
-apart. A code cell whose output depends on the CPU, as a method's Limitations
+The docs workflow reruns every notebook with `--check --jobs 4`: four at a time, each in its own
+kernel with one BLAS thread. It fails when a cell fails or an output differs from the stored one; a
+decimal number may move by one in its last digit, as Linux and macOS round a few results apart. A code cell whose output depends on the CPU, as a method's Limitations
 say, carries the cell tag `output-varies-by-cpu`: the check still runs it and still fails when it
 raises, but does not compare its output. Such a cell holds only the output that varies, and its
 text says why. The speed notebook is never run and ships without outputs. The CALM notebook

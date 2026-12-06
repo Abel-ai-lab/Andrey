@@ -3,9 +3,9 @@
 ``uv run --group docs python scripts/execute_notebooks.py`` runs every notebook in ``examples/`` but
 ``speed_on_your_machine.ipynb``, whose timings belong to the reader's machine, and ``calm.ipynb``,
 which needs torch, and writes each one's outputs into the file. With ``--check`` it writes nothing
-and exits 1 when a notebook fails or an output differs from the stored one. Notebook paths given on
-the command line run instead of every one, and ``--jobs N`` runs N notebooks at a time, in N worker
-processes, each notebook in a kernel of its own.
+and exits 1 when a notebook fails or an output differs from the stored one. Notebook paths on the
+command line run instead of all notebooks. ``--jobs N`` runs N notebooks at a time in N worker
+processes, each notebook in its own kernel.
 """
 
 from __future__ import annotations
@@ -146,8 +146,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--jobs must be at least 1")
     paths = [path.resolve() for path in args.notebooks] or notebooks()
     stale = []
-    # spawn, as in qa/quality_gate.py: forkserver needs a socket in TMPDIR, which some cluster file
-    # systems reject. After a failure, the notebooks not yet started do not start.
+    # Uses spawn, as in qa/quality_gate.py: some cluster file systems reject the socket forkserver
+    # needs in TMPDIR. After a failure, the notebooks running and those already queued for a worker
+    # (at most N + 1) still run; the rest do not start.
     pool = ProcessPoolExecutor(args.jobs, mp_context=multiprocessing.get_context("spawn"))
     try:
         for path, diff in zip(paths, pool.map(partial(refresh, check=args.check), paths)):
