@@ -1422,6 +1422,10 @@ against. Every supported method has a simulator that generates the kind of data 
 - `andrey.data.sample_context_series` generates linear time series from several datasets with time
   and space contexts, following the model of Gunther, Ninad, and Runge (2023), and its `graph` holds
   the links between the system variables as the `TemporalStructure` that `jpcmciplus` returns.
+- `andrey.data.sample_contexts` generates linear-Gaussian data from multiple contexts as in the
+  simulations of Mooij et al. (2020), with hidden confounders and one context variable per target.
+  It returns each row's context and the true DAG, from which `andrey.data.interventions.domain_pag`
+  gives the PAG that `fci_jci` can identify.
 - `andrey.data.sample_regime_series` generates one linear time series whose lagged links switch
   between regimes, following the model of Saggioro et al. (2020), from the links you give for each
   regime, and returns the regime at each time step and one graph per regime, the truth that
@@ -1453,6 +1457,7 @@ context is a common cause of two variables, and the graph contains the true DAG 
    sample_cpcm
    sample_context_series
    ContextSeries
+   sample_contexts
    sample_regime_series
    RegimeSeries
    sample_groups
@@ -1701,7 +1706,9 @@ shd(out.structure, essential_graph(ds))
 
 Each takes a dataset generated with `envs`, in which every column has an environment that leaves it
 alone, and assumes that every intervention changes the distribution of its target. Only
-`domain_pag` takes hidden variables.
+`domain_pag` takes hidden variables. It also takes a dataset from `sample_contexts`.
+
+With `envs`, `screen=` checks the rows of environment 0, which must have no interventions.
 
 `model_seed=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` keeps one model across
 datasets. The model comes from `model_seed`: the graph, the weights or tables, the noise scales, the

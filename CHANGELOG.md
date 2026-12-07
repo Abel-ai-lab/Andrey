@@ -42,6 +42,13 @@ names its pull request.
   license, and citation. A loaded dataset's `info` is the record of the file read:
   `dataset_info(name)`, or for `load_dataset("sachs", conditions=True)`, the record of the
   nine-condition file. ([#1527])
+- `andrey.data.sample_contexts` generates data from the FCI-JCI paper's simulation (Mooij et al.
+  2020): linear-Gaussian data from multiple contexts, a hidden confounder per confounded pair of
+  variables, and context variables in a diagonal design. Each context variable shifts one target by
+  a mechanism change or a perfect intervention. It returns each row's context, the targets, and the
+  true DAG, so `andrey.data.interventions.domain_pag` gives the truth for `fci_jci`. ([#1538])
+- `andrey.data.SCM.sample` accepts `screen` with `envs` instead of raising. The screen checks the
+  rows of environment 0, which must have no interventions. ([#1538])
 
 ### Changed
 
@@ -75,6 +82,8 @@ names its pull request.
   `load_dataset` and `Dataset`, `qa.identity`'s `--seeds` is replaced by `--count`, and its
   manifest records a digest of each dataset to distinguish changed data from changed fits. All
   dataset ids, baselines, and datasets are unchanged. ([#1527])
+- For contributors, the benchmark harness's FCI-JCI simulation, which the quality gate also reads,
+  calls `andrey.data.sample_contexts`; every generated dataset is unchanged. ([#1538])
 - Docs, docstrings, CLI help, notebooks, and error messages use standard terms: `andrey.data`
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
@@ -3967,6 +3976,7 @@ First alpha release.
 [#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
 [#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
 [#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
+[#1538]: https://github.com/Abel-ai-lab/Andrey/pull/1538
 [#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
 [#1542]: https://github.com/Abel-ai-lab/Andrey/pull/1542
 [#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
