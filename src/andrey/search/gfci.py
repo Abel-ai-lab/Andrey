@@ -87,6 +87,7 @@ def gfci(
     collider_rule: str = "sepsets",
     categorical: np.ndarray | None = None,
     possible_dsep: str = "order_free",
+    possible_dsep_set: str = "restricted",
     edge_removal: str = "all",
     max_depth: int | None = None,
     constraints: Constraints | None = None,
@@ -102,6 +103,8 @@ def gfci(
     ``categorical``, a boolean mask of the categorical columns, reaches a mixed-data score and test.
     ``possible_dsep`` (``"order_free"`` or ``"fast"``) selects the order the possible-d-sep step
     visits the nodes in: the :func:`~andrey.core.ties.tie_ranks` order or the column order.
+    ``possible_dsep_set`` (``"restricted"`` or ``"full"``) selects the set that step searches, as
+    for :func:`~andrey.constraint.fci.fci`.
     ``edge_removal`` ``"triangles"`` lets the adjacency search and the possible-d-sep step test only
     the GES CPDAG's edges that lie in a triangle of it (:func:`fci_from_pattern`); ``"all"`` tests
     every edge. ``in_column_order`` applies the orientation rules one firing at a time in column
@@ -132,7 +135,7 @@ def gfci(
     workers = backend.worker_count(workers)
 
     check_collider_rule(collider_rule)
-    validate_possible_dsep(possible_dsep)
+    validate_possible_dsep(possible_dsep, possible_dsep_set)
     check_edge_removal(edge_removal)
     cpdag_structure, _score = ges(
         X,
@@ -155,6 +158,7 @@ def gfci(
         collider_rule=collider_rule,
         categorical=categorical,
         possible_dsep=possible_dsep,
+        possible_dsep_set=possible_dsep_set,
         edge_removal=edge_removal,
         max_depth=max_depth,
         constraints=constraints,
@@ -266,6 +270,7 @@ def fci_from_pattern(
     collider_rule: str,
     categorical: np.ndarray | None,
     possible_dsep: str | None,
+    possible_dsep_set: str = "restricted",
     edge_removal: str = "all",
     max_depth: int | None = None,
     constraints: Constraints | None = None,
@@ -280,15 +285,16 @@ def fci_from_pattern(
 
     FCI's adjacency search starts from the pattern's adjacencies; the pattern then decides the
     colliders on triples whose ends it leaves non-adjacent, and the separating sets the others,
-    before the rules R1-R10. ``possible_dsep`` (``"order_free"`` or ``"fast"``, as for
-    :func:`gfci`) runs the possible-d-separation step between the two, after a first collider pass
-    that sets the arrowheads its sets read; ``None`` leaves the step out, as Algorithm 5 of Ramsey,
-    Andrews, and Spirtes (2025) does. ``max_depth``, ``constraints``, ``workers`` (a worker count),
-    ``seed``, and ``_ambiguous`` act on the test phase as for :func:`gfci`. The test is built from
-    the data on one BLAS thread, and the whole test phase runs with BLAS limited to one thread, the
-    separating sets, the collider votes, and the orientation rules included, and torch too under
-    the ``cpu`` backend, for a test built on matrix algebra (:func:`~andrey.core.ci.pins_blas`), so
-    the machine's thread count does not change its p-values.
+    before the rules R1-R10. ``possible_dsep`` (``"order_free"`` or ``"fast"``, as for :func:`gfci`)
+    runs the possible-d-separation step between the two, after a first collider pass that sets the
+    arrowheads its sets read; ``None`` leaves the step out, as Algorithm 5 of Ramsey, Andrews, and
+    Spirtes (2025) does. ``possible_dsep_set`` selects the sets the step searches
+    (:func:`~andrey.constraint.fci.possible_dsep_step`). ``max_depth``, ``constraints``, ``workers``
+    (a worker count), ``seed``, and ``_ambiguous`` act on the test phase as for :func:`gfci`. The
+    test is built from the data on one BLAS thread, and the whole test phase runs with BLAS limited
+    to one thread, the separating sets, the collider votes, and the orientation rules included, and
+    torch too under the ``cpu`` backend, for a test built on matrix algebra
+    (:func:`~andrey.core.ci.pins_blas`), so the machine's thread count does not change its p-values.
 
     ``edge_removal="triangles"`` tests only the pattern's edges that lie in a triangle of the
     pattern, whose ends share a neighbor in it, as Section 5 of Ogarrio, Spirtes, and Ramsey (2016)
@@ -359,6 +365,7 @@ def fci_from_pattern(
                 alpha,
                 sepsets,
                 possible_dsep=possible_dsep,
+                possible_dsep_set=possible_dsep_set,
                 indep_test=indep_test,
                 degrees_of_freedom=degrees_of_freedom,
                 categorical=categorical,

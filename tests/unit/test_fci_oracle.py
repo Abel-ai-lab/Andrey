@@ -211,6 +211,54 @@ def test_voting_rules_under_exact_tests(monkeypatch, name, collider_rule):
     np.testing.assert_array_equal(pag, _oracle_fci(monkeypatch, n_obs, edges))
 
 
+# Observed nodes 0..7, hidden nodes 8..10. Only a set outside the restricted possible-d-separation
+# sets of 6 and 7 separates them.
+FULL_SET_EDGES = [(0, 5), (0, 6), (1, 7), (2, 4), (3, 2), (4, 7), (5, 6), (8, 1), (8, 3), (9, 4)]
+FULL_SET_EDGES += [(9, 6), (10, 5), (10, 7)]
+
+
+@pytest.mark.parametrize("possible_dsep", ["order_free", "fast"])
+def test_only_the_full_possible_dsep_set_separates_6_and_7(monkeypatch, possible_dsep):
+    """``possible_dsep_set="restricted"`` keeps the false edge ``6 - 7`` under every collider rule;
+    ``"full"`` searches Possible-D-SEP, removes it, and returns the true PAG under the
+    separating-set rule, for every labeling."""
+    truth = np.array(
+        [
+            [_, _, _, _, _, C, T, _],
+            [_, _, _, C, _, _, _, T],
+            [_, _, _, C, C, _, _, _],
+            [_, C, C, _, _, _, _, _],
+            [_, _, A, _, _, _, A, T],
+            [A, _, _, _, _, _, T, A],
+            [A, _, _, _, A, A, _, _],
+            [_, A, _, _, A, A, _, _],
+        ]
+    )
+    x = np.random.default_rng(2).standard_normal((10, 8))
+    for collider_rule in ("sepsets", "conservative", "majority"):
+        pag = _oracle_fci(
+            monkeypatch,
+            8,
+            FULL_SET_EDGES,
+            data=x,
+            possible_dsep=possible_dsep,
+            collider_rule=collider_rule,
+        )
+        assert pag[6, 7] != _ and pag[7, 6] != _
+    rng = np.random.default_rng(0)
+    for order in [np.arange(8), *(rng.permutation(8) for _ in range(6))]:
+        pag = _oracle_fci(
+            monkeypatch,
+            8,
+            _relabel(8, FULL_SET_EDGES, order),
+            data=x[:, order],
+            possible_dsep=possible_dsep,
+            possible_dsep_set="full",
+            collider_rule="sepsets",
+        )
+        np.testing.assert_array_equal(pag, truth[np.ix_(order, order)])
+
+
 # A DAG over the observed nodes 0..7 and the hidden nodes 8..10.
 COVARIATE_EDGES = [
     (8, 3), (8, 4), (8, 6), (9, 0), (9, 6), (9, 7), (0, 7), (1, 9), (1, 2), (1, 3), (1, 5),
