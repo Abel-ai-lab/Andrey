@@ -27,7 +27,7 @@ the targets of ICP and IGSP and the contexts of J-PCMCI+ with the columns, and m
 to the original columns before hashing it;
 ``--workers N`` refits the methods that run worker processes or threads (:data:`WORKER_METHODS`) on
 ``N`` workers, with every GES pass, every skeleton pass of conditioning size two or more, every
-possible-d-sep search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of
+possible-d-sep search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of PCMCI and
 Regime-PCMCI, and every regression of RESIT and of the exact search of CPCM sent to the pool. Both
 report each refit whose answer differs from the first fit. A different worker count must not change
 a bit, so any difference fails it. A column order fails the check when a graph or a causal order
@@ -599,10 +599,10 @@ FITS |= {name: Fit(_with_missing(search), shuffled=False) for name, search in EM
 #: The methods that run on ``andrey.config(n_jobs=...)``: GES, GES in each structural-EM round of
 #: ``GES-em``, GFCI's GES phase, the skeleton searches of PC, FCI, FCI-JCI, GFCI, CD-NOD, and
 #: RSMAX2's PC phase, the possible-d-sep searches of FCI, FCI-JCI, and GFCI, the full-graph
-#: searches of IAMB, Inter-IAMB, and MMPC, which MMHC and RSMAX2's restrict phase run, and the
-#: starts of Regime-PCMCI and the regressions of RESIT and of the exact search of CPCM, in worker
-#: processes, PNL's two directions on threads, and the lists of targets of :data:`TARGET_LISTS`, and
-#: the option fits of those methods.
+#: searches of IAMB, Inter-IAMB, and MMPC, which MMHC and RSMAX2's restrict phase run, the variables
+#: of PCMCI, and the starts of Regime-PCMCI and the regressions of RESIT and of the exact search of
+#: CPCM, in worker processes, PNL's two directions on threads, and the lists of targets of
+#: :data:`TARGET_LISTS`, and the option fits of those methods.
 _WORKERS = (
     "PC",
     "FCI",
@@ -617,6 +617,7 @@ _WORKERS = (
     "InterIAMB",
     "MMPC",
     "MMHC",
+    "PCMCI",
     "RPCMCI",
     "RESIT",
     "CPCMGraph",
@@ -1134,6 +1135,11 @@ CI_QUERIES: dict[str, Callable[..., Iterable[tuple[int, int, Any, float]]]] = {
         (target, x, condition_set, p) for x, p in zip(xs, ps)
     ],
     "_canonical_pvalues": lambda ps, test, xs, ys, sets: list(zip(xs, ys, sets, ps)),
+    # FisherZ's first-order queries: NaN, which never separates, where the partial correlation
+    # alone puts the p-value at or below alpha.
+    "_first_order_pvalues_within": lambda ps, test, xs, ys, sets, bound: list(
+        zip(xs, ys, sets, ps)
+    ),
     "marginal_pvalues": lambda ps, test: [
         (x, y, (), ps[x, y]) for x, y in zip(*np.triu_indices(len(ps), 1))
     ],
@@ -1626,13 +1632,15 @@ def header(
         },
         "corpus": {"count": count, "shuffle": shuffle, "workers": workers},
         # A refit on more workers sends every GES pass, every skeleton pass, every possible-d-sep
-        # search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of Regime-PCMCI, and
-        # every regression of RESIT and of the exact search of CPCM to the worker pool.
+        # search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of PCMCI and
+        # Regime-PCMCI, and every regression of RESIT and of the exact search of CPCM to the worker
+        # pool.
         "refit_ges_parallel_min_work": "0" if workers > 1 else None,
         "refit_skeleton_min_pool_queries": 0 if workers > 1 else None,
         "refit_possible_dsep_min_pool_subsets": 0 if workers > 1 else None,
         "refit_blanket_parallel_min_work": 0 if workers > 1 else None,
         "refit_rpcmci_parallel_min_work": 0 if workers > 1 else None,
+        "refit_pcmci_parallel_min_work": 0 if workers > 1 else None,
         "refit_resit_parallel_min_work": 0 if workers > 1 else None,
         "refit_cpcm_parallel_min_work": 0 if workers > 1 else None,
         **({} if checkpoints is None else {"checkpoints": checkpoints}),
@@ -1795,8 +1803,8 @@ def run(
     and hashes each answer mapped back (:func:`unpermute`). ``workers`` above 1 refits
     :data:`WORKER_METHODS` on that many workers, with every GES pass, every skeleton pass of
     conditioning size two or more, every possible-d-sep search, every full-graph fit of IAMB,
-    Inter-IAMB, and MMPC, every fit of Regime-PCMCI, and every regression of RESIT and of the exact
-    search of CPCM sent to the worker pool. A refit
+    Inter-IAMB, and MMPC, every fit of PCMCI and Regime-PCMCI, and every regression of RESIT and of
+    the exact search of CPCM sent to the worker pool. A refit
     differs when one of its
     :func:`parts` differs from the first fit's, mapped back the same way for a column order; each
     difference is reported as ``(kind, description)``, naming the parts that changed, with the kind
@@ -1840,6 +1848,7 @@ def run(
                     _environ("ANDREY_RCOT_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_BLANKET_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_RPCMCI_PARALLEL_MIN_WORK", "0"),
+                    _environ("ANDREY_PCMCI_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_RESIT_PARALLEL_MIN_WORK", "0"),
                     _environ("ANDREY_CPCM_PARALLEL_MIN_WORK", "0"),
                 ):

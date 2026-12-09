@@ -594,46 +594,65 @@ def mci(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Run the MCI test on every link; return ``(statistics, p_values)``, each ``(tau_max, n, n)``.
 
-    The link ``X^i_{t-lag} -> X^j_t`` is tested given ``parents[j]`` without ``(i, lag)`` and
-    ``parents[i]`` shifted ``lag`` steps back; on data with missing values, only those, strongest
-    first, that keep the test's block testable (:func:`conditionable`), and a test that leaves
-    some out counts its whole set as not tested (:func:`count_not_tested`). The links into each
-    ``X^j_t`` are tested together,
-    one ``test`` call per conditioning-set size. With ``constraints``, no test runs on a forbidden
-    link, which reads statistic 0 and p-value 1, or on a required one, which reads 1 and 0.
+    The links into each ``X^j_t`` are tested together (:func:`mci_target`), ``j`` in order.
     """
     statistics = np.zeros((tau_max, n_vars, n_vars))
     p_values = np.ones((tau_max, n_vars, n_vars))
-    if constraints is not None:
-        statistics[constraints.required[1:]] = 1.0
-        p_values[constraints.required[1:]] = 0.0
     for j in range(n_vars):
-        groups: dict[int, list[tuple[int, int, list[int]]]] = {}
-        for i in range(n_vars):
-            for lag in range(1, tau_max + 1):
-                if constraints is not None and (
-                    constraints.forbidden[lag, i, j] or constraints.required[lag, i, j]
-                ):
-                    continue
-                ordered = [c for c in parents[j] if c != (i, lag)]
-                ordered += [(k, s + lag) for k, s in parents[i] if (k, s + lag) not in ordered]
-                cause = _column((i, lag), n_vars)
-                columns = sorted(
-                    conditionable(test, cause, j, [_column(c, n_vars) for c in ordered])
-                )
-                if len(columns) < len(ordered):
-                    count_not_tested(test, cause, j)
-                groups.setdefault(len(columns), []).append((i, lag, columns))
-        for size, group in groups.items():
-            causes = np.array([i for i, _, _ in group], dtype=np.intp)
-            lags = np.array([lag for _, lag, _ in group], dtype=np.intp)
-            x = lags * n_vars + causes
-            conditions = np.array([columns for _, _, columns in group], dtype=np.intp)
-            group_statistics, group_p_values = test.statistic_pvalues(
-                x, np.full_like(x, j), conditions.reshape(len(group), size)
-            )
-            statistics[lags - 1, causes, j] = group_statistics
-            p_values[lags - 1, causes, j] = group_p_values
+        statistics[:, :, j], p_values[:, :, j] = mci_target(
+            test, n_vars, parents, tau_max, j, constraints
+        )
+    return statistics, p_values
+
+
+def mci_target(
+    test: LinkTest,
+    n_vars: int,
+    parents: tuple[tuple[Link, ...], ...],
+    tau_max: int,
+    target: int,
+    constraints: LaggedConstraints | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Run the MCI test on the links into ``X^target_t``; return ``(statistics, p_values)``, each
+    ``(tau_max, n)``, entry ``[lag - 1, i]`` for the link from ``X^i_{t-lag}``.
+
+    The link ``X^i_{t-lag} -> X^j_t`` is tested given ``parents[j]`` without ``(i, lag)`` and
+    ``parents[i]`` shifted ``lag`` steps back; on data with missing values, only those, strongest
+    first, that keep the test's block testable (:func:`conditionable`), and a test that leaves
+    some out counts its whole set as not tested (:func:`count_not_tested`). The links are tested
+    one ``test`` call per conditioning-set size. With ``constraints``, no test runs on a forbidden
+    link, which reads statistic 0 and p-value 1, or on a required one, which reads 1 and 0.
+    """
+    j = target
+    statistics = np.zeros((tau_max, n_vars))
+    p_values = np.ones((tau_max, n_vars))
+    if constraints is not None:
+        statistics[constraints.required[1:, :, j]] = 1.0
+        p_values[constraints.required[1:, :, j]] = 0.0
+    groups: dict[int, list[tuple[int, int, list[int]]]] = {}
+    for i in range(n_vars):
+        for lag in range(1, tau_max + 1):
+            if constraints is not None and (
+                constraints.forbidden[lag, i, j] or constraints.required[lag, i, j]
+            ):
+                continue
+            ordered = [c for c in parents[j] if c != (i, lag)]
+            ordered += [(k, s + lag) for k, s in parents[i] if (k, s + lag) not in ordered]
+            cause = _column((i, lag), n_vars)
+            columns = sorted(conditionable(test, cause, j, [_column(c, n_vars) for c in ordered]))
+            if len(columns) < len(ordered):
+                count_not_tested(test, cause, j)
+            groups.setdefault(len(columns), []).append((i, lag, columns))
+    for size, group in groups.items():
+        causes = np.array([i for i, _, _ in group], dtype=np.intp)
+        lags = np.array([lag for _, lag, _ in group], dtype=np.intp)
+        x = lags * n_vars + causes
+        conditions = np.array([columns for _, _, columns in group], dtype=np.intp)
+        group_statistics, group_p_values = test.statistic_pvalues(
+            x, np.full_like(x, j), conditions.reshape(len(group), size)
+        )
+        statistics[lags - 1, causes] = group_statistics
+        p_values[lags - 1, causes] = group_p_values
     return statistics, p_values
 
 
@@ -679,12 +698,20 @@ def pcmci(
         rows=rows,
     )
     ranks = tie_ranks(data, categorical).tolist()
-    with backend.one_blas_thread():  # the stacked kernels then give the same bits on any host
-        parents = tuple(
-            pc1(test, n_vars, j, tau_max, pc_alpha, ranks, constraints, max_depth)
-            for j in range(n_vars)
-        )
-        statistics, p_values = mci(test, n_vars, parents, tau_max, constraints)
+    from andrey.temporal._parallel_pcmci import pooled_pcmci
+
+    pooled = pooled_pcmci(
+        test, indep_test, n_vars, tau_max, pc_alpha, ranks, constraints, max_depth
+    )
+    if pooled is not None:
+        parents, statistics, p_values = pooled
+    else:
+        with backend.one_blas_thread():  # the stacked kernels then give the same bits on any host
+            parents = tuple(
+                pc1(test, n_vars, j, tau_max, pc_alpha, ranks, constraints, max_depth)
+                for j in range(n_vars)
+            )
+            statistics, p_values = mci(test, n_vars, parents, tau_max, constraints)
     p_values = corrected_pvalues(
         p_values, fdr_method, None if constraints is None else constraints.forbidden[1:]
     )

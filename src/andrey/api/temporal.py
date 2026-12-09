@@ -672,6 +672,18 @@ def pcmci(
     depends on no value in the data; the rows a test reads are then a random sample of all rows, and
     otherwise they are a selected sample that more rows do not correct.
 
+    **Workers.** Each variable's PC1 rounds use only its own tests, and once every variable has
+    its parents, its MCI tests do too. With more than one worker (``andrey.config.n_jobs`` or
+    ``ANDREY_N_JOBS``; ``-1`` uses every usable core), a fit with at least
+    ``ANDREY_PCMCI_PARALLEL_MIN_WORK`` candidate links (``n_variables ** 2 * tau_max``) runs PC1
+    and then MCI in worker processes, one variable per task, with one BLAS thread. The workers
+    run the same tests as the current process, so the graph, statistics, p-values, and metadata
+    match at any worker count. Smaller fits run in the current process because starting workers
+    costs more than it saves; ``andrey calibrate --method pcmci`` measures this threshold for a
+    machine. Fits using ``"kci"``, ``"rcot"``, ``"cmiknn"``, ``"degen_gauss"``, or a test
+    registered with :func:`~andrey.core.ci.register_indep_test` also run in the current process,
+    as do fits with the backend pinned to a torch device or on ``auto`` once one is live.
+
     **Limitations.** On linear-Gaussian VAR series with the default ``fdr_method="fdr_bh"`` it made
     fewer errors than the empty graph in every setting, and with ``"none"`` more in some, the
     largest graphs included. It does not test same-step (lag 0) links, so an effect within one time

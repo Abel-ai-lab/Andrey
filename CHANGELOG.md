@@ -48,10 +48,27 @@ names its pull request.
 - `ges` takes less time on each move of its search on large graphs: the forward search rereads
   only the nodes a move changed, not the whole graph. `gfci` and `ages` run the same forward
   search. Every output is unchanged. ([#1500])
+- `pcmci` runs PC1 and then MCI on the `andrey.config(n_jobs=...)` worker processes, one variable
+  per task, with bit-identical results and metadata for any number of workers. A fit uses workers
+  only when its `n * n * tau_max` candidate links reach `ANDREY_PCMCI_PARALLEL_MIN_WORK` (default
+  76,800); `andrey calibrate --method pcmci` measures a value for your machine. A fit with more than
+  one worker warns once when it nears the default. Fits using `kci`, `rcot`, `cmiknn`,
+  `degen_gauss`, a test registered outside Andrey, or a backend pinned to a torch device run in the
+  calling process. ([#1501])
 - `gin` and `bottom_up_parce_lingam` take less time on each HSIC test: each column's kernel matrix
   keeps its transpose, so a test neither reads a strided transpose nor allocates new `n x n` arrays.
   Every output is unchanged. The stored transposes take as much memory as the kernel matrices,
   `8 n^2` bytes more per column for `n` rows. ([#1534])
+- `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
+  conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
+  correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
+  `rsmax2(restrict="pc")` run the same pass. Every output is unchanged. ([#1535])
+- `ges`, `fges`, and `gfci` with more than one worker take less time on sparse graphs. A pass
+  estimates its work only when it can use the workers, and only for the targets the last move
+  touched. By default, it uses workers only when that work exceeds both 10,000 and `d * (d - 1)` for
+  `d` variables, one candidate per ordered pair. A value set in `ANDREY_GES_PARALLEL_MIN_WORK` is
+  used as given, and `andrey calibrate` prints no GES value when the pool is not faster at any size
+  it measures. Every output is unchanged. ([#1536])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
@@ -66,6 +83,23 @@ names its pull request.
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
   schema, only descriptive text changes. ([#1531])
+- The `fci` docstring states how rule R4 decides the endpoint on a discriminating path: tests of
+  the path's ends given its inner nodes, with and without the node, then the recorded separating
+  set when neither test separates them, and no mark when no set is recorded. Outputs are
+  unchanged. ([#1546])
+- For contributors, pull-request CI runs the test suite with the extras in ten jobs per Python
+  version instead of three and the recovery tests without the extras in two, and both start beside
+  the lint job instead of after it. The same tests run. ([#1540])
+- For contributors, `scripts/execute_notebooks.py` runs N notebooks at a time with `--jobs N`, or
+  only the notebooks named on its command line, and the docs workflow checks the stored notebook
+  outputs four notebooks at a time. The comparison is unchanged. ([#1544])
+- For contributors, the quality gate starts its wGCM and PCM cells first, with its other slowest
+  cells, so no worker is left fitting one of them after the others finish. It fits the same cells
+  and reports the same verdicts. ([#1542])
+- In `andrey calibrate`'s report, a method that keeps its default has `cutoff` set to `null`. The
+  configuration page says where a Windows worker pool writes its temporary files. The former names
+  `andrey.viz.draw` and `andrey.data.missingness.draw` have no reference page; the old
+  `andrey.viz.draw` page redirects to `andrey.viz.plot`. Outputs are unchanged. ([#1548])
 
 ### Deprecated
 
@@ -95,7 +129,12 @@ names its pull request.
   that uses workers and in `andrey.bootstrap`. Only GES and the methods that run its search raised
   it; the others raised `ConnectionResetError`, `EOFError`, or a message about a worker that ran out
   of memory, depending on the Python version. The error for a worker that dies mid-pass also names
-  the guard. On Windows, an unguarded script with large inputs can hang instead. ([#1522])
+  the guard. ([#1522])
+- On Windows, a script without the `if __name__ == "__main__":` guard no longer hangs when its fit
+  starts workers on a large input, such as PC or GES on 120 variables: it stops with the same
+  `RuntimeError` as on Linux and macOS. Workers on Windows now read the data they start with, such
+  as the input's covariance, from a temporary file that is removed when they stop, so the data sent
+  to start each worker stay small. Results do not change. ([#1537])
 - On arm64 macOS, `andrey.data` rounds each step of `low + (high - low) * u` to match x86-64 Linux
   when generating edge weights in `weight_range`, noise scales in `variance_range`, uniform noise,
   and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
@@ -3916,6 +3955,7 @@ First alpha release.
 [#1489]: https://github.com/Abel-ai-lab/Andrey/pull/1489
 [#1491]: https://github.com/Abel-ai-lab/Andrey/pull/1491
 [#1500]: https://github.com/Abel-ai-lab/Andrey/pull/1500
+[#1501]: https://github.com/Abel-ai-lab/Andrey/pull/1501
 [#1502]: https://github.com/Abel-ai-lab/Andrey/pull/1502
 [#1504]: https://github.com/Abel-ai-lab/Andrey/pull/1504
 [#1507]: https://github.com/Abel-ai-lab/Andrey/pull/1507
@@ -3929,3 +3969,11 @@ First alpha release.
 [#1530]: https://github.com/Abel-ai-lab/Andrey/pull/1530
 [#1531]: https://github.com/Abel-ai-lab/Andrey/pull/1531
 [#1534]: https://github.com/Abel-ai-lab/Andrey/pull/1534
+[#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
+[#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
+[#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
+[#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
+[#1542]: https://github.com/Abel-ai-lab/Andrey/pull/1542
+[#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
+[#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546
+[#1548]: https://github.com/Abel-ai-lab/Andrey/pull/1548

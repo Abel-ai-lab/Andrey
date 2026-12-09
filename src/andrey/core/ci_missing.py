@@ -204,6 +204,10 @@ class RowCounts(Counter[int]):
         #: another matrix asks them.
         self.not_tested_elsewhere = 0
 
+    def __reduce__(self) -> tuple:
+        # Counter's own reduce passes the counts to __init__, which takes none here.
+        return type(self), (), self.__dict__, None, iter(self.items())
+
     def absorb(self, other: RowCounts) -> None:
         """Add the counts of ``other``, whose tests ran over another matrix: its row counts, its
         ``p = 1`` answers, and its queries not tested, without their pairs."""
@@ -1492,16 +1496,11 @@ def testwise_deletion(
     """
     arr = np.asarray(data, dtype=np.float64)
     mask = None if categorical is None else np.asarray(categorical, dtype=bool)
-    if mixed:
-
-        def build(block: np.ndarray, columns: list[int]) -> CITest:
-            return factory(block, None if mask is None else mask[columns], **options)
-
-    else:
-
-        def build(block: np.ndarray, columns: list[int]) -> CITest:
-            return factory(block, **options)
-
+    build = (
+        partial(_build_mixed, factory, mask, options)
+        if mixed
+        else partial(_build, factory, options)
+    )
     test_class = _shipped_class(factory)
     if test_class is None:
         continuous = None
@@ -1531,9 +1530,36 @@ def testwise_deletion(
         test_class=test_class,
         continuous=continuous,
         check_copies=check_copies,
-        least=None if floor is None else lambda size: int(floor(size, **floor_options)),
+        least=None if floor is None else partial(_least_rows, floor, floor_options),
         **extra,
     )
+
+
+def _build(
+    factory: Callable[..., CITest],
+    options: Mapping[str, Any],
+    block: np.ndarray,
+    columns: list[int],
+) -> CITest:
+    """The test ``factory`` builds over ``block`` with ``options``; module-level, so a test-wise
+    deletion test pickles for a worker process."""
+    return factory(block, **options)
+
+
+def _build_mixed(
+    factory: Callable[..., CITest],
+    mask: np.ndarray | None,
+    options: Mapping[str, Any],
+    block: np.ndarray,
+    columns: list[int],
+) -> CITest:
+    """:func:`_build` with the slice of the categorical ``mask`` for ``columns``."""
+    return factory(block, None if mask is None else mask[columns], **options)
+
+
+def _least_rows(floor: Callable[..., int], options: Mapping[str, Any], size: int) -> int:
+    """The fewest rows ``floor`` allows a test given ``size`` conditioners, with ``options``."""
+    return int(floor(size, **options))
 
 
 def _row_floor(

@@ -713,8 +713,8 @@ Andrey reads its numeric backend and its worker count from `andrey.config`, or f
 [Configuration](../configuration.md) lists every setting. With more than one
 worker, GES, GFCI, the skeleton search of PC and the methods built on it, the
 possible-d-separation step of FCI, FCI-JCI, and GFCI, the full-graph search of IAMB, Inter-IAMB, and
-MMPC, the starts of Regime-PCMCI, RESIT, and the exact search of CPCM run their larger passes in
-worker processes and return the same result as with one worker;
+MMPC, the variables of PCMCI, the starts of Regime-PCMCI, RESIT, and the exact search of CPCM run
+their larger passes in worker processes and return the same result as with one worker;
 [Parallel search](../configuration.md#parallel-search) lists the methods and tests that use them.
 
 Starting the worker processes re-imports the script that started them. A script that runs with
@@ -738,9 +738,7 @@ if __name__ == "__main__":
 Without the guard the re-imported script starts the fit again, the workers fail to start, and the
 fit stops with `RuntimeError: parallel-search workers failed to start`. A fit starts workers only
 when a pass reaches its work cutoff, so an unguarded script runs on small inputs and fails on
-larger ones. `andrey.bootstrap` starts its workers on any input. On Windows, an unguarded script
-with large inputs, such as GES or PC on 120 variables, can hang instead of stopping with this
-error.
+larger ones. `andrey.bootstrap` starts its workers on any input.
 
 ## Known limits
 

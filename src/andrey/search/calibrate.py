@@ -23,7 +23,9 @@ cutoff is the largest of the learners'. :func:`bracket` finds sizes around the c
 extending beyond the probe grid when needed. Each size's work is the largest estimated work of a
 pass in its pooled run, as the gate counts it: a cutoff below it sends that pass, and every pass
 after it, to the pool. The process's first pool start occurs before timing, so the value suits many
-fits in one process (:data:`NOTE`).
+fits in one process (:data:`NOTE`). When pooled GES fits are slower up to the largest size, no GES
+value is given; GES keeps its default, which grows with the number of variables
+(:attr:`Crossover.cutoff`).
 """
 
 from __future__ import annotations
@@ -52,9 +54,10 @@ Timers = tuple[Callable[[int], float], Callable[[int], float], Callable[[int], i
 class Method:
     """A worker-pool cutoff: its environment variable, how the default-cutoff warning names the
     search, whether the gate sends a pass of exactly the cutoff's work to the pool, its built-in
-    cutoff, the timers of the passes :func:`calibrate` measures with a number of workers, and the
+    cutoff, the timers of the passes :func:`calibrate` measures with a number of workers, the
     probe sizes ``d`` with the smallest and largest :func:`bracket` may reach (``None``:
-    :data:`GRID`, from 4 to 256).
+    :data:`GRID`, from 4 to 256), and whether the built-in cutoff grows with the number of
+    variables, so ``default`` is only its smallest value.
 
     ``default`` and ``timers`` are functions, so they import the pool modules when called: those
     modules import this one.
@@ -66,6 +69,7 @@ class Method:
     default: Callable[[], int]
     timers: Callable[[int], list[Timers]]
     sizes: tuple[tuple[int, ...], int, int] | None = None
+    default_grows: bool = False
 
 
 def _constant(module: str, name: str) -> Callable[[], int]:
@@ -80,6 +84,7 @@ METHODS = {
         at_cutoff=False,
         default=_constant("andrey.search._parallel_ges", "MIN_POOL_GES_WORK"),
         timers=lambda workers: [fit_timers("ges", workers)],
+        default_grows=True,
     ),
     "skeleton": Method(
         "ANDREY_SKELETON_PARALLEL_MIN_WORK",
@@ -120,6 +125,14 @@ METHODS = {
         timers=lambda workers: [rpcmci_timers(workers)],
         sizes=((4, 8, 16, 32), 2, 128),
     ),
+    "pcmci": Method(
+        "ANDREY_PCMCI_PARALLEL_MIN_WORK",
+        "PCMCI",
+        at_cutoff=True,
+        default=_constant("andrey.temporal._parallel_pcmci", "MIN_POOL_PCMCI_WORK"),
+        timers=lambda workers: [pcmci_timers(workers)],
+        sizes=((10, 20, 40, 80), 4, 160),
+    ),
     "resit": Method(
         "ANDREY_RESIT_PARALLEL_MIN_WORK",
         "RESIT",
@@ -141,9 +154,10 @@ NOTE = (
     "This value suits many fits in one process. Starting the first pool in a process costs more, "
     "so a single fit gains from the pool only at larger sizes; the default allows for it."
 )
-# A fit with more than one worker on a default cutoff warns once a pass's estimated work reaches
-# this fraction of the cutoff. The cutoff measured for many fits per process sits within this factor
-# below the default, so a smaller fit would not use the pool under either value.
+# A fit with more than one worker and a default cutoff warns once when a pass's estimated work
+# reaches this fraction of the fit's cutoff. For GES, that is the default for the fit's number of
+# variables, not its smallest value. For a fixed default, the cutoff measured for many fits per
+# process is within this factor below it, so a smaller fit does not use the pool under either value.
 WARN_FRACTION = 0.1
 
 # Probe sizes (variables). Serial GES at d = 256 takes minutes, so the search stops there.
@@ -161,8 +175,12 @@ class Crossover:
     where the pooled run was. ``None`` marks a side the search could not reach: the pool was faster
     down to the smallest size, or slower up to the largest. ``works`` holds each measured size's
     largest pass work (``d * (d - 1)``, the first pass's, where it is missing). ``cutoff`` is the
-    work to set, for the ``method`` it was measured on. ``start_s``, where measured, is the seconds
-    a pooled run over the smallest grid size takes, almost all of it starting and closing the pool.
+    work to set, for the ``method`` it was measured on. When the pool was slower up to the largest
+    size, ``cutoff`` keeps the pool off up to that size and is never below the default. For a
+    method whose default grows with the number of variables, it is ``None``, so the method keeps
+    its default: a set value is used as given and would fall below the default on larger graphs.
+    ``start_s``, where measured, is the seconds a pooled run over the smallest grid size takes,
+    almost all of it starting and closing the pool.
     """
 
     below: int | None
@@ -177,10 +195,12 @@ class Crossover:
         return dict(self.works).get(d, d * (d - 1))
 
     @property
-    def cutoff(self) -> int:
+    def cutoff(self) -> int | None:
         if self.above is None:  # never faster: keep the pool off up to the largest size measured
-            slowest = self.work(self.below if self.below is not None else _MAX_D)
             method = METHODS[self.method]
+            if method.default_grows:
+                return None
+            slowest = self.work(self.below if self.below is not None else _MAX_D)
             return max(slowest + method.at_cutoff, method.default())
         if self.below is None:  # faster everywhere measured: use the pool from the smallest size
             return self.work(self.above)
@@ -202,9 +222,10 @@ def warn_default_cutoff(method: str, default: int) -> None:
     warn_once(
         f"{entry.search} decides when to use its worker pool with the default "
         f"{entry.variable}={default}, which suits one fit per process. If this process runs many "
-        f"fits, `{COMMAND}` measures a value for this machine; any explicit value silences this "
-        "warning.",
+        f"fits, `{COMMAND}` measures a value for this machine; if it prints none, keep the "
+        "default. A value you set is used as given and silences this warning.",
         PerformanceWarning,
+        key=f"default cutoff of {method}",
     )
 
 
@@ -651,6 +672,48 @@ def rpcmci_timers(workers: int) -> Timers:
     )
 
 
+# The series of the PCMCI probe: PCMCI_ROWS steps of d variables, each driven by its own past and
+# the past of the variable before it, fitted with lags up to PCMCI_TAU_MAX.
+PCMCI_ROWS = 1000
+PCMCI_TAU_MAX = 3
+
+
+def lagged_sample(d: int, rows: int = PCMCI_ROWS, seed: int = 0) -> np.ndarray:
+    """``rows`` steps of ``d`` variables: each is ``0.4`` times its own last value, plus ``0.3``
+    times the last value of the variable before it, plus standard normal noise."""
+    noise = np.random.default_rng(seed).standard_normal((rows, d))
+    x = np.zeros((rows, d))
+    for t in range(1, rows):
+        x[t] = 0.4 * x[t - 1] + 0.3 * np.roll(x[t - 1], 1) + noise[t]
+    return x
+
+
+def pcmci_timers(workers: int) -> Timers:
+    """Serial and pooled timing functions for a whole PCMCI fit over ``d`` variables of
+    :func:`lagged_sample` data, with ``tau_max`` :data:`PCMCI_TAU_MAX`.
+
+    The serial arm fits in this process; the pooled arm runs ``workers`` processes with the cutoff
+    set to 0, so every variable goes to the pool and the time includes starting and closing it.
+    Both arms run on NumPy, the backend whose fits use the pool. Times are as in
+    :func:`fit_timers`. The third function gives the fit's work, ``d * d * tau_max`` candidate
+    links, as the gate counts it.
+    """
+    import andrey
+
+    var = METHODS["pcmci"].variable
+
+    def run(d: int, n_workers: int, cutoff: str | None) -> float:
+        x = lagged_sample(d)
+        with _cutoff(var, cutoff), andrey.config(n_jobs=n_workers, backend="numpy"):
+            return _time(lambda: andrey.pcmci(x, tau_max=PCMCI_TAU_MAX), _REPEATS)
+
+    return (
+        (lambda d: run(d, 1, None)),
+        (lambda d: run(d, workers, "0")),
+        lambda d: d * d * PCMCI_TAU_MAX,
+    )
+
+
 # The rows of the RESIT and CPCM probes. The exact search of CPCM stops at 4 variables and uses no
 # workers for 2, so its probe sizes are 3 and 4 variables, and its rows put the work of the larger
 # above the built-in cutoff, so a machine that needs more than the default shows it.
@@ -713,6 +776,6 @@ def calibrate(workers: int, methods: Sequence[str] = tuple(METHODS)) -> dict[str
                 )
                 for serial, pooled, work in timers
             ]
-            widest = max(runs, key=lambda c: c.cutoff)
+            widest = max(runs, key=lambda c: math.inf if c.cutoff is None else c.cutoff)
             out[m] = dataclasses.replace(widest, start_s=start)
     return out

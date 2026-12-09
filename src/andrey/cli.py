@@ -1924,8 +1924,8 @@ def cmd_calibrate(
         None,
         "--method",
         help=(
-            "Measure only this method (ges, skeleton, rcot, possible_dsep, blanket, rpcmci, resit, "
-            "or cpcm); repeatable. Default: all."
+            "Measure only this method (ges, skeleton, rcot, possible_dsep, blanket, pcmci, rpcmci, "
+            "resit, or cpcm); repeatable. Default: all."
         ),
     ),
     as_json: bool = typer.Option(False, "--json", help="Use JSON even on a terminal."),
@@ -1933,12 +1933,14 @@ def cmd_calibrate(
     """Measure the worker-pool cutoffs on this machine and print the settings to use.
 
     Times serial runs against pooled ones for a few sizes, whole fits for GES, for the full-graph
-    search of IAMB, Inter-IAMB, and MMPC, for Regime-PCMCI, for RESIT, and for the exact search of
-    CPCM, single passes for the skeleton search of PC, FCI, GFCI, and CD-NOD, with Fisher-z and with
-    RCoT, and single searches for the possible-d-separation step of FCI, FCI-JCI, and GFCI, and sets
-    nothing. It takes a few minutes, and longer when the pool never wins (the search then runs up to
-    256 variables, 800 for the full-graph search of IAMB, Inter-IAMB, and MMPC, 128 starts for
-    Regime-PCMCI, 20 for RESIT, and 4 for CPCM).
+    search of IAMB, Inter-IAMB, and MMPC, for PCMCI, for Regime-PCMCI, for RESIT, and for the exact
+    search of CPCM, single passes for the skeleton search of PC, FCI, GFCI, and CD-NOD, with
+    Fisher-z and with RCoT, and single searches for the possible-d-separation step of FCI, FCI-JCI,
+    and GFCI, and sets nothing. It takes a few minutes, and longer when the pool never wins (the
+    search then runs up to 256 variables, 800 for the full-graph search of IAMB, Inter-IAMB, and
+    MMPC, 160 for PCMCI, 128 starts for Regime-PCMCI, 20 for RESIT, and 4 for CPCM). For GES, no
+    value is printed when the pool is not faster at any size measured: the GES default grows with
+    the number of variables, while a set value is used as given at every size.
     """
     from andrey.core import backend
     from andrey.search import calibrate as cal
@@ -1971,7 +1973,10 @@ def cmd_calibrate(
 
 
 def calibration_report(results: dict, workers: int) -> dict:
-    """The measured crossovers as JSON: per method, the bracket, the timings, and the setting."""
+    """The measured crossovers as JSON: per method, the bracket, the timings, and the setting.
+
+    A method whose cutoff is ``None`` keeps its default and has no setting.
+    """
     from andrey.search import calibrate as cal
 
     def side(c: cal.Crossover, d: int | None) -> dict | None:
@@ -1992,7 +1997,9 @@ def calibration_report(results: dict, workers: int) -> dict:
         for m, c in results.items()
     }
     settings = {"ANDREY_N_JOBS": str(workers)}
-    settings.update({v["variable"]: str(v["cutoff"]) for v in methods.values()})
+    settings.update(
+        {v["variable"]: str(v["cutoff"]) for v in methods.values() if v["cutoff"] is not None}
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "andrey_version": andrey.__version__,
@@ -2004,11 +2011,17 @@ def calibration_report(results: dict, workers: int) -> dict:
 
 
 def render_calibration(report: dict) -> str:
-    """The human summary of :func:`calibration_report`, ending with the lines to export."""
+    """The human summary of :func:`calibration_report`, ending with the lines to export, then the
+    note on the cutoffs when it sets any."""
     lines = [f"Measured with {report['workers']} workers."]
     for m, v in report["methods"].items():
         below, above = v["serial_faster_at"], v["pool_faster_at"]
-        if above is None:
+        if above is None and v["cutoff"] is None:
+            where = (
+                f"the pool was not faster up to d={below['d']}, the largest size measured, "
+                f"so {v['variable']} keeps its default"
+            )
+        elif above is None:
             where = f"the pool was slower up to d={below['d']}"
         elif below is None:
             where = f"the pool was faster down to d={above['d']}"
@@ -2022,7 +2035,8 @@ def render_calibration(report: dict) -> str:
         lines.append(f"{m.upper()}: {where}.{took}")
     lines += ["", "Set:"]
     lines += [f"  export {k}={v}" for k, v in report["settings"].items()]
-    lines += ["", report["note"]]
+    if any(v["cutoff"] is not None for v in report["methods"].values()):
+        lines += ["", report["note"]]
     return "\n".join(lines)
 
 
