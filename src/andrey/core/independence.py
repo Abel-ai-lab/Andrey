@@ -353,11 +353,11 @@ class KeptGram(tuple[np.ndarray, float]):
 
 
 def keep_grams(grams: list[tuple[np.ndarray, float]]) -> list[tuple[np.ndarray, float]]:
-    """``grams`` as :class:`KeptGram` values that share one scratch array, for a caller that tests
-    each of them against many fresh sides (GIN, BottomUpParceLiNGAM).
+    """``grams`` as :class:`KeptGram` values sharing one scratch array, for a caller (GIN) that
+    tests each gram against many fresh sides.
 
-    The transposes take ``8 n^2`` bytes per gram, as much as the grams themselves, and the scratch
-    array ``8 n^2`` bytes once.
+    Transposes take ``8 n^2`` bytes per gram, as much as the grams. The scratch array takes
+    ``8 n^2`` bytes once.
     """
     if not grams:
         return []

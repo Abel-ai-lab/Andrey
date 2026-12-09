@@ -55,10 +55,10 @@ names its pull request.
   one worker warns once when it nears the default. Fits using `kci`, `rcot`, `cmiknn`,
   `degen_gauss`, a test registered outside Andrey, or a backend pinned to a torch device run in the
   calling process. ([#1501])
-- `gin` and `bottom_up_parce_lingam` take less time on each HSIC test: each column's kernel matrix
-  keeps its transpose, so a test neither reads a strided transpose nor allocates new `n x n` arrays.
-  Every output is unchanged. The stored transposes take as much memory as the kernel matrices,
-  `8 n^2` bytes more per column for `n` rows. ([#1534])
+- `gin` takes less time on each HSIC test. Each column's kernel matrix stores its transpose, and one
+  `n x n` array is reused for products, so a test avoids strided transpose reads and new `n x n`
+  allocations. Every output is unchanged. For `n` rows, a fit holds `8 n^2` more bytes per column
+  for the transposes and `8 n^2` bytes once for the shared array. ([#1534])
 - `pc`, `fci`, and `cdnod` take less time with the `fisherz` test on complete data: the
   conditioning-size-1 pass of the skeleton search computes a p-value only when the partial
   correlation can separate the pair. `fci_jci`, `gfci`, `boss_fci`, `grasp_fci`, and
