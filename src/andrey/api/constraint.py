@@ -628,6 +628,7 @@ def fci(
     categorical: Sequence[str | int] | None = None,
     missing: str | None = None,
     possible_dsep: str | None = None,
+    possible_dsep_set: str = "restricted",
     seed: int | None = None,
     max_depth: int | None = None,
     knowledge: Knowledge | None = None,
@@ -753,6 +754,16 @@ def fci(
         ``"rank"``, ``"fast"`` under ``"position"``. ``"order_free"`` favors a result that does not
         depend on the column order; it gives up time on some large graphs, where its order needs
         more tests. ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
+    possible_dsep_set : {"restricted", "full"}, default="restricted"
+        The set the possible-d-separation step searches for a subset that separates each pair.
+        ``"restricted"`` keeps a reached node only when a node it was reached from has a possibly
+        directed path to the endpoint or to that node, and rebuilds the sets after each removal.
+        ``"full"`` is Possible-D-SEP [8]_, built once after the first collider pass: every node
+        joined to the endpoint by a path whose inner nodes are each a collider or form a triangle
+        with their neighbors on the path. ``"restricted"`` favors time and, on the simulated data
+        measured, accuracy; it gives up edges that exact tests would remove. ``"full"`` favors
+        removing every edge that exact tests can remove; it gives up time, which grows quickly with
+        the number of variables, and accuracy on the simulated data measured. See Notes.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
@@ -878,21 +889,28 @@ def fci(
     never hides an uncovered route through the same node. Rule R8 checks each pair of endpoints in
     both orders, so whether it fires does not depend on the node labels.
 
-    **Possible-d-separation set.** FCI builds each possible-d-separation set [2]_ [3]_ with a search
-    that walks out from one endpoint of the pair and keeps a node when a node it was reached from
-    has a possibly directed path, one with no arrowhead pointing back along it, to the endpoint or
-    to the node. FCI checks a node when the search reaches it, against the nodes it was reached
-    from so far, so the set depends on the order the search visits nodes. The set can be smaller
-    than the published definition of the set [2]_, so FCI can keep an edge that the published set
-    would remove, even with exact tests. FCI keeps this search because the published set grows
-    quickly with the graph, the search's set is the one FCI has been measured with, and on
-    simulated data the published set did not give more accurate PAGs. FCI tests every subset of the
-    set, except the empty set and the subsets of either endpoint's neighbors, which the first step
+    **Possible-d-separation set.** ``possible_dsep_set`` selects the set [2]_ [3]_ [8]_. Under
+    ``"restricted"``, the default, FCI searches outward from one endpoint of the pair and keeps a
+    node when a node it was reached from has a possibly directed path (no arrowhead pointing back
+    along it) to the endpoint or to that node. Each node is checked when reached, against the nodes
+    it was reached from so far, so the set depends on the visit order, and the sets are rebuilt
+    after each removal. The set can be smaller than Possible-D-SEP [8]_, so FCI can keep an edge
+    that Possible-D-SEP would remove, even with exact tests. Under ``"full"``, FCI builds
+    Possible-D-SEP for every node once, after the first collider pass, as Step 3 of [8]_ and
+    FCI-stable [4]_ do, so the sets do not depend on the node order; the search traverses each
+    edge once in each direction, so the set can also hold nodes reached only through some node
+    twice. With exact tests on latent graphs, ``"restricted"`` kept an edge absent from the true
+    PAG on under 1% of the graphs measured; on each, Possible-D-SEP held a set that separates the
+    pair. On simulated linear-Gaussian data with hidden variables, ``"full"`` gave PAGs farther
+    from the truth at 20 and 50 variables, took about two to three times as long at 20 variables,
+    and took tens of minutes on some 50-variable fits where ``"restricted"`` took under a second;
+    ``"restricted"`` is the default for these reasons. Under both, FCI tests every subset of the
+    set except the empty set and the subsets of either endpoint's neighbors, which the first step
     already tested. It visits the pairs one at a time, removes a pair as soon as a subset separates
-    it, and records that subset, so each removal changes the sets of the pairs after it. With
-    ``possible_dsep="order_free"``, the pairs, the nodes of each search, and the subsets follow a
-    tie rank computed from the data, as for :func:`~andrey.hc`, which moves with its
-    column when the columns are reordered; with ``"fast"``, they follow the column order.
+    it, and records that subset. With ``possible_dsep="order_free"``, the pairs, the nodes of each
+    search, and the subsets follow a tie rank computed from the data, as for :func:`~andrey.hc`,
+    which moves with its column when the columns are reordered; with ``"fast"``, they follow the
+    column order.
 
     **Collider rules.** ``collider_rule="conservative"``, conservative FCI [4]_ after the idea of
     conservative PC [5]_, and ``"majority"``, majority-rule FCI [4]_, decide each triple
@@ -969,6 +987,9 @@ def fci(
     .. [7] Tu, R., Zhang, C., Ackermann, P., Mohan, K., Kjellstrom, H., and Zhang, K. (2019). Causal
        discovery in the presence of missing data. Proceedings of Machine Learning Research 89,
        1762-1770.
+    .. [8] Colombo, D., Maathuis, M. H., Kalisch, M., and Richardson, T. S. (2012). Learning
+       high-dimensional directed acyclic graphs with latent and selection variables. Annals of
+       Statistics 40(1), 294-321.
 
     Examples
     --------
@@ -997,6 +1018,7 @@ def fci(
             collider_rule=collider_rule,
             categorical=mask,
             possible_dsep=resolve_possible_dsep(possible_dsep),
+            possible_dsep_set=possible_dsep_set,
             max_depth=max_depth,
             constraints=constraints,
             in_column_order=resolve_in_column_order(),
@@ -1092,6 +1114,7 @@ def gfci(
     collider_rule: str = "sepsets",
     categorical: Sequence[str | int] | None = None,
     possible_dsep: str | None = None,
+    possible_dsep_set: str = "restricted",
     edge_removal: str = "all",
     confounded_index: bool = True,
     seed: int | None = None,
@@ -1216,6 +1239,13 @@ def gfci(
         ``"rank"``, ``"fast"`` under ``"position"``. ``"order_free"`` favors a result that does not
         depend on the column order; it gives up time on some large graphs, where its order needs
         more tests. ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
+    possible_dsep_set : {"restricted", "full"}, default="restricted"
+        The set GFCI's possible-d-separation step searches for a subset that separates each pair.
+        As for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal,
+        and ``"full"`` is Possible-D-SEP [8]_, built once. ``"restricted"`` favors time and, on the
+        simulated data measured, accuracy; it gives up edges that exact tests would remove.
+        ``"full"`` favors removing every edge that exact tests can remove; it gives up time, which
+        grows quickly with the number of variables, and accuracy on the simulated data measured.
     edge_removal : {"all", "triangles"}, default="all"
         Which edges of the GES CPDAG the tests may remove. ``"all"`` tests every edge, and
         ``"triangles"`` only the edges in a triangle of the CPDAG, whose ends share a neighbor in
@@ -1373,9 +1403,9 @@ def gfci(
     Rule R5 turns a cycle of circle-circle edges into undirected edges only when the whole cycle,
     closing edge included, is uncovered, that is, no two nodes two steps apart on it are adjacent.
     It considers every circle path, up to a fixed search bound, and rule R8 checks each pair of
-    endpoints in both orders. GFCI shares FCI's possible-d-separation step [2]_ [4]_, in the order
-    ``possible_dsep`` selects, and its separating sets; the Notes of :func:`~andrey.fci` describe
-    both and the reasons for keeping them.
+    endpoints in both orders. GFCI shares FCI's possible-d-separation step [2]_ [4]_ [8]_, with
+    ``possible_dsep`` selecting the order and ``possible_dsep_set`` the set, and its separating
+    sets; the Notes of :func:`~andrey.fci` describe them and the reasons for the defaults.
 
     **Testing only the edges in triangles.** With ``edge_removal="triangles"``, the adjacency
     search and the possible-d-separation step test only the CPDAG's edges that lie in a triangle
@@ -1456,6 +1486,9 @@ def gfci(
        selection with large model spaces. Biometrika 95(3), 759-771.
     .. [7] Mooij, J. M., Magliacane, S., and Claassen, T. (2020). Joint causal inference from
        multiple contexts. JMLR 21(99), 1-108.
+    .. [8] Colombo, D., Maathuis, M. H., Kalisch, M., and Richardson, T. S. (2012). Learning
+       high-dimensional directed acyclic graphs with latent and selection variables. Annals of
+       Statistics 40(1), 294-321.
 
     Examples
     --------
@@ -1479,6 +1512,7 @@ def gfci(
         categorical=categorical,
         collider_rule=collider_rule,
         possible_dsep=resolve_possible_dsep(possible_dsep),
+        possible_dsep_set=possible_dsep_set,
         edge_removal=edge_removal,
         knowledge=knowledge,
         penalty_discount=penalty_discount,
@@ -1919,6 +1953,7 @@ def fci_jci(
     categorical: Sequence[str | int] | None = None,
     missing: str | None = None,
     possible_dsep: str | None = None,
+    possible_dsep_set: str = "restricted",
     confounded_index: bool = True,
     seed: int | None = None,
     max_depth: int | None = None,
@@ -2021,6 +2056,12 @@ def fci_jci(
         under ``"position"``. ``"order_free"`` favors a result that does not depend on the column
         order; it gives up time on some graphs, where its order needs more tests. ``"fast"`` favors
         time on some graphs; it gives up that independence.
+    possible_dsep_set : {"restricted", "full"}, default="restricted"
+        The set the possible-d-separation step searches for a subset that separates each pair. As
+        for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal, and
+        ``"full"`` is Possible-D-SEP [8]_, built once. ``"restricted"`` favors time; it gives up
+        edges that exact tests would remove. ``"full"`` favors removing every edge that exact tests
+        can remove; it gives up time, which grows quickly with the number of variables.
     confounded_index : bool, default=True
         Whether a hidden variable may cause both the index and a data variable. A patient's health,
         which decides both the hospital and an outcome, is one; allowing it is FCI-JCI1 [1]_.
@@ -2124,10 +2165,10 @@ def fci_jci(
     come from one domain, :func:`~andrey.fci`.
 
     The index is appended to the data as a last column, the context variable of Joint Causal
-    Inference [1]_, and FCI's adjacency search and possible-d-separation step run over the data and
-    the index, as for :func:`~andrey.fci`. Pooling makes the domain a common cause of every variable
-    it shifts; with the index among the variables, a test can condition on it, so two variables the
-    domain shifts together keep no edge unless they depend within the domains.
+    Inference [1]_, and FCI's adjacency search and possible-d-separation step [8]_ run over the data
+    and the index, as for :func:`~andrey.fci`. Pooling makes the domain a common cause of every
+    variable it shifts; with the index among the variables, a test can condition on it, so two
+    variables the domain shifts together keep no edge unless they depend within the domains.
 
     Before each collider pass, every edge the index keeps gets an arrowhead at its data variable,
     because no data variable causes the index (JCI Assumption 1). With ``confounded_index=False``,
@@ -2208,6 +2249,9 @@ def fci_jci(
     .. [7] Tu, R., Zhang, C., Ackermann, P., Mohan, K., Kjellstrom, H., and Zhang, K. (2019). Causal
        discovery in the presence of missing data. Proceedings of Machine Learning Research 89,
        1762-1770.
+    .. [8] Colombo, D., Maathuis, M. H., Kalisch, M., and Richardson, T. S. (2012). Learning
+       high-dimensional directed acyclic graphs with latent and selection variables. Annals of
+       Statistics 40(1), 294-321.
 
     Examples
     --------
@@ -2265,6 +2309,7 @@ def fci_jci(
             collider_rule=collider_rule,
             categorical=mask,
             possible_dsep=resolve_possible_dsep(possible_dsep),
+            possible_dsep_set=possible_dsep_set,
             confounded_index=confounded_index,
             max_depth=max_depth,
             constraints=constraints,

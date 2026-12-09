@@ -1,8 +1,10 @@
-"""FCI's ``possible_dsep``: both modes keep their recorded PAGs, and unknown values raise.
+"""FCI's ``possible_dsep`` and ``possible_dsep_set``: both orders keep their recorded PAGs, the
+default set is ``"restricted"``, and unknown values raise.
 
 ``test_fci_oracle`` and the recovery tests check that the default does not depend on the column
-order. The step reads the neighbor lists and semidirected reach of the marks once per version of
-the marks, and builds them again only after an edge is removed.
+order. The restricted step reads the neighbor lists and semidirected reach of the marks once per
+version of the marks, and builds them again only after an edge is removed; the full step builds
+every node's set once, before any removal.
 """
 
 from __future__ import annotations
@@ -59,6 +61,83 @@ def test_unknown_possible_dsep_raises(method, value):
         getattr(andrey, method)(
             np.random.default_rng(0).standard_normal((50, 3)), possible_dsep=value
         )
+
+
+@pytest.mark.parametrize("method", sorted(RECORDED))
+def test_restricted_is_the_default_set(method):
+    """``possible_dsep_set="restricted"``, given or left out, keeps the recorded PAG."""
+    setting, rows = RECORDED[method]
+    x = sample_scm(graph="erdos_renyi", latents=1, scale="standardize", **setting).data
+    recorded = np.array([[int(mark) for mark in row] for row in rows])
+    for options in ({}, {"possible_dsep_set": "restricted"}):
+        fit = getattr(andrey, method)(x, possible_dsep="fast", collider_rule="sepsets", **options)
+        np.testing.assert_array_equal(fit.structure.to_numpy(), recorded)
+
+
+def test_fci_jci_takes_the_restricted_set_by_default():
+    x = sample_scm(graph="erdos_renyi", d=8, n=400, density=3.0, latents=1, seed=4).data
+    env = np.repeat([0, 1], 200)
+    fits = [
+        andrey.fci_jci(x, env, **options) for options in ({}, {"possible_dsep_set": "restricted"})
+    ]
+    np.testing.assert_array_equal(fits[0].structure.to_numpy(), fits[1].structure.to_numpy())
+    assert fits[0].metadata["index_edges"] == fits[1].metadata["index_edges"]
+
+
+@pytest.mark.parametrize("method", ["fci", "gfci", "fci_jci"])
+def test_unknown_possible_dsep_set_raises(method):
+    x = np.random.default_rng(0).standard_normal((50, 3))
+    args = (x, np.repeat([0, 1], 25)) if method == "fci_jci" else (x,)
+    with pytest.raises(ValueError, match="possible_dsep_set must be one of 'restricted', 'full'"):
+        getattr(andrey, method)(*args, possible_dsep_set="published")
+    with pytest.raises(ValueError, match="possible_dsep_set must be 'restricted' or 'full'"):
+        fci.validate_possible_dsep("order_free", "Full")
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        {"d": 10, "n": 500, "density": 4.0, "latents": 1, "seed": 9},
+        {"d": 15, "n": 500, "density": 4.0, "latents": 2, "seed": 7},
+    ],
+)
+def test_the_full_sets_are_built_once_before_any_removal(monkeypatch, setting):
+    """Under ``"full"`` every node's set is built once, on the marks before any removal, so the
+    step equals one that searches the sets built in advance and never builds a restricted set."""
+    alpha = 0.05
+    x = sample_scm(graph="erdos_renyi", scale="standardize", **setting).data
+    test = make_indep_test("fisherz", x)
+    support, sepsets, _ = adjacency_search(test, x.shape[1], alpha)
+    marks = fci.circle_pag(support)
+    fci.orient_colliders(marks, sepsets)
+
+    n = marks.shape[0]
+    neighbors = fci._neighbor_lists(marks)
+    into = [set(fci._into(marks, v, ARROW)) for v in range(n)]
+    sets = [
+        fci._full_possible_dsep(v, neighbors, into, [set(u) for u in neighbors]) for v in range(n)
+    ]
+    reference, reference_sepsets = marks.copy(), dict(sepsets)
+    edges = [fci._edge_order(marks, i, j) for i in range(n) for j in range(i + 1, n) if marks[i, j]]
+    for na, nb in edges:
+        adj_a, adj_b = (set(np.flatnonzero(reference[v]).tolist()) for v in (na, nb))
+        for a, b in ((na, nb), (nb, na)):
+            dsep = sorted(sets[a] - {b}, key=lambda v: f"X{v + 1}", reverse=True)
+            if fci._try_remove_by_dsep(
+                reference, na, nb, dsep, adj_a, adj_b, test, alpha, reference_sepsets
+            ):
+                break
+
+    builds = {"full": 0, "restricted": 0}
+    for name, key in (("_full_possible_dsep", "full"), ("_possible_dsep", "restricted")):
+        monkeypatch.setattr(fci, name, _counting(getattr(fci, name), builds, key))
+    fci._remove_in_node_order(marks, test, alpha, sepsets, None, None, possible_dsep_set="full")
+
+    removed = (np.count_nonzero(support) - np.count_nonzero(marks != NULL)) // 2
+    assert removed >= 1, "the step must remove an edge on this generated dataset"
+    np.testing.assert_array_equal(marks, reference)
+    assert sepsets == reference_sepsets
+    assert builds == {"full": n, "restricted": 0}
 
 
 @pytest.mark.parametrize("seed", [24, 66])

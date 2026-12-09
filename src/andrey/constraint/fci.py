@@ -66,6 +66,7 @@ def fci(
     collider_rule: str = "majority",
     categorical: np.ndarray | None = None,
     possible_dsep: str = "order_free",
+    possible_dsep_set: str = "restricted",
     max_depth: int | None = None,
     constraints: Constraints | None = None,
     in_column_order: bool = False,
@@ -87,6 +88,8 @@ def fci(
     ``categorical``, a boolean mask of the categorical columns, reaches a mixed-data test.
     ``possible_dsep`` (``"order_free"`` or ``"fast"``) selects the order the possible-d-sep step
     visits the nodes in: the :func:`~andrey.core.ties.tie_ranks` order or the column order.
+    ``possible_dsep_set`` (``"restricted"`` or ``"full"``) selects the set that step searches
+    (:func:`_remove_by_possible_dsep`).
     ``in_column_order`` applies the orientation rules one firing at a time in column order instead
     of in order-free rounds (:func:`fci_orient`).
     ``max_depth`` caps the size of every conditioning set a test uses: the adjacency search, the
@@ -123,7 +126,7 @@ def fci(
     workers = backend.worker_count(workers)
 
     check_collider_rule(collider_rule)
-    validate_possible_dsep(possible_dsep)
+    validate_possible_dsep(possible_dsep, possible_dsep_set)
     test = make_indep_test(
         indep_test, X, categorical=categorical, seed=seed, degrees_of_freedom=degrees_of_freedom
     )
@@ -158,6 +161,7 @@ def fci(
         alpha,
         sepsets,
         possible_dsep=possible_dsep,
+        possible_dsep_set=possible_dsep_set,
         indep_test=indep_test,
         degrees_of_freedom=degrees_of_freedom,
         categorical=categorical,
@@ -394,9 +398,17 @@ def _fits(cond: list[int], max_depth: int | None) -> bool:
 # ---- R0: unshielded colliders -------------------------------------------------------------------
 
 
-def validate_possible_dsep(possible_dsep: str) -> None:
+#: The sets the possible-d-sep step can search (:func:`_remove_by_possible_dsep`).
+POSSIBLE_DSEP_SETS = ("restricted", "full")
+
+
+def validate_possible_dsep(possible_dsep: str, possible_dsep_set: str = "restricted") -> None:
     if possible_dsep not in ("order_free", "fast"):
         raise ValueError(f"possible_dsep must be 'order_free' or 'fast', got {possible_dsep!r}")
+    if possible_dsep_set not in POSSIBLE_DSEP_SETS:
+        raise ValueError(
+            f"possible_dsep_set must be 'restricted' or 'full', got {possible_dsep_set!r}"
+        )
 
 
 def _triple(a: int, b: int, c: int) -> tuple[int, int, int]:
@@ -553,6 +565,40 @@ def _possible_dsep(
     # Sort by descending labels "X{i+1}". Lexicographic order differs from numeric order
     # at two digits; this order decides which separating subset is found and recorded first.
     return sorted(dsep, key=lambda v: f"X{v + 1}", reverse=True)
+
+
+def _full_possible_dsep(
+    x: int, neighbors: list[list[int]], into: list[set[int]], near: list[set[int]]
+) -> set[int]:
+    """Possible-D-SEP of ``x`` (Colombo et al. 2012, Definition 3.3): every node ``v`` other than
+    ``x`` joined to ``x`` by a path where each inner node ``b`` between ``a`` and ``c`` is a
+    collider (arrowheads at ``b`` in ``a *-> b <-* c``) or forms a triangle with them (``a`` and
+    ``c`` adjacent).
+
+    ``neighbors``, ``into``, and ``near`` are as for :func:`_possible_dsep`. Extending a path from
+    ``a`` through ``b`` to ``c`` depends only on ``a``, ``b``, and ``c``, so the search traverses
+    each edge once in each direction, and the set does not depend on the node order. A route may
+    repeat a node, so the set holds every node of the definition and can hold more; any superset of
+    D-SEP keeps FCI's guarantee (Colombo et al. 2012, Section 3). The set does not depend on the
+    pair's other endpoint (Remark 3.1 there), so routes may pass through it and the caller leaves it
+    out.
+    """
+    taken = {(x, b) for b in neighbors[x]}
+    queue = deque(taken)
+    found = set(neighbors[x])
+    while queue:
+        a, b = queue.popleft()
+        into_b, near_a = into[b], near[a]
+        a_arrow = a in into_b
+        for c in neighbors[b]:
+            if c == a or (b, c) in taken:
+                continue
+            if (a_arrow and c in into_b) or c in near_a:
+                taken.add((b, c))
+                queue.append((b, c))
+                found.add(c)
+    found.discard(x)
+    return found
 
 
 # The most subsets one possible-d-sep run asks a test for at once (see _separating_choice).
@@ -779,6 +825,7 @@ def possible_dsep_step(
     sepsets: SeparatingSets,
     *,
     possible_dsep: str,
+    possible_dsep_set: str = "restricted",
     indep_test: str,
     degrees_of_freedom: str = "mean",
     categorical: np.ndarray | None,
@@ -795,6 +842,7 @@ def possible_dsep_step(
     (:func:`_remove_by_possible_dsep`). ``possible_dsep="fast"`` visits the nodes in column order
     with ``test``; ``"order_free"`` visits them in the :func:`~andrey.core.ties.tie_ranks` order,
     with an ``indep_test`` test over ``X``'s columns in that order (:func:`_test_in_rank_order`).
+    ``possible_dsep_set`` selects the sets the step searches (:func:`_remove_by_possible_dsep`).
     The pairs the required edges of ``constraints`` join, and those marked in the boolean ``keep``
     (both ways), are never tested. ``workers`` worker processes share the larger searches. Every
     kept edge then becomes ``o-o``, and
@@ -808,7 +856,14 @@ def possible_dsep_step(
         keep = required if keep is None else keep | required
     if possible_dsep == "fast":
         _remove_by_possible_dsep(
-            marks, test, alpha, sepsets, keep=keep, max_depth=max_depth, workers=workers
+            marks,
+            test,
+            alpha,
+            sepsets,
+            keep=keep,
+            max_depth=max_depth,
+            workers=workers,
+            possible_dsep_set=possible_dsep_set,
         )
     else:
         by_rank, ranked_test = _test_in_rank_order(
@@ -825,6 +880,7 @@ def possible_dsep_step(
             keep=keep,
             max_depth=max_depth,
             workers=workers,
+            possible_dsep_set=possible_dsep_set,
         )
     marks = circle_pag(marks != NULL)
     knowledge_marks(marks, constraints)
@@ -845,13 +901,18 @@ def _remove_by_possible_dsep(
     keep: np.ndarray | None = None,
     max_depth: int | None = None,
     workers: int = 1,
+    possible_dsep_set: str = "restricted",
 ) -> None:
     """Prune edges the plain skeleton kept but a possible-d-sep conditioning set separates.
 
     Visits the pairs one at a time and searches each endpoint's possible-d-sep set for a
     conditioning subset outside either endpoint's adjacency, of at most ``max_depth`` members when
-    one is given; the first subset found removes the pair at once, so each removal changes the sets
-    of the pairs after it, and is stored under the endpoint order returned by ``_edge_order``. A
+    one is given; the first subset found removes the pair at once and is stored under the endpoint
+    order returned by ``_edge_order``. ``possible_dsep_set="restricted"`` searches the sets of
+    :func:`_possible_dsep`, rebuilt after each removal, so each removal changes the sets of the
+    pairs after it. ``"full"`` searches Possible-D-SEP (:func:`_full_possible_dsep`), built once
+    per node on the marks before any removal, as Step 3 of FCI in Colombo et al. (2012) does, so a
+    removal changes only the adjacencies of the pairs after it. A
     pair marked in the boolean ``keep`` (the required edges and, under GFCI's
     ``edge_removal="triangles"``, the edges in no triangle of its CPDAG; both ways) is never tested.
     The pairs, their endpoints, and the nodes of each set are visited in column order. ``by_rank``,
@@ -878,12 +939,16 @@ def _remove_by_possible_dsep(
     try:
         with backend.one_blas_thread() if pins_blas(test) else nullcontext():
             if by_rank is None:
-                _remove_in_node_order(marks, test, alpha, sepsets, keep, max_depth, pool)
+                _remove_in_node_order(
+                    marks, test, alpha, sepsets, keep, max_depth, pool, possible_dsep_set
+                )
                 return
             ranked = marks[np.ix_(by_rank, by_rank)]
             ranked_keep = None if keep is None else keep[np.ix_(by_rank, by_rank)]
             found: dict[tuple[int, int], tuple[int, ...]] = {}
-            _remove_in_node_order(ranked, test, alpha, found, ranked_keep, max_depth, pool)
+            _remove_in_node_order(
+                ranked, test, alpha, found, ranked_keep, max_depth, pool, possible_dsep_set
+            )
     finally:
         if pool is not None:
             pool.close()
@@ -931,6 +996,7 @@ def _remove_in_node_order(
     keep: np.ndarray | None,
     max_depth: int | None,
     pool: SkeletonWorkerPool | None = None,
+    possible_dsep_set: str = "restricted",
 ) -> None:
     """:func:`_remove_by_possible_dsep` in the order of the node indices."""
     rows, cols = np.nonzero(np.triu(marks != NULL, 1))
@@ -939,13 +1005,19 @@ def _remove_in_node_order(
     neighbors, reach = _neighbor_lists(marks), _semidirected_reach(marks)
     into = [set(_into(marks, b, ARROW)) for b in range(marks.shape[0])]
     near = [set(nodes) for nodes in neighbors]
+    full = None
+    if possible_dsep_set == "full":
+        full = [_full_possible_dsep(v, neighbors, into, near) for v in range(marks.shape[0])]
     for na, nb in edges:
         if not _adjacent(marks, na, nb) or (keep is not None and keep[na, nb]):
             continue
         adj_a, adj_b = set(neighbors[na]), set(neighbors[nb])
         tested: set[int] = set()
         for a, b in ((na, nb), (nb, na)):
-            dsep = _possible_dsep(a, b, neighbors, reach, into, near)
+            if full is None:
+                dsep = _possible_dsep(a, b, neighbors, reach, into, near)
+            else:  # descending labels, as _possible_dsep returns them
+                dsep = sorted(full[a] - {b}, key=lambda v: f"X{v + 1}", reverse=True)
             if _try_remove_by_dsep(
                 marks, na, nb, dsep, adj_a, adj_b, test, alpha, sepsets, max_depth, pool, tested
             ):

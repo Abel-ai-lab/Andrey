@@ -8,6 +8,7 @@ display the parameter defaults defined here.
 
 from __future__ import annotations
 
+from andrey.constraint.fci import POSSIBLE_DSEP_SETS
 from andrey.constraint.pc import COLLIDER_ORDERS
 from andrey.core.ci import CONTINUOUS_INDEP_TESTS
 from andrey.core.ci_missing import EM, EM_METHODS
@@ -48,6 +49,9 @@ _POSSIBLY_SEPARABLE = concept_param("possibly_separable")
 _LINKS_POSSIBLY_SEPARABLE = concept_param("possibly_separable")
 _POSSIBLE_DSEP = ParamSpec(
     name="possible_dsep", type="str", default=None, choices=("order_free", "fast"), nullable=True
+)
+_POSSIBLE_DSEP_SET = ParamSpec(
+    name="possible_dsep_set", type="str", default="restricted", choices=POSSIBLE_DSEP_SETS
 )
 _COLLIDER_ORDER = ParamSpec(
     name="collider_order", type="str", default=None, choices=COLLIDER_ORDERS, nullable=True
@@ -139,6 +143,7 @@ _add(
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
+            _POSSIBLE_DSEP_SET,
             _TEST_SEED,
         ),
     )
@@ -172,6 +177,7 @@ _add(
             _COLLIDER_RULE_SEPSETS,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
+            _POSSIBLE_DSEP_SET,
             concept_param("edge_removal"),
             concept_param("confounded_index"),
             _TEST_SEED,
@@ -261,6 +267,7 @@ _add(
             _POSSIBLY_SEPARABLE,
             _CATEGORICAL,
             _POSSIBLE_DSEP,
+            _POSSIBLE_DSEP_SET,
             concept_param("confounded_index"),
             _TEST_SEED,
         ),
