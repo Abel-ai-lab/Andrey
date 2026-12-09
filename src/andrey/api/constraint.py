@@ -897,20 +897,20 @@ def fci(
     after each removal. The set can be smaller than Possible-D-SEP [8]_, so FCI can keep an edge
     that Possible-D-SEP would remove, even with exact tests. Under ``"full"``, FCI builds
     Possible-D-SEP for every node once, after the first collider pass, as Step 3 of [8]_ and
-    FCI-stable [4]_ do, so the sets do not depend on the node order; the search traverses each
-    edge once in each direction, so the set can also hold nodes reached only through some node
-    twice. With exact tests on latent graphs, ``"restricted"`` kept an edge absent from the true
-    PAG on under 1% of the graphs measured; on each, Possible-D-SEP held a set that separates the
-    pair. On simulated linear-Gaussian data with hidden variables, ``"full"`` gave PAGs farther
-    from the truth at 20 and 50 variables, took about two to three times as long at 20 variables,
-    and took tens of minutes on some 50-variable fits where ``"restricted"`` took under a second;
-    ``"restricted"`` is the default for these reasons. Under both, FCI tests every subset of the
-    set except the empty set and the subsets of either endpoint's neighbors, which the first step
-    already tested. It visits the pairs one at a time, removes a pair as soon as a subset separates
-    it, and records that subset. With ``possible_dsep="order_free"``, the pairs, the nodes of each
-    search, and the subsets follow a tie rank computed from the data, as for :func:`~andrey.hc`,
-    which moves with its column when the columns are reordered; with ``"fast"``, they follow the
-    column order.
+    FCI-stable [4]_ do, so the sets do not depend on the node order; the search traverses each edge
+    once in each direction, so the set can also hold nodes reached only through some node twice.
+    With exact tests on latent graphs, ``"restricted"`` kept an edge absent from the true PAG on
+    under 1% of the graphs measured; on each, Possible-D-SEP held a set that separates the pair. On
+    simulated linear-Gaussian data with hidden variables, ``"full"``'s PAGs were farther from the
+    truth in median at 20 variables and on nearly every dataset at 50; it took about two to three
+    times as long at 20 variables, and tens of minutes on some 50-variable fits where
+    ``"restricted"`` took under a second. ``"restricted"`` is the default for these reasons. Under
+    both, FCI tests every subset of the set except the empty set and the subsets of either
+    endpoint's neighbors, which the first step already tested. It visits the pairs one at a time,
+    removes a pair as soon as a subset separates it, and records that subset. With
+    ``possible_dsep="order_free"``, the pairs, the nodes of each search, and the subsets follow a
+    tie rank computed from the data, as for :func:`~andrey.hc`, which moves with its column when the
+    columns are reordered; with ``"fast"``, they follow the column order.
 
     **Collider rules.** ``collider_rule="conservative"``, conservative FCI [4]_ after the idea of
     conservative PC [5]_, and ``"majority"``, majority-rule FCI [4]_, decide each triple
