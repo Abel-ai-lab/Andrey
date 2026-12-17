@@ -708,7 +708,8 @@ def fci(
         ``x`` and ``y`` again given every subset of ``x``'s neighbors and every subset of ``y``'s
         neighbors, and count the subsets that separate them (``p >= alpha``). If at least one does,
         ``"conservative"`` makes ``z`` a collider when none of them contains it and a non-collider
-        when all do; ``"majority"`` when fewer than half contain it and when more than half do. Any
+        when all do; ``"majority"`` when fewer than half contain it and when more than half do. If
+        none does, the separating set that removed the edge decides, as under ``"sepsets"``. Any
         other triple is ambiguous, and no rule orients through it. Both run up to
         ``2**degree(x) + 2**degree(y)`` extra tests per pair. ``"sepsets"`` favors orienting more
         edges when effects are weak and rows are few compared with the variables; it gives up the
@@ -901,14 +902,15 @@ def fci(
     included, and keep the subsets that separate them; a subset both offer counts twice. Under
     ``"conservative"``, ``z`` is a collider when no kept subset contains it, a non-collider when
     every one does, and ambiguous otherwise. Under ``"majority"``, ``z`` is a collider when fewer
-    than half contain it, a non-collider when more than half do, and ambiguous at exactly half. A
-    triple whose ends no subset separates is ambiguous under both, as both rules call a triple
-    unambiguous only when some subset separates its ends [4]_ (Sections 4.2 and 4.4): the
+    than half contain it, a non-collider when more than half do, and ambiguous at exactly half. The
     separating set that removed the edge, from a possible-d-separation set or an earlier
-    neighborhood, does not vote. An ambiguous triple is never oriented as a collider, and rules
-    R1-R10 do not read it as a non-collider, so endpoints around it can stay circles. A vote reads
-    only the skeleton and the tests, so the rules keep the result independent of the column order
-    wherever ``"sepsets"`` does.
+    neighborhood, does not vote and need not lie among the ends' neighbors. When no subset separates
+    the ends, that set decides the triple, as under ``"sepsets"`` and in conservative FCI [8]_
+    (Section 3, condition (ii)); the triple stays ambiguous when a subset was not tested for want
+    of rows. An ambiguous triple is never oriented as a collider, and rules R1-R10 do not read it as
+    a non-collider, so endpoints around it can stay circles. A vote reads only the skeleton, the
+    tests, and the recorded separating sets, so the rules keep the result independent of the column
+    order wherever ``"sepsets"`` does.
 
     **Separating sets.** When several conditioning sets of the same size make a pair independent
     in the first step, FCI records their union as the pair's separating set. FCI keeps the union
@@ -969,6 +971,9 @@ def fci(
     .. [7] Tu, R., Zhang, C., Ackermann, P., Mohan, K., Kjellstrom, H., and Zhang, K. (2019). Causal
        discovery in the presence of missing data. Proceedings of Machine Learning Research 89,
        1762-1770.
+    .. [8] Colombo, D., Maathuis, M. H., Kalisch, M., and Richardson, T. S. (2012). Learning
+       high-dimensional directed acyclic graphs with latent and selection variables. Ann. Statist.
+       40(1), 294-321.
 
     Examples
     --------
@@ -1195,8 +1200,9 @@ def gfci(
         subset of ``y``'s neighbors and count the subsets that separate them (``p >= alpha``), as
         for :func:`~andrey.fci`. If at least one does, ``"conservative"`` makes ``z`` a collider
         when none of them contains it and a non-collider when all do; ``"majority"`` when fewer than
-        half contain it and when more than half do. Any other triple is ambiguous, and no rule
-        orients through it. Both run ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden
+        half contain it and when more than half do. If none does, the recorded separating set
+        decides, as for :func:`~andrey.fci`. Any other triple is ambiguous, and no rule orients
+        through it. Both run ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden
         variables the rules differ less than in :func:`~andrey.pc` and :func:`~andrey.fci`:
         ``"conservative"`` favors fewer false arrowheads and gives up true ones, with about the same
         overall error as ``"sepsets"``, and ``"majority"`` gives about the graph of ``"sepsets"``.
@@ -1988,7 +1994,8 @@ def fci_jci(
         that separate them, with the index among the variables, which, if at least one subset
         separates them, makes ``z`` a collider when none of them contains it and a non-collider when
         all do (``"conservative"`` [4]_ [5]_), or when fewer than half and when more than half do
-        (``"majority"`` [4]_). Any other triple is ambiguous, and no rule orients through it.
+        (``"majority"`` [4]_). If no subset separates them, the recorded separating set decides. Any
+        other triple is ambiguous, and no rule orients through it.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
         How the orientation rules read a triple with a side listed in
         ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
