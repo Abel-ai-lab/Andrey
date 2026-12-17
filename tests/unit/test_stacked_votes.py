@@ -110,10 +110,17 @@ def _sepsets(marks: np.ndarray, seed: int) -> dict[tuple[int, int], tuple[int, .
     return sepsets
 
 
-def _vote(test, marks, rule, max_depth=None, skip=frozenset(), seed=0):
+def _vote(test, marks, rule, max_depth=None, skip=frozenset(), seed=0, recorded_fallback=False):
     sepsets = _sepsets(marks, seed)
     ambiguous = vote_triples(
-        marks.copy(), test, ALPHA, sepsets, rule, max_depth=max_depth, skip=skip
+        marks.copy(),
+        test,
+        ALPHA,
+        sepsets,
+        rule,
+        max_depth=max_depth,
+        skip=skip,
+        recorded_fallback=recorded_fallback,
     )
     return ambiguous, list(sepsets.items())
 
@@ -146,6 +153,36 @@ def test_the_stacked_vote_equals_the_pair_by_pair_vote(
     got = _vote(_build(stacked, X, mask), marks, rule, max_depth, seed=seed)
     assert got == want
     assert want[1] != list(_sepsets(marks, seed).items()), "the case must decide some triples"
+
+
+@pytest.mark.parametrize(("stacked", "per_pair"), TESTS)
+@pytest.mark.parametrize("rule", ["conservative", "majority"])
+def test_both_votes_leave_the_same_triples_to_the_recorded_sets(
+    monkeypatch: pytest.MonkeyPatch, stacked, per_pair, rule
+) -> None:
+    """With ``recorded_fallback``, both routes leave a triple to its recorded set exactly when no
+    subset separates its ends and a set is recorded; those sets stay as they are."""
+    X, marks, mask = _case(0, mixed=issubclass(stacked, DGTest))
+    # Without the edges of its triangles, the skeleton has dependent ends no subset separates.
+    adjacent = marks != 0
+    triangle = adjacent & (adjacent.astype(int) @ adjacent.astype(int) > 0)
+    marks = np.where(triangle, np.int8(0), marks)
+    reference = _build(per_pair, X, mask)
+    plain = _vote(reference, marks, rule)
+    want = _vote(reference, marks, rule, recorded_fallback=True)
+    _no_pair_by_pair_vote(monkeypatch)
+    assert _vote(_build(stacked, X, mask), marks, rule, recorded_fallback=True) == want
+    recorded = _sepsets(marks, 0)
+    neighbors = [np.flatnonzero(row).tolist() for row in marks != 0]
+    left = set()
+    for a, b, c in plain[0]:
+        found, _ = _separating_votes(reference, a, c, neighbors, ALPHA, None)
+        if not found and ((a, c) in recorded or (c, a) in recorded):
+            left.add((a, b, c))
+    assert left, "the case must leave some triples to their recorded sets"
+    assert want[0] == plain[0] - left
+    kept = dict(want[1])
+    assert all(kept.get(key) == recorded.get(key) for a, _, c in left for key in ((a, c), (c, a)))
 
 
 @pytest.mark.parametrize("seed", range(3))

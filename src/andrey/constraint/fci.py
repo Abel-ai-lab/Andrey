@@ -176,7 +176,14 @@ def fci(
     ambiguous = unseparated_triples(adjacency, sepsets, constraints, undecided)
     if collider_rule != "sepsets":
         ambiguous |= vote_triples(
-            marks, test, alpha, sepsets, collider_rule, max_depth=max_depth, skip=ambiguous
+            marks,
+            test,
+            alpha,
+            sepsets,
+            collider_rule,
+            max_depth=max_depth,
+            skip=ambiguous,
+            recorded_fallback=True,
         )
     ambiguous |= flagged_triples(adjacency, flagged)
     if _ambiguous is not None:

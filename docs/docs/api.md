@@ -350,7 +350,9 @@ the separating set that removed the edge `x - y`; it orients the most edges, wit
 arrowheads. `"conservative"` (Ramsey, Zhang, and Spirtes 2006) and `"majority"` (Colombo and
 Maathuis 2014) test `x` and `y` again given every subset of either one's neighbors and, if at least
 one subset separates them, make `z` a collider when none, or fewer than half, of the separating
-subsets contain it. `"conservative"` gives the fewest false arrowheads and leaves more edges
+subsets contain it. In `fci`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, if no subset
+separates them, the separating set that removed the edge decides, as in conservative FCI (Colombo et
+al. 2012). `"conservative"` gives the fewest false arrowheads and leaves more edges
 undirected; `"majority"` lies between the two, with far fewer false arrowheads than `"sepsets"`. A
 triple the vote cannot decide is ambiguous: no rule orients through it, and
 `metadata["ambiguous_triples"]` lists it. Each method's Notes give every outcome. The default is

@@ -34,6 +34,13 @@ names its pull request.
   `sample_unitless`, `sample_lag_stack`, and `sample_autocorrelated_stack`, with no aliases. See
   the [upgrade guide](https://andrey.abel.ai/docs/guides/upgrading.html) for old and new calls.
   ([#1531])
+- Under `collider_rule="majority"` or `"conservative"`, `fci`, `gfci`, `fci_jci`, `boss_fci`, and
+  `grasp_fci` decide a triple from the separating set that removed the edge when no subset of its
+  ends' neighbors separates the ends, instead of leaving it ambiguous (matching `"sepsets"` and
+  conservative FCI, Colombo et al., 2012). That set, from possible-d-separation or an earlier
+  neighborhood, need not lie among the ends' neighbors. At its default, `fci` can return a
+  different PAG with fewer `ambiguous_triples`; the others change only under these non-default
+  rules. `pc`, `cdnod`, and the PCMCI family do not change. ([#1555])
 
 ### Added
 
@@ -3983,3 +3990,4 @@ First alpha release.
 [#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546
 [#1548]: https://github.com/Abel-ai-lab/Andrey/pull/1548
 [#1553]: https://github.com/Abel-ai-lab/Andrey/pull/1553
+[#1555]: https://github.com/Abel-ai-lab/Andrey/pull/1555
