@@ -374,7 +374,13 @@ def fci_from_pattern(
             frozenset(
                 triple
                 for triple in vote_triples(
-                    marks, test, alpha, sepsets, collider_rule, max_depth=max_depth
+                    marks,
+                    test,
+                    alpha,
+                    sepsets,
+                    collider_rule,
+                    max_depth=max_depth,
+                    recorded_fallback=True,
                 )
                 if _adjacent(pattern, triple[0], triple[2])
             )

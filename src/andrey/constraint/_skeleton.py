@@ -1360,6 +1360,7 @@ def vote_triples(
     *,
     max_depth: int | None = None,
     skip: Collection[tuple[int, int, int]] = frozenset(),
+    recorded_fallback: bool = False,
 ) -> frozenset[tuple[int, int, int]]:
     """Decide every unshielded triple of ``marks`` by ``rule``, ``"conservative"`` or
     ``"majority"``; rewrite ``sepsets`` to match and return the ambiguous triples.
@@ -1369,15 +1370,19 @@ def vote_triples(
     ``a``'s neighbors, then every subset of ``c``'s, the empty set included, up to ``max_depth``
     members when one is given: a subset both endpoints offer is tested and counted twice. A subset
     separates the pair when its p-value is at least ``alpha``. :func:`collider_verdict` decides the
-    triple from the separating subsets and those not tested for want of rows, and a pair no subset
-    separates leaves its triples ambiguous:
-    the conservative and majority rules call a triple unambiguous only when at least one subset of
-    its ends' neighbors separates them [1]_ (Section 4.2), in PC and, after the
-    possible-d-separation step, in FCI (Section 4.4). The separating sets already recorded do not
-    vote. A collider removes ``b`` from the pair's separating sets and a non-collider adds it, under
-    both key orders, a missing order taking the other's set first; an ambiguous triple leaves them
-    as they are. A triple in ``skip``, keyed ``(a, b, c)`` with ``a < c``, is neither voted nor
-    returned.
+    triple from the separating subsets and those not tested for want of rows. The separating sets
+    already recorded do not vote. A pair no subset separates leaves its triples ambiguous: the
+    conservative and majority rules of PC call a triple unambiguous only when at least one subset
+    of its ends' neighbors separates them [1]_ (Section 4.2). With ``recorded_fallback``, as in FCI,
+    a pair no subset separates, with every subset tested and a separating set recorded, is left to
+    that set instead: its triples are not ambiguous and its sets stay as they are, so the recorded
+    set decides them as under ``"sepsets"``. FCI records sets from earlier neighborhoods and from
+    the possible-d-separation step, which need not lie among the ends' final neighbors, and its
+    conservative rule calls such a triple unambiguous and orients it from the recorded set [2]_
+    (Section 3, condition (ii)). A collider removes ``b`` from the pair's separating sets and a
+    non-collider adds it, under both key orders, a missing order taking the other's set first; an
+    ambiguous triple leaves them as they are. A triple in ``skip``, keyed ``(a, b, c)`` with
+    ``a < c``, is neither voted nor returned.
 
     Each pair is tested once, however many middle nodes it has, so every middle node counts the
     p-values one test of the pair gives. A FisherZ, StudentT, NormalScores, or degenerate Gaussian
@@ -1395,6 +1400,9 @@ def vote_triples(
     ----------
     .. [1] Colombo, D., and Maathuis, M. H. (2014). Order-independent constraint-based causal
        structure learning. JMLR 15, 3921-3962.
+    .. [2] Colombo, D., Maathuis, M. H., Kalisch, M., and Richardson, T. S. (2012). Learning
+       high-dimensional directed acyclic graphs with latent and selection variables. Ann. Statist.
+       40(1), 294-321.
     """
     adjacency = marks != NULL
     triples = _unshielded_triples(adjacency, skip)
@@ -1412,6 +1420,8 @@ def vote_triples(
         for a, b, c, (separating, holding, skipped, skipped_holding) in zip(
             firsts, middles, seconds, tallies
         ):
+            if recorded_fallback and _left_to_record(sepsets, a, c, separating, skipped):
+                continue
             verdict = count_verdict(separating, holding, rule, skipped, skipped_holding)
             _record_verdict(sepsets, ambiguous, a, b, c, verdict)
         return frozenset(ambiguous)
@@ -1421,9 +1431,18 @@ def vote_triples(
         if (a, c) not in votes:
             votes[a, c] = _separating_votes(test, a, c, neighbor_lists, alpha, max_depth)
         found, skipped_subsets = votes[a, c]
+        if recorded_fallback and _left_to_record(sepsets, a, c, len(found), len(skipped_subsets)):
+            continue
         verdict = collider_verdict(found, b, rule, skipped_subsets)
         _record_verdict(sepsets, ambiguous, a, b, c, verdict)
     return frozenset(ambiguous)
+
+
+def _left_to_record(sepsets: SeparatingSets, a: int, c: int, separating: int, skipped: int) -> bool:
+    """Whether :func:`vote_triples` leaves the triples of ``(a, c)`` to its recorded separating
+    set under ``recorded_fallback``: no subset separates the pair, none went untested, and
+    ``sepsets`` holds a set for it."""
+    return not separating and not skipped and separating_set(sepsets, a, c) is not None
 
 
 def _record_verdict(
