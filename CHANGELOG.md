@@ -100,6 +100,11 @@ names its pull request.
   configuration page says where a Windows worker pool writes its temporary files. The former names
   `andrey.viz.draw` and `andrey.data.missingness.draw` have no reference page; the old
   `andrey.viz.draw` page redirects to `andrey.viz.plot`. Outputs are unchanged. ([#1548])
+- For contributors, the FCI-JCI recovery test in the paper's setting pools seeds 0-2 instead of
+  asserting per seed, requiring total SHD below 0.85 x empty-graph SHD and skeleton precision of at
+  least 0.95. The reference implementations meet each part of this bar on at least 99% of random
+  triples of datasets from the test's generator, and the authors' code and pcalg miss the per-seed
+  bar of 0.7 x empty-graph SHD on 40-43% of those datasets. ([#1553])
 
 ### Deprecated
 
@@ -3977,3 +3982,4 @@ First alpha release.
 [#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
 [#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546
 [#1548]: https://github.com/Abel-ai-lab/Andrey/pull/1548
+[#1553]: https://github.com/Abel-ai-lab/Andrey/pull/1553
