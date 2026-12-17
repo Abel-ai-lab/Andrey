@@ -7,6 +7,7 @@ the final skeleton and decides the middle node from the share of separating subs
 from __future__ import annotations
 
 import inspect
+from itertools import combinations
 
 import networkx as nx
 import numpy as np
@@ -15,9 +16,10 @@ import pytest
 import andrey
 from andrey import data
 from andrey.constraint._skeleton import vote_triples
-from andrey.core import ARROW, CIRCLE, NULL, TAIL, ci
+from andrey.core import ARROW, CIRCLE, NULL, TAIL, GraphStructure, ci
 from andrey.core.orient import separating_set
 from andrey.metrics import to_cpdag
+from andrey.search.gfci import fci_from_pattern
 
 VOTING = ("conservative", "majority")
 RULES = ("sepsets", *VOTING)
@@ -77,6 +79,33 @@ def test_no_separating_subset(rule):
     assert sepsets == {(0, 2): (1,)}
 
 
+@pytest.mark.parametrize("rule", VOTING)
+@pytest.mark.parametrize(
+    ("sepsets", "pvalue", "left"),
+    [
+        ({(0, 2): (1,)}, 0.0, True),
+        ({(2, 0): ()}, 0.0, True),
+        ({}, 0.0, False),
+        ({(0, 2): (1,)}, float("nan"), False),
+    ],
+    ids=["recorded", "recorded under the other key", "none recorded", "not tested"],
+)
+def test_no_separating_subset_with_the_recorded_fallback(rule, sepsets, pvalue, left):
+    """The recorded set decides the triple when every subset was tested and none separates; the
+    triple is ambiguous when no set is recorded or a subset was not tested."""
+    recorded = dict(sepsets)
+    ambiguous = vote_triples(
+        _skeleton(3, [(0, 1), (1, 2)], CIRCLE),
+        lambda *args: pvalue,
+        0.5,
+        sepsets,
+        rule,
+        recorded_fallback=True,
+    )
+    assert ambiguous == (frozenset() if left else {(0, 1, 2)})
+    assert sepsets == recorded
+
+
 def _scripted(name: str, separations: dict[tuple[int, int], set[tuple[int, ...]]]):
     """Register a test, as ``name``, that separates each pair exactly given its listed sets."""
 
@@ -105,18 +134,48 @@ OUT_OF_REACH = {(1, 3): {()}, (2, 3): {()}, (0, 2): {(3,)}, (0, 3): {(1,)}}
 
 @pytest.mark.parametrize("method", ["pc", "fci"])
 @pytest.mark.parametrize("rule", VOTING)
-def test_a_pair_no_neighbor_subset_separates_leaves_its_triple_ambiguous(monkeypatch, method, rule):
+def test_a_pair_no_neighbor_subset_separates(monkeypatch, method, rule):
+    """PC leaves the triple ambiguous; FCI decides it from the recorded set, as ``"sepsets"``."""
     monkeypatch.setitem(ci._CI_REGISTRY, *_scripted("scripted-out-of-reach", OUT_OF_REACH))
     x = np.random.default_rng(0).standard_normal((50, 4))
     out = getattr(andrey, method)(x, indep_test="scripted-out-of-reach", collider_rule=rule)
     marks = out.structure.to_numpy()
-    assert out.metadata["ambiguous_triples"] == [[0, 1, 2]]
-    assert marks[1, 0] != ARROW and marks[1, 2] != ARROW
     # The recorded set, (3,), leaves out 1, so the standard rule orients the collider.
     standard = getattr(andrey, method)(
         x, indep_test="scripted-out-of-reach", collider_rule="sepsets"
     ).structure.to_numpy()
     assert standard[1, 0] == standard[1, 2] == ARROW
+    if method == "pc":
+        assert out.metadata["ambiguous_triples"] == [[0, 1, 2]]
+        assert marks[1, 0] != ARROW and marks[1, 2] != ARROW
+    else:
+        assert out.metadata["ambiguous_triples"] == []
+        np.testing.assert_array_equal(marks, standard)
+
+
+@pytest.mark.parametrize("possible_dsep", [None, "order_free"])
+@pytest.mark.parametrize("rule", VOTING)
+def test_the_test_phase_of_gfci_decides_it_from_the_recorded_set(monkeypatch, possible_dsep, rule):
+    """From a pattern that joins every pair, so the separating sets decide every triple, GFCI's
+    test phase leaves no triple ambiguous and gives the PAG of ``"sepsets"``."""
+    monkeypatch.setitem(ci._CI_REGISTRY, *_scripted("scripted-out-of-reach", OUT_OF_REACH))
+    x = np.random.default_rng(0).standard_normal((50, 4))
+    complete = GraphStructure.from_numpy(
+        _skeleton(4, list(combinations(range(4), 2)), TAIL), kind="cpdag"
+    )
+    phase = dict(
+        alpha=0.05,
+        indep_test="scripted-out-of-reach",
+        categorical=None,
+        possible_dsep=possible_dsep,
+        in_column_order=False,
+    )
+    ambiguous: set = set()
+    marks = fci_from_pattern(x, complete, collider_rule=rule, _ambiguous=ambiguous, **phase)
+    standard = fci_from_pattern(x, complete, collider_rule="sepsets", **phase).to_numpy()
+    assert not ambiguous
+    assert standard[1, 0] == standard[1, 2] == ARROW
+    np.testing.assert_array_equal(marks.to_numpy(), standard)
 
 
 def test_pc_and_fci_default_to_majority_and_the_methods_not_measured_to_sepsets():
