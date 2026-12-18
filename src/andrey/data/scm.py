@@ -365,7 +365,8 @@ class SCM:
         screen : FaithfulnessScreen or None, default=None
             If given, reject a near-unfaithful dataset and generate another (bounded; raises after
             ``max_attempts``); the acceptance rate is recorded in
-            ``report.faithfulness_accept_rate``.
+            ``report.faithfulness_accept_rate``. With ``envs``, the screen checks the rows of
+            environment 0, which must have no interventions.
         dtype : npt.DTypeLike, default=np.float64
             Output dtype of ``data``. The structural equations are always solved in ``float64``;
             this only controls the final cast. Every discovery method converts to ``float64``, so
@@ -421,13 +422,14 @@ class SCM:
             If ``scale`` is not one of the modes, a temporal functional is given a mode other than
             ``"standardize"`` or ``"raw"``, ``"unitless"`` is given a functional other than linear,
             heteroscedastic noise, or more than 1,000 nodes; or, under interventions, if the
-            functional is temporal, ``screen`` is given, this model is under :meth:`do` and
-            ``envs`` is given, ``n`` does not give each environment at least one row, a target is
-            not an observed column, ``hard()`` on a variable has no ``value``, or ``soft()``
-            changes nothing. Also if ``"unitless"`` is given a positive-weight functional, noise
-            with a ``variance_range``, or ``soft(weights="new")``, or ``screen`` is given with
-            ``model_seed``. Also as :func:`~andrey.data.missingness.generate` raises on ``missing``,
-            and if ``measurements`` is given with a temporal functional, names a column the dataset
+            functional is temporal, ``screen`` is given and environment 0 has interventions, this
+            model is under :meth:`do` and ``envs`` is given, ``n`` does not give each environment
+            at least one row, a target is not an observed column, ``hard()`` on a variable has no
+            ``value``, or ``soft()`` changes nothing. Also if ``"unitless"`` is given a
+            positive-weight functional, noise with a ``variance_range``, or
+            ``soft(weights="new")``, or ``screen`` is given with ``model_seed``. Also as
+            :func:`~andrey.data.missingness.generate` raises on ``missing``, and if
+            ``measurements`` is given with a temporal functional, names a column the dataset
             lacks, or measures a column that is constant over the rows.
             Also if ``latents`` is negative, or above ``d - 1`` with a temporal functional or
             with ``latent_choice="random"``, ``latent_choice`` is not one of its names, or, with
@@ -499,11 +501,13 @@ class SCM:
             envs = [dict(self.interventions)]
         if envs is not None and self.functional.is_temporal:
             raise ValueError("temporal functionals take no interventions")
-        if envs is not None and screen is not None:
-            raise ValueError("screen is not supported under interventions")
         if measurements is not None and self.functional.is_temporal:
             raise ValueError("temporal functionals take no measurements")
         rows, pooled = pooled_rows(envs, n)
+        if screen is not None and pooled is not None and pooled[0][0]:
+            raise ValueError(
+                "screen checks the rows of environment 0, which must have no interventions"
+            )
         root = np.random.SeedSequence(seed)
         if screen is None:
             model = root if model_seed is None else np.random.SeedSequence(model_seed)
@@ -511,7 +515,9 @@ class SCM:
                 rows, root, model, scale=scale, dtype=dtype, shuffle=shuffle, envs=pooled
             )
         else:  # the accepted attempt's root, whose streams cannot meet another attempt's
-            ds, root = self._screened(rows, root, screen, scale=scale, dtype=dtype, shuffle=shuffle)
+            ds, root = self._screened(
+                rows, root, screen, scale=scale, dtype=dtype, shuffle=shuffle, envs=pooled
+            )
             model = root
         if measurements is not None:
             from .measurement import append
@@ -528,10 +534,11 @@ class SCM:
         scale: str,
         dtype: npt.DTypeLike,
         shuffle: bool,
+        envs: list[Environment] | None = None,
     ) -> tuple[CausalDataset, np.random.SeedSequence]:
         """Generate datasets from ``root``'s attempt streams until ``screen`` accepts one.
 
-        Return it with the root of its attempt.
+        Return it with the root of its attempt. With ``envs``, the screen checks environment 0.
         """
         rows = n
         for attempt in range(screen.max_attempts):
@@ -539,14 +546,21 @@ class SCM:
                 entropy=root.entropy, spawn_key=(*root.spawn_key, attempt)
             )
             ds = self._sample_once(
-                rows, attempt_root, attempt_root, scale=scale, dtype=dtype, shuffle=shuffle
+                rows,
+                attempt_root,
+                attempt_root,
+                scale=scale,
+                dtype=dtype,
+                shuffle=shuffle,
+                envs=envs,
             )
             edges = ds.params.edges
             n_obs = ds.data.shape[1]
             obs_edges = edges[
                 (edges[:, 0] < n_obs) & (edges[:, 1] < n_obs)
             ]  # latents dropped from data
-            if screen.accepts(qa.faithfulness_margin(ds.data, obs_edges)):
+            screened = ds.data if envs is None else ds.data[ds.env == 0]
+            if screen.accepts(qa.faithfulness_margin(screened, obs_edges)):
                 rate = 1.0 / (attempt + 1)
                 return replace(ds, report=replace(ds.report, faithfulness_accept_rate=rate)), (
                     attempt_root

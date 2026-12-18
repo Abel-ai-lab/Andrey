@@ -381,7 +381,9 @@ def test_bad_sample_arguments_raise():
     with pytest.raises(ValueError, match="takes no envs"):
         scm.do({1: 1.0}).sample(n=10, seed=0, envs=[{}])
     with pytest.raises(ValueError, match="screen"):
-        scm.sample(n=10, seed=0, envs=[{}], screen=data.FaithfulnessScreen(min_abs_corr=0.1))
+        scm.sample(n=[10, 10], seed=0, envs=[{1: 1.0}, {}], screen=data.FaithfulnessScreen(0.1))
+    with pytest.raises(ValueError, match="screen"):
+        scm.do({1: 1.0}).sample(n=10, seed=0, screen=data.FaithfulnessScreen(0.1))
     temporal = data.SCM(
         graph=data.graphs.erdos_renyi(d=4, avg_degree=1),
         functional=data.functional.var(),
