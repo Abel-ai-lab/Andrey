@@ -19,8 +19,8 @@ banner links the website's homepage. -->
 </p>
 
 > [!WARNING]
-> Andrey is in alpha and will change. Before 1.0, any release can change the API, defaults, and
-> results. We don't promise backward compatibility. Pin your version and read the
+> Andrey is in early alpha and will change. Before 1.0, any release can change the API, defaults,
+> and results. We don't promise backward compatibility. Pin your version and read the
 > [changelog](https://andrey.abel.ai/docs/changelog.html) before you upgrade. Methods marked \* in
 > the table below are experimental. Every method has limits, listed under **Limitations** in the
 > [API reference](https://andrey.abel.ai/docs/api.html). A learned graph is only as good as the
