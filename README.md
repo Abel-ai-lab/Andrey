@@ -18,6 +18,14 @@ banner links the website's homepage. -->
     src="https://img.shields.io/badge/license-Apache%202.0-3b5bdb"></a>
 </p>
 
+> [!WARNING]
+> Andrey is in alpha and will change. Before 1.0, any release can change the API, defaults, and
+> results. We don't promise backward compatibility. Pin your version and read the
+> [changelog](https://andrey.abel.ai/docs/changelog.html) before you upgrade. Methods marked \* in
+> the table below are experimental. Every method has limits, listed under **Limitations** in the
+> [API reference](https://andrey.abel.ai/docs/api.html). A learned graph is only as good as the
+> method's assumptions about your data. Check it before you act on it.
+
 ---
 
 ## ⭐ What's new in 0.21.0
@@ -174,8 +182,7 @@ Install Andrey's agent skill: make sure the andrey-core package is installed, ru
   [changelog](https://andrey.abel.ai/docs/changelog.html).
 - [Roadmap](https://andrey.abel.ai/docs/roadmap.html): the planned work, stage by stage.
 
-Andrey is in alpha: the API may change between releases, so pin the version you use. Linux is
-supported; macOS and Windows install and run on the CPU, with no guarantee yet
+Linux is supported; macOS and Windows install and run on the CPU, with no guarantee yet
 ([Testing](https://andrey.abel.ai/docs/ci.html)). Apple GPUs are not supported in the alpha.
 
 ## Citing, license, contributing
