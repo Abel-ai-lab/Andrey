@@ -350,15 +350,14 @@ the separating set that removed the edge `x - y`; it orients the most edges, wit
 arrowheads. `"conservative"` (Ramsey, Zhang, and Spirtes 2006) and `"majority"` (Colombo and
 Maathuis 2014) test `x` and `y` again given every subset of either one's neighbors and, if at least
 one subset separates them, make `z` a collider when none, or fewer than half, of the separating
-subsets contain it. In `fci`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, if no subset
-separates them, the separating set that removed the edge decides, as in conservative FCI (Colombo et
-al. 2012). `"conservative"` gives the fewest false arrowheads and leaves more edges
+subsets contain it. `"conservative"` gives the fewest false arrowheads and leaves more edges
 undirected; `"majority"` lies between the two, with far fewer false arrowheads than `"sepsets"`. A
 triple the vote cannot decide is ambiguous: no rule orients through it, and
-`metadata["ambiguous_triples"]` lists it. Each method's Notes give every outcome. The default is
-`"majority"` in `pc` and `fci`, where the rules were compared on simulated data, and `"sepsets"` in
-`cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, until the rules are compared in them.
-`pcmciplus` and `jpcmciplus` take the same three rules for their same-step colliders, with
+`metadata["ambiguous_triples"]` lists it. In `fci`, `gfci`, and `fci_jci`,
+`possible_dsep_set="full"` decides some of these triples. Each method's Notes give every outcome.
+The default is `"majority"` in `pc` and `fci`, where the rules were compared on simulated data, and
+`"sepsets"` in `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, until the rules are compared
+in them. `pcmciplus` and `jpcmciplus` take the same three rules for their same-step colliders, with
 `"majority"` as their default, as in tigramite, since their orientations do not depend on the order
 of the variables.
 
@@ -728,10 +727,13 @@ two columns are identical; `"fast"` visits them in column order and is the defau
 `andrey.config(tie_break="position")`.
 `possible_dsep_set` selects the set searched in that step: `"restricted"`, the default, a smaller
 set rebuilt after each removal, or `"full"`, which contains Possible-D-SEP (Colombo et al. 2012),
-can be larger, and is built once after the first collider pass. With exact tests, `"full"` removes
-every edge a separating set can remove, whereas `"restricted"` can keep some. On simulated data with
-hidden variables, `"full"` gave less accurate PAGs in FCI and GFCI and took far longer, up to tens
-of minutes on 50 variables; in FCI-JCI it kept fewer false edges and lost more true ones.
+can be larger, and is built once after the first collider pass. Under `collider_rule="majority"` and
+`"conservative"`, `"full"` also follows that paper's conservative FCI on a triple whose ends no
+subset of their neighbors separates: the separating set that removed the edge decides the triple,
+which `"restricted"` leaves ambiguous. With exact tests, `"full"` removes every edge a separating
+set can remove, whereas `"restricted"` can keep some. On simulated data with hidden variables,
+`"full"` gave less accurate PAGs in FCI and GFCI and took far longer, up to tens of minutes on 50
+variables; in FCI-JCI it kept fewer false edges and lost more true ones.
 
 FCI-JCI (Mooij, Magliacane, and Claassen 2020) runs FCI on data from several environments,
 with the environment index as one more variable that no data variable causes, so hidden common

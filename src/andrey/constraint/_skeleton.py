@@ -1372,17 +1372,17 @@ def vote_triples(
     separates the pair when its p-value is at least ``alpha``. :func:`collider_verdict` decides the
     triple from the separating subsets and those not tested for want of rows. The separating sets
     already recorded do not vote. A pair no subset separates leaves its triples ambiguous: the
-    conservative and majority rules of PC call a triple unambiguous only when at least one subset
-    of its ends' neighbors separates them [1]_ (Section 4.2). With ``recorded_fallback``,
-    as in FCI with ``possible_dsep_set="full"``, a pair no subset separates, with every subset
-    tested and a separating set recorded, is left to that set instead: its triples are not ambiguous
-    and its sets stay as they are, so the recorded set decides them as under ``"sepsets"``. FCI
-    records sets from earlier neighborhoods and from the possible-d-separation step, which need not
-    lie among the ends' final neighbors, and conservative FCI calls such a triple unambiguous and
-    orients it from the recorded set [2]_ (Section 3, condition (ii)). A collider removes ``b`` from the pair's separating sets and a
-    non-collider adds it, under both key orders, a missing order taking the other's set first; an
-    ambiguous triple leaves them as they are. A triple in ``skip``, keyed ``(a, b, c)`` with
-    ``a < c``, is neither voted nor returned.
+    conservative and majority rules of PC call a triple unambiguous only when at least one subset of
+    its ends' neighbors separates them [1]_ (Section 4.2). With ``recorded_fallback``, as in FCI
+    with ``possible_dsep_set="full"``, a pair no subset separates, with every subset tested and a
+    separating set recorded, is left to that set instead: its triples are not ambiguous and its sets
+    stay as they are, so the recorded set decides them as under ``"sepsets"``. FCI records sets from
+    earlier neighborhoods and from the possible-d-separation step, which need not lie among the
+    ends' final neighbors, and conservative FCI calls such a triple unambiguous and orients it from
+    the recorded set [2]_ (Section 3, condition (ii)). A collider removes ``b`` from the pair's
+    separating sets and a non-collider adds it, under both key orders, a missing order taking the
+    other's set first; an ambiguous triple leaves them as they are. A triple in ``skip``, keyed
+    ``(a, b, c)`` with ``a < c``, is neither voted nor returned.
 
     Each pair is tested once, however many middle nodes it has, so every middle node counts the
     p-values one test of the pair gives. A FisherZ, StudentT, NormalScores, or degenerate Gaussian
