@@ -134,30 +134,53 @@ OUT_OF_REACH = {(1, 3): {()}, (2, 3): {()}, (0, 2): {(3,)}, (0, 3): {(1,)}}
 
 @pytest.mark.parametrize("method", ["pc", "fci"])
 @pytest.mark.parametrize("rule", VOTING)
-def test_a_pair_no_neighbor_subset_separates(monkeypatch, method, rule):
-    """PC leaves the triple ambiguous; FCI decides it from the recorded set, as ``"sepsets"``."""
+def test_a_pair_no_neighbor_subset_separates_leaves_its_triple_ambiguous(monkeypatch, method, rule):
     monkeypatch.setitem(ci._CI_REGISTRY, *_scripted("scripted-out-of-reach", OUT_OF_REACH))
     x = np.random.default_rng(0).standard_normal((50, 4))
     out = getattr(andrey, method)(x, indep_test="scripted-out-of-reach", collider_rule=rule)
     marks = out.structure.to_numpy()
+    assert out.metadata["ambiguous_triples"] == [[0, 1, 2]]
+    assert marks[1, 0] != ARROW and marks[1, 2] != ARROW
     # The recorded set, (3,), leaves out 1, so the standard rule orients the collider.
     standard = getattr(andrey, method)(
         x, indep_test="scripted-out-of-reach", collider_rule="sepsets"
     ).structure.to_numpy()
     assert standard[1, 0] == standard[1, 2] == ARROW
-    if method == "pc":
-        assert out.metadata["ambiguous_triples"] == [[0, 1, 2]]
-        assert marks[1, 0] != ARROW and marks[1, 2] != ARROW
-    else:
-        assert out.metadata["ambiguous_triples"] == []
-        np.testing.assert_array_equal(marks, standard)
 
 
-@pytest.mark.parametrize("possible_dsep", [None, "order_free"])
+@pytest.mark.parametrize("method", ["fci", "fci_jci"])
 @pytest.mark.parametrize("rule", VOTING)
-def test_the_test_phase_of_gfci_decides_it_from_the_recorded_set(monkeypatch, possible_dsep, rule):
+def test_with_the_full_set_fci_decides_it_from_the_recorded_set(monkeypatch, method, rule):
+    """With ``possible_dsep_set="full"`` the triple is not ambiguous, and the recorded set decides
+    it as under ``"sepsets"``. With one domain FCI-JCI runs FCI on the data alone."""
+    monkeypatch.setitem(ci._CI_REGISTRY, *_scripted("scripted-out-of-reach", OUT_OF_REACH))
+    x = np.random.default_rng(0).standard_normal((50, 4))
+    args = (x, np.zeros(50)) if method == "fci_jci" else (x,)
+    voted, standard = (
+        getattr(andrey, method)(
+            *args,
+            indep_test="scripted-out-of-reach",
+            possible_dsep_set="full",
+            collider_rule=collider_rule,
+        )
+        for collider_rule in (rule, "sepsets")
+    )
+    marks = standard.structure.to_numpy()
+    assert voted.metadata["ambiguous_triples"] == []
+    assert marks[1, 0] == marks[1, 2] == ARROW
+    np.testing.assert_array_equal(voted.structure.to_numpy(), marks)
+
+
+@pytest.mark.parametrize(
+    ("possible_dsep", "searched"),
+    [(None, "restricted"), ("order_free", "restricted"), ("order_free", "full")],
+    ids=["no step", "restricted", "full"],
+)
+@pytest.mark.parametrize("rule", VOTING)
+def test_the_test_phase_of_gfci(monkeypatch, possible_dsep, searched, rule):
     """From a pattern that joins every pair, so the separating sets decide every triple, GFCI's
-    test phase leaves no triple ambiguous and gives the PAG of ``"sepsets"``."""
+    test phase decides the triple from the recorded set with the full set only. BOSS-FCI and
+    GRaSP-FCI leave out the possible-d-separation step, and the triple stays ambiguous."""
     monkeypatch.setitem(ci._CI_REGISTRY, *_scripted("scripted-out-of-reach", OUT_OF_REACH))
     x = np.random.default_rng(0).standard_normal((50, 4))
     complete = GraphStructure.from_numpy(
@@ -168,14 +191,59 @@ def test_the_test_phase_of_gfci_decides_it_from_the_recorded_set(monkeypatch, po
         indep_test="scripted-out-of-reach",
         categorical=None,
         possible_dsep=possible_dsep,
+        possible_dsep_set=searched,
         in_column_order=False,
     )
     ambiguous: set = set()
     marks = fci_from_pattern(x, complete, collider_rule=rule, _ambiguous=ambiguous, **phase)
     standard = fci_from_pattern(x, complete, collider_rule="sepsets", **phase).to_numpy()
-    assert not ambiguous
     assert standard[1, 0] == standard[1, 2] == ARROW
-    np.testing.assert_array_equal(marks.to_numpy(), standard)
+    if searched == "full":
+        assert not ambiguous
+        np.testing.assert_array_equal(marks.to_numpy(), standard)
+    else:
+        assert ambiguous == {(0, 1, 2)}
+        assert marks.to_numpy()[1, 0] != ARROW and marks.to_numpy()[1, 2] != ARROW
+
+
+# Each method's PAG and ambiguous triples under "majority" and its default possible-d-separation
+# set, on one generated dataset where the recorded sets would decide some of these triples. Row i
+# holds ``to_numpy()``'s marks at node i: 0 none, 1 tail, 2 arrowhead, 3 circle.
+RECORDED_VOTES = {
+    "fci": (
+        ["0003000", "0000300", "0003000", "3030003", "0300033", "0000300", "0003300"],
+        [[0, 3, 2], [0, 3, 6], [1, 4, 5]],
+    ),
+    "gfci": (
+        ["0332000", "3000300", "3002010", "1010002", "0200021", "0020100", "0001200"],
+        [[0, 2, 5], [1, 0, 3], [2, 5, 4]],
+    ),
+    "fci_jci": (
+        ["0003000", "0000300", "0003000", "3030003", "0300033", "0000300", "0003300"],
+        [[0, 3, 2], [0, 3, 6], [1, 4, 5]],
+    ),
+    "boss_fci": (
+        ["0003003", "0020200", "0103030", "3030003", "0100033", "0030300", "3003300"],
+        [[1, 2, 5], [1, 4, 5], [2, 5, 4]],
+    ),
+    "grasp_fci": (
+        ["0003003", "0020200", "0103010", "3030003", "0100013", "0020200", "3003300"],
+        [[1, 2, 5], [1, 4, 5]],
+    ),
+}
+
+
+@pytest.mark.parametrize("method", sorted(RECORDED_VOTES))
+def test_the_default_set_keeps_the_recorded_votes(method):
+    rows, ambiguous = RECORDED_VOTES[method]
+    x = data.sample_scm(
+        graph="erdos_renyi", d=8, n=400, density=4.0, latents=1, scale="standardize", seed=28
+    ).data
+    args = (x, np.repeat([0, 1], 200)) if method == "fci_jci" else (x,)
+    out = getattr(andrey, method)(*args, collider_rule="majority")
+    recorded = np.array([[int(mark) for mark in row] for row in rows])
+    np.testing.assert_array_equal(out.structure.to_numpy(), recorded)
+    assert out.metadata["ambiguous_triples"] == ambiguous
 
 
 def test_pc_and_fci_default_to_majority_and_the_methods_not_measured_to_sepsets():
