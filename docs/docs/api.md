@@ -726,6 +726,12 @@ step of FCI, GFCI, and FCI-JCI visits the pairs and nodes by a rank computed fro
 `possible_dsep="order_free"`, the default, their result does not depend on the column order unless
 two columns are identical; `"fast"` visits them in column order and is the default under
 `andrey.config(tie_break="position")`.
+`possible_dsep_set` selects the set searched in that step: `"restricted"`, the default, a smaller
+set rebuilt after each removal, or `"full"`, which contains Possible-D-SEP (Colombo et al. 2012),
+can be larger, and is built once after the first collider pass. With exact tests, `"full"` removes
+every edge a separating set can remove, whereas `"restricted"` can keep some. On simulated data with
+hidden variables, `"full"` gave less accurate PAGs in FCI and GFCI and took far longer, up to tens
+of minutes on 50 variables; in FCI-JCI it kept fewer false edges and lost more true ones.
 
 FCI-JCI (Mooij, Magliacane, and Claassen 2020) runs FCI on data from several environments,
 with the environment index as one more variable that no data variable causes, so hidden common
