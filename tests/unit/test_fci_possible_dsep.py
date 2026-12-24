@@ -85,6 +85,24 @@ def test_fci_jci_takes_the_restricted_set_by_default():
 
 
 @pytest.mark.parametrize("method", ["fci", "gfci", "fci_jci"])
+def test_the_full_set_reaches_the_search_from_each_method(method):
+    """On this generated dataset the restricted set keeps edges that the full set removes, so the
+    two PAGs are equal only when ``possible_dsep_set`` is lost before the search."""
+    x = sample_scm(
+        graph="erdos_renyi", d=10, n=500, density=4.0, latents=1, scale="standardize", seed=9
+    ).data
+    args = (x, np.repeat([0, 1], 250)) if method == "fci_jci" else (x,)
+    restricted, full = (
+        getattr(andrey, method)(
+            *args, possible_dsep_set=searched, collider_rule="sepsets"
+        ).structure.to_numpy()
+        for searched in ("restricted", "full")
+    )
+    assert np.all(restricted[full != NULL] != NULL), "the full set adds no edge"
+    assert np.count_nonzero(full) < np.count_nonzero(restricted)
+
+
+@pytest.mark.parametrize("method", ["fci", "gfci", "fci_jci"])
 def test_unknown_possible_dsep_set_raises(method):
     x = np.random.default_rng(0).standard_normal((50, 3))
     args = (x, np.repeat([0, 1], 25)) if method == "fci_jci" else (x,)
