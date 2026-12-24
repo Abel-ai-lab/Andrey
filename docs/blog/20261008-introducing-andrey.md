@@ -23,7 +23,7 @@ Andrey is named after Andrey Markov and Andrey Kolmogorov, whose ideas causal di
 on ([where the name comes from](../docs/faq.md#where-does-the-name-andrey-come-from)).
 
 Most data analysis tells you which variables move together. Causal discovery learns from data which
-ones drive which, and draws them as a graph of causes. As AI systems take on more analysis and make
+ones drive which, and shows them as a graph of causes. As AI systems take on more analysis and make
 decisions of their own, they need to know what causes what.
 
 For a long time, scale has held causal discovery back. The methods are well understood, but popular
