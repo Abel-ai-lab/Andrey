@@ -56,7 +56,7 @@ def p_text(p: float) -> str:
 
 
 def dependence_figure() -> str:
-    # 400 draws of x, with linear, cosine, and square functions of x sharing the same noise.
+    # 400 samples of x, with linear, cosine, and square functions of x sharing the same noise.
     # Each row shows the points on the left and each test's result on the right.
     rng = np.random.default_rng(0)
     x = rng.uniform(-3, 3, 400)
@@ -122,9 +122,9 @@ def graphs_figure() -> str:
     edges |= edges.T
 
     def picture(graph: GraphStructure) -> str:
-        drawn = plot(graph, palette=PALETTE, positions=positions, background=False,
+        plotted = plot(graph, palette=PALETTE, positions=positions, background=False,
                      width=200, height=200)  # fmt: skip
-        return str(drawn).split("?>", 1)[-1].strip()
+        return str(plotted).split("?>", 1)[-1].strip()
 
     cells = [("True graph", "8 links", picture(true_graph))]
     for test, label in (("fisherz", "Partial correlation"), *TESTS.items()):

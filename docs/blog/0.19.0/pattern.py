@@ -145,7 +145,7 @@ def figure() -> str:
     )
     caption = (
         "<figcaption>The missingness pattern of the benchmark's smallest setup. Each row is a "
-        "cohort, drawn as tall as its number of rows, and each column is a variable. A filled cell "
+        "cohort, shown as tall as its number of rows, and each column is a variable. A filled cell "
         "means that the cohort measured the variable; a hollow cell means that it did not, so the "
         "stacked table is missing that whole block. Two variables with no row filled in both are "
         "never jointly measured.</figcaption>"
