@@ -4,7 +4,7 @@
   whose environments shift ``V2`` and ``V4`` through one shared change ``g``:
   ``V2 = 0.8 V1 + g + e2`` and ``V4 = 0.8 V3 - 2 g + e4``, the other variables as in the chain,
   Gaussian noise of standard deviation 0.6, four environments of 300 rows with ``g`` at four evenly
-  spaced values in ``[-1.5, 1.5]``. It draws the data's graph with the environment as ``C``, PC on
+  spaced values in ``[-1.5, 1.5]``. It plots the data's graph with the environment as ``C``, PC on
   one environment, PC on the pooled rows, and CD-NOD with the index (the conditional Gaussian test
   reading the environments as categories). On seeds 0 to 19, PC on the pooled rows drew the edges
   ``V1 - V4`` and ``V2 - V4`` every time, and CD-NOD's graph over the four variables was the chain
@@ -25,7 +25,7 @@
   network beside the graph PC learns without ``env`` and the one CD-NOD learns with it, over the
   same node positions, an edge between a pair the consensus network does not join highlighted.
 
-Every figure draws seed 0. Every color is an ``--andrey-*`` token, so the figures follow the page's
+Every figure uses seed 0. Every color is an ``--andrey-*`` token, so the figures follow the page's
 light or dark theme. Run with ``uv run python docs/blog/0.15.0/figures.py``.
 
 References
@@ -117,7 +117,7 @@ def panel(
     """One titled graph; nodes in ``hidden`` are latent, edges in ``highlight`` lit at both ends."""
     types = np.array([1 if k in hidden else 0 for k in range(len(labels))]) * LATENT
     structure = GraphStructure.from_numpy(marks, kind=kind, labels=labels, node_types=types)
-    drawn = plot(
+    plotted = plot(
         structure,
         palette=PALETTE,
         positions=positions,
@@ -126,7 +126,7 @@ def panel(
         height=size[1],
         highlight=[end for i, j in highlight or [] for end in ((i, j), (j, i))],
     )
-    svg = str(drawn).split("?>", 1)[-1].strip()
+    svg = str(plotted).split("?>", 1)[-1].strip()
     return f'<div class="pf-panel"><p class="pf-title">{title}</p>{svg}</div>'
 
 
@@ -157,7 +157,7 @@ def environments() -> str:
         parts.append(np.column_stack([v1, v2, v3, v4]))
     data, env = np.vstack(parts), np.repeat(np.arange(4), 300)
     labels = ("V1", "V2", "V3", "V4", "C")
-    # The chain along the bottom, C above it; every panel draws C, so all share one scale.
+    # The chain along the bottom, C above it; every panel shows C, so all share one scale.
     positions = {0: (0.0, 0.8), 1: (0.33, 0.8), 2: (0.67, 0.8), 3: (1.0, 0.8), 4: (0.67, 0.25)}
     truth = directed(5, [(0, 1), (1, 2), (2, 3), (4, 1), (4, 3)])
     cdnod = andrey.cdnod(data, env, indep_test="cond_gauss")
@@ -189,7 +189,7 @@ def contexts() -> str:
     """``contexts.html``: a context variable tells a cause from a hidden common cause."""
     labels = ("X1", "X2", "C", "U")
     # C, X1, X2 along the bottom, U above X1 and X2 in the second row. At 170 x 130 units both rows
-    # draw at the scale their width allows, so the nodes keep their spacing.
+    # are plotted at the scale their width allows, so the nodes keep their spacing.
     positions = {2: (0.0, 0.8), 0: (0.5, 0.8), 1: (1.0, 0.8), 3: (0.75, 0.2)}
     rows = []
     for confounded in (False, True):
@@ -199,7 +199,7 @@ def contexts() -> str:
         x1 = -1.0 * env + (u if confounded else 0) + 0.7 * rng.normal(size=2000)
         x2 = (u if confounded else 0.8 * x1) + 0.7 * rng.normal(size=2000)
         data = np.column_stack([x1, x2])
-        n = 4 if confounded else 3  # the second row draws the hidden U
+        n = 4 if confounded else 3  # the second row shows the hidden U
         fci = grown(andrey.fci(data[env == 0]).structure.adjacency, n)
         jci = andrey.fci_jci(data, env, confounded_index=False)
         learned = with_index(grown(jci.structure.adjacency, n), 2, jci.metadata["index_edges"])
@@ -308,7 +308,7 @@ def sachs() -> str:
         ],
         "Sachs's 11 proteins and phospholipids under nine conditions. An edge between a pair the "
         "consensus network does not join is highlighted. CD-NOD's index, adjacent to all 11 "
-        "variables, is not drawn.",
+        "variables, is not shown.",
         960,
     )
 

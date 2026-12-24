@@ -3,7 +3,7 @@ from andrey.data import sample_scm
 from andrey.metrics import shd
 
 
-def draw(d, noise="gaussian"):
+def generate(d, noise="gaussian"):
     """1,000 rows of d variables, each a nonlinear function of its parents plus noise."""
     return sample_scm(
         graph="erdos_renyi",
@@ -17,7 +17,7 @@ def draw(d, noise="gaussian"):
 
 
 if __name__ == "__main__":  # worker processes re-import this script
-    truth = draw(10)
+    truth = generate(10)
     print(f"true graph: {len(truth.graph.oriented_edges())} edges")
 
     # PC, with a kernel test for nonlinear dependence, leaves an edge undirected when the
@@ -35,6 +35,6 @@ if __name__ == "__main__":  # worker processes re-import this script
     print(f"cam:           {shd(cam.structure, truth.graph)} errors, causal order {cam.ordering}")
 
     # RESIT fits the same model with noise of any distribution, for a handful of variables.
-    small = draw(5, noise="gumbel")
+    small = generate(5, noise="gumbel")
     resit = andrey.resit(small.data)
     print(f"resit:         {shd(resit.structure, small.graph)} errors on 5 variables, Gumbel noise")

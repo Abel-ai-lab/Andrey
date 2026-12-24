@@ -1,7 +1,7 @@
 """The functional causal models post's figure: why such a model can tell cause from effect.
 
 Three pairs ``x -> y``, one per column: a straight line with Gaussian noise, a straight line with
-uniform noise, and a curve with Gaussian noise. The first row draws the data, the second the
+uniform noise, and a curve with Gaussian noise. The first row plots the data, the second the
 residual of a smooth fit of ``y`` on ``x`` against ``x``, and the third the residual of a fit of
 ``x`` on ``y`` against ``y``. Each residual panel gives the p-value of an HSIC test of the residual
 against the regressor: a small p-value means the residual still depends on it. Only in the first
