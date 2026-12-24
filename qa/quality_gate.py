@@ -737,12 +737,16 @@ def cells(methods: list[str] | None = None) -> list[tuple[str, str]]:
     return [(m, ds) for m in methods or list(CHECKS) for ds in CHECKS[m].datasets]
 
 
-#: The cells that take over 10 seconds on a CI runner, slowest first. With several jobs they start
-#: first, so no worker is left fitting one long cell after the others have finished.
+#: The slowest cells on a CI runner, slowest first, by the seconds the gate prints for each cell.
+#: With several jobs they start first, so no worker is left fitting one long cell after the others
+#: have finished.
 SLOWEST_FIRST: tuple[tuple[str, str], ...] = (
     ("SkewDMV", "anm_er_n1000_d5"),
+    ("wGCM", "anm_er_d5"),
     ("SkewD", "lsnm_pair_n1000"),
+    ("PCM", "anm_er_d5"),
     ("NOTEARS", "notears_paper_standardized_d50"),
+    ("PCM", "nonmonotone_er_d5"),
     ("CMIknn", "anm_er_d5"),
     ("CPCMGraph", "anm_er_n1000_d5"),
     ("CALM", "linear_gauss_er_d10"),

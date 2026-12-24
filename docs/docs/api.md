@@ -1743,7 +1743,9 @@ ds.missing.mechanism   # "mar"
 The mask is generated after the scaling and the column shuffle, from a separate random stream, so
 the same seed without `missing` gives the complete data, and, for a dataset generated without
 `screen`, `missingness.generate(ds.data, mechanism, seed=)` generates its mask again. Every column
-keeps at least 2 observed values.
+keeps at least 2 observed values. `missingness.draw`, the former name of `generate`, still works in
+0.22 with an `andrey.DeprecatedArgumentWarning` and is removed in 0.23.0; see the [upgrade
+guide](guides/upgrading.md).
 
 #### Measurement columns
 
@@ -1850,7 +1852,6 @@ see the [upgrade guide](guides/upgrading.md).
    classify_edge
    SVG
    Palette
-   draw
 ```
 
 `andrey.viz.LIGHT` and `andrey.viz.DARK` are the built-in {py:class}`~andrey.viz.Palette`
@@ -1891,7 +1892,7 @@ and `rc_params` return plain data and need no import.
 | `andrey --help --json` | Every method contract and the shared CLI contract |
 | `andrey config` | Current settings, backend availability, the platform, and the optional extras |
 | `andrey config --help` | Environment variables, defaults, effects, and precedence |
-| `andrey calibrate` | Measured worker-pool cutoffs (GES, skeleton, RCoT, possible-d-separation, full-graph IAMB, Inter-IAMB, and MMPC, Regime-PCMCI, RESIT, and the CPCM exact search) for this machine, as settings to export |
+| `andrey calibrate` | Measured worker-pool cutoffs (GES, skeleton, RCoT, possible-d-separation, full-graph IAMB, Inter-IAMB, and MMPC, PCMCI, Regime-PCMCI, RESIT, and the CPCM exact search) for this machine, as settings to export |
 | `andrey --skill` | The agent guide (`SKILL.md`): methods, settings, how to run and read results |
 
 Each argument's text comes from its entry in the method's docstring, the text this page shows:
@@ -1934,6 +1935,9 @@ Structured help, configuration and calibration reports, and run results carry
 `schema_version: "2"`, which versions the command line's JSON separately from the `format_version`
 of a saved result. Help and configuration print readable text unless `--json` is given; runs,
 listings, and calibration print JSON when piped and accept `--json` on a terminal.
+
+In a calibration report, when a method keeps its default, its `cutoff` is `null` and `settings`
+omits its variable. GES keeps its default when the pool was not faster at any measured size.
 
 The command reference below is generated from the Typer app.
 

@@ -36,7 +36,8 @@ Before a campaign:
 1. Measure the crossover on the campaign machine. Run `andrey calibrate --workers <pool size>` for
    GES. For a device threshold, compare the primitive with numpy across the sizes used by the
    fits.
-2. Set the environment variable and record it in `run_meta.json`. Declare every hyperparameter.
+2. Set the environment variable and record it in `run_meta.json`. If `andrey calibrate` prints no
+   GES value, leave the variable unset and record that. Declare every hyperparameter.
 3. Record which side of the threshold contains each rung. Keep one rung where the accelerated path
    is slower.
 

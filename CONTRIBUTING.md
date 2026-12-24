@@ -127,12 +127,12 @@ uv run --no-sync python scripts/check_test_changes.py --base origin/<release bra
 
 `-n logical --dist loadfile` runs the tests on every core, as CI does, with the same tests and
 results; `--dist loadfile` keeps the tests of one file on one worker, so they share its fixtures.
-`-n 0` runs without workers, one test at a time, to debug a failure. `--shard 1/2` runs the first of
-two disjoint halves of the tests, as one of CI's two jobs per Python version does. Run `tests/gpu`
+`-n 0` runs without workers, one test at a time, to debug a failure. `--shard 1/10` runs the first
+of ten disjoint parts of the tests, as one of CI's ten jobs per Python version does. Run `tests/gpu`
 without `-n`: the workers would share one GPU. Tests marked `release` are heavy accuracy checks that
-your pull request skips and the release pull request into `main` runs; drop `-m "not release"` to
-run them too. The last command lists the changes to tests that CI flags for a maintainer's approval:
-a removed assertion, a looser tolerance, a new skip, a deleted test, or a re-recorded baseline
+pull requests skip and that we run before each release; drop `-m "not release"` to run them too. The
+last command lists the changes to tests that CI flags for a maintainer's approval: a removed
+assertion, a looser tolerance, a new skip, a deleted test, or a re-recorded baseline
 ([`DEVELOPMENT.md`](https://github.com/Abel-ai-lab/Andrey/blob/main/DEVELOPMENT.md#ai-tools)).
 
 For a change to one page or one function, the tests next to it are enough to start with, for

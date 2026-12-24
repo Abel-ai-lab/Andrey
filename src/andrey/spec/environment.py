@@ -28,6 +28,7 @@ from andrey.core.missing_groups import (
 from andrey.fcm._parallel import MIN_POOL_CPCM_WORK, MIN_POOL_RESIT_WORK
 from andrey.lingam.pwling import MIN_PRUNE_WORK
 from andrey.search._parallel_ges import MIN_POOL_GES_WORK
+from andrey.temporal._parallel_pcmci import MIN_POOL_PCMCI_WORK
 from andrey.temporal._parallel_rpcmci import MIN_POOL_RPCMCI_WORK
 
 from .models import EnvVarSpec
@@ -74,9 +75,11 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
             "`normal_scores` and of FCI-JCI with `fisherz` or `student_t`, the full-graph search "
             "of IAMB, Inter-IAMB, and MMPC (and the restrict phase of MMHC and RSMAX2 that reads "
             "their sets) and a list of their targets with `fisherz`, `student_t`, or "
-            "`normal_scores` on complete data, the starts of `rpcmci`, the regressions of RESIT's "
-            "causal order and edge removal and of the exact search of CPCM (up to 4 variables), "
-            "and worker threads for "
+            "`normal_scores` on complete data, the variables of `pcmci` with any test but `kci`, "
+            "`rcot`, `cmiknn`, `degen_gauss`, or one registered outside Andrey, the starts of "
+            "`rpcmci`, the regressions of "
+            "RESIT's causal order and edge removal and of the exact search of CPCM (up to 4 "
+            "variables), and worker threads for "
             "the two directions of `pnl` and the searches of `skewd` and `skewd_mv`; `0` or `1` "
             "runs serially. "
             "Separate from `ANDREY_BACKEND`, which picks the numeric code."
@@ -88,12 +91,14 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
         values="integer (estimated candidate evaluations)",
         default=str(MIN_POOL_GES_WORK),
         effect=(
-            "Per-pass crossover gate for parallel GES: a greedy pass fans out to the worker pool "
-            "only when its estimated candidate-evaluation count (density-aware, ~2^degree) exceeds "
-            "this, else in-process. `0` sends every pass to the pool. No effect "
+            "Per-pass crossover cutoff for parallel GES: a greedy pass uses the worker pool only "
+            "when its estimated candidate evaluations (density-aware, ~2^degree) exceed this "
+            "value; otherwise it runs in-process. If unset, the cutoff is at least d*(d-1) for d "
+            "variables. A set value is used as given; `0` sends every pass to the pool. No effect "
             "unless the worker count (`n_jobs` / `ANDREY_N_JOBS`) is above 1. A fit with "
             "more than one worker warns once on the default when a pass reaches a tenth of it; "
-            "`andrey calibrate` measures a value for a process that runs many fits."
+            "`andrey calibrate` measures a value for a process that runs many fits, or prints none "
+            "when the pool is not faster at any size it measures."
         ),
         group="backend",
     ),
@@ -178,6 +183,24 @@ ENV_VARS: tuple[EnvVarSpec, ...] = (
             "`ANDREY_N_JOBS`) is above 1. A fit with more than one worker warns once on the "
             "default when it reaches a tenth of it; `andrey calibrate --method rpcmci` measures "
             "a value for your machine."
+        ),
+        group="backend",
+    ),
+    EnvVarSpec(
+        name="ANDREY_PCMCI_PARALLEL_MIN_WORK",
+        values="integer (candidate links per fit)",
+        default=str(MIN_POOL_PCMCI_WORK),
+        effect=(
+            "Per-fit crossover gate for the parallel variables of `pcmci`: PC1 and then MCI run "
+            "one variable per task on the worker pool only when `n * n * tau_max` for `n` "
+            "variables is at least this, else in-process. `0` sends every fit with two or more "
+            "variables to the pool. The default was measured on an AMD EPYC 7713 server running "
+            "Linux with 2, 4, and 8 workers on a series of 1,000 steps with `tau_max=3`. No effect "
+            "unless the worker count (`n_jobs` / `ANDREY_N_JOBS`) is above 1, or with `kci`, "
+            "`rcot`, `cmiknn`, `degen_gauss`, a test registered outside Andrey, or a backend "
+            "pinned to a torch device, which always run in-process. A fit with more than one "
+            "worker warns once on the default when it reaches a tenth of it; `andrey calibrate "
+            "--method pcmci` measures a value for your machine."
         ),
         group="backend",
     ),

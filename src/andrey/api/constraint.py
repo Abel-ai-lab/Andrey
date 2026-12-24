@@ -864,6 +864,14 @@ def fci(
     :doc:`column-order guide </docs/guides/column-order>` lists what reordering the columns does to
     each method.
 
+    Rule R4 tests the ends of a discriminating path for a node given the path's inner nodes, with
+    and without that node. It places a tail at the node if the test with that node separates the
+    ends, and arrowheads if only the test without it does. If neither test separates them, the
+    recorded separating set of the ends decides: a tail if it contains the node, and arrowheads
+    otherwise. If no separating set is recorded, R4 sets no mark, and the endpoint at the node stays
+    a circle unless another rule orients it. A test whose conditioning set has more than
+    ``max_depth`` members is not run and counts as not separating.
+
     Rule R5 turns a cycle of circle-circle edges into undirected edges only if the whole cycle,
     including the closing edge, is uncovered, that is, no two nodes two steps apart are adjacent.
     It considers every circle path, up to a fixed search bound, so a covered route through a node

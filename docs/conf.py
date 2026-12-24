@@ -354,6 +354,8 @@ MOVED = {
     "docs/demos/d-separation": "docs/examples/d-separation",
     "docs/code/index": "docs/api",
     "docs/examples/ges_quickstart": "docs/examples/quick_start",
+    "docs/api/andrey.viz.draw": "docs/api/andrey.viz.plot",
+    "docs/code/generated/andrey.viz.draw": "docs/api/andrey.viz.plot",
 }
 
 

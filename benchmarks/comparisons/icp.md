@@ -87,8 +87,8 @@ The weights and noise scales are the scenario's, set by small subclasses of the 
 and the Gaussian noise. On four scenarios of 300 datasets each, the two generators'
 per-environment means and covariances, and Andrey's false selections and successes, agree within
 sampling error. The other cells keep the driver's generator, since `envs=` cannot express all of
-their settings: Appendix G draws each new weight into an intervened variable from a range of its
-own, where `soft(weights="redraw")` draws from the functional's `weight_range`. E-hidden places one
+their settings: Appendix G samples each new weight into an intervened variable from its own range,
+whereas `soft(weights="new")` samples from the functional's `weight_range`. E-hidden places one
 hidden parent of the target and of one other variable, where `latents=` places the hidden variables
 itself, and E-nonlinear makes one term of the target's equation nonlinear, where a functional
 applies to every equation. The speed cells use cell A's

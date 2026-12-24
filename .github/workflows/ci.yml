@@ -83,6 +83,14 @@ jobs:
         run: uv sync --group dev
       - name: ty (type check)
         run: uv run --no-sync ty check src/andrey tests/recovery/helpers qa/capture_baselines.py
+      - name: The test jobs list every shard and deselect the release tests
+        # These tests also run in a shard of extras; here, in a job without shards, a part dropped
+        # from a matrix cannot drop them too.
+        run: >-
+          uv run --no-sync python -m pytest -q
+          tests/unit/test_shards.py::test_every_sharded_job_runs_each_part_of_one_split
+          tests/tools/test_release_gates.py::test_no_ci_run_selects_the_release_tests
+          tests/tools/test_release_gates.py::test_the_test_jobs_skip_on_the_events_lint_skips
 
   # A required check, by its stable name: a pull request into a release or topic branch whose
   # changes to tests/ and qa/ skip, loosen, or remove an existing test fails here until a
@@ -142,12 +150,24 @@ jobs:
           uv run --no-project python -I "$detector" \
             --base HEAD^1 --pr "$PR_NUMBER" --since "$PR_UPDATED_AT"
 
+  # checks and extras start beside lint, not after it, and skip with it: on a draft, and on a fork's
+  # pull request when CI_RUNNER names another runner.
   checks:
-    needs: lint
+    if: >-
+      github.repository_owner == 'Abel-ai-lab'
+      && (github.event_name != 'pull_request'
+      || (!github.event.pull_request.draft
+      && (github.event.pull_request.head.repo.full_name == github.repository
+      || !vars.CI_RUNNER)))
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # As in extras; the steps that run once run in part 1.
+        shard: ["1/2", "2/2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -157,14 +177,16 @@ jobs:
         run: uv sync --group dev
       - name: Unit and tool tests collect without extras
         # A module-level import of an optional dependency fails here, not in a contributor's checkout.
+        if: matrix.shard == '1/2'
         run: uv run --no-sync python -m pytest --collect-only -qq tests/unit tests/tools
       - name: Ground-truth recovery and recorded-output regression
         # On every core, one file per worker, as in the extras job.
         run: >-
           uv run --no-sync python -m pytest tests/recovery tests/metrics -m "$TEST_MARKS"
-          -n logical --dist loadfile -q --durations=15
+          --shard ${{ matrix.shard }} -n logical --dist loadfile -q --durations=15
       - name: Benchmark endpoint conversion
         # Needs only numpy; the rest of benchmarks/tests needs the harness environment.
+        if: matrix.shard == '1/2'
         run: >-
           uv run --no-sync python -m pytest
           benchmarks/tests/test_causal_learn_convert.py benchmarks/tests/test_pcalg_convert.py -q
@@ -201,7 +223,12 @@ jobs:
 
   # On-device kernels need GPU hardware; cross-platform.yml covers macOS and Windows (docs/docs/ci.md).
   extras:
-    needs: lint
+    if: >-
+      github.repository_owner == 'Abel-ai-lab'
+      && (github.event_name != 'pull_request'
+      || (!github.event.pull_request.draft
+      && (github.event.pull_request.head.repo.full_name == github.repository
+      || !vars.CI_RUNNER)))
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 30
     strategy:
@@ -209,8 +236,9 @@ jobs:
       matrix:
         python-version: ["3.11", "3.14"]
         # --shard K/N runs the tests whose id falls in part K of N (tests/conftest.py): the parts
-        # are disjoint and hold every test. Every value names the same N, and K runs from 1 to N.
-        shard: ["1/3", "2/3", "3/3"]
+        # are disjoint and hold every test. Every value names the same N, and K runs from 1 to N
+        # (tests/unit/test_shards.py).
+        shard: ["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0

@@ -180,6 +180,13 @@ def test_no_ci_run_selects_the_release_tests():
     assert testing and all('-m "$TEST_MARKS"' in run for run in testing), testing
 
 
+def test_the_test_jobs_skip_on_the_events_lint_skips():
+    """``checks`` and ``extras`` start beside ``lint``, so each repeats its condition: no run on a
+    draft, nor on a fork's pull request when ``CI_RUNNER`` names a runner other than GitHub's."""
+    jobs = _workflow("ci.yml")["jobs"]
+    assert jobs["checks"]["if"] == jobs["extras"]["if"] == jobs["lint"]["if"]
+
+
 def test_the_publish_gate_runs_unless_the_lookup_found_a_run():
     jobs = _workflow("publish.yml")["jobs"]
     gate = jobs["quality-gate"]
