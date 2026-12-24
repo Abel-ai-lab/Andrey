@@ -105,6 +105,11 @@ names its pull request.
   least 0.95. The reference implementations meet each part of this bar on at least 99% of random
   triples of datasets from the test's generator, and the authors' code and pcalg miss the per-seed
   bar of 0.7 x empty-graph SHD on 40-43% of those datasets. ([#1553])
+- Andrey works with SciPy 2.0 (tested with the release candidate 2.0.0rc1), and SciPy 1.15 to 1.x
+  still works. SciPy 2.0 results can differ from 1.x, mostly in the last digits. Because NOTEARS is
+  sensitive to the last bit, it can return a slightly different graph on some data. Weights of the
+  NOTEARS family and VARMA-LiNGAM can differ by more than the last digits, and ICA-LiNGAM can return
+  another causal order with the same graph. ([#1562])
 
 ### Deprecated
 
@@ -145,6 +150,9 @@ names its pull request.
   and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
   the two steps once. Data using these values change in their last bits on macOS and are unchanged
   on x86-64 Linux. ([#1524])
+- `rcd` gives the same bits for C- and Fortran-ordered `X`, so selecting columns as `X[:, order]` no
+  longer changes weights in the last digits on rare data. Results for non-C-contiguous `X` can
+  differ from before in the last digits. ([#1562])
 
 ## [0.21.0] - 2026-12-03
 
@@ -3983,3 +3991,4 @@ First alpha release.
 [#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546
 [#1548]: https://github.com/Abel-ai-lab/Andrey/pull/1548
 [#1553]: https://github.com/Abel-ai-lab/Andrey/pull/1553
+[#1562]: https://github.com/Abel-ai-lab/Andrey/pull/1562
