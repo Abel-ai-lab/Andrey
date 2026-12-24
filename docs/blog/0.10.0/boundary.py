@@ -17,9 +17,9 @@ per method and regime, each a list of rungs (one per number of variables) and ho
 (``end``). A rung that is not through, three or more of its fits cut, carries its cut as its mark;
 the rung where a ladder ended past the accuracy boundary carries ``accuracy``. Run with
 ``uv run python docs/blog/0.10.0/boundary.py [summary.json] [outdir] [card_outdir]``. The release
-card's ``ladders.html`` lists, as a table, the ladders the maps do not draw: the FCI and GFCI
+card's ``ladders.html`` lists, as a table, the ladders the maps do not show: the FCI and GFCI
 diagonals, where the rows grow with the variables, and the latent-variable, time-series, and
-pairwise methods; its ``settings.html`` gives each method's settings and the call that draws its
+pairwise methods; its ``settings.html`` gives each method's settings and the call that generates its
 data.
 
 The maps are a reference for the measured conditions, not a hard limit: another graph generator,
@@ -38,7 +38,7 @@ from andrey.spec import list_specs
 
 HERE = Path(__file__).parent
 SUMMARY = HERE.parents[2] / "benchmarks" / "published" / "0.10.0" / "summary.json"
-# The release card's figures; it holds the ladders the maps do not draw as a table.
+# The release card's figures; it holds the ladders the maps do not show as a table.
 CARD = HERE.parents[1] / "docs" / "benchmarks" / "0.10.0"
 FAMILIES = {
     "constraint": "Constraint-based",
@@ -180,7 +180,7 @@ def grid(cells: dict[tuple[int, int], dict], ys: list[int], ds: list[int], x0: f
 
 
 def panel(method: str, cells: list[dict]) -> str:
-    """A method's two maps, each its own drawing at its own size, side by side where they fit and
+    """A method's two maps, each its own plot at its own size, side by side where they fit and
     stacked on a narrow screen; both share the columns of variables."""
     both = maps(cells)
     ds = sorted({d for cells in both.values() for _, d in cells})
@@ -189,13 +189,13 @@ def panel(method: str, cells: list[dict]) -> str:
     name = NAMES.get(method, method)
     titles = {"size": "Samples, mean degree 2", "density": "Mean degree, 2,000 samples"}
     labels = {"size": lambda n: f"{n:,} samples", "density": lambda k: f"degree {k}"}
-    drawings = []
+    map_plots = []
     for key in ("size", "density"):
         ys = sorted({y for y, _ in both[key]})
         if not ys:
             continue
         width, height = LABEL + len(ds) * CELL_W, TOP + len(ys) * CELL_H + BOTTOM
-        drawings.append(
+        map_plots.append(
             f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
             f'aria-label="{escape(name)}: errors relative to the empty graph, by variables and '
             f'{escape(titles[key].lower())}">'
@@ -204,7 +204,7 @@ def panel(method: str, cells: list[dict]) -> str:
         )
     return (
         f'<div class="bnd-method"><p>{escape(name)}</p>'
-        f'<div class="bnd-maps">{"".join(drawings)}</div></div>'
+        f'<div class="bnd-maps">{"".join(map_plots)}</div></div>'
     )
 
 
@@ -267,7 +267,7 @@ def cells(lane: dict) -> list[dict]:
 
 
 def mapped(ladder: dict) -> bool:
-    """Whether a ladder is drawn on a map: a mapped family's fixed-row regime."""
+    """Whether a ladder is shown on a map: a mapped family's fixed-row regime."""
     family = {s.name: s.family for s in list_specs()}[ladder["method"]]
     return family in FAMILIES and ladder["axis"] == "d" and bool(FIXED.match(ladder["regime"]))
 
@@ -285,7 +285,7 @@ def size(ladder: dict, value: int | None) -> str:
 
 
 def ladders_table(lane: dict) -> str:
-    """The ladders the maps do not draw, one row each, grouped by family: the largest size inside
+    """The ladders the maps do not show, one row each, grouped by family: the largest size inside
     the boundary, and how and where the ladder ended."""
     family = {s.name: s.family for s in list_specs()}
     groups = {key: [] for key in TABLE_FAMILIES}
@@ -395,8 +395,8 @@ def settings_table(lane: dict) -> str:
 
 
 def generators_table(lane: dict) -> str:
-    """The card's table of the data: for each generator in the lane's ``generators``, what it draws,
-    the methods that ran on it, and the public call that draws it."""
+    """The card's table of the data: for each generator in the lane's ``generators``, what it
+    generates, the methods that ran on it, and the public call that generates it."""
     order = [spec.name for spec in list_specs()]
     methods: dict[str, set[str]] = {}
     for ladder in lane["ladders"]:
@@ -413,7 +413,7 @@ def generators_table(lane: dict) -> str:
         '<figure class="ct"><p class="ct-title">Each method\'s data</p><div class="ct-scroll">'
         '<table class="ct-table ct-text"><thead><tr><th scope="col">Data</th>'
         '<th scope="col">Call</th></tr></thead>'
-        f"<tbody>{body}</tbody></table></div><figcaption>The call that draws each "
+        f"<tbody>{body}</tbody></table></div><figcaption>The call that generates each "
         "dataset, with its variables, samples, density, and seed.</figcaption></figure>\n"
     )
 
