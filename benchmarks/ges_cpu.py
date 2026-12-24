@@ -14,7 +14,8 @@ evaluates candidates in the calling process, like ``andrey.ges.numpy.serial``. W
 the fits run under the default in ``src/andrey/search/_parallel_ges.py``, since the runner drops
 an inherited ``ANDREY_GES_PARALLEL_MIN_WORK``. ``0`` sends every pass to the workers. The chosen
 threshold belongs beside the timing results because it determines which passes run in parallel.
-``andrey calibrate`` measures a suitable value for the target host.
+``andrey calibrate`` measures a value for the target host when the pool is faster at a probed
+size. Otherwise it prints no value, and the default applies.
 
 ``--cap-wall-s`` covers imports, warm-up, and the timed fit. Startup can dominate at small graph
 sizes, so a cap based only on expected fit time can terminate a solution before timing begins.

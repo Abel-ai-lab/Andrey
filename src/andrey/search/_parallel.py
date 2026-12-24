@@ -152,6 +152,7 @@ _FORKSERVER_PRELOAD = (
     "andrey.fcm._parallel",
     "andrey.fcm.cpcm",
     "andrey.fcm.resit",
+    "andrey.temporal._parallel_pcmci",
     "andrey.temporal._parallel_rpcmci",
     "andrey.temporal.rpcmci",
     "andrey.resample",

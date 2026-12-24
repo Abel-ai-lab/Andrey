@@ -221,7 +221,6 @@ def test_a_target_at_the_cap_has_no_forward_work() -> None:
     adj = np.zeros((4, 4), dtype=np.int8)
     for tail in (0, 1):
         adj[tail, 3], adj[3, tail] = TAIL, ARROW
-    state = pg.neighborhood_state(adj)
-    assert pg.forward_work_per_target(4, state, None)[3] > 0
-    assert pg.forward_work_per_target(4, state, None, 2)[3] == 0
-    assert pg.forward_work_per_target(4, state, None, 3)[3] > 0
+    assert pg.forward_work_per_target(adj, None)[3] > 0
+    assert pg.forward_work_per_target(adj, None, 2)[3] == 0
+    assert pg.forward_work_per_target(adj, None, 3)[3] > 0

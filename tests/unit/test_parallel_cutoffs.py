@@ -22,7 +22,9 @@ from andrey.cli import calibration_report, main, render_calibration
 from andrey.constraint._skeleton import scan_pairs
 from andrey.core import backend
 from andrey.fcm import _parallel as fp
+from andrey.search import _parallel as par
 from andrey.search import calibrate as cal
+from andrey.temporal import _parallel_pcmci as pp
 from andrey.temporal import _parallel_rpcmci as pr
 from andrey.temporal import rpcmci as rp
 from tests.recovery.helpers.cases import once as _once
@@ -66,6 +68,15 @@ def test_the_default_cutoff_warns_once_the_largest_pass_reaches_a_tenth_of_it(d,
     assert len(_cutoff_warnings(caught)) == int(reached)
 
 
+def test_the_default_cutoff_warns_once_whatever_the_size():
+    """The default cutoff depends on the number of variables; the warning still comes once."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        _fit("ges", workers=2, d=120)
+        _fit("ges", workers=2, d=150)
+    assert len(_cutoff_warnings(caught)) == 1
+
+
 @pytest.mark.parametrize("method, offset, pooled", [("ges", -1, True), ("ges", 0, None)])
 def test_serial_and_pooled_fits_agree_around_a_forced_cutoff(method, offset, pooled, monkeypatch):
     """A first pass over d variables has work d * (d - 1); a cutoff one below it pools that pass.
@@ -82,6 +93,71 @@ def test_serial_and_pooled_fits_agree_around_a_forced_cutoff(method, offset, poo
     if pooled is not None:
         assert bool(created) is pooled
     np.testing.assert_array_equal(parallel, _fit(method, workers=1, d=d))
+
+
+def test_the_gate_counts_the_targets_the_scan_enumerates_again(monkeypatch):
+    """Below the cutoff, a fit with workers estimates every target on the first pass, then only the
+    targets the last move touched."""
+    d = 12
+    sizes = []
+    real = pg.forward_work_per_target
+    monkeypatch.setattr(
+        pg, "forward_work_per_target", lambda adj, *a: sizes.append(len(a[3])) or real(adj, *a)
+    )
+    monkeypatch.setattr(pg, "_create_pool", lambda *a: pytest.fail("a pass reached the pool"))
+    monkeypatch.setenv(cal.METHODS["ges"].variable, str(10**12))
+    parallel = _fit("ges", workers=2, d=d)
+    assert sizes[0] == d and 0 < max(sizes[1:]) < d
+    np.testing.assert_array_equal(parallel, _fit("ges", workers=1, d=d))
+
+
+def test_a_pass_after_a_pooled_one_counts_the_targets_the_workers_left(monkeypatch):
+    """A cutoff one below the first pass's work d * (d - 1) pools that pass. The in-process scan
+    would then enumerate every target again, so the gate counts all of them and pools the next
+    pass."""
+    d = 12
+    calls = []
+    real = par.StableWorkerSet.dispatch
+    monkeypatch.setattr(
+        par.StableWorkerSet,
+        "dispatch",
+        lambda self, fn, *a: calls.append(fn.__name__) or real(self, fn, *a),
+    )
+    monkeypatch.setenv(cal.METHODS["ges"].variable, str(d * (d - 1) - 1))
+    parallel = _fit("ges", workers=2, d=d)
+    assert calls.count("_forward_task") >= 2
+    np.testing.assert_array_equal(parallel, _fit("ges", workers=1, d=d))
+
+
+def test_a_fit_that_cannot_pool_estimates_no_work(monkeypatch):
+    """One worker, or a score the workers do not run, sends no pass to the work estimate."""
+    monkeypatch.setattr(pg, "forward_work_per_target", lambda *a: pytest.fail("estimated"))
+    monkeypatch.setattr(pg, "backward_work_per_target", lambda *a: pytest.fail("estimated"))
+    _fit("ges", workers=1, d=12)
+    rng = np.random.default_rng(0)
+    with andrey.config(n_jobs=2):
+        andrey.ges(rng.integers(0, 2, (300, 6)), score_func="bdeu")
+
+
+def test_the_default_cutoff_is_at_least_one_candidate_per_pair(monkeypatch):
+    """When unset, the cutoff over d variables is the built-in value or d * (d - 1), whichever is
+    larger. An explicit value is used as given."""
+    monkeypatch.delenv(cal.METHODS["ges"].variable, raising=False)
+    assert pg._min_work(12) == pg.MIN_POOL_GES_WORK
+    assert pg._min_work(1000) == 1000 * 999 > pg.MIN_POOL_GES_WORK
+    monkeypatch.setenv(cal.METHODS["ges"].variable, "5")
+    assert pg._min_work(1000) == 5
+
+
+def test_a_sparse_fit_whose_first_pass_passes_the_built_in_value_runs_in_one_process(monkeypatch):
+    """The first pass over 120 variables counts d * (d - 1) = 14,280, which exceeds the built-in
+    value but not the default cutoff at that size. No later pass of a sparse fit reaches it."""
+    monkeypatch.setattr(pg, "_create_pool", lambda *a: pytest.fail("a pass reached the pool"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", andrey.PerformanceWarning)
+        parallel = _fit("ges", workers=2, d=120)
+    assert pg.MIN_POOL_GES_WORK < pg.largest_pass_work <= 120 * 119
+    np.testing.assert_array_equal(parallel, _fit("ges", workers=1, d=120))
 
 
 def test_a_fit_on_the_default_cutoff_runs_in_one_process(monkeypatch):
@@ -136,15 +212,16 @@ def test_bracket_extends_above_the_grid_and_stops_at_the_cap():
     serial, pooled = _timers(lambda d: 1.0, lambda d: 2.0, calls)  # the pool never pays
     c = cal.bracket(serial, pooled, grid=(16, 32, 64, 128))
     assert (c.below, c.above) == (cal._MAX_D, None)
-    assert c.cutoff == max(cal._MAX_D * (cal._MAX_D - 1), pg.MIN_POOL_GES_WORK)  # never below it
+    assert c.cutoff is None  # GES keeps its default, which grows with the variables
     assert max(calls) == cal._MAX_D
 
 
 def test_a_never_faster_cutoff_keeps_the_slowest_measured_pass_off_the_pool(monkeypatch):
-    """GES uses the pool above its cutoff and the skeleton search at it, so a calibration that
-    never finds the pool faster sets the skeleton's cutoff one past the slowest pass measured."""
+    """The skeleton search uses the pool at its cutoff, so a calibration that never finds the pool
+    faster sets its cutoff one past the slowest pass measured. GES sets none: its default grows
+    with the variables, and a set value is used as given."""
     ges = cal.Crossover(256, None, (), ((256, 2_000_000),), "ges")
-    assert ges.cutoff == 2_000_000
+    assert ges.cutoff is None
     p = cal.skeleton_pass(100, 2)
     assert p.tests > sk.MIN_POOL_QUERIES
     never = cal.Crossover(256, None, (), ((256, p.tests),), "skeleton")
@@ -197,6 +274,33 @@ def test_calibrate_command_prints_the_settings(capsys, monkeypatch):
     assert report["settings"] == {"ANDREY_N_JOBS": "4", "ANDREY_GES_PARALLEL_MIN_WORK": "1100"}
     assert report["methods"]["ges"]["pool_faster_at"] == {"d": 35, "work": 1190}
     assert report["schema_version"] == "2"
+
+
+def test_calibrate_prints_no_ges_value_when_the_pool_never_wins(capsys, monkeypatch):
+    """A set GES cutoff replaces the default, which grows with the variables, at every size. A
+    value from a probe where the pool never won would send larger sparse fits to the pool, so the
+    command prints none for GES and says the default stays; the other cutoffs still print."""
+
+    def fake(workers, methods):
+        return {
+            "ges": cal.Crossover(256, None, ((256, 0.52, 0.67),), ((256, 112_797),), "ges"),
+            "skeleton": cal.Crossover(
+                32, 35, ((32, 0.2, 0.25), (35, 0.27, 0.26)), method="skeleton"
+            ),
+        }
+
+    monkeypatch.setattr(cal, "calibrate", fake)
+    assert main(["calibrate", "--workers", "4", "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["methods"]["ges"]["cutoff"] is None
+    assert report["methods"]["ges"]["serial_faster_at"] == {"d": 256, "work": 112_797}
+    assert set(report["settings"]) == {"ANDREY_N_JOBS", SKELETON_VARIABLE}
+    text = render_calibration(report)
+    assert "ANDREY_GES_PARALLEL_MIN_WORK=" not in text and f"export {SKELETON_VARIABLE}=" in text
+    [ges_line] = [line for line in text.splitlines() if line.startswith("GES:")]
+    assert "d=256" in ges_line and "default" in ges_line and cal.NOTE in text
+    ges_only = render_calibration(calibration_report({"ges": fake(4, ["ges"])["ges"]}, 4))
+    assert "MIN_WORK" not in ges_only.split("Set:")[1] and cal.NOTE not in ges_only
 
 
 def test_calibrate_command_rejects_a_malformed_environment(capsys, monkeypatch):
@@ -562,8 +666,8 @@ class Gate:
     text: str = ""  # what the warning also names
 
 
-def _fit_on(workers, method, *args, **kwargs):
-    with andrey.config(n_jobs=workers):
+def _fit_on(workers, method, *args, backend=None, **kwargs):
+    with andrey.config(n_jobs=workers, backend=backend):
         method(*args, **kwargs)
 
 
@@ -626,6 +730,18 @@ GATES = {
         RPCMCI_WORK,
         explicit=((1, 1), (10, 0)),
         text="Regime-PCMCI",
+    ),
+    # Four variables at lags 1 and 2 give PCMCI 32 candidate links. The fit runs on NumPy: one
+    # pinned to a torch device, as ANDREY_DEVICE=cpu pins it, stays in this process before the gate.
+    "pcmci": Gate(
+        pp,
+        "MIN_POOL_PCMCI_WORK",
+        lambda _, workers: _fit_on(
+            workers, andrey.pcmci, cal.lagged_sample(4, rows=200), tau_max=2, backend="numpy"
+        ),
+        32,
+        explicit=((1, 1), (10, 0)),
+        text="PCMCI",
     ),
     # Four variables give RESIT 9 regressions and three give CPCM 9 fits; the work is those by rows.
     "resit": Gate(
@@ -719,6 +835,7 @@ MEASURED = {
     "possible_dsep": ((17, 18), (0.1, 0.3), (2**15 - 1, 2**16 - 1), "46000"),
     "blanket": ((100, 200), (0.1, 0.5), (9_900, 39_800), "20000"),
     "rpcmci": ((8, 16), (0.1, 0.5), (8_000, 16_000), "11000"),
+    "pcmci": ((20, 40), (0.1, 0.5), (1_200, 4_800), "2400"),
     "resit": ((3, 4), (0.1, 0.5), (1_000, 4_000), "2000"),
     "cpcm": ((3, 4), (0.1, 0.5), (1_000, 4_000), "2000"),
 }
