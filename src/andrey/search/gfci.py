@@ -103,8 +103,9 @@ def gfci(
     ``categorical``, a boolean mask of the categorical columns, reaches a mixed-data score and test.
     ``possible_dsep`` (``"order_free"`` or ``"fast"``) selects the order the possible-d-sep step
     visits the nodes in: the :func:`~andrey.core.ties.tie_ranks` order or the column order.
-    ``possible_dsep_set`` (``"restricted"`` or ``"full"``) selects the set that step searches, as
-    for :func:`~andrey.constraint.fci.fci`.
+    ``possible_dsep_set`` (``"restricted"`` or ``"full"``) selects the set that step searches and
+    whether the recorded separating set decides triples whose ends are not separated by any subset
+    of their neighbors, as in :func:`~andrey.constraint.fci.fci`.
     ``edge_removal`` ``"triangles"`` lets the adjacency search and the possible-d-sep step test only
     the GES CPDAG's edges that lie in a triangle of it (:func:`fci_from_pattern`); ``"all"`` tests
     every edge. ``in_column_order`` applies the orientation rules one firing at a time in column
@@ -289,12 +290,14 @@ def fci_from_pattern(
     runs the possible-d-separation step between the two, after a first collider pass that sets the
     arrowheads its sets read; ``None`` leaves the step out, as Algorithm 5 of Ramsey, Andrews, and
     Spirtes (2025) does. ``possible_dsep_set`` selects the sets the step searches
-    (:func:`~andrey.constraint.fci.possible_dsep_step`). ``max_depth``, ``constraints``, ``workers``
-    (a worker count), ``seed``, and ``_ambiguous`` act on the test phase as for :func:`gfci`. The
-    test is built from the data on one BLAS thread, and the whole test phase runs with BLAS limited
-    to one thread, the separating sets, the collider votes, and the orientation rules included, and
-    torch too under the ``cpu`` backend, for a test built on matrix algebra
-    (:func:`~andrey.core.ci.pins_blas`), so the machine's thread count does not change its p-values.
+    (:func:`~andrey.constraint.fci.possible_dsep_step`) and, as in :func:`gfci`, whether a recorded
+    separating set decides a triple when voting finds no separating subset. ``max_depth``,
+    ``constraints``, ``workers`` (a worker count), ``seed``, and ``_ambiguous`` act on the test
+    phase as for :func:`gfci`. The test is built from the data on one BLAS thread, and the whole
+    test phase runs with BLAS limited to one thread, the separating sets, the collider votes, and
+    the orientation rules included, and torch too under the ``cpu`` backend, for a test built on
+    matrix algebra (:func:`~andrey.core.ci.pins_blas`), so the machine's thread count does not
+    change its p-values.
 
     ``edge_removal="triangles"`` tests only the pattern's edges that lie in a triangle of the
     pattern, whose ends share a neighbor in it, as Section 5 of Ogarrio, Spirtes, and Ramsey (2016)

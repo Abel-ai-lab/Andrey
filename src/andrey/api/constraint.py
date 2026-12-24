@@ -711,17 +711,17 @@ def fci(
         ``"conservative"`` makes ``z`` a collider when none of them contains it and a non-collider
         when all do; ``"majority"`` when fewer than half contain it and when more than half do. Any
         other triple is ambiguous, and no rule orients through it; ``possible_dsep_set="full"``
-        decides some of these triples. Both run up to ``2**degree(x) + 2**degree(y)`` extra tests
-        per pair. ``"sepsets"`` favors orienting more edges when effects are weak and rows are few
-        compared with the variables; it gives up the most false arrowheads, from colliders that one
-        test error creates. ``"conservative"`` favors the fewest false arrowheads in every setting
-        measured; it gives up true arrowheads on sparse graphs with weak effects, which it leaves
-        undirected. ``"majority"`` favors fewer errors overall than ``"sepsets"`` in most settings
-        measured, with far fewer false arrowheads, and more true arrowheads than ``"conservative"``
-        on sparse graphs with weak effects; it gives up more false arrowheads than
-        ``"conservative"`` everywhere, and trails ``"sepsets"`` with many variables and few rows.
-        Against ``"conservative"`` its errors overall are lower in some settings and higher in
-        others. See Notes.
+        decides some of these triples. Both run up to
+        ``2**degree(x) + 2**degree(y)`` extra tests per pair. ``"sepsets"`` favors orienting more
+        edges when effects are weak and rows are few compared with the variables; it gives up the
+        most false arrowheads, from colliders that one test error creates. ``"conservative"`` favors
+        the fewest false arrowheads in every setting measured; it gives up true arrowheads on sparse
+        graphs with weak effects, which it leaves undirected. ``"majority"`` favors fewer errors
+        overall than ``"sepsets"`` in most settings measured, with far fewer false arrowheads, and
+        more true arrowheads than ``"conservative"`` on sparse graphs with weak effects; it gives up
+        more false arrowheads than ``"conservative"`` everywhere, and trails ``"sepsets"`` with many
+        variables and few rows. Against ``"conservative"`` its errors overall are lower in some
+        settings and higher in others. See Notes.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
         How the orientation rules read a triple with a side listed in
         ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
@@ -906,13 +906,14 @@ def fci(
     per node once, after the first collider pass, as in Step 3 of [8]_ and FCI-stable [4]_, so the
     sets do not depend on the node order. The search traverses each edge once in each direction, so
     each set contains Possible-D-SEP and can be larger, including nodes reached only by visiting
-    some node twice. With exact tests on latent graphs, ``"restricted"`` kept an edge absent from
-    the true PAG on under 1% of the graphs measured; on each, Possible-D-SEP held a set that
-    separates the pair. On simulated linear-Gaussian data with hidden variables, ``"full"``'s PAGs
-    were farther from the truth in median at 20 variables and on nearly every dataset at 50; it took
-    about two to three times as long at 20 variables, and tens of minutes on some 50-variable fits
-    where ``"restricted"`` took under a second. ``"restricted"`` is the default for these reasons.
-    Under both, FCI tests every subset of the set except the empty set and the subsets of either
+    some node twice.
+    With exact tests on latent graphs, ``"restricted"`` kept an edge absent from the true PAG on
+    under 1% of the graphs measured; on each, Possible-D-SEP held a set that separates the pair. On
+    simulated linear-Gaussian data with hidden variables, ``"full"``'s PAGs were farther from the
+    truth in median at 20 variables and on nearly every dataset at 50; it took about two to three
+    times as long at 20 variables, and tens of minutes on some 50-variable fits where
+    ``"restricted"`` took under a second. ``"restricted"`` is the default for these reasons. Under
+    both, FCI tests every subset of the set except the empty set and the subsets of either
     endpoint's neighbors, which the first step already tested. It visits the pairs one at a time,
     removes a pair as soon as a subset separates it, and records that subset. With
     ``possible_dsep="order_free"``, the pairs, the nodes of each search, and the subsets follow a
@@ -931,16 +932,16 @@ def fci(
     unambiguous only when some subset separates its ends [4]_ (Sections 4.2 and 4.4): the
     separating set that removed the edge, from a possible-d-separation set or an earlier
     neighborhood, does not vote. With ``possible_dsep_set="full"``, that set decides the triple, as
-    under ``"sepsets"``, unless a subset was not tested for want of rows: conservative FCI in [8]_
-    (Section 3, condition (ii)) calls such a triple unambiguous, because the set need not lie among
-    the ends' neighbors. FCI applies the condition to ``"majority"`` too, a rule [8]_ does not
-    define. With exact tests, both rules then gave the PAG of ``"sepsets"`` on every latent graph
-    measured. On simulated linear-Gaussian data, the condition made the PAGs slightly less accurate
-    on average: most pairs it applied to were adjacent in the true graph. An ambiguous triple is
-    never oriented as a collider, and rules R1-R10 do not read it as a non-collider, so endpoints
-    around it can stay circles. The rules keep the result independent of the column order wherever
-    ``"sepsets"`` does: a vote reads only the skeleton and the tests, and the condition also the
-    recorded separating sets.
+    under ``"sepsets"``, unless a subset was not tested for lack of rows: conservative FCI in [8]_
+    (Section 3, condition (ii)) treats such a triple as unambiguous because the set need not lie
+    among the ends' neighbors. FCI also applies this condition to ``"majority"``, which [8]_ does
+    not define. With exact tests, both rules gave the same PAG as ``"sepsets"`` on every latent
+    graph measured. On simulated linear-Gaussian data, the condition made the PAGs slightly less
+    accurate on average because most pairs it applied to were adjacent in the true graph. An
+    ambiguous triple is never oriented as a collider, and rules R1-R10 do not treat it as a
+    non-collider, so endpoints around it can stay circles. The rules keep the result independent of
+    column order wherever ``"sepsets"`` does: voting reads only the skeleton and the tests, and this
+    condition also reads the recorded separating sets.
 
     **Separating sets.** When several conditioning sets of the same size make a pair independent
     in the first step, FCI records their union as the pair's separating set. FCI keeps the union
@@ -1234,10 +1235,10 @@ def gfci(
         when none of them contains it and a non-collider when all do; ``"majority"`` when fewer than
         half contain it and when more than half do. Any other triple is ambiguous, and no rule
         orients through it; ``possible_dsep_set="full"`` decides some of these triples. Both run
-        ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden variables the rules differ less
-        than in :func:`~andrey.pc` and :func:`~andrey.fci`: ``"conservative"`` favors fewer false
-        arrowheads and gives up true ones, with about the same overall error as ``"sepsets"``, and
-        ``"majority"`` gives about the graph of ``"sepsets"``.
+        ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden
+        variables the rules differ less than in :func:`~andrey.pc` and :func:`~andrey.fci`:
+        ``"conservative"`` favors fewer false arrowheads and gives up true ones, with about the same
+        overall error as ``"sepsets"``, and ``"majority"`` gives about the graph of ``"sepsets"``.
     categorical : sequence of str or int, or None, default=None
         The categorical columns of ``data``, for the mixed-data score and test. Each is a column
         label (a string) or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``,

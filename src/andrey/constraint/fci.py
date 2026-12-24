@@ -89,7 +89,9 @@ def fci(
     ``possible_dsep`` (``"order_free"`` or ``"fast"``) selects the order the possible-d-sep step
     visits the nodes in: the :func:`~andrey.core.ties.tie_ranks` order or the column order.
     ``possible_dsep_set`` (``"restricted"`` or ``"full"``) selects the set that step searches
-    (:func:`_remove_by_possible_dsep`).
+    (:func:`_remove_by_possible_dsep`). Under ``"full"``, the recorded separating set also decides
+    triples whose ends are not separated by any subset of their neighbors (``recorded_fallback`` in
+    :func:`~andrey.constraint._skeleton.vote_triples`).
     ``in_column_order`` applies the orientation rules one firing at a time in column order instead
     of in order-free rounds (:func:`fci_orient`).
     ``max_depth`` caps the size of every conditioning set a test uses: the adjacency search, the

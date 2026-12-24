@@ -43,9 +43,9 @@ names its pull request.
   collider pass. Under `collider_rule="majority"` and `"conservative"`, `"full"` also follows that
   paper's conservative FCI: when no subset of the neighbors of a triple's ends separates them, the
   separating set that removed the edge decides the triple instead of leaving it ambiguous. With
-  exact tests, `"full"` removes edges `"restricted"` can keep; its cost grows quickly with the number
-  of variables. On simulated data with hidden variables, `"full"` gave less accurate PAGs in FCI and
-  GFCI; in FCI-JCI it kept fewer false edges and lost more true ones. ([#1551], [#1555])
+  exact tests, `"full"` removes edges `"restricted"` can keep; its cost grows quickly with the
+  number of variables. On simulated data with hidden variables, `"full"` gave less accurate PAGs in
+  FCI and GFCI; in FCI-JCI it kept fewer false edges and lost more true ones. ([#1551], [#1555])
 - `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
   it: whether it is measured or simulated on a published network, the kind of data, source URLs,
   license, and citation. A loaded dataset's `info` is the record of the file read:
