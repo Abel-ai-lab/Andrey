@@ -154,6 +154,18 @@ def test_rcd_is_order_invariant():
         assert np.array_equal(permuted, first, equal_nan=True), "depends on column order"
 
 
+def test_rcd_does_not_depend_on_the_memory_layout():
+    """A C-ordered and a Fortran-ordered ``X`` give the same bits."""
+    from andrey.irregular.rcd import fit_rcd
+
+    # Seeds on which a regression's last bits differ between the two layouts.
+    for seed in (47, 93, 123):
+        x = _confounded_sem(seed)
+        first = fit_rcd(x).adjacency_matrix_
+        other = fit_rcd(np.asfortranarray(x)).adjacency_matrix_
+        assert np.array_equal(other, first, equal_nan=True), "depends on memory layout"
+
+
 def test_bottom_up_parce_is_order_invariant():
     """Check BottomUpParceLiNGAM relabel invariance.
 

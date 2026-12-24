@@ -433,7 +433,8 @@ def fit_rcd(
     The columns are centered first, as RCD's model has zero-mean disturbances and confounders
     (Maeda and Shimizu 2020, Sec. 2), so that no test reads where a column's zero lies.
     """
-    X = np.asarray(X, dtype=np.float64)
+    # One memory layout: a regression's last bits, and so a test's decision, can depend on it.
+    X = np.ascontiguousarray(X, dtype=np.float64)
     X = X - X.mean(axis=0)
     caches = _FitCaches()
     M = extract_ancestors(
