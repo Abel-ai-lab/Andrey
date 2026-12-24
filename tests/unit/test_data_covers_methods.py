@@ -88,7 +88,7 @@ SIMULATIONS: dict[str, Simulation] = {
     "fci": _HIDDEN,
     "gfci": _HIDDEN,
     "cdnod": Simulation(_SHIFTS, _environments),
-    "fci_jci": Simulation(_SHIFTS, _environments),
+    "fci_jci": Simulation(lambda: data.sample_contexts(n=100, seed=0), _environments),
     "icp": Simulation(_SHIFTS, _environments, (("target", 0),)),
     "iamb": _LINEAR,
     "inter_iamb": _LINEAR,

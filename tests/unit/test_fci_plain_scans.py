@@ -296,18 +296,24 @@ def remove_in_node_order(
     keep: np.ndarray | None,
     max_depth: int | None,
     pool: SkeletonWorkerPool | None = None,
+    possible_dsep_set: str = "restricted",
 ) -> None:
     n = marks.shape[0]
     edges = [fci._edge_order(marks, i, j) for i in range(n) for j in range(i + 1, n) if marks[i, j]]
     # The lists and the reach read the marks, which only a removal changes.
     neighbors, reach = fci._neighbor_lists(marks), fci._semidirected_reach(marks)
+    # The full sets are built once, on the marks before any removal.
+    full = [full_possible_dsep(marks, v) for v in range(n)] if possible_dsep_set == "full" else None
     for na, nb in edges:
         if not fci._adjacent(marks, na, nb) or (keep is not None and keep[na, nb]):
             continue
         adj_a, adj_b = set(neighbors[na]), set(neighbors[nb])
         tested: set[int] = set()
         for a, b in ((na, nb), (nb, na)):
-            dsep = possible_dsep(marks, a, b, neighbors, reach)
+            if full is None:
+                dsep = possible_dsep(marks, a, b, neighbors, reach)
+            else:
+                dsep = sorted(full[a] - {b}, key=lambda v: f"X{v + 1}", reverse=True)
             if fci._try_remove_by_dsep(
                 marks, na, nb, dsep, adj_a, adj_b, test, alpha, sepsets, max_depth, pool, tested
             ):
@@ -570,6 +576,68 @@ def test_possible_dsep_equals_the_plain_search():
     assert sum(compare_possible_dsep(seed) for seed in range(150)) > 1000
 
 
+def full_possible_dsep(marks: np.ndarray, x: int) -> set[int]:
+    """Possible-D-SEP of ``x`` read from the marks by a walk over edges: from ``b``, reached from
+    ``a``, the walk goes on to ``c`` when ``b`` is a collider on ``a, b, c`` or ``a`` and ``c`` are
+    adjacent, and it takes each edge once in each direction."""
+    n = marks.shape[0]
+    taken = {(x, b) for b in range(n) if fci._adjacent(marks, x, b)}
+    queue = deque(sorted(taken))
+    found = {b for _, b in taken}
+    while queue:
+        a, b = queue.popleft()
+        for c in range(n):
+            if c in (a, b) or not fci._adjacent(marks, b, c) or (b, c) in taken:
+                continue
+            if fci._is_def_collider(marks, a, b, c) or fci._adjacent(marks, a, c):
+                taken.add((b, c))
+                queue.append((b, c))
+                found.add(c)
+    return found - {x}
+
+
+def definition_possible_dsep(marks: np.ndarray, x: int) -> set[int]:
+    """The nodes joined to ``x`` by a path, no node repeated, on which each inner node ``b``
+    between ``a`` and ``c`` is a collider or ``a`` and ``c`` are adjacent (Colombo et al. 2012,
+    Definition 3.3), by a depth-first search over the paths."""
+    n = marks.shape[0]
+    found: set[int] = set()
+
+    def extend(path: list[int]) -> None:
+        a, b = path[-2], path[-1]
+        for c in range(n):
+            if c in path or not fci._adjacent(marks, b, c):
+                continue
+            if fci._is_def_collider(marks, a, b, c) or fci._adjacent(marks, a, c):
+                found.add(c)
+                extend([*path, c])
+
+    for b in range(n):
+        if fci._adjacent(marks, x, b):
+            found.add(b)
+            extend([x, b])
+    return found - {x}
+
+
+def test_full_possible_dsep_equals_the_plain_walk_and_holds_the_definition():
+    """The full set of every node of 150 random marks equals the walk over the marks, and holds
+    every node of Definition 3.3; on some nodes the walk reaches more."""
+    nodes = larger = 0
+    for seed in range(150):
+        marks, *_ = random_marks(seed)
+        neighbors = fci._neighbor_lists(marks)
+        into = [set(fci._into(marks, b, ARROW)) for b in range(len(marks))]
+        near = [set(found) for found in neighbors]
+        for x in range(len(marks)):
+            got = fci._full_possible_dsep(x, neighbors, into, near)
+            assert got == full_possible_dsep(marks, x), (seed, x)
+            definition = definition_possible_dsep(marks, x)
+            assert definition <= got, (seed, x)
+            nodes += 1
+            larger += definition != got
+    assert nodes > 1000 and larger > 0
+
+
 def test_the_subsets_of_a_possible_dsep_set_equal_the_plain_filter():
     """The subsets inside neither adjacency nor ``tested``, by size, equal the plain filter's."""
     for seed in range(200):
@@ -643,6 +711,22 @@ def test_the_hybrids_equal_the_plain_scans(seed):
         "fci_jci": lambda: andrey.fci_jci(x, cohort),
         "boss_fci": lambda: andrey.boss_fci(x, seed=0),
         "grasp_fci": lambda: andrey.grasp_fci(x, seed=0),
+    }
+    for name, fit in fits.items():
+        got, want = both(lambda fit=fit: pickle.dumps(fit()))
+        assert got == want, name
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_the_full_set_equals_the_plain_scans(seed):
+    """FCI, GFCI, and FCI-JCI with ``possible_dsep_set="full"`` return the same output bytes."""
+    x = _generate(seed, d=16, n=500)
+    cohort = np.random.default_rng(seed).integers(0, 3, size=len(x))
+    fits = {
+        "fci": lambda: andrey.fci(x, possible_dsep_set="full"),
+        "fci fast": lambda: andrey.fci(x, possible_dsep="fast", possible_dsep_set="full"),
+        "gfci": lambda: andrey.gfci(x, possible_dsep_set="full"),
+        "fci_jci": lambda: andrey.fci_jci(x, cohort, possible_dsep_set="full"),
     }
     for name, fit in fits.items():
         got, want = both(lambda fit=fit: pickle.dumps(fit()))

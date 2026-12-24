@@ -37,11 +37,23 @@ names its pull request.
 
 ### Added
 
+- `fci`, `gfci`, and `fci_jci` take `possible_dsep_set` to select the set searched in the
+  possible-d-separation step. `"restricted"`, the default, leaves results unchanged. `"full"`
+  searches a set that contains Possible-D-SEP (Colombo et al. 2012, Definition 3.3) and can be
+  larger, built once after the first collider pass. With exact tests, `"full"` removes edges
+  `"restricted"` can keep; its cost grows quickly with the number of variables. On simulated data
+  with hidden variables, `"full"` gave less accurate PAGs in FCI and GFCI; in FCI-JCI it kept fewer
+  false edges and lost more true ones. ([#1551])
 - `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
   it: whether it is measured or simulated on a published network, the kind of data, source URLs,
   license, and citation. A loaded dataset's `info` is the record of the file read:
   `dataset_info(name)`, or for `load_dataset("sachs", conditions=True)`, the record of the
   nine-condition file. ([#1527])
+- `andrey.data.sample_contexts` generates data from the FCI-JCI paper's simulation (Mooij et al.
+  2020): linear-Gaussian data from multiple contexts, a hidden confounder per confounded pair of
+  variables, and context variables in a diagonal design. Each context variable shifts one target by
+  a mechanism change or a perfect intervention. It returns each row's context, the targets, and the
+  true DAG, so `andrey.data.interventions.domain_pag` gives the truth for `fci_jci`. ([#1538])
 
 ### Changed
 
@@ -79,6 +91,8 @@ names its pull request.
   `load_dataset` and `Dataset`, `qa.identity`'s `--seeds` is replaced by `--count`, and its
   manifest records a digest of each dataset to distinguish changed data from changed fits. All
   dataset ids, baselines, and datasets are unchanged. ([#1527])
+- For contributors, the benchmark harness's FCI-JCI simulation, which the quality gate also reads,
+  calls `andrey.data.sample_contexts`; every generated dataset is unchanged. ([#1538])
 - Docs, docstrings, CLI help, notebooks, and error messages use standard terms: `andrey.data`
   generates data, resampling uses bootstrap samples, random subsets, and permutations, and "seed"
   means only the random-number seed, so text counts datasets and runs rather than seeds. In the JSON
@@ -3985,10 +3999,12 @@ First alpha release.
 [#1535]: https://github.com/Abel-ai-lab/Andrey/pull/1535
 [#1536]: https://github.com/Abel-ai-lab/Andrey/pull/1536
 [#1537]: https://github.com/Abel-ai-lab/Andrey/pull/1537
+[#1538]: https://github.com/Abel-ai-lab/Andrey/pull/1538
 [#1540]: https://github.com/Abel-ai-lab/Andrey/pull/1540
 [#1542]: https://github.com/Abel-ai-lab/Andrey/pull/1542
 [#1544]: https://github.com/Abel-ai-lab/Andrey/pull/1544
 [#1546]: https://github.com/Abel-ai-lab/Andrey/pull/1546
 [#1548]: https://github.com/Abel-ai-lab/Andrey/pull/1548
+[#1551]: https://github.com/Abel-ai-lab/Andrey/pull/1551
 [#1553]: https://github.com/Abel-ai-lab/Andrey/pull/1553
 [#1562]: https://github.com/Abel-ai-lab/Andrey/pull/1562
