@@ -3,7 +3,7 @@ from andrey.data import sample_scm
 from andrey.metrics import shd
 
 
-def draw(functional):
+def generate(functional):
     """1,000 rows of ten variables, each a nonlinear function of its parents plus Gaussian noise."""
     return sample_scm(
         graph="erdos_renyi",
@@ -23,10 +23,10 @@ def in_order(fit, truth):
 
 
 if __name__ == "__main__":  # worker processes re-import this script
-    # "random_features" draws each edge's function from a Gaussian process, the kind of function
+    # "random_features" samples each edge's function from a Gaussian process, the kind of function
     # the SCORE and NoGAM papers simulate. "additive_noise" gives the data of the example above.
     for functional in ("random_features", "additive_noise"):
-        truth = draw(functional)
+        truth = generate(functional)
         print(f"{functional}: {len(truth.graph.oriented_edges())} edges")
         for method in (andrey.score_matching, andrey.nogam, andrey.cam):
             fit = method(truth.data)
