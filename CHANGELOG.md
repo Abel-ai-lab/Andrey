@@ -47,8 +47,6 @@ names its pull request.
   variables, and context variables in a diagonal design. Each context variable shifts one target by
   a mechanism change or a perfect intervention. It returns each row's context, the targets, and the
   true DAG, so `andrey.data.interventions.domain_pag` gives the truth for `fci_jci`. ([#1538])
-- `andrey.data.SCM.sample` accepts `screen` with `envs` instead of raising. The screen checks the
-  rows of environment 0, which must have no interventions. ([#1538])
 
 ### Changed
 

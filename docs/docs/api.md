@@ -1708,8 +1708,6 @@ Each takes a dataset generated with `envs`, in which every column has an environ
 alone, and assumes that every intervention changes the distribution of its target. Only
 `domain_pag` takes hidden variables. It also takes a dataset from `sample_contexts`.
 
-With `envs`, `screen=` checks the rows of environment 0, which must have no interventions.
-
 `model_seed=` on `SCM.sample`, `sample_discrete`, and `sample_mixed` keeps one model across
 datasets. The model comes from `model_seed`: the graph, the weights or tables, the noise scales, the
 column order, and the new weights or tables of a `soft` intervention. Each environment samples its
