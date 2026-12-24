@@ -187,7 +187,7 @@ def fci(
             collider_rule,
             max_depth=max_depth,
             skip=ambiguous,
-            recorded_fallback=True,
+            recorded_fallback=possible_dsep_set == "full",
         )
     ambiguous |= flagged_triples(adjacency, flagged)
     if _ambiguous is not None:

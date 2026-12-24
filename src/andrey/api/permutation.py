@@ -1630,9 +1630,9 @@ def boss_fci(
         (``"sepsets"``), or by a vote over the subsets of ``x``'s and ``y``'s neighbors that
         separate them, which, if at least one subset separates them, makes ``z`` a collider when
         none of them contains it and a non-collider when all do (``"conservative"``), or when fewer
-        than half and when more than half do (``"majority"``). If no subset separates them, the
-        recorded separating set decides. Any other triple is ambiguous, and no rule orients through
-        it. On the other triples whose ends are not adjacent, the BOSS CPDAG decides.
+        than half and when more than half do (``"majority"``). Any other triple is ambiguous, and no
+        rule orients through it. On the other triples whose ends are not adjacent, the BOSS CPDAG
+        decides.
     categorical : sequence of str or int, optional
         The categorical columns of ``data``, for the mixed-data score and test. Each is a DataFrame
         column name or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and
@@ -1978,9 +1978,9 @@ def grasp_fci(
         (``"sepsets"``), or by a vote over the subsets of ``x``'s and ``y``'s neighbors that
         separate them, which, if at least one subset separates them, makes ``z`` a collider when
         none of them contains it and a non-collider when all do (``"conservative"``), or when fewer
-        than half and when more than half do (``"majority"``). If no subset separates them, the
-        recorded separating set decides. Any other triple is ambiguous, and no rule orients through
-        it. On the other triples whose ends are not adjacent, the GRaSP CPDAG decides.
+        than half and when more than half do (``"majority"``). Any other triple is ambiguous, and no
+        rule orients through it. On the other triples whose ends are not adjacent, the GRaSP CPDAG
+        decides.
     categorical : sequence of str or int, optional
         The categorical columns of ``data``, for the mixed-data score and test. Each is a DataFrame
         column name or a 0-based position. ``None`` takes a DataFrame's ``category``, ``bool``, and

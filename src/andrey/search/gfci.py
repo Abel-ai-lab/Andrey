@@ -387,7 +387,7 @@ def fci_from_pattern(
                     sepsets,
                     collider_rule,
                     max_depth=max_depth,
-                    recorded_fallback=True,
+                    recorded_fallback=possible_dsep_set == "full",
                 )
                 if _adjacent(pattern, triple[0], triple[2])
             )
