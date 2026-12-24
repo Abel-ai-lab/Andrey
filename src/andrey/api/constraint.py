@@ -758,12 +758,13 @@ def fci(
         The set the possible-d-separation step searches for a subset that separates each pair.
         ``"restricted"`` keeps a reached node only when a node it was reached from has a possibly
         directed path to the endpoint or to that node, and rebuilds the sets after each removal.
-        ``"full"`` is Possible-D-SEP [8]_, built once after the first collider pass: every node
-        joined to the endpoint by a path whose inner nodes are each a collider or form a triangle
-        with their neighbors on the path. ``"restricted"`` favors time and, on the simulated data
-        measured, accuracy; it gives up edges that exact tests would remove. ``"full"`` favors
-        removing every edge that exact tests can remove; it gives up time, which grows quickly with
-        the number of variables, and accuracy on the simulated data measured. See Notes.
+        ``"full"`` contains Possible-D-SEP [8]_ and can be larger: the nodes reached from the
+        endpoint along edges where each inner node is a collider or forms a triangle with its
+        neighbors on the route, built once after the first collider pass. ``"restricted"`` favors
+        time and, on the simulated data measured, accuracy; it can keep edges that exact tests would
+        remove. ``"full"`` favors removing every edge that exact tests can remove; it gives up time,
+        which grows quickly with the number of variables, and accuracy on the simulated data
+        measured. See Notes.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
@@ -895,10 +896,11 @@ def fci(
     along it) to the endpoint or to that node. Each node is checked when reached, against the nodes
     it was reached from so far, so the set depends on the visit order, and the sets are rebuilt
     after each removal. The set can be smaller than Possible-D-SEP [8]_, so FCI can keep an edge
-    that Possible-D-SEP would remove, even with exact tests. Under ``"full"``, FCI builds
-    Possible-D-SEP for every node once, after the first collider pass, as Step 3 of [8]_ and
-    FCI-stable [4]_ do, so the sets do not depend on the node order; the search traverses each edge
-    once in each direction, so the set can also hold nodes reached only through some node twice.
+    that Possible-D-SEP would remove, even with exact tests. Under ``"full"``, FCI builds one set
+    per node once, after the first collider pass, as in Step 3 of [8]_ and FCI-stable [4]_, so the
+    sets do not depend on the node order. The search traverses each edge once in each direction, so
+    each set contains Possible-D-SEP and can be larger, including nodes reached only by visiting
+    some node twice.
     With exact tests on latent graphs, ``"restricted"`` kept an edge absent from the true PAG on
     under 1% of the graphs measured; on each, Possible-D-SEP held a set that separates the pair. On
     simulated linear-Gaussian data with hidden variables, ``"full"``'s PAGs were farther from the
@@ -1242,10 +1244,11 @@ def gfci(
     possible_dsep_set : {"restricted", "full"}, default="restricted"
         The set GFCI's possible-d-separation step searches for a subset that separates each pair.
         As for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal,
-        and ``"full"`` is Possible-D-SEP [8]_, built once. ``"restricted"`` favors time and, on the
-        simulated data measured, accuracy; it gives up edges that exact tests would remove.
-        ``"full"`` favors removing every edge that exact tests can remove; it gives up time, which
-        grows quickly with the number of variables, and accuracy on the simulated data measured.
+        and ``"full"`` contains Possible-D-SEP [8]_, can be larger, and is built once.
+        ``"restricted"`` favors time and, on the simulated data measured, accuracy; it can keep
+        edges that exact tests would remove. ``"full"`` favors removing every edge that exact tests
+        can remove; it gives up time, which grows quickly with the number of variables, and accuracy
+        on the simulated data measured.
     edge_removal : {"all", "triangles"}, default="all"
         Which edges of the GES CPDAG the tests may remove. ``"all"`` tests every edge, and
         ``"triangles"`` only the edges in a triangle of the CPDAG, whose ends share a neighbor in
@@ -2059,9 +2062,11 @@ def fci_jci(
     possible_dsep_set : {"restricted", "full"}, default="restricted"
         The set the possible-d-separation step searches for a subset that separates each pair. As
         for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal, and
-        ``"full"`` is Possible-D-SEP [8]_, built once. ``"restricted"`` favors time; it gives up
-        edges that exact tests would remove. ``"full"`` favors removing every edge that exact tests
-        can remove; it gives up time, which grows quickly with the number of variables.
+        ``"full"`` contains Possible-D-SEP [8]_, can be larger, and is built once.
+        ``"restricted"`` favors time and keeping true edges; it can keep false edges, even with
+        exact tests. ``"full"`` favors fewer false edges; it gives up time, which grows quickly with
+        the number of variables, and true edges: on the simulated data measured, it lost more true
+        edges than it removed false ones.
     confounded_index : bool, default=True
         Whether a hidden variable may cause both the index and a data variable. A patient's health,
         which decides both the hospital and an outcome, is one; allowing it is FCI-JCI1 [1]_.

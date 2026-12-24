@@ -570,10 +570,10 @@ def _possible_dsep(
 def _full_possible_dsep(
     x: int, neighbors: list[list[int]], into: list[set[int]], near: list[set[int]]
 ) -> set[int]:
-    """Possible-D-SEP of ``x`` (Colombo et al. 2012, Definition 3.3): every node ``v`` other than
-    ``x`` joined to ``x`` by a path where each inner node ``b`` between ``a`` and ``c`` is a
-    collider (arrowheads at ``b`` in ``a *-> b <-* c``) or forms a triangle with them (``a`` and
-    ``c`` adjacent).
+    """A set that contains Possible-D-SEP of ``x`` (Colombo et al. 2012, Definition 3.3): every node
+    ``v`` other than ``x`` joined to ``x`` by a path where each inner node ``b`` between ``a`` and
+    ``c`` is a collider (arrowheads at ``b`` in ``a *-> b <-* c``) or forms a triangle with them
+    (``a`` and ``c`` adjacent).
 
     ``neighbors``, ``into``, and ``near`` are as for :func:`_possible_dsep`. Extending a path from
     ``a`` through ``b`` to ``c`` depends only on ``a``, ``b``, and ``c``, so the search traverses
@@ -910,9 +910,9 @@ def _remove_by_possible_dsep(
     one is given; the first subset found removes the pair at once and is stored under the endpoint
     order returned by ``_edge_order``. ``possible_dsep_set="restricted"`` searches the sets of
     :func:`_possible_dsep`, rebuilt after each removal, so each removal changes the sets of the
-    pairs after it. ``"full"`` searches Possible-D-SEP (:func:`_full_possible_dsep`), built once
-    per node on the marks before any removal, as Step 3 of FCI in Colombo et al. (2012) does, so a
-    removal changes only the adjacencies of the pairs after it. A
+    pairs after it. ``"full"`` searches the sets of :func:`_full_possible_dsep`, which contain
+    Possible-D-SEP, built once per node on the marks before any removal, as Step 3 of FCI in Colombo
+    et al. (2012) does, so a removal changes only the adjacencies of the pairs after it. A
     pair marked in the boolean ``keep`` (the required edges and, under GFCI's
     ``edge_removal="triangles"``, the edges in no triangle of its CPDAG; both ways) is never tested.
     The pairs, their endpoints, and the nodes of each set are visited in column order. ``by_rank``,
