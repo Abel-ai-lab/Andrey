@@ -9,6 +9,8 @@ import knowledge_paths as kp
 import numpy as np
 import pytest
 
+from andrey_bench.window import WindowGraph
+
 
 def _dag(d: int, arrows) -> np.ndarray:
     marks = np.zeros((d, d), dtype=np.int8)
@@ -37,6 +39,31 @@ def test_a_hidden_common_cause_names_the_pairs_it_reaches():
     marks = _dag(6, [(4, 0), (4, 5), (5, 2), (2, 3)])
     hidden = np.array([False] * 4 + [True] * 2)
     assert kp.hidden_cause_pairs(marks, hidden) == {(0, 2)}
+
+
+def test_the_window_truth_and_its_hidden_causes():
+    """X, Y, Z observed, hidden L -> X and L -> Y within a step, Y_{t-1} -> Z_t; then a hidden
+    cause many steps back."""
+    marks = np.zeros((2, 4, 4), dtype=np.int8)
+    for lag, i, j in [(0, 3, 0), (0, 3, 1), (1, 0, 0), (1, 1, 1), (1, 1, 2)]:
+        marks[lag, i, j] = kp.TAIL
+        if lag == 0:
+            marks[0, j, i] = kp.ARROW
+    truth = WindowGraph(marks, lag0="dag", latents=1)
+    mag, ancestor = kp.window_truth(truth, 2)
+    assert np.argwhere(mag == kp.TAIL).tolist() == [[1, 0, 0], [1, 1, 1], [1, 1, 2]]
+    assert np.argwhere(mag == kp.ARROW).tolist() == [[0, 0, 1], [0, 1, 0]]
+    assert {(1, 1, 2), (2, 1, 2), (2, 0, 0)} <= set(zip(*np.nonzero(ancestor), strict=True))
+    assert not ancestor[:, 0, 1:].any()
+    assert kp.hidden_cause_links(truth, 2) == [(0, 1, 0)]
+
+    chains = np.zeros((2, 9, 9), dtype=np.int8)  # 2 reaches 0 and 1 in four hidden steps each
+    for i, j in [(2, 3), (3, 4), (4, 5), (5, 0), (2, 6), (6, 7), (7, 8), (8, 1)]:
+        chains[1, i, j] = kp.TAIL
+    truth = WindowGraph(chains, lag0="dag", latents=7)
+    mag, ancestor = kp.window_truth(truth, 0)
+    assert mag[0].tolist() == [[kp.NULL, kp.ARROW], [kp.ARROW, kp.NULL]] and not ancestor.any()
+    assert kp.hidden_cause_links(truth, 0) == [(0, 1, 0)]
 
 
 def test_an_open_mark_is_never_wrong_and_a_reversed_edge_is():

@@ -15,13 +15,18 @@ import pandas as pd
 import pytest
 
 from andrey_bench import scoring
-from andrey_bench.window import ARROW, CIRCLE, NULL, TAIL, WindowGraph, marks_from_link_strings
+from andrey_bench.window import ARROW, CIRCLE, NULL, TAIL, WindowGraph
 from andrey_bench.window_pag import DesignOracle, _Separation, true_window_pag
 
 BENCH = Path(__file__).resolve().parents[1]
 
 #: Gerhardus and Runge (2020), Fig. 1: X, Y, Z observed, white-noise L hidden.
 FIG1 = [(1, 0, 0), (1, 1, 1), (1, 2, 2), (0, 3, 0), (0, 3, 1), (1, 1, 2)]
+
+#: Series 2 reaches 0 and 1 through two hidden chains of four steps each.
+CHAINS = [(1, i, j) for i, j in [(2, 3), (3, 4), (4, 5), (5, 0), (2, 6), (6, 7), (7, 8), (8, 1)]]
+#: The same with memory in every series and a hidden series, 9, that every other one drives.
+CHAINS_WITH_MEMORY = CHAINS + [(1, i, i) for i in range(10)] + [(1, i, 9) for i in range(9)]
 
 
 def _truth(links, n: int, latents: int = 0, lags: int = 1) -> WindowGraph:
@@ -108,6 +113,19 @@ def test_the_window_bounds_the_hidden_past():
     assert set(_links(wide)) == {(2, 0, 1)}
 
 
+@pytest.mark.parametrize(("links", "n"), [(CHAINS, 9), (CHAINS_WITH_MEMORY, 10)])
+def test_a_hidden_cause_many_steps_back_links_its_effects(links, n):
+    """0 and 1 share a cause, no set of observed series separates them, and nothing orients them."""
+    pag = true_window_pag(_truth(links, n=n, latents=n - 2), tau_max=0)
+    assert _links(pag) == {(0, 0, 1): (CIRCLE, CIRCLE)}
+
+
+def test_a_truth_larger_than_the_default_limit_of_window_links():
+    """One hidden cause of 65 series at lag 1: a node for each and for each of 2,080 pairs."""
+    pag = true_window_pag(_truth([(1, 65, i) for i in range(65)], n=66, latents=1), tau_max=0)
+    assert np.array_equal(pag.marks[0], CIRCLE * (1 - np.eye(65, dtype=np.int8)))
+
+
 def test_a_dag_lag0_truth_is_required():
     with pytest.raises(ValueError):
         true_window_pag(WindowGraph(np.zeros((2, 2, 2), np.int8), lag0="pag"), tau_max=1)
@@ -141,22 +159,53 @@ def test_the_separation_search_agrees_with_networkx():
             assert search.separated(x, y, given) == nx.is_d_separator(dag, {x}, {y}, given)
 
 
-@pytest.mark.parametrize(
-    ("links", "n", "lags"),
-    [
-        (FIG1, 4, 1),
-        ([(1, 0, 0), (1, 0, 2), (0, 2, 1)], 3, 1),
-        ([(1, 0, 0), (1, 1, 1), (1, 2, 2), (0, 3, 0), (2, 3, 1), (1, 3, 3), (1, 1, 2)], 4, 2),
-    ],
-)
-def test_lpcmci_with_an_exact_test_returns_the_true_pag(links, n, lags):
-    """Gerhardus and Runge (2020), Theorem 2: with exact tests LPCMCI returns the true PAG."""
+def _exact_lpcmci(truth: WindowGraph, tau_max: int, past: int) -> np.ndarray:
+    """The marks LPCMCI returns when d-separation in the unrolled ``truth`` answers its tests."""
     from andrey.temporal.lpcmci import run
 
-    truth = _truth(links, n=n, latents=1, lags=lags)
-    pag = true_window_pag(truth, tau_max=2)
-    found = run(DesignOracle(truth, tau_max=2, past=12), n - 1, 2, 0.05, 1, range(n - 1))
-    assert np.array_equal(found.start_marks, pag.marks)
+    n = truth.n_nodes - truth.latents
+    return run(DesignOracle(truth, tau_max, past), n, tau_max, 0.05, 1, range(n)).start_marks
+
+
+@pytest.mark.parametrize(
+    ("links", "n", "latents", "lags", "tau_max"),
+    [
+        (FIG1, 4, 1, 1, 2),
+        ([(1, 0, 0), (1, 0, 2), (0, 2, 1)], 3, 1, 1, 2),
+        ([(1, 0, 0), (1, 1, 1), (1, 2, 2), (0, 3, 0), (2, 3, 1), (1, 3, 3), (1, 1, 2)], 4, 1, 2, 2),
+        (CHAINS, 9, 7, 1, 0),
+        (CHAINS_WITH_MEMORY, 10, 8, 1, 0),
+        (CHAINS_WITH_MEMORY, 10, 8, 1, 1),
+    ],
+)
+def test_lpcmci_with_an_exact_test_returns_the_true_pag(links, n, latents, lags, tau_max):
+    """Gerhardus and Runge (2020), Theorem 2: with exact tests LPCMCI returns the true PAG."""
+    truth = _truth(links, n=n, latents=latents, lags=lags)
+    found = _exact_lpcmci(truth, tau_max, past=12)
+    assert np.array_equal(found, true_window_pag(truth, tau_max).marks)
+
+
+@pytest.mark.parametrize(("d", "hidden", "tau_max"), [(9, 5, 0), (8, 4, 1), (9, 6, 2), (5, 2, 3)])
+def test_lpcmci_with_an_exact_test_returns_the_true_pag_of_random_models(d, hidden, tau_max):
+    import andrey.data as data
+
+    compared = 0
+    for seed in range(6):
+        scm = data.SCM(
+            graph=data.graphs.erdos_renyi(d, 1.5),
+            functional=data.functional.var(n_lags=1 + seed % 2, lag_density=0.15),
+            noise=data.noise.gaussian(),
+            latents=hidden,
+        )
+        try:
+            links = scm.sample(n=50, seed=seed).graph.lag_weights != 0
+        except ValueError:  # the model has too few common causes to hide
+            continue
+        truth = _truth(np.argwhere(links), n=d, latents=hidden, lags=len(links) - 1)
+        found = _exact_lpcmci(truth, tau_max, past=12)
+        assert np.array_equal(found, true_window_pag(truth, tau_max).marks)
+        compared += 1
+    assert compared >= 3
 
 
 # --- scores against the true PAG ------------------------------------------------------------------
@@ -206,31 +255,3 @@ def test_the_rescore_scores_lpcmci_fits_against_the_true_pag(tmp_path: Path) -> 
     assert floor_row["adjacency_recall"] == 0.0
     assert floor_row["endpoint_shd"] == 2 * floor_row["n_true_links"]
     assert ours_row["endpoint_shd"] < floor_row["endpoint_shd"]
-
-
-@pytest.mark.parametrize(("d", "hidden", "tau_max"), [(5, 1, 2), (6, 2, 1), (7, 2, 3)])
-def test_the_package_window_links_are_the_harness_window_pag(d, hidden, tau_max):
-    """``andrey.data.latent.window_links`` gives the harness's graph, mark for mark, on draws."""
-    import andrey.data as data
-
-    compared = 0
-    for seed in range(6):
-        scm = data.SCM(
-            graph=data.graphs.erdos_renyi(d, 1.5),
-            functional=data.functional.var(n_lags=1 + seed % 2, lag_density=0.15),
-            noise=data.noise.gaussian(),
-            latents=hidden,
-        )
-        try:
-            truth = scm.sample(n=50, seed=seed).graph
-        except ValueError:  # the draw has too few common causes to hide
-            continue
-        links = truth.lag_weights != 0
-        marks = np.where(links, TAIL, 0).astype(np.int8)
-        marks[0][links[0].T] = ARROW
-        expected = true_window_pag(WindowGraph(marks, lag0="dag", latents=hidden), tau_max).marks
-        found = data.latent.window_links(truth, n_observed=d - hidden, tau_max=tau_max)
-        found = marks_from_link_strings(np.array(found, dtype=object).transpose(1, 2, 0))
-        assert np.array_equal(found, expected)
-        compared += 1
-    assert compared >= 3

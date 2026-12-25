@@ -162,6 +162,12 @@ names its pull request.
   and time-series lag weights without `autocorrelation`; NumPy's macOS `Generator.uniform` rounds
   the two steps once. Data using these values change in their last bits on macOS and are unchanged
   on x86-64 Linux. ([#1524])
+- For contributors, the benchmark harness and the quality gate score LPCMCI against the true PAG from
+  `andrey.data.latent.window_links`. The harness's own version looked further into the past until the
+  graph stayed the same, which could miss a link between two series whose hidden common cause acts
+  through a long chain of hidden series. The true claims of the knowledge-paths benchmark stopped at
+  the same point and now cover the whole past. No dataset of the quality gate or of a published
+  benchmark has a different truth. ([#NNNN])
 
 ## [0.21.0] - 2026-12-03
 
