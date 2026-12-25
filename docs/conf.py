@@ -39,9 +39,6 @@ from andrey.core.ci_missing import EM_SUPPORTED
 from andrey.data import benchmarks
 from andrey.spec import list_specs
 
-if sys.version_info < (3, 11):
-    raise RuntimeError("The site build needs Python 3.11 or newer, for ABlog.")
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 # Build-time output that is not a page: example pages, thumbnails, the preview card.
@@ -90,9 +87,6 @@ extensions = [
 # autosummary writes its stubs with the first suffix here, so .rst leads: a .md stub would reach
 # MyST and print its autodoc directives as text.
 source_suffix = {".rst": "restructuredtext", ".md": "myst-nb", ".ipynb": "myst-nb"}
-# Stubs an earlier build wrote as .md would now sit beside their .rst twins and fail the build.
-for _stale in (HERE / "docs" / "api").glob("*.md"):
-    _stale.unlink()
 # The homepage is a template, not a document, so the documentation's index is the root document.
 root_doc = "docs/index"
 templates_path = ["_templates", "../site"]
@@ -1742,17 +1736,17 @@ INTERACTIVE = {
     ),
     "docs/examples/pc-replay": (
         "pc.html",
-        lambda summary: build_assets.pc_page(heading=False),
+        lambda summary: build_assets.pc_page(),
         lambda summary: build_assets.pc_thumbnail(),
     ),
     "docs/examples/meek": (
         "meek.html",
-        lambda summary: build_assets.meek_replay(heading=False),
+        lambda summary: build_assets.meek_replay(),
         lambda summary: build_assets.meek_thumbnail(),
     ),
     "docs/examples/d-separation": (
         "d-separation.html",
-        lambda summary: build_assets.dsep_document(heading=False),
+        lambda summary: build_assets.dsep_document(),
         lambda summary: build_assets.dsep_thumbnail(),
     ),
 }

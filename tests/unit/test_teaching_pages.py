@@ -129,10 +129,9 @@ def test_pc_replay_page_is_identical_across_builds():
 def test_embedded_pages_follow_the_host_theme_and_report_their_height(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "apps"))
     build_assets = load("teaching_build_assets", ROOT / "apps" / "build_assets.py")
-    # The docs give each example its own title, so the embedded page leaves its heading out.
+    # The docs give each example its own title, so the embedded page has none.
     for page in (build_assets.pc_page, learn.meek_replay, learn.dsep_document):
-        assert "<h1>" in page()
-        embedded = page(heading=False)
+        embedded = page()
         assert "<h1>" not in embedded and learn.FRAME_SCRIPT in embedded
         assert ':root[data-theme="dark"]' in embedded or ":root[data-theme=dark]" in embedded
 

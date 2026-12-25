@@ -1,7 +1,7 @@
-/* The timing comparison, the speed charts, the accuracy figures, and the code windows: on the
-   homepage, in the posts and the release cards, and on the Space's benchmark page. Every color is
-   an --andrey-* token generated from src/andrey/viz/theme.py, so this file names no hex. Motion
-   runs only with no reduced-motion preference, and every element is visible before it starts. */
+/* The code windows, on the homepage and in the posts, and the figures of the posts and the release
+   cards. Every color is an --andrey-* token generated from src/andrey/viz/theme.py, so this file
+   names no hex. Motion runs only with no reduced-motion preference, and every element is visible
+   before it starts. */
 
 :root {
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -73,8 +73,7 @@ div[class*="highlight-"].window pre {
 }
 
 /* ---------- timing comparison ---------- */
-/* Recorded times share a linear scale and clock. Full bar footprints and values stay visible
-   throughout playback. The small minimum width keeps the fastest results legible. */
+/* A bar's footprint and value stay visible while it grows. */
 .race {
   min-width: 0;
   margin: 0;
@@ -184,36 +183,6 @@ div[class*="highlight-"].window pre {
   white-space: nowrap;
 }
 
-.race-finish {
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--andrey-muted);
-  border-radius: 50%;
-  background: var(--andrey-muted);
-}
-
-.race-row--andrey .race-finish {
-  border-color: var(--andrey-accent);
-  background: var(--andrey-accent);
-}
-
-.race-tag {
-  justify-self: start;
-  padding: 0.15rem 0.6rem;
-  border: 1px solid var(--andrey-line);
-  border-radius: 999px;
-  color: var(--andrey-muted);
-  font-size: 0.8rem;
-  cursor: help;
-}
-
-.race-reason {
-  display: block;
-  color: var(--andrey-muted);
-  font-size: 0.85rem;
-  line-height: 1.6;
-}
-
 .race-note {
   margin: 1rem 0 0;
   padding-top: 1rem;
@@ -224,17 +193,7 @@ div[class*="highlight-"].window pre {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* A newly selected size restarts the shared clock. Both values and bar footprints stay put. */
-  .race-fill {
-    animation: race-fill var(--dur) linear 300ms both;
-  }
-
-  .race-finish {
-    animation: race-finish var(--dur) step-end 300ms both,
-      race-arrive 400ms var(--ease) calc(var(--dur) + 300ms) both;
-  }
-
-  /* The speedup panel has no clock: each bar grows to its speedup, one row after another. */
+  /* Each bar grows to its speedup, one row after another. */
   .race--speedup .race-fill {
     animation: race-fill 900ms var(--ease) calc(200ms + var(--i, 0) * 140ms) both;
   }
@@ -245,40 +204,6 @@ div[class*="highlight-"].window pre {
   to { transform: scaleX(1); }
 }
 
-@keyframes race-finish {
-  from { background: var(--andrey-surface); }
-}
-
-@keyframes race-arrive {
-  from { transform: scale(1); }
-  40% { transform: scale(1.5); }
-  to { transform: scale(1); }
-}
-
-
-/* ---------- speed chart: one dot per problem size, on a log scale ---------- */
-
-.speed-notes {
-  max-width: var(--measure);
-  margin: 1.75rem 0 0;
-  padding-left: 1.1rem;
-  color: var(--andrey-muted);
-}
-
-.speed-notes li + li {
-  margin-top: 0.4rem;
-}
-
-.speed-table {
-  margin-top: 1.75rem;
-}
-
-.speed-table summary {
-  color: var(--andrey-accent);
-  font-weight: 500;
-  cursor: pointer;
-}
-
 /* Positioned, so the screen-reader text in a cell scrolls with the table instead of widening the
    page. */
 .table-scroll {
@@ -287,43 +212,7 @@ div[class*="highlight-"].window pre {
   overflow-x: auto;
 }
 
-.speed-table table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.speed-table th,
-.speed-table td {
-  padding: 0.45rem 0.75rem;
-  border-bottom: 1px solid var(--andrey-line);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.speed-table thead th {
-  color: var(--andrey-muted);
-  font-weight: 500;
-}
-
-.speed-table tbody th {
-  padding-top: 1.1rem;
-  font-weight: 400;
-  text-align: left;
-  white-space: normal;
-}
-
-.speed-table tbody th strong {
-  font-weight: 600;
-}
-
-.generated {
-  color: var(--andrey-muted);
-  font-size: 0.85rem;
-}
-
-/* ---------- speed: one chart per method, time against size, up and to the left is better ---- */
+/* ---------- charts: in the posts and the release cards ---------- */
 .tchart {
   margin: 0;
   padding: 1.1rem 1.1rem 0.6rem;
@@ -332,8 +221,6 @@ div[class*="highlight-"].window pre {
   background: var(--andrey-surface);
 }
 
-/* The claim sits right of the method's name; on a card too narrow for both, it moves under the
-   name. */
 .tchart figcaption {
   display: flex;
   flex-wrap: wrap;
@@ -354,22 +241,9 @@ div[class*="highlight-"].window pre {
   font-weight: 600;
 }
 
-.tchart-name span,
-.tchart-up {
+.tchart-name span {
   color: var(--andrey-muted);
   font-size: 0.85rem;
-}
-
-.tchart-up {
-  white-space: nowrap;
-}
-
-.tchart-up b {
-  color: var(--andrey-accent);
-  font-size: 1.9rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }
 
 /* The legend names every line; text keeps the text colors, the swatch carries identity. */
@@ -448,351 +322,6 @@ div[class*="highlight-"].window pre {
 
 .tc-point.tc-other {
   fill: var(--andrey-muted);
-}
-
-.tc-point.is-open {
-  fill: var(--andrey-surface);
-}
-
-.tc-point.is-open.tc-andrey {
-  stroke: var(--andrey-accent);
-}
-
-.tc-point.is-open.tc-other {
-  stroke: var(--andrey-muted);
-}
-
-/* A family's methods on one figure: Andrey uses the accent color; other packages use gray
-   shapes. Lines connect each method's sizes, with a shaded corner behind them. */
-.pf-chart svg text.pf-label {
-  fill: var(--andrey-ink);
-  font-weight: 600;
-}
-
-.pf-andrey {
-  fill: var(--andrey-accent);
-  stroke: var(--andrey-surface);
-  stroke-width: 1.5;
-}
-
-.pf-other {
-  fill: var(--andrey-muted);
-  stroke: var(--andrey-surface);
-  stroke-width: 1;
-}
-
-.pf-other.pf-cross {
-  fill: none;
-  stroke: var(--andrey-muted);
-  stroke-width: 2;
-}
-
-.pf-line {
-  fill: none;
-  stroke: var(--andrey-muted);
-  stroke-width: 1.25;
-  stroke-opacity: 0.55;
-  stroke-linejoin: round;
-}
-
-.pf-line--andrey {
-  stroke: var(--andrey-accent);
-  stroke-width: 2;
-  stroke-opacity: 0.8;
-}
-
-/* Other packages' lines stay behind Andrey's; selecting a method highlights it and dims the rest. */
-.pf-series:not(.pf-series--andrey) {
-  opacity: 0.45;
-}
-
-.pf-chart [data-method] {
-  transition: opacity 0.2s ease;
-}
-
-.pf-chart[data-focus] [data-method]:not(.is-on) {
-  opacity: 0.12;
-}
-
-.pf-chart[data-focus] [data-method].is-on {
-  opacity: 1;
-}
-
-.pf-chart [data-tip] {
-  cursor: pointer;
-}
-
-.pf-chart [data-tip]:focus-visible {
-  outline: 2px solid var(--andrey-accent);
-}
-
-/* The method bar over a family's figure. */
-.pf-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0 0 0.75rem;
-}
-
-.pf-chip {
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--andrey-line);
-  border-radius: 999px;
-  background: var(--andrey-surface);
-  color: var(--andrey-muted);
-  font: 500 0.82rem var(--font-sans);
-  cursor: pointer;
-}
-
-.pf-chip:hover {
-  color: var(--andrey-ink);
-}
-
-.pf-chip[aria-pressed="true"] {
-  border-color: var(--andrey-accent);
-  background: var(--andrey-accent);
-  color: var(--andrey-surface);
-}
-
-/* A point's tooltip: a small card, its numbers in bullets, its release card at the foot. */
-.pf-tip {
-  position: absolute;
-  z-index: 50;
-  max-width: 19rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--andrey-line);
-  border-radius: 10px;
-  background: var(--andrey-surface);
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--andrey-ink) 14%, transparent);
-  color: var(--andrey-ink);
-  font: 400 0.8rem/1.45 var(--font-sans);
-}
-
-.pf-tip strong {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-weight: 600;
-}
-
-.pf-tip ul {
-  margin: 0 0 0.35rem;
-  padding-left: 1rem;
-  color: var(--andrey-muted);
-}
-
-.pf-tip a {
-  color: var(--andrey-accent);
-}
-
-.pf-quadrant {
-  fill: var(--andrey-accent);
-  fill-opacity: 0.07;
-}
-
-.pf-chart .tc-grid {
-  stroke-dasharray: 2 3;
-}
-
-.tc-grid.pf-empty {
-  stroke-dasharray: 4 3;
-}
-
-.pf-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.pf-key svg {
-  width: 0.75rem;
-  height: 0.75rem;
-  margin: 0;
-  overflow: visible;
-}
-
-.pf-key i.pf-quadrant-key {
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 2px;
-  background: var(--andrey-accent);
-  opacity: 0.18;
-}
-
-/* The charts ride a belt that slides left in a loop and fades at both edges. It pauses under the
-   pointer or keyboard focus; with reduced motion it stands still and scrolls by hand. */
-.tc-belt {
-  margin-top: 2rem;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
-}
-
-.tc-track,
-.tc-copy {
-  display: flex;
-  gap: 1rem;
-}
-
-.tc-track {
-  position: relative;
-  width: max-content;
-  animation: tc-belt calc(var(--n) * 7s) linear infinite;
-}
-
-/* Driven by the page script: the belt can be dragged, and vertical page scrolling still works. */
-.tc-belt.is-driven {
-  cursor: grab;
-  touch-action: pan-y;
-}
-
-.tc-belt.is-driven .tc-track {
-  animation: none;
-}
-
-.tc-belt.is-dragging {
-  cursor: grabbing;
-  user-select: none;
-}
-
-.tc-track .tchart {
-  flex: none;
-  width: min(21rem, 82vw);
-}
-
-.tc-belt:hover .tc-track,
-.tc-belt:focus-within .tc-track {
-  animation-play-state: paused;
-}
-
-@keyframes tc-belt {
-  to {
-    transform: translateX(calc(-50% - 0.5rem));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tc-belt {
-    overflow-x: auto;
-    mask-image: none;
-  }
-
-  .tc-track {
-    animation: none;
-  }
-
-  .tc-copy {
-    display: none;
-  }
-}
-
-/* ---------- accuracy: a card per speed chart, one row per size and package ---------- */
-/* Every card has the same columns, so the rows line up across cards on the belt. Text is ink, not
-   muted, and the bars and dots are the accent, for contrast in both themes. */
-.tc-track .tchart.rtable {
-  width: min(24rem, 86vw);
-}
-
-.rtable figcaption {
-  display: block;
-}
-
-.rt-name {
-  display: block;
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.rt-score {
-  display: flex;
-  align-items: baseline;
-  gap: 0.55rem;
-  margin-top: 0.35rem;
-}
-
-.rt-score b {
-  flex: none;
-  color: var(--andrey-accent);
-  font-size: 1.9rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.rt-score span {
-  font-size: 0.82rem;
-  line-height: 1.3;
-}
-
-.rt-grid {
-  display: grid;
-  grid-template-columns: 4.3rem 6.2rem 1fr 5.4rem;
-  align-items: center;
-  margin: 0.9rem 0 0.5rem;
-  color: var(--andrey-ink);
-  font-size: 0.82rem;
-}
-
-.rt-grid > span {
-  padding: 0.34rem 0.5rem 0.34rem 0;
-  border-top: 1px solid var(--andrey-line);
-}
-
-.rt-grid > .rt-h {
-  min-width: 0;
-  padding-bottom: 0.45rem;
-  border-top: 0;
-  color: var(--andrey-muted);
-  font-size: 0.74rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.rt-grid > .rt-d {
-  padding-right: 0.9rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-/* A size's second package shares the size's cell, so no line runs through it. */
-.rt-grid > .rt-d:empty {
-  border-top-color: transparent;
-}
-
-.rt-who,
-.rt-v {
-  white-space: nowrap;
-}
-
-.rt-v {
-  font-weight: 600;
-}
-
-.rt-track {
-  position: relative;
-  align-self: stretch;
-}
-
-.rt-bar,
-.rt-dot {
-  position: absolute;
-  left: 0;
-  background: var(--andrey-accent);
-}
-
-.rt-bar {
-  top: calc(50% - 4px);
-  width: calc(var(--f) * 0.92);
-  min-width: 10px;
-  height: 8px;
-  border-radius: 999px;
-}
-
-.rt-dot {
-  top: calc(50% - 5px);
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 
 /* ---------- narrow screens ---------- */
@@ -876,21 +405,6 @@ div[class*="highlight-"].window pre {
     .race-panels > .race-panel:nth-of-type(8) {
     display: block;
   }
-}
-
-/* The measurements table reads as every comparison table on the site: Andrey's columns tinted in
-   the accent, and the lower time and the fewer errors in bold, shaded when they are not Andrey's. */
-.speed-table .ct-ours {
-  background: color-mix(in srgb, var(--andrey-accent) 10%, var(--andrey-surface));
-  color: var(--andrey-accent);
-}
-
-.speed-table .ct-best {
-  font-weight: 700;
-}
-
-.speed-table .ct-best:not(.ct-ours) {
-  background: var(--andrey-surface-2);
 }
 
 /* The 0.10.0 post's and release card's boundary maps (docs/blog/0.10.0/boundary.py): two maps per

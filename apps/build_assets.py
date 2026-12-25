@@ -39,9 +39,9 @@ def site_builder():
     return module
 
 
-def pc_page(heading=True):
+def pc_page():
     """PC replayed on rain, sprinkler, wet, and slippery."""
-    return pc_replay(*sprinkler_data(), heading=heading)
+    return pc_replay(*sprinkler_data())
 
 
 # ---- thumbnails ------------------------------------------------------------------------------

@@ -2,7 +2,7 @@
    .andrey-home, the homepage's own content, and the base rules restate what the theme sets on bare
    elements. Every color is an --andrey-* token generated from src/andrey/viz/theme.py, so this file
    names no hex. Motion runs only with no reduced-motion preference, and every element is visible
-   before it starts. The timing comparison and the charts are in figures.css. */
+   before it starts. The code windows are in figures.css. */
 
 .andrey-home {
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -360,10 +360,6 @@
     0 0 0.5em color-mix(in srgb, var(--andrey-ground-amber) 22%, transparent);
 }
 
-.andrey-home .nowrap {
-  white-space: nowrap;
-}
-
 /* The hero's four cards, one per section below: its art, its title, and its claim, as glass panes
    along the cover's foot. */
 .andrey-home .act-cards {
@@ -635,13 +631,6 @@
   padding-block: clamp(1.5rem, 4vw, 2.5rem) clamp(1rem, 3vw, 2rem);
 }
 
-.andrey-home .section .run-more {
-  max-width: none;
-  margin: 1.5rem 0 0;
-  font-weight: 600;
-  text-align: center;
-}
-
 /* Eased stops: a straight ramp shows a line where it starts. */
 .andrey-home .run-sheet::before {
   content: "";
@@ -723,7 +712,7 @@
 }
 
 /* ---------- the tiles: mixed sizes, each opening its details ---------- */
-/* Twelve columns. A tile spans 4, 5, 6, or 7, or the whole row. A tile is a link, and with script
+/* Twelve columns. A tile spans 4 or 7, or the whole row. A tile is a link, and with script
    (tiles.js) it opens its dialog instead of jumping to it. */
 .andrey-home .bento-grid {
   display: grid;
@@ -736,9 +725,7 @@
   list-style: none;
 }
 
-/* A tile is a small cover, in both themes: the stipple ground, its art cropped on the right
-   (site/brand/bento/*.jpg), a navy fade on the left under the light type. The small tiles' art is
-   cobalt only, so the one amber is the number; a tile without a number keeps its art's amber. */
+/* A tile is a small cover, in both themes: the stipple ground under light type. */
 .andrey-home .tile-face {
   --andrey-ink: var(--andrey-ground-ink);
   --andrey-muted: var(--andrey-ground-muted);
@@ -759,35 +746,12 @@
   content: none;
 }
 
-.andrey-home .tile--6 {
-  grid-column: span 6;
-}
-
-.andrey-home .tile--5 {
-  grid-column: span 5;
-}
-
 .andrey-home .tile--7 {
   grid-column: span 7;
 }
 
 .andrey-home .bento-grid > .tile--wide {
   grid-column: 1 / -1;
-}
-
-.andrey-home .tile-art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 100% 50%;
-  transition: scale 0.6s var(--ease);
-}
-
-.andrey-home .tile:hover .tile-art {
-  scale: 1.04;
 }
 
 .andrey-home .tile-face {
@@ -806,20 +770,6 @@
   z-index: -1;
   background: var(--cover-fade);
   pointer-events: none;
-}
-
-/* A narrow tile's art is detail behind its number: dimmer, and never clear of the fade. */
-.andrey-home .tile:not(.tile--6):not(.tile--glass) .tile-art {
-  opacity: 0.7;
-}
-
-.andrey-home .tile:not(.tile--6):not(.tile--glass) .tile-face::after {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--andrey-ground-navy) 85%, transparent),
-    color-mix(in srgb, var(--andrey-ground-navy) 62%, transparent) 50%,
-    color-mix(in srgb, var(--andrey-ground-navy) 25%, transparent)
-  );
 }
 
 .andrey-home .tile-face:hover {
@@ -853,37 +803,6 @@
   color: var(--andrey-ink);
   font-weight: 600;
   text-underline-offset: 0.2em;
-}
-
-/* The one number: set large at the foot of the tile, as "more than 900x faster". */
-.andrey-home .tile .tile-score {
-  max-width: 46ch;
-}
-
-.andrey-home .tile .tile-score b {
-  color: var(--andrey-ground-amber);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.andrey-home .tile .tile-number {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.55rem;
-  margin: auto 3.4rem 0 0;
-  padding-top: 1.2rem;
-  color: var(--andrey-muted);
-  font-size: 1.02rem;
-}
-
-.andrey-home .tile .tile-number b {
-  color: var(--andrey-ground-amber);
-  font-size: clamp(2.6rem, 4.4vw, 3.8rem);
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  letter-spacing: -0.05em;
 }
 
 .andrey-home .tile .wf-plus {
@@ -1194,22 +1113,8 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
   font-size: 1.2rem;
 }
 
-.andrey-home .tile-charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: 1rem;
-}
-
-.andrey-home .tile-charts .tchart {
-  width: auto;
-}
-
 .andrey-home .tile-more {
   margin-bottom: 0;
-}
-
-.andrey-home .tile-dialog .tc-title {
-  font-family: inherit;
 }
 
 /* Where Andrey has fewer errors: a row per method and package, both packages' errors as a pair of
@@ -1291,18 +1196,6 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
 }
 
 /* ---------- sections ---------- */
-.andrey-home .eyebrow {
-  margin: 0 0 0.5rem;
-  color: var(--andrey-accent);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.andrey-home .section > p.eyebrow {
-  color: var(--andrey-accent);
-}
 .andrey-home .section {
   padding-block: clamp(3rem, 8vw, 5.5rem);
 }
@@ -1325,11 +1218,6 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
 
 .andrey-home .section > p {
   color: var(--andrey-muted);
-}
-
-/* The pill that opens "Why Andrey is fast" (site/assets/why-fast.css). */
-.andrey-home .speed-why {
-  margin: 1.6rem 0 2.2rem;
 }
 
 .andrey-home .section > h2 + p {
@@ -1657,17 +1545,7 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
   }
 }
 
-.andrey-home .compare-notes {
-  max-width: var(--measure);
-  margin: 1rem 0 0;
-  padding-left: 1.25rem;
-  color: var(--andrey-muted);
-  font-size: 0.9rem;
-}
-
 /* ---------- documentation ---------- */
-/* The one panel on the page: the docs are the thing to read next, so they do not look like
-   another run of body text. */
 /* The install line and the one next step share a row, and stack on a phone. */
 .andrey-home .hero-actions {
   display: flex;
@@ -2317,8 +2195,7 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
 
 /* ---------- narrow screens ---------- */
 @media (max-width: 44rem) {
-  .andrey-home .step,
-.andrey-home .docs-panel {
+  .andrey-home .step {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2328,12 +2205,10 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .andrey-home .tile,
-  .andrey-home .tile--6 {
+  .andrey-home .tile {
     grid-column: span 3;
   }
 
-  .andrey-home .tile--5,
   .andrey-home .tile--7,
   .andrey-home .bento-note {
     grid-column: span 6;
@@ -2357,8 +2232,6 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
   }
 
   .andrey-home .tile,
-  .andrey-home .tile--5,
-  .andrey-home .tile--6,
   .andrey-home .tile--7 {
     grid-column: auto;
     min-height: 11rem;
@@ -2366,16 +2239,6 @@ html[data-theme="dark"] .andrey-home .wf { --wf-shade: var(--andrey-paper); }
 
   .andrey-home .bento-note {
     grid-column: auto;
-  }
-
-  /* A wide tile is as narrow as the others here, so its type gets the narrow tiles' fade. */
-  .andrey-home .tile--6:not(.tile--glass) .tile-face::after {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--andrey-ground-navy) 85%, transparent),
-      color-mix(in srgb, var(--andrey-ground-navy) 62%, transparent) 50%,
-      color-mix(in srgb, var(--andrey-ground-navy) 25%, transparent)
-    );
   }
 }
 

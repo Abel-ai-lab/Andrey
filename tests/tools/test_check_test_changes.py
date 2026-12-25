@@ -4397,15 +4397,6 @@ def test_the_job_of_this_repository_runs_the_check_of_the_base_branch(check):
     assert "python scripts/check_test_changes.py" not in job
 
 
-def test_the_job_of_this_repository_falls_back_to_the_script_under_its_old_name(check):
-    """A base from before the rename has the script as ``scripts/test_weakening.py``."""
-    text = (ROOT / WORKFLOW_FILE).read_text()
-    [(_, job)] = check.workflow_jobs(text)
-    new, old = "HEAD^1:scripts/check_test_changes.py", "HEAD^1:scripts/test_weakening.py"
-    assert 'git show HEAD^1:scripts/test_weakening.py > "$detector"' in job
-    assert job.index(new) < job.index(old)
-
-
 def test_the_job_of_this_repository_is_a_gated_check_that_reports_on_every_pull_request(check):
     workflow = yaml.safe_load((ROOT / WORKFLOW_FILE).read_text())
     job = workflow["jobs"]["check-test-changes"]

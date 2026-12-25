@@ -65,9 +65,9 @@ Issues = "https://github.com/Abel-ai-lab/Andrey/issues"
 Changelog = "https://andrey.abel.ai/docs/changelog.html"
 
 [dependency-groups]                # not published
-# accessible-pygments: site code colors. pytest-xdist: `pytest -n` runs the suite on several cores.
-dev = ["ruff", "ty", "pytest", "pytest-xdist", "accessible-pygments"]
-# Notebooks and the demo apps install their own packages.
+# pytest-xdist: `pytest -n` runs the suite on several cores.
+dev = ["ruff", "ty", "pytest", "pytest-xdist"]
+# Notebooks install their own packages.
 docs = [
     "sphinx>=7",
     "pydata-sphinx-theme",

@@ -35,8 +35,7 @@ known-first-party = ["andrey", "tests", "qa", "andrey_bench"]
 # benchmarks/ additionally waives E501: the harness is deliberately heavy on long prose docstrings,
 # so line width catches nothing there. F/I/E4/E7 -- the rules that do catch defects -- still apply.
 "benchmarks/**" = ["D", "E501"]
-# No D rules here: a gallery example's docstring is its rendered title block (a reST heading, no
-# summary period), and `docs/`, `apps/`, and `site/` hold build code, not API surface.
+# No D rules here: these hold notebooks and build code, not API surface.
 "examples/**" = ["D"]
 "apps/**" = ["D"]
 "docs/**" = ["D"]
@@ -47,7 +46,6 @@ known-first-party = ["andrey", "tests", "qa", "andrey_bench"]
 "src/andrey/{constraint,core,fcm,irregular,latent,lingam,metrics,search,spec,temporal}/**" = ["D"]
 
 [lint.pydocstyle]
-# Pin the convention now; enable the D (missing-docstring) rules near release.
 convention = "numpy"
 
 [format]

@@ -15,7 +15,7 @@ a fork to a pull request, [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) the websi
 - `qa/`: the pre-release quality gate, the identity check, baseline capture, and calibration.
 - `benchmarks/`: comparisons with other packages and older Andrey builds.
 - `examples/`: the notebooks.
-- `apps/`: the demos.
+- `apps/`: the generators of the documentation's interactive examples and the README's blocks.
 - `docs/` and `site/`: the website, one Sphinx project in `docs/` (the documentation in
   `docs/docs/`), with the homepage's template and content generators in `site/`.
 

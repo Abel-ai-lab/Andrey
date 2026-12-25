@@ -56,14 +56,9 @@
     fanning into many rays, the level ray out of the prism in amber. It is scaled from that
     crop to the cover's size, so it is softer than the others until the art is made again at
     full size.
-- `bento/<art>.jpg`: the homepage's bento tiles, each a crop of an art at twice its tile's size
-  (1168 x 416 for a wide tile, 768 x 416 for a narrow one), in the same tones. The crops of the
-  covers above keep their names; the others are made for their tile: `hardware` (a honeycomb of
-  cells, one lit), `constraint` (a web of threads, most cut), `permutation` (a row of slabs, one
-  lifted out), `lingam` (dunes leaning one way), `accuracy` (a sighting reticle over a graph),
-  `graphs` (many streams braided into one), `compare` (a level balance), and `methods` (a prism
-  fanning one beam into many rays). A narrow tile's art, and any tile that shows a number, is
-  cobalt only, so the number is its one amber.
+- `bento/<art>.jpg`: the pictures of the homepage's hero cards, each a crop of an art at twice its
+  card's size (1168 x 416), in the same tones: `lanes`, `agentic`, and `methods` (a prism fanning
+  one beam into many rays).
 - The release cards' covers (`docs/_static/release-cards/<release>.jpg`) are tall versions of the
   same art, in the same tones, with calm areas where the card's text sits. A release without art
   takes the default cover, rendered in CSS from `wordmark-dark.svg` on navy, and needs no file here.

@@ -5,7 +5,6 @@
 
 .wf {
   --wf-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --wf-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --wf-graphite: var(--andrey-edge-directed);
   /* Shadows and the backdrop use the theme's darkest ground: ink in light, paper in dark. */
   --wf-shade: var(--andrey-ink);

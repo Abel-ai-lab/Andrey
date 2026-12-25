@@ -136,12 +136,8 @@ jobs:
           git rev-parse --verify --quiet 'HEAD^1^{commit}' > /dev/null \
             || { echo "::error::The base commit is missing from the checkout."; exit 1; }
           detector="$RUNNER_TEMP/check_test_changes.py"
-          # A base from before the script was renamed still has it as scripts/test_weakening.py;
-          # drop that branch once every base branch has scripts/check_test_changes.py.
           if git cat-file -e HEAD^1:scripts/check_test_changes.py 2> /dev/null; then
             git show HEAD^1:scripts/check_test_changes.py > "$detector"
-          elif git cat-file -e HEAD^1:scripts/test_weakening.py 2> /dev/null; then
-            git show HEAD^1:scripts/test_weakening.py > "$detector"
           else
             echo "::notice::The base has no check of test changes; this pull request's copy runs."
             cp scripts/check_test_changes.py "$detector"

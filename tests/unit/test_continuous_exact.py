@@ -440,8 +440,8 @@ def test_forcing_the_fallback_gives_the_same_bits_through_scipys_expm(monkeypatc
 
 
 def test_kernels_with_other_arguments_fail_the_self_check(monkeypatch) -> None:
-    """SciPy 1.13 and 1.14 take ``pade_UV_calc(Am, n, m)`` and scale in Python: used as 1.15's,
-    the call raises, and the kernels stay off.
+    """A ``pade_UV_calc`` that takes other arguments raises in the self-check, and the kernels stay
+    off.
     """
     module = pytest.importorskip("scipy.linalg._matfuncs_expm")
 
