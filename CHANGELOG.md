@@ -127,6 +127,12 @@ names its pull request.
   sensitive to the last bit, it can return a slightly different graph on some data. Weights of the
   NOTEARS family and VARMA-LiNGAM can differ by more than the last digits, and ICA-LiNGAM can return
   another causal order with the same graph. ([#1562])
+- For contributors, the benchmark harness and the quality gate score LPCMCI against the true PAG
+  from `andrey.data.latent.window_links`. The harness's own version looked further into the past
+  until the graph stayed the same, which could miss a link between two series whose hidden common
+  cause acts through a long chain of hidden series. The true claims of the knowledge-paths benchmark
+  stopped at the same point and now cover the whole past. No dataset of the quality gate or of a
+  published benchmark has a different truth. ([#1565])
 
 ### Deprecated
 
@@ -4012,3 +4018,4 @@ First alpha release.
 [#1553]: https://github.com/Abel-ai-lab/Andrey/pull/1553
 [#1555]: https://github.com/Abel-ai-lab/Andrey/pull/1555
 [#1562]: https://github.com/Abel-ai-lab/Andrey/pull/1562
+[#1565]: https://github.com/Abel-ai-lab/Andrey/pull/1565

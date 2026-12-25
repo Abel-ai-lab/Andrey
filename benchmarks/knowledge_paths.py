@@ -568,19 +568,44 @@ def dataset_key(lane: str, cell: dict, seed: int):
     )
 
 
-def window_truth(truth, tau_max: int):
-    """The window nodes, the window MAG's marks, each window node's window ancestors, and the
-    unrolled DAG, with as much past as :func:`andrey_bench.window_pag.true_window_pag` takes."""
-    from andrey_bench.window_pag import _MAX_ROUNDS, _window_mag, unrolled_dag
+def window_truth(truth, tau_max: int) -> tuple[np.ndarray, np.ndarray]:
+    """The marks of the true window MAG over the observed series, and ``[lag, i, j]`` booleans of
+    whether ``X_i(t - lag)`` is an ancestor of ``X_j(t)``.
 
-    step = tau_max + truth.tau_max
-    found = []
-    for round_ in range(1, _MAX_ROUNDS + 1):
-        nodes, mag, anc = _window_mag(truth, tau_max, round_ * step)
-        found.append(mag)
-        if len(found) >= 3 and all(np.array_equal(mag, f) for f in found[-3:-1]):
-            return nodes, mag, anc, unrolled_dag(truth, tau_max + 1 + round_ * step)
-    raise RuntimeError("the window MAG did not settle")
+    The MAG has the links of the true PAG (:func:`andrey_bench.window_pag.true_window_pag`). A mark
+    is a tail at an ancestor of the other end and an arrowhead otherwise.
+    """
+    import networkx as nx
+
+    from andrey_bench.window_pag import true_window_pag, unrolled_dag
+
+    adjacent = true_window_pag(truth, tau_max).marks != NULL
+    ancestor = np.zeros(adjacent.shape, dtype=bool)
+    # A directed path between two nodes of the window does not leave it.
+    dag = unrolled_dag(truth, tau_max + 1)
+    for j in range(ancestor.shape[2]):
+        for i, lag in nx.ancestors(dag, (j, 0)):
+            if i < ancestor.shape[1]:
+                ancestor[lag, i, j] = True
+    return np.where(adjacent, np.where(ancestor, TAIL, ARROW), NULL).astype(np.int8), ancestor
+
+
+def hidden_cause_links(truth, tau_max: int) -> list[tuple[int, int, int]]:
+    """The pairs ``(i, j, lag)``, ``X_i(t - lag)`` and ``X_j(t)``, that one hidden node, however far
+    back, reaches through hidden nodes only; ``i < j`` at lag 0."""
+    from andrey.data.latent import _share_ancestor
+
+    n_obs = truth.n_nodes - truth.latents
+    hidden_parents: list[list[tuple[int, int]]] = [[] for _ in range(truth.n_nodes)]
+    for lag, i, j in np.argwhere(truth.marks == TAIL).tolist():
+        if i >= n_obs:
+            hidden_parents[j].append((i, lag))
+    shared: dict = {}
+    return [
+        (i, j, lag)
+        for i, j, lag in itertools.product(range(n_obs), range(n_obs), range(tau_max + 1))
+        if (lag or i < j) and _share_ancestor(hidden_parents, i, j, lag, shared)
+    ]
 
 
 def _claims_for(out: dict, lane: str, seed: int, facts: dict, confounded: list) -> dict:
@@ -678,37 +703,16 @@ def problem(lane: str, cell: dict, seed: int) -> dict:
     out = {"key": key, "data": data, "dataset_id": key.digest}
     if lane == "lpcmci":
         from andrey_bench.window import WindowGraph
-        from andrey_bench.window_pag import _window_marks
 
         tau_max = cell["tau_max"]
         truth = WindowGraph(marks, lag0="dag", latents=key.latents)
-        nodes, mag, anc, dag = window_truth(truth, tau_max)
-        n_obs = truth.n_nodes - truth.latents
-        out["truth"] = _window_marks(nodes, mag, n_obs, tau_max)
+        out["truth"], ancestor = window_truth(truth, tau_max)
         facts = {
-            (i, j, k): (i, k) in anc[(j, 0)]
-            for k in range(tau_max + 1)
-            for i in range(n_obs)
-            for j in range(n_obs)
+            (i, j, k): bool(ancestor[k, i, j])
+            for k, i, j in np.ndindex(ancestor.shape)
             if i != j or k
         }
-        confounded = set()
-        for source in (v for v in dag.nodes if v[0] >= n_obs):
-            seen, stack, reached = {source}, [source], set()
-            while stack:
-                for c in dag.successors(stack.pop()):
-                    if c[0] < n_obs:
-                        reached.add(c)
-                    elif c not in seen:
-                        seen.add(c)
-                        stack.append(c)
-            for (i, si), (j, sj) in itertools.combinations(sorted(reached), 2):
-                lag = abs(si - sj)
-                if lag > tau_max or (i == j and lag == 0):
-                    continue
-                early, late = ((i, j) if si > sj else (j, i)) if lag else tuple(sorted((i, j)))
-                confounded.add((early, late, lag))
-        confounded = sorted(confounded)
+        confounded = hidden_cause_links(truth, tau_max)
     else:
         d_obs = cell["d"] - key.latents
         hidden = np.zeros(len(marks), dtype=bool)

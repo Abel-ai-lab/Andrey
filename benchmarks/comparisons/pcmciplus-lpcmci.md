@@ -5,11 +5,13 @@ tigramite's on `pcmciplus_paper` and `lpcmci_paper`, where some links act within
 truth is a window over lags 0 to the largest true lag: the same-step DAG and the lagged links.
 `lpcmci_paper` generates N series and drops 30% of them, so its rows are scored against the true
 PAG over the observed series instead (`andrey_bench/window_pag.py`), the graph LPCMCI estimates
-(Gerhardus and Runge, 2020, Sect. 2.3). It is built from the generating graph over lags 0 to
-`tau_max`: the unobserved series and the observed ones before the window are marginalized, a link
-is kept only when all its copies in the window are adjacent, and time order, the FCI rules, and
-repeating orientations mark its ends. A truth with hidden series is rescored without fitting by
-`rescore_window_pag.py`, which writes `window_pag.parquet`, one row per `run_id`.
+(Gerhardus and Runge, 2020, Sect. 2.3). `andrey.data.latent.window_links` builds it from the
+generating graph over lags 0 to `tau_max`: the unobserved series and the observed ones before the
+window are marginalized, a link is kept only when all its copies in the window are adjacent, and
+time order, the FCI rules, and repeating orientations mark its ends. The harness tests compare it
+with the graph LPCMCI returns when d-separation in the generating graph answers its tests. A truth
+with hidden series is rescored without fitting by `rescore_window_pag.py`, which writes
+`window_pag.parquet`, one row per `run_id`.
 
 Every solution tests lags 0 to `tau_max` (default 5 for PCMCI+ and 3 for LPCMCI, each paper's
 largest true lag) with the Student-t partial-correlation test and the method's defaults, which are
