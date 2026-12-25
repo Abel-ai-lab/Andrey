@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from importlib.util import find_spec
 
 import numpy as np
 import pytest
@@ -294,6 +295,14 @@ def test_the_adam_solver_gives_the_bits_of_calling_the_full_functions(
 # --------------------------------------------------------------------------------------------
 
 
+#: SciPy 2.0 has no module of these kernels, so the engine runs ``scipy.linalg.expm`` there.
+needs_kernels = pytest.mark.skipif(
+    find_spec("scipy.linalg._matfuncs_expm") is None,
+    reason="this SciPy has no scipy.linalg._matfuncs_expm",
+)
+
+
+@needs_kernels
 def test_the_kernels_are_in_use() -> None:
     assert continuous._KERNELS is not None
 
@@ -307,6 +316,7 @@ def squarings(a: np.ndarray) -> int:
     return kernels.pick_pade_structure(work)[1]
 
 
+@needs_kernels
 def test_the_self_check_matrices_cover_the_exponential_with_and_without_squaring() -> None:
     assert [squarings(a) > 0 for a in continuous._SELF_CHECK] == [True, True, False]
 
@@ -326,6 +336,7 @@ def generic_matrices() -> list[np.ndarray]:
     return out
 
 
+@needs_kernels
 def test_the_kernels_give_the_bits_of_scipys_expm_with_and_without_squaring() -> None:
     kernels = continuous._KERNELS
     assert kernels is not None
@@ -386,6 +397,7 @@ def test_the_exponential_equals_scipys_on_any_array(name) -> None:
 @pytest.mark.parametrize(
     "name", ["upper", "lower", "diagonal", "zero", "scalar", "empty", "float32", "integer", "batch"]
 )
+@needs_kernels
 def test_the_kernels_leave_every_other_input_to_scipy(name) -> None:
     assert continuous._KERNELS is not None
     assert continuous._kernel_expm(special_matrices()[name], continuous._KERNELS) is None
@@ -396,6 +408,7 @@ def test_the_exponential_of_a_non_square_array_raises_scipys_error() -> None:
         continuous._expm(np.ones((3, 4)))
 
 
+@needs_kernels
 def test_a_kernel_error_code_leaves_the_exponential_to_scipy() -> None:
     kernels = continuous._KERNELS
     assert kernels is not None
@@ -406,6 +419,7 @@ def test_a_kernel_error_code_leaves_the_exponential_to_scipy() -> None:
     assert continuous._kernel_expm(a, lapack_error) is None
 
 
+@needs_kernels
 def test_the_trace_exponential_runs_the_kernels_and_not_scipys_expm(monkeypatch) -> None:
     calls = []
     real = scipy.linalg.expm
@@ -437,6 +451,22 @@ def test_forcing_the_fallback_gives_the_same_bits_through_scipys_expm(monkeypatc
     assert same(andrey.notears(x).weighted_adjacency, notears)
     assert same(andrey.dynotears(series).structure.lag_weights, dynotears)
     assert calls
+
+
+def test_without_the_kernels_the_trace_exponential_uses_scipys_expm(monkeypatch) -> None:
+    monkeypatch.setattr(continuous, "_KERNELS", None)
+    for d in (2, 8, 30):
+        weights = np.random.default_rng(d).uniform(-1, 1, (d, d))
+        np.fill_diagonal(weights, 0.0)
+        expm = scipy.linalg.expm(weights * weights)
+        value, grad = continuous.trace_exponential(weights)
+        assert value.hex() == (float(np.trace(expm)) - d).hex()
+        assert same(grad, expm.T * weights * 2.0)
+
+
+def test_a_missing_private_module_leaves_no_kernels(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "scipy.linalg._matfuncs_expm", None)
+    assert continuous._load_kernels() is None
 
 
 def test_kernels_with_other_arguments_fail_the_self_check(monkeypatch) -> None:

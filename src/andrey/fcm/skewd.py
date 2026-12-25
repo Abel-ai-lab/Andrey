@@ -785,6 +785,19 @@ if hasattr(os, "register_at_fork"):
     os.register_at_fork(after_in_child=_reset_after_fork)
 
 
+def _latin_hypercube(rng: np.random.Generator, count: int, dim: int) -> np.ndarray:
+    """``count`` scrambled Latin hypercube points in the ``dim``-dimensional unit cube.
+
+    Same points as ``scipy.stats.qmc.LatinHypercube``, sampled directly from ``rng``; that class
+    samples from a child of a generator passed as ``rng=``.
+    """
+    jitter = rng.uniform(size=(count, dim))
+    strata = np.tile(np.arange(1, count + 1), (dim, 1))
+    for column in strata:
+        rng.shuffle(column)
+    return (strata.T - jitter) / count
+
+
 def _tune(
     design: _Design,
     effect: np.ndarray,
@@ -831,8 +844,9 @@ def _tune(
             scores.append(held_out / len(folds))
             estimates.append(fold_estimates)
 
-    sampler = qmc.LatinHypercube(d=dim, seed=int(rng.integers(2**31)))
-    score(qmc.scale(sampler.random(budget.initial), [low] * dim, [high] * dim))
+    hypercube = np.random.default_rng(int(rng.integers(2**31)))
+    initial = _latin_hypercube(hypercube, budget.initial, dim)
+    score(qmc.scale(initial, [low] * dim, [high] * dim))
     kernel = (
         ConstantKernel(1.0, (0.01, 1000.0)) * Matern(np.ones(dim), (0.01, 100.0), nu=2.5)
         + WhiteKernel()
