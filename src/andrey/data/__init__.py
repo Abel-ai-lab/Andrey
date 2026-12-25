@@ -24,7 +24,9 @@ interventions of :mod:`interventions`, which also gives the graph a method can i
 environments, the truth to score it against. ``missing=`` on :meth:`SCM.sample` and
 :func:`sample_scm` generates missing values with a known missingness graph, from :mod:`missingness`.
 :func:`sample_context_series` generates time series from several datasets with shared contexts, the
-data for :func:`~andrey.jpcmciplus`. :func:`sample_regime_series` generates one time series whose
+data for :func:`~andrey.jpcmciplus`. :func:`sample_contexts` generates data from multiple contexts
+with hidden confounders, as in the simulations of the FCI-JCI paper, the data for
+:func:`~andrey.fci_jci`. :func:`sample_regime_series` generates one time series whose
 lagged links switch between regimes, with the regime of each time step and one graph per regime,
 the data for :func:`~andrey.rpcmci`. ``measurements=`` on :meth:`SCM.sample` and
 :func:`sample_scm` appends noisy measurement columns of chosen variables, from :mod:`measurement`.
@@ -60,7 +62,7 @@ from . import (
     sortability,
     temporal,
 )
-from .contexts import ContextSeries, sample_context_series
+from .contexts import ContextSeries, sample_context_series, sample_contexts
 from .cpcm import sample_cpcm
 from .dataset import CausalDataset, Measurements, Missingness, QAReport, SCMParams
 from .discrete import sample_discrete
@@ -88,6 +90,7 @@ __all__ = [
     "sample_mixed",
     "sample_cpcm",
     "sample_context_series",
+    "sample_contexts",
     "sample_measurement_model",
     "ContextSeries",
     "sample_regime_series",
