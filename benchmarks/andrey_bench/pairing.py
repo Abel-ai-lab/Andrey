@@ -11,18 +11,6 @@ import pandas as pd
 SKEW_LIMIT = 5.0
 
 
-def spans_runs(g: pd.DataFrame) -> bool:
-    """Does this group pool rows from more than one run?"""
-    return g.run_dir.nunique() > 1
-
-
-def resumed(df: pd.DataFrame) -> list[str]:
-    """Run directories written by more than one job."""
-    if "run_sittings" not in df.columns:
-        return []
-    return sorted(df[df.run_sittings.fillna(1) > 1].run_dir.unique())
-
-
 def ceiling(g: pd.DataFrame) -> str | None:
     """The status that stopped a group of rows, or None if it produced a measurement."""
     if len(g[g.status == "ok"]):

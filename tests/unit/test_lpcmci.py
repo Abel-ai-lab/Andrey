@@ -326,13 +326,38 @@ class HashTest:
 
 
 def test_a_split_search_finds_the_same_separating_set(monkeypatch):
-    unbounded = engine.LPCMCISearch(HashTest(), 4, 1, 0.85, range(4))
-    expected = unbounded.separating(*PAIR, iter(SETS))
-    monkeypatch.setattr(engine, "BATCH", 2)
-    split = engine.LPCMCISearch(HashTest(), 4, 1, 0.85, range(4))
-    assert split.separating(*PAIR, iter(SETS)) == expected
-    assert SETS.index(expected) >= 2  # found after the first batch
-    assert (split.imin, split.best) == (unbounded.imin, unbounded.best)
+    others = [(v, lag) for lag in (0, 1) for v in range(1, 6)]  # 45 two-node sets
+    batches = []
+    test_rows = engine.LPCMCISearch._test_rows
+
+    def counted(self, x, y, rows, cached):
+        batches.append(len(rows))
+        return test_rows(self, x, y, rows, cached)
+
+    monkeypatch.setattr(engine.LPCMCISearch, "_test_rows", counted)
+    whole = engine.LPCMCISearch(HashTest(), 6, 1, 0.99, range(6))
+    expected = whole.separating_subsets(*PAIR, others, frozenset(), 2)
+    assert batches == [16, 29]
+    batches.clear()
+    monkeypatch.setattr(engine, "BATCH", 4)
+    split = engine.LPCMCISearch(HashTest(), 6, 1, 0.99, range(6))
+    assert split.separating_subsets(*PAIR, others, frozenset(), 2) == expected
+    assert expected is not None and batches[:2] == [16, 4] and len(batches) > 2
+    assert (split.imin, split.best) == (whole.imin, whole.best)
+
+
+def test_a_search_records_no_test_past_the_separating_one():
+    others = [(1, 0), (2, 0), (3, 0), (1, 1), (2, 1), (3, 1)]
+    _, p_values = engine.LPCMCISearch(HashTest(), 4, 1, 0.7, range(4)).run_tests(
+        *PAIR, SETS, rank=False, report=False
+    )
+    first = next(k for k, p in enumerate(p_values) if p > 0.7)
+    search = engine.LPCMCISearch(HashTest(), 4, 1, 0.7, range(4))
+    assert search.separating_subsets(*PAIR, others, frozenset(), 2) == SETS[first]
+    # A later set of the same batch has a larger p-value, which the memory must not keep.
+    assert max(p_values[first + 1 :]) > p_values[first]
+    ((_, best),) = search.best.values()
+    assert best == p_values[first]
 
 
 def _listed_vote(search: engine.LPCMCISearch, key) -> list[frozenset]:
