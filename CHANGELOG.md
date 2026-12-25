@@ -122,11 +122,6 @@ names its pull request.
   least 0.95. The reference implementations meet each part of this bar on at least 99% of random
   triples of datasets from the test's generator, and the authors' code and pcalg miss the per-seed
   bar of 0.7 x empty-graph SHD on 40-43% of those datasets. ([#1553])
-- Andrey passes its tests with the first release candidate of SciPy 2.0 (2.0.0rc1), and SciPy 1.15
-  to 1.x still works. With the release candidate, results can differ from 1.x, mostly in the last
-  digits. Because NOTEARS is sensitive to the last bit, it can return a slightly different graph on
-  some data. Weights of the NOTEARS family and VARMA-LiNGAM can differ by more than the last digits,
-  and ICA-LiNGAM can return another causal order with the same graph. ([#1562])
 - For contributors, the benchmark harness and the quality gate score LPCMCI against the true PAG
   from `andrey.data.latent.window_links`. The harness's own version looked further into the past
   until the graph stayed the same, which could miss a link between two series whose hidden common
