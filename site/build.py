@@ -7,7 +7,7 @@ Every number on the homepage comes from a release's published benchmark summary 
 from the method registry. A method measured against the same package in two summaries shows the
 newer summary's rows (:func:`newest`). The speed and accuracy sections show one method per
 registry family, the one :func:`featured_methods` picks, beside every package compared with it. The
-README and the live demo state ``CLAIM``, and the homepage's description its words, with no number;
+README states ``CLAIM``, and the homepage's description its words, with no number;
 :func:`claim_sentence` words the first summary's headline. The method counts come from the method
 registry. A summary outside ``benchmarks/published/`` loads only as a placeholder, which marks
 the page as not for release. Links are relative to the site root.
@@ -77,7 +77,6 @@ SUMMARY = PUBLISHED / RELEASES[0] / "summary.json"
 
 _palette_css = runpy.run_path(str(DOCS / "palette_css.py"))
 palette_block, code_style = _palette_css["palette_block"], _palette_css["code_style"]
-# The number formats the live demo shares.
 _formatting = runpy.run_path(str(SITE / "formatting.py"))
 _why_fast = runpy.run_path(str(SITE / "why_fast.py"))
 # Each art's description, its images' alt text (site/covers.py).
@@ -679,7 +678,6 @@ SHOWN_SETTINGS = {
     "GRaSP on discrete data, BDeu score": "GRaSP",
     "ICP, approximate test": "ICP",
 }
-DEMO_URL: str | None = None  # the live demo; link it once its Space is public
 # The one-line description, as pyproject.toml and the README give it.
 DESCRIPTION = "Andrey: accelerated, accurate, agentic causal discovery."
 # The homepage's search and link-preview title includes "fast", "causal discovery", "Python",
@@ -1034,7 +1032,7 @@ def speed_claim(summaries: list[dict]) -> tuple[str, str]:
     return lead, rest
 
 
-# The speed claim the README and the live demo state; the homepage's description opens with it.
+# The speed claim the README states; the homepage's description opens with it.
 CLAIM = "The fastest causal discovery package."
 
 
@@ -1217,7 +1215,7 @@ def speed_figures(summaries: list[dict]) -> list[tuple[str, str]]:
 
 
 def speed_chart(summaries: list[dict]) -> str:
-    """The speed charts on a belt, for the benchmark page and the live demo."""
+    """The speed charts on a belt."""
     return belt([figure for _, figure in speed_figures(summaries)])
 
 
@@ -2063,10 +2061,8 @@ def agent_pill() -> str:
 
 
 def hero_chips() -> str:
-    """The buttons beside the install line: Get started, and the live demo once its Space is
-    public."""
-    start = chip("terminal", "docs/guides/getting-started.html", "Get started", primary=True)
-    return start + (chip("graph", DEMO_URL, "Live demo") if DEMO_URL else "")
+    """The button beside the install line: Get started."""
+    return chip("terminal", "docs/guides/getting-started.html", "Get started", primary=True)
 
 
 def docs_grid() -> str:

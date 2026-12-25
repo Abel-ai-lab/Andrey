@@ -138,11 +138,11 @@ carries; a newer release shows it again.
 The homepage takes every number from the release summaries `RELEASES` names
 (`benchmarks/published/<label>/summary.json`) or from the registry (`andrey.spec.list_specs()`),
 counting supported methods only. `comparisons()` reads every kind of summary into one layout, each
-comparison's errors in the measure its summary records (`ERRORS`). The README, the live demo, and
-the homepage's description state `CLAIM`, a speed claim with no number. The build fails unless the
-first summary's headline is `claim_sentence()` of its numbers: the largest ratio rounded down to a
-power of ten on its method, then whether the other supported methods are faster ("the other", "most
-other", or nothing).
+comparison's errors in the measure its summary records (`ERRORS`). The README and the homepage's
+description state `CLAIM`, a speed claim with no number. The build fails unless the first summary's
+headline is `claim_sentence()` of its numbers: the largest ratio rounded down to a power of ten on
+its method, then whether the other supported methods are faster ("the other", "most other", or
+nothing).
 
 The homepage's description names PC, GES, and FCI, counts the other methods, and states `CLAIM`.
 Every other page's description is the `description` in its front matter; without one, its first
@@ -327,13 +327,12 @@ On a phone the outline moves into the menu
 [`docs/examples/index.md`](docs/examples/index.md) is a gallery in sections, each a heading over its
 own grid of cards with a toctree of the same pages in the same order, captioned with the heading:
 Quick start, Methods (the README's method table gives the families' order), Advanced, Interactive
-demos, and Misc. A notebook's card says "Notebook · Colab" and a demo's "In your browser". The
-Interactive demos section also holds a live demo, whose card appears once `DEMO_URL` in
-`site/build.py` names a public Space. Each demo is a page beside the gallery with a title, a
-paragraph, and the demo in a frame, generated into `_static/examples/` at build time: the comparison
-on one dataset from [`apps/compare.py`](../apps/compare.py), and the PC replay, Meek's rules, and
-the d-separation explorer from [`apps/build_assets.py`](../apps/build_assets.py). The comparison
-reads causal-learn's graphs from `apps/compare-causal-learn.json`, recorded once (see
+demos, and Misc. A notebook's card says "Notebook · Colab" and a demo's "In your browser". Each demo
+is a page beside the gallery with a title, a paragraph, and the demo in a frame, generated into
+`_static/examples/` at build time: the comparison on one dataset from
+[`apps/compare.py`](../apps/compare.py), and the PC replay, Meek's rules, and the d-separation
+explorer from [`apps/build_assets.py`](../apps/build_assets.py). The comparison reads causal-learn's
+graphs from `apps/compare-causal-learn.json`, recorded once (see
 [`apps/README.md`](../apps/README.md)); the build refuses a recording made on different data.
 
 Every choice on the site is one segmented control, `site/assets/segmented.css`: a track whose chosen

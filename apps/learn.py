@@ -49,8 +49,6 @@ HOST_SCRIPT = """
 (() => {
   const dark = matchMedia("(prefers-color-scheme: dark)");
   const theme = () => {
-    const app = document.querySelector(".gradio-container");
-    if (app) return app.closest(".dark") ? "dark" : "light";
     const chosen = document.documentElement.dataset.theme;
     return chosen === "light" || chosen === "dark" ? chosen : dark.matches ? "dark" : "light";
   };
@@ -77,7 +75,7 @@ HOST_SCRIPT = """
 # The site's segmented control (site/assets/segmented.css), inlined in every teaching page so a
 # choice looks the same here as on the documentation site.
 SEGMENTED_CSS = (
-    Path(__file__).resolve().parents[2] / "site" / "assets" / "segmented.css"
+    Path(__file__).resolve().parents[1] / "site" / "assets" / "segmented.css"
 ).read_text(encoding="utf-8")
 
 
@@ -111,16 +109,6 @@ TOKEN_PALETTE = dataclasses.replace(
 def themed_plot(graph, **options):
     """Render an SVG whose colors follow the active host palette."""
     return str(andrey.viz.plot(graph, palette=TOKEN_PALETTE, **options))
-
-
-def estimate_and_truth(estimate, truth):
-    """Plot a recovered graph beside its truth, with every node in the same place."""
-    positions = andrey.viz.layout(truth)
-    return (
-        '<div class="graph-columns">'
-        f"<div><h4>Andrey</h4>{themed_plot(estimate, positions=positions)}</div>"
-        f"<div><h4>Known truth</h4>{themed_plot(truth, positions=positions)}</div></div>"
-    )
 
 
 def document(title, body, script="", style=""):
@@ -783,7 +771,7 @@ def classify_paths(dag, x, y, conditioned, limit=100):
 
 
 def dsep_html(x, y, conditioned):
-    """Answer a Space query live through DSepOracle and explain its paths."""
+    """Answer one query through DSepOracle and explain its paths."""
     dag = preset_dag()
     x, y = int(x), int(y)
     result = classify_paths(dag, x, y, [int(z) for z in conditioned])
@@ -849,12 +837,3 @@ def dsep_document(heading=True):
         "padding:0;border:0}.given legend{float:left;padding:0;font-weight:600}"
     )
     return document("d-separation explorer", body, script, style)
-
-
-def iframe(page, title, height=760):
-    """Isolate inline player scripts in a srcdoc iframe; ``height`` holds until the page reports."""
-    return (
-        f'<iframe title="{escape(title)}" srcdoc="{escape(page, quote=True)}" '
-        'sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" '
-        f'style="width:100%;height:{height}px;border:0"></iframe>'
-    )

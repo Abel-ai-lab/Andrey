@@ -8,7 +8,6 @@ checks are unit tests, which the docs workflow runs first.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import pathlib
 import posixpath
@@ -1054,17 +1053,6 @@ def test_the_examples_pages_show_every_section_of_the_sidebar_open(html):
     # Elsewhere in the docs the sections stay folded, so the tree stays short.
     folds = _folds(html / "docs" / "guides" / "getting-started.html")
     assert [folds[section] for section in sections] == [False] * 4
-
-
-def test_the_examples_page_shows_the_live_demo_only_once_its_space_is_public(html):
-    spec = importlib.util.spec_from_file_location("site_build", ROOT / "site" / "build.py")
-    site = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(site)
-    page = (html / "docs" / "examples" / "index.html").read_text(encoding="utf-8")
-    if site.DEMO_URL:
-        assert page.count(f'href="{site.DEMO_URL}"') == 1
-    else:
-        assert 'id="live-demo"' not in page and "huggingface.co" not in page
 
 
 def test_the_brand_kit_offers_every_file_it_shows_and_zips_them(html):

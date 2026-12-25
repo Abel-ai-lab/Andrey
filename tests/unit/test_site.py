@@ -1687,19 +1687,13 @@ def test_the_published_summary_gives_every_paired_ratio():
 
 
 def test_every_hand_written_copy_of_the_claim_is_the_builds():
-    """The docs index, the notebook, and the live demo repeat the speed claim; the live demo also
-    repeats its own heading. Each must match."""
+    """The docs index and the notebook repeat the speed claim. Each must match."""
     claim = build.CLAIM
     for page in (
         ROOT / "docs" / "docs" / "index.md",
         ROOT / "examples" / "speed_on_your_machine.ipynb",
     ):
         assert claim in page.read_text(encoding="utf-8"), page.name
-    app = (ROOT / "apps" / "live-discovery" / "app.py").read_text(encoding="utf-8")
-    assert "<h1>Causal discovery, fast.</h1>" in app and claim in app
-    space = (ROOT / "apps" / "live-discovery" / "README.md").read_text(encoding="utf-8")
-    assert f"Causal discovery, fast. {claim}" in space
-    assert 'title="Andrey | Causal discovery, fast"' in app
 
 
 def test_the_citation_title_is_the_tagline(cards):

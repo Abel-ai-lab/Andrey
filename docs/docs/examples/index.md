@@ -346,9 +346,6 @@ Choose two variables and a conditioning set; see which paths stay open.
 :::
 ::::
 
-```{include} ../../_generated/examples/live-demo.md
-```
-
 ```{toctree}
 :hidden:
 :caption: Interactive demos

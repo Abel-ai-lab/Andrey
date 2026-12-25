@@ -32,10 +32,9 @@ from andrey.viz import _svg
 from andrey.viz.theme import DARK, LIGHT
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "apps" / "live-discovery"))
+sys.path.insert(0, str(ROOT / "apps"))
 
 from learn import FRAME_SCRIPT, SEGMENTED_CSS, TOKEN_PALETTE, palette_css  # noqa: E402
-from runners import signed_marks  # noqa: E402
 
 RECORDING = Path(__file__).with_name("compare-causal-learn.json")
 CAUSAL_LEARN = "0.1.4.8"
@@ -215,6 +214,17 @@ def record(path=RECORDING):
     )
     path.write_text(text + "\n", encoding="utf-8")
     causal_learn_graphs(json.loads(path.read_text(encoding="utf-8")))
+
+
+def signed_marks(matrix):
+    """Map causal-learn's marks without changing endpoint orientation."""
+    matrix = np.asarray(matrix)
+    if not np.isin(matrix, [-1, 0, 1, 2]).all():
+        raise ValueError("Unsupported endpoint code.")
+    marks = np.zeros(matrix.shape, dtype=np.uint8)
+    for old, new in [(-1, 1), (1, 2), (2, 3)]:
+        marks[matrix == old] = new
+    return marks
 
 
 def causal_learn_graphs(recording=None):
