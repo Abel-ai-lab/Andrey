@@ -197,40 +197,27 @@ def test_only_supported_methods_count_toward_the_claim(monkeypatch):
     ]
     monkeypatch.setattr(build, "list_specs", lambda: specs)
     assert build.speed_claim([summary])[1] == "faster on the other supported methods"
-    assert "FCI" not in build.speed_chart([summary])
+    assert "FCI" not in {name for name, _ in build.time_groups([summary])}
 
 
-def test_notes_cover_every_cell_without_a_speedup():
-    notes = build.exceptions(SUMMARY)
-    assert (
-        "FCI is slower than causal-learn at d = 20: 0.62x, 0.061 s compared with 0.038 s." in notes
-    )
-    assert "lingam did not finish DirectLiNGAM within the time cap at d = 200." in notes
-    # Accuracy never withholds a speed ratio, so no note speaks of it.
-    assert not any("empty graph" in note or "speed claim" in note for note in notes)
+def test_groups_cover_only_comparisons_with_a_published_ratio():
+    groups = dict(build.time_groups([SUMMARY]))
+    # One group per method with a paired ratio; ICA-LiNGAM's datasets could not be paired.
+    assert list(groups) == ["PC", "FCI", "DirectLiNGAM"]
+    # Each largest ratio (941.05x, 8.9x, 3.59x) rounds down, to one digit or below 10 to a tenth.
+    # FCI's largest is at d = 400, where both graphs are worse than the empty graph: a speed ratio
+    # does not depend on accuracy.
+    largest = [
+        max(r["ratio"] for m in methods for r in m["rows"] if r["ratio"] is not None)
+        for methods in groups.values()
+    ]
+    assert [build.more_than(ratio)[1] for ratio in largest] == [900, 8.9, 3.5]
+    # A size without a ratio stays in its comparison: lingam passed its time cap at 200 variables.
+    (lingam,) = groups["DirectLiNGAM"]
+    assert [(r["d"], r["ratio"]) for r in lingam["rows"]] == [(100, 3.59), (200, None)]
 
 
-def test_charts_cover_only_comparisons_with_a_published_ratio():
-    chart = build.speed_chart([SUMMARY])
-    # One chart per method with a paired ratio, each titled with its largest one. The belt repeats
-    # them once, hidden from assistive technology, so the loop is seamless.
-    assert chart.count('<figure class="tchart">') == 3  # PC, FCI, DirectLiNGAM
-    assert chart.count('<figure class="tchart" aria-hidden="true">') == 3
-    ups = re.findall(r'class="tchart-up"><b>([^<]+)</b>', chart)
-    # Each title rounds its largest ratio (941.05x, 8.9x, 3.59x) down, to one digit or below 10 to
-    # a tenth, and marks it "+". FCI's largest is at d = 400, where both graphs are worse than the
-    # empty graph: a speed ratio does not depend on accuracy.
-    assert ups == ["900x+", "8.9x+", "3.5x+"] * 2
-    # Sizes without a ratio are plotted hollow: DirectLiNGAM 200 (Andrey only; lingam passed its
-    # time cap).
-    assert chart.count("is-open") == 1 * 2
-    assert "ICA-LiNGAM" not in chart and "ICA-LiNGAM" not in build.accuracy_chart([SUMMARY])
-    # A comparison the charts skip is in the table, not in the notes.
-    assert not any("ICA-LiNGAM" in note for note in build.exceptions(SUMMARY))
-    assert "ICA-LiNGAM" in build.speed_table(SUMMARY)
-
-
-def test_a_chart_joins_only_comparisons_from_the_same_runs():
+def test_a_group_joins_only_comparisons_from_the_same_runs():
     # PC against gCastle on the causal-learn runs with one more size, against causal-learn at a
     # size no other comparison measures, and against pcalg on runs of its own.
     runs = [_row(20, 0.1, 1.0, 10.0, 5, 6, 20), _row(50, 0.3, 4.0, 13.3, 12, 13, 50)]
@@ -250,18 +237,13 @@ def test_a_chart_joins_only_comparisons_from_the_same_runs():
         ["causal-learn"],
         ["pcalg"],
     ]
-    # Andrey's line covers every size a chart's comparisons time.
-    for name, methods in groups:
-        chart = build.time_chart(name, methods, (0.01, 100))
-        sizes = {r["d"] for m in methods for r in m["rows"]}
-        assert chart.count('class="tc-point tc-andrey') == len(sizes)
-    # PC is shown in its first chart, over the sizes that chart's packages share.
+    # PC is shown with its first group, over the sizes that group's packages share.
     _, methods = build.default_settings([summary])["pc"]
     assert [m["comparator"] for m in methods] == ["causal-learn", "gCastle"]
     assert list(build.shared_rows(methods)) == [20, 50]
 
 
-def test_a_setting_shown_under_its_method_name_comes_from_its_first_chart():
+def test_a_setting_shown_under_its_method_name_comes_from_its_first_group():
     # ICP's default test in two runs: first in the method's claim, then outside it.
     claimed = [_row(5, 0.004, 0.04, 10.0, 1, 1, 2), _row(10, 0.013, 1.2, 92.3, 1, 1, 3)]
     outside = [_row(5, 0.003, 0.04, 13.3, 1, 1, 2), _row(10, 0.008, 1.1, 137.5, 1, 1, 3)]
@@ -304,7 +286,7 @@ def test_a_featured_row_takes_the_largest_sample_size_at_each_size():
         assert all(r["n"] is not None for r in m["rows"] if r["d"] in repeated), m["method"]
 
 
-def test_every_chart_plots_its_comparisons():
+def test_every_groups_comparisons_share_a_size_and_andreys_times():
     summaries = placeholder_summaries()
     groups = build.time_groups(summaries)
     assert sum(len(methods) for _, methods in groups) == len(build.claimed_comparisons(summaries))
@@ -314,41 +296,39 @@ def test_every_chart_plots_its_comparisons():
             times.append({})
             for r in m["rows"]:
                 times[-1].setdefault(r["d"], Counter())[r["andrey_s"]] += 1
-        # A chart's comparisons share a size, and Andrey's times agree wherever two share one.
+        # They share a size, and Andrey's times agree wherever two of them share one.
         assert set(times[0]).intersection(*times[1:]), name
         for d in {d for t in times for d in t}:
             seen = [t[d] for t in times if d in t]
             assert all(s == seen[0] for s in seen), (name, d)
-        # The chart plots every Andrey time its comparisons record.
-        plotted = build.andrey_rows(methods)
-        assert {(r["d"], r["andrey_s"]) for m in methods for r in m["rows"]} <= {
-            (r["d"], r["andrey_s"]) for r in plotted
-        }
-        chart = build.time_chart(name, methods, (1e-4, 1e5))
-        assert chart.count('class="tc-point tc-andrey') == sum(
-            r["andrey_s"] is not None for r in plotted
-        )
 
 
-def test_errors_compare_as_a_share_rounded_against_andrey():
-    exact = {"d": 50, "andrey_s": 1.0, "comparator_s": 2.0, "ratio": 2.0, "at_least": False}
-    exact |= {"andrey_errors": 0, "comparator_errors": 0}
-    rows = [
-        exact,
-        dict(exact, d=100, andrey_errors=2, comparator_errors=0),  # no share of none: a count
-        dict(exact, d=200, andrey_errors=30, comparator_errors=31),  # 3.2% fewer rounds down
-        dict(exact, d=400, andrey_errors=450, comparator_errors=452),  # 0.4% fewer
-        dict(exact, d=800, andrey_errors=6.7, comparator_errors=6.3),  # 6.3% more rounds up
-        dict(exact, d=1600, andrey_errors=12, comparator_errors=None),  # past the time cap
-    ]
-    compared = build.error_comparisons([{"comparator": "other", "rows": rows}])
-    assert [(c["d"], c["kind"], c["label"]) for c in compared] == [
-        (50, "same", "same"),
-        (100, "more", "2 more"),
-        (200, "fewer", "3% fewer"),
-        (400, "fewer", "<1% fewer"),
-        (800, "more", "7% more"),
-    ]
+def test_the_accuracy_line_counts_the_packages_andrey_beats():
+    def lane(comparator, verdicts, errors):
+        """PC on runs of its own: a row per (verdict, (Andrey's errors, the package's)) pair."""
+        rows = [
+            {**_row(d, d / len(comparator), 2.0, 2.0, *pair, d), "card_verdict": verdict}
+            for d, (verdict, pair) in enumerate(zip(verdicts, errors), 20)
+        ]
+        return _method("PC", "constraint-based", comparator, rows)
+
+    def line(*lanes):
+        return build.fewest_errors([{**SUMMARY, "methods": list(lanes)}])
+
+    # Both packages' errors summed over the sizes the card judges, its ties included: 30 against 60.
+    judged = lane("causal-learn", ["better", "tie", None], [(10, 30), (20, 30), (0, 90)])
+    assert line(judged) == 50.0
+    # A package the card calls worse anywhere, or only tied, never reads as a win, nor does a
+    # method's authors' research code.
+    worse = lane("pcalg", ["better", "worse"], [(1, 90), (2, 1)])
+    tied = lane("gCastle", ["tie", "tie"], [(1, 90), (1, 90)])
+    research = lane("SCORE authors' code", ["better"], [(1, 90)])
+    assert line(judged, worse, tied, research) == 50.0
+    # Past its time cap a package has no graph to count: 6 against 8.
+    capped = lane("bnlearn", ["better", "better"], [(6, 8), (1, None)])
+    assert line(capped) == 25.0
+    # A summary without the cards' verdicts counts every size; here FCI has the largest cut.
+    assert line(*SUMMARY["methods"]) == pytest.approx(100 - 100 * 1392 / 1400)
 
 
 def test_method_descriptions_stop_at_the_first_clause():
@@ -445,16 +425,6 @@ def test_a_ratio_needs_both_times_and_not_better_graphs(tmp_path):
     path.write_text(json.dumps(summary))
     with pytest.raises(ValueError, match="a time is missing"):
         build.load_summary(path, placeholder=True)
-
-
-def test_a_skipped_comparison_still_reports_a_time_cap():
-    summary = copy.deepcopy(SUMMARY)
-    ica = summary["methods"][2]
-    ica["rows"].append(_row(100, 30.0, None, None, 90, None, 99))
-    notes = build.exceptions(summary)
-    assert [n for n in notes if "ICA-LiNGAM" in n] == [
-        "causal-learn did not finish ICA-LiNGAM within the time cap at d = 100."
-    ]
 
 
 def test_numbers_read_as_written():
@@ -691,11 +661,15 @@ def _lower_bound(summaries, name, bound):
                 row.update(ratio_is_lower_bound=True, ratio_lower_bound=bound)
 
 
-def test_a_lower_bound_prints_as_one():
+def test_a_lower_bound_stands_for_the_ratio():
     summaries = placeholder_summaries()
-    # FCI's largest size; its largest ratio is at a smaller one, so the bound tops its chart too.
     _lower_bound(summaries, "FCI", 20.0)
-    assert "<b>20x+</b>" in build.speed_chart(summaries)
+    rows = [
+        max((r for r in m["rows"] if r["ratio"]), key=lambda r: r["d"])
+        for m in build.claimed_comparisons(summaries)
+        if m["method"] == "FCI"
+    ]
+    assert rows and all(r["ratio"] == 20.0 for r in rows)
 
 
 def test_the_speedup_bars_grow_on_every_page_that_shows_them():
@@ -1092,51 +1066,6 @@ def test_an_outcome_is_the_cards_verdict_or_else_the_error_counts():
         assert build.outcome({**row, "andrey_errors": 9, "card_verdict": verdict}) == "more"
 
 
-def test_the_quality_intro_states_each_recorded_outcome_and_names_every_setting_with_more():
-    def cells(outcomes):
-        return {k: {(m["method"], r["d"]) for m, r in v} for k, v in outcomes.items()}
-
-    # Without card verdicts, each setting the charts show compares the two error counts. ICA-LiNGAM
-    # has no ratio, so no chart, and DirectLiNGAM's other package has no graph at 200 variables.
-    judged, counted = build.recorded_outcomes([SUMMARY])
-    assert not any(judged.values())
-    assert cells(counted) == {
-        "same": {("PC", 400), ("FCI", 20)},
-        "fewer": {("FCI", 50), ("FCI", 400), ("FCI", 800)},
-        "more": {("DirectLiNGAM", 100)},
-    }
-    intro = build.quality_intro([SUMMARY])
-    assert "DirectLiNGAM compared with lingam" in intro and "FCI compared" not in intro
-    assert "as accurate" not in intro.lower()
-
-    # Where a card judges, its verdict decides, not the counts; a setting it did not judge is
-    # left out.
-    verdict = {("PC", 400): "better", ("FCI", 50): "worse", ("FCI", 800): None}
-    summary = {
-        **SUMMARY,
-        "methods": [
-            {
-                **m,
-                "rows": [
-                    {**r, "card_verdict": verdict.get((m["method"], r["d"]), "tie")}
-                    for r in m["rows"]
-                ],
-            }
-            for m in SUMMARY["methods"]
-        ],
-    }
-    judged, counted = build.recorded_outcomes([summary])
-    assert not any(counted.values())
-    assert cells(judged) == {
-        "tie": {("FCI", 20), ("FCI", 400), ("DirectLiNGAM", 100), ("DirectLiNGAM", 200)},
-        "better": {("PC", 400)},
-        "worse": {("FCI", 50)},
-    }
-    intro = build.quality_intro([summary])
-    assert "FCI compared with causal-learn" in intro and "50 variables" in intro
-    assert "DirectLiNGAM" not in intro
-
-
 def test_the_first_section_links_why_it_is_fast_beside_its_figure(placeholder_page):
     # The section has a title, its figure, and a link to the speed explanation, with no
     # separate animation or dialog.
@@ -1245,9 +1174,9 @@ def test_every_hero_and_tile_art_is_stored_in_the_brand_tones_at_its_size(placeh
     arts |= {f"art-{build.EXAMPLE_ART}.jpg", f"art-{build.DOCS_ART}.jpg"}
     assert sorted(covers) == sorted(arts)
     assert all((brand / c) in cards.ART.values() for c in covers)
-    # The tiles' art, the hero cards' pictures, and the section covers, each at its stored size.
+    # The hero cards' pictures and the section covers, each at its stored size.
     tiles = re.findall(
-        r'<img src="_static/((?:bento/)?[\w-]+\.jpg)" (?:class="tile-art" )?alt="Cover: [^"]+" '
+        r'<img src="_static/((?:bento/)?[\w-]+\.jpg)" alt="Cover: [^"]+" '
         r'width="(\d+)" height="(\d+)"',
         placeholder_page,
     )
@@ -1282,24 +1211,6 @@ def test_the_comparison_notes_live_on_the_comparison_page(placeholder_page):
     assert page.count('href="docs/comparison.html"') == 1
     assert build.comparison_source() in build.comparison_page()
     assert 'href="docs/benchmarks.html"' in page
-
-
-def test_the_accuracy_cards_show_every_scored_comparison():
-    chart = build.accuracy_chart([SUMMARY])
-    shown = chart.split('<div class="tc-copy" aria-hidden="true">')[0]
-    # A card per speed chart, repeated once on the belt and hidden from assistive technology.
-    assert shown.count('<figure class="tchart rtable">') == 3  # PC, FCI, DirectLiNGAM
-    assert chart.count('<figure class="tchart rtable" aria-hidden="true">') == 3
-    scores = re.findall(r'<span class="rt-score"><b>(\d+) of (\d+)</b>', shown)
-    assert scores == [("1", "1"), ("4", "4"), ("0", "1")]
-    assert (sum(int(a) for a, _ in scores), sum(int(b) for _, b in scores)) == (5, 6)
-    labels = re.findall(r'<span class="rt-v">([^<]+)</span>', shown)
-    assert labels == ["same", "same", "3% fewer", "&lt;1% fewer", "&lt;1% fewer", "7% more"]
-    # Each count is in the row's tooltip; the bar is as long as the share of errors avoided.
-    assert 'title="causal-learn, 50 variables: Andrey 30 errors, causal-learn 31"' in shown
-    assert 'style="--f: 3.2%"' in shown
-    # DirectLiNGAM at 200: lingam passed its time cap, so the card has no row for it.
-    assert "200" not in re.findall(r'<span class="rt-d">([^<]*)</span>', shown)
 
 
 def test_link_preview_fonts_ship_with_their_license():

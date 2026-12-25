@@ -99,7 +99,6 @@ viz = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "accessible-pygments" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "ruff" },
@@ -146,7 +145,6 @@ provides-extras = ["torch", "viz", "all"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "accessible-pygments" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "ruff" },

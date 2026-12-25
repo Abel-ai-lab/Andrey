@@ -2026,19 +2026,6 @@ html .bd-article dl.field-list > dt:is(.field-odd, .field-even) {
 }
 
 /* ---------- rendered structures ---------- */
-/* `andrey.viz.plot()` emits a fluid SVG (width="100%"); give it room and a matching frame so an
-   embedded graph reads as part of the page rather than a pasted image. */
-.andrey-figure,
-.sphx-glr-script-out svg,
-.output_html svg {
-  display: block;
-  width: 100%;
-  max-width: 46rem;
-  height: auto;
-  margin: 1.5rem auto;
-  border: 1px solid var(--andrey-line);
-  border-radius: var(--andrey-radius-md);
-}
 
 /* A labeled row of renders (the light/dark two-up in the viz gallery): side by side on a wide
    viewport, stacked on a narrow one, each captioned so a dark specimen on a light page reads as a

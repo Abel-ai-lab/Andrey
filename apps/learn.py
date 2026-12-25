@@ -191,11 +191,8 @@ def meek_frames():
     return frames
 
 
-def meek_replay(heading=True):
-    """Render frames solely from firings emitted by the real orientation engine.
-
-    ``heading=False`` leaves out the title and the introduction, for a page that gives its own.
-    """
+def meek_replay():
+    """Render frames solely from firings emitted by the real orientation engine."""
     content = []
     for index, frame in enumerate(meek_frames()):
         content.append(
@@ -203,14 +200,8 @@ def meek_replay(heading=True):
             f"<h2>{escape(frame['title'])}</h2><p>{escape(frame['note'])}</p>"
             f'<div class="graph">{frame["svg"]}</div></section>'
         )
-    intro = (
-        "<h1>Meek's rules, one step at a time</h1>"
-        "<p>Orient edges without introducing a new collider or a directed cycle. The accent marks "
-        "the arrowhead each step adds.</p>"
-    )
     body = (
-        (intro if heading else "")
-        + '<nav aria-label="Replay controls"><button id="prev">Previous</button>'
+        '<nav aria-label="Replay controls"><button id="prev">Previous</button>'
         '<button id="next">Next</button><button id="reset">Reset</button></nav>'
         '<p id="position" aria-live="polite"></p>' + "".join(content)
     )
@@ -683,11 +674,8 @@ def sprinkler_data(n=5000, seed=0):
     return np.column_stack([rain, sprinkler, wet, slippery]), labels
 
 
-def pc_replay(example, labels, heading=True):
-    """Replay PC on four variables, test by test, and on 40 variables by depth.
-
-    ``heading=False`` leaves out the title and the introduction, for a page that gives its own.
-    """
+def pc_replay(example, labels):
+    """Replay PC on four variables, test by test, and on 40 variables by depth."""
     data = {"small": pc_walkthrough(example, labels), "large": pc_by_depth(matrix_example())}
     names = ", ".join(labels)
     small = player(
@@ -715,15 +703,8 @@ def pc_replay(example, labels, heading=True):
         ),
         graph=False,
     )
-    intro = (
-        "<h1>PC, one step at a time</h1>"
-        "<p>PC removes edges by conditional-independence tests, orients colliders, then applies "
-        "Meek's rules. Every step here was recorded by Andrey's PC as it ran; the page only "
-        "replays them.</p>"
-    )
     body = (
-        (intro if heading else "")
-        + '<div class="scenes segmented" role="tablist" aria-label="Examples">'
+        '<div class="scenes segmented" role="tablist" aria-label="Examples">'
         '<button role="tab" id="tab-small" aria-controls="small" aria-selected="true">'
         f"{len(labels)} variables</button>"
         '<button role="tab" id="tab-large" aria-controls="large" aria-selected="false" '
@@ -787,11 +768,8 @@ def dsep_html(x, y, conditioned):
     return "".join(lines)
 
 
-def dsep_document(heading=True):
-    """Export every small-preset query from the oracle for an offline explorer.
-
-    ``heading=False`` leaves out the title and the introduction, for a page that gives its own.
-    """
+def dsep_document():
+    """Export every small-preset query from the oracle for an offline explorer."""
     dag = preset_dag()
     graph = GraphStructure.from_networkx(dag)
     answers = {}
@@ -805,13 +783,8 @@ def dsep_document(heading=True):
     checks = "".join(
         f'<label><input type="checkbox" value="{n}"><span>{n}</span></label>' for n in dag
     )
-    intro = (
-        "<h1>Which paths are open?</h1><p>Choose two nodes and a conditioning set. "
-        "Conditioning blocks a chain or fork, but opens a collider path when the collider "
-        "or one of its descendants is conditioned on.</p>"
-    )
     body = (
-        (intro if heading else "") + f'<div class="graph">{themed_plot(graph)}</div>'
+        f'<div class="graph">{themed_plot(graph)}</div>'
         f'<label>From <select id="x">{options}</select></label>'
         f'<label>To <select id="y">{options}</select></label>'
         '<fieldset class="given"><legend>Condition on</legend>'

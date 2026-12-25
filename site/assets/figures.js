@@ -1,84 +1,7 @@
-// The timing comparison and the speed charts, on the homepage and in the launch post, and the
-// homepage's speedup panel and agent session. Enhancements only; every figure is complete without
-// this script.
+// The speedup panels of the posts and the release cards, and the homepage's agent session.
+// Enhancements only; every figure is complete without this script.
 (() => {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  // The speed and accuracy belts: the script drives them so they can be swiped. A belt advances
-  // at a steady pace and stops under the pointer or focus. It follows a drag with the mouse or a
-  // finger, glides on after a flick, and moves with a sideways trackpad swipe or Shift and the
-  // wheel; a vertical swipe still scrolls the page. The loop wraps where the hidden copy begins.
-  // Under reduced motion a belt is a row to scroll by hand.
-  for (const belt of document.querySelectorAll(".tc-belt")) {
-    const track = belt.querySelector(".tc-track");
-    const copy = track && track.querySelector(".tc-copy");
-    if (!copy || motion.matches) continue;
-    belt.classList.add("is-driven");
-    const pace = 50; // pixels a second
-    let offset = 0;
-    let last = null;
-    let paused = false;
-    let drag = null;
-    let glide = 0; // pixels a millisecond, after a flick
-    const wrap = () => {
-      const loop = copy.offsetLeft;
-      if (loop > 0) offset = ((offset % loop) + loop) % loop;
-    };
-    const render = () => { track.style.transform = "translateX(" + -offset + "px)"; };
-    const frame = (time) => {
-      const step = last === null ? 0 : Math.min(time - last, 64);
-      if (drag) {
-        // the finger or mouse sets the offset
-      } else if (glide) {
-        offset += glide * step;
-        glide *= Math.pow(0.94, step / 16);
-        if (Math.abs(glide) < 0.02) glide = 0;
-      } else if (!paused) {
-        offset += (pace * step) / 1000;
-      }
-      last = time;
-      wrap();
-      render();
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-    belt.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") paused = true; });
-    belt.addEventListener("pointerleave", () => { paused = false; });
-    belt.addEventListener("focusin", () => { paused = true; });
-    belt.addEventListener("focusout", () => { paused = false; });
-    belt.addEventListener("pointerdown", (event) => {
-      glide = 0;
-      drag = { x: event.clientX, from: offset, trail: [[event.timeStamp, offset]] };
-      belt.setPointerCapture(event.pointerId);
-      belt.classList.add("is-dragging");
-    });
-    belt.addEventListener("pointermove", (event) => {
-      if (!drag) return;
-      offset = drag.from - (event.clientX - drag.x);
-      drag.trail = [...drag.trail.filter(([t]) => event.timeStamp - t < 100), [event.timeStamp, offset]];
-      wrap();
-      render();
-    });
-    const release = (event) => {
-      if (!drag) return;
-      // The flick's speed over its last tenth of a second carries on, and slows to a stop.
-      const [t0, x0] = drag.trail[0];
-      const elapsed = event.timeStamp - t0;
-      glide = elapsed > 0 && event.type === "pointerup" ? (offset - x0) / elapsed : 0;
-      drag = null;
-      belt.classList.remove("is-dragging");
-    };
-    belt.addEventListener("pointerup", release);
-    belt.addEventListener("pointercancel", release);
-    belt.addEventListener("wheel", (event) => {
-      const sideways = event.shiftKey ? event.deltaX || event.deltaY : event.deltaX;
-      if (!sideways || (!event.shiftKey && Math.abs(event.deltaX) <= Math.abs(event.deltaY))) return;
-      event.preventDefault();
-      glide = 0;
-      offset += sideways * (event.deltaMode === 1 ? 16 : 1); // lines, in Firefox
-      wrap();
-      render();
-    }, { passive: false });
-  }
   // A panel shown again restarts its bars instead of showing them done.
   const restart = (race) => {
     if (motion.matches) return;
@@ -116,8 +39,8 @@
   };
   for (const panels of document.querySelectorAll(".race .race-panels")) sizes.observe(panels);
   // The speedup panel plays through its methods every few seconds, from the moment it first comes
-  // into view (at once in the hero, on scrolling in the launch post). It holds under the pointer or
-  // focus, and stops for good once a reader picks one. Reduced motion keeps the first method.
+  // into view. It holds under the pointer or focus, and stops for good once a reader picks one.
+  // Reduced motion keeps the first method.
   for (const race of document.querySelectorAll(".race--speedup")) {
     const choices = [...race.querySelectorAll(".race-choice")];
     if (motion.matches || choices.length < 2) continue;

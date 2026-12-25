@@ -1,7 +1,7 @@
 /* The blog: ABlog's post list, archive, and post card, and a post's cover and figures.
    Colors are --andrey-* tokens. */
 
-/* The launch post's speedup panel, the homepage's own. */
+/* A post's speedup panel. */
 .bd-article .race {
   margin: 2rem 0;
 }
@@ -204,18 +204,6 @@
   color: var(--andrey-accent);
 }
 
-/* ABlog's post list, on the archive and author pages: each post's title, its date under it, then
-   its excerpt. */
-.postlist {
-  padding-left: 0;
-  list-style: none;
-}
-
-.postlist > li.ablog-post {
-  padding-block: 1.25rem;
-  border-top: 1px solid var(--andrey-line);
-}
-
 .ablog-post-title {
   margin: 0 0 0.5rem;
   color: var(--andrey-muted);
@@ -261,13 +249,9 @@ ul.ablog-archive {
   list-style: none;
 }
 
-.ablog__postcard i.fa {
-  display: none;
-}
-
-/* ABlog's post cards on a tag's and the author's pages: each post under a hairline, as on the
-   archive's list, its title, then its date, author, and tags in one muted line like a post's
-   byline, the tags as its pills, and "Read more" upright. */
+/* ABlog's post cards on a tag's and the author's pages: each post under a hairline, its title,
+   then its date, author, and tags in one muted line like a post's byline, the tags as its pills,
+   and "Read more" upright. */
 .bd-article .ablog-post {
   padding-block: 1.25rem;
   border-top: 1px solid var(--andrey-line);
@@ -718,10 +702,6 @@ ul.ablog-archive {
 .co-axis .at-one {
   left: 100%;
   transform: translateX(-100%);
-}
-.co-axis .at-zero {
-  left: 0;
-  transform: none;
 }
 
 .co figcaption {

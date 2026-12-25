@@ -49,8 +49,8 @@ The homepage is a template, [`site/homepage.html`](../site/homepage.html), on py
 only its navbar. `conf.py` fills it with `homepage_context` from [`site/build.py`](../site/build.py):
 the hero's art, the sections' claims and tiles, the figures, and the tables.
 `site/assets/site.css` styles it, scoped to `.andrey-home` so the theme's styles and the page's
-never meet. `site/assets/figures.css` and `figures.js` render the timing comparison and the
-speed charts, which the posts and the release cards share.
+never meet. `site/assets/figures.css` styles the code windows and the figures of the
+posts and the release cards, and `figures.js` plays those figures and the homepage's agent session.
 
 The hero is one screen: the headline, "Accelerated, accurate, agentic causal discovery.", the
 install lines, each with a copy button that `prompt.js` shows (without script the command is
@@ -122,7 +122,7 @@ on its art (`docs_cover()`, `DOCS_ART`) and leads with the newest post (`_newest
 `conf.py`).
 
 The art follows [`DESIGN.md`](../DESIGN.md): the files are in `site/brand/` (`HERO_ART`, `ACTS`,
-`EXAMPLE_ART`, `DOCS_ART`, and `tile_art()` in `site/build.py`), stored after `brand_tones` as
+`EXAMPLE_ART`, and `DOCS_ART` in `site/build.py`), stored after `brand_tones` as
 sRGB with no embedded profile, and site tests check their tones, their sizes, and that their median
 color is `--andrey-ground-art` (`cards.ground_tokens()`), the ground the CSS lays around them.
 
@@ -436,7 +436,7 @@ sphinx-build -b linkcheck docs docs/_build/linkcheck`.
 |---|---|
 | Sphinx config (theme, extensions, notebooks, blog, generated pages) | `docs/conf.py` |
 | Homepage template, stylesheet, and content generators | `site/homepage.html`, `site/assets/site.css`, `site/build.py` |
-| Timing comparison and speed charts | `site/assets/figures.css`, `site/assets/figures.js` |
+| Code windows, the figures of the posts and the release cards, and the agent session's script | `site/assets/figures.css`, `site/assets/figures.js` |
 | Segmented control: every choice, in the figures, the demos, and the graph guide | `site/assets/segmented.css` |
 | "Why Andrey is fast" scenes in the blog post | `site/why_fast.py`, `site/assets/why-fast.css`, `site/assets/why-fast.js`, `site/assets/motion.js` |
 | Navbar: wordmark and sections | `docs/_templates/site-logo.html`, `docs/_templates/site-nav.html` |

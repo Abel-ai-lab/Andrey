@@ -131,6 +131,10 @@ names its pull request.
 - For contributors, the Gradio demo in `apps/live-discovery` is removed. The code of the
   documentation's interactive examples is in `apps/learn.py`, `apps/build_assets.py`, and
   `apps/compare.py`. ([#1567])
+- For contributors, unused code is removed: the homepage's former speed and accuracy charts with
+  their styles and script, ten images no page shows, the headings that only the demo app showed on
+  the interactive examples, and a CI step for a script's former name. The `dev` dependency group no
+  longer lists `accessible-pygments`. The public API and the site's pages are unchanged. ([#1571])
 
 ### Deprecated
 
@@ -4018,3 +4022,4 @@ First alpha release.
 [#1562]: https://github.com/Abel-ai-lab/Andrey/pull/1562
 [#1565]: https://github.com/Abel-ai-lab/Andrey/pull/1565
 [#1567]: https://github.com/Abel-ai-lab/Andrey/pull/1567
+[#1571]: https://github.com/Abel-ai-lab/Andrey/pull/1571

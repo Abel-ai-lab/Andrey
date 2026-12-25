@@ -31,7 +31,7 @@ so no color is transcribed here.
   has no file here: its cover takes the default, `release-default` in `benchmarks.css`.
 
 Load order in `conf.py` is `andrey-tokens.css`, `andrey.css`, then `graph-guides.css`; a page's own
-stylesheets load after them. The homepage's stylesheets, and the timing comparison and charts it
-shares with the blog, are in `site/assets/`. Build-time output that is not a stylesheet here (the
-interactive examples, their frame script, thumbnails, the blog's figures) goes to the gitignored
-`docs/_generated/`.
+stylesheets load after them. The homepage's stylesheets, and those of the code windows and of the
+blog's and the release cards' figures, are in `site/assets/`. Build-time output that is not a
+stylesheet here (the interactive examples, their frame script, thumbnails, the blog's figures) goes
+to the gitignored `docs/_generated/`.

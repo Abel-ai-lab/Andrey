@@ -76,7 +76,7 @@ RELEASES = (
 SUMMARY = PUBLISHED / RELEASES[0] / "summary.json"
 
 _palette_css = runpy.run_path(str(DOCS / "palette_css.py"))
-palette_block, code_style = _palette_css["palette_block"], _palette_css["code_style"]
+code_style = _palette_css["code_style"]
 _formatting = runpy.run_path(str(SITE / "formatting.py"))
 _why_fast = runpy.run_path(str(SITE / "why_fast.py"))
 # Each art's description, its images' alt text (site/covers.py).
@@ -95,495 +95,26 @@ SPEC_FAMILIES = {
     "latent": "Latent variables",
     "pairwise": "Pairwise direction",
 }
-REGIMES = {
-    "linear_gauss_er": "linear-Gaussian data from Erdos-Renyi graphs",
-    "linear_gauss_er_unitless": "linear-Gaussian data from Erdos-Renyi graphs, not standardized",
-    "linear_gauss_er_d200": "linear-Gaussian data from Erdos-Renyi graphs with 200 variables",
-    "latent_gauss_er": "linear-Gaussian data from Erdos-Renyi graphs with hidden confounders",
-    "lingam_sf": "linear non-Gaussian data from scale-free graphs",
-    "latent_lingam_er": "linear non-Gaussian data from Erdos-Renyi graphs with hidden confounders",
-    "anm_pair": "cause-effect pairs with additive noise",
-    "pnl_pair": "cause-effect pairs with post-nonlinear noise",
-    "pcmci_paper": "lagged linear-Gaussian time series",
-    "pcmciplus_paper": "linear-Gaussian time series with same-step links",
-    "lpcmci_paper": "linear-Gaussian time series with unobserved series",
-    "varma_lingam_paper": "linear non-Gaussian time series with a moving average",
-    "longitudinal_lingam_paper": "linear non-Gaussian longitudinal data",
-    "var2_lagged": "lagged linear-Gaussian time series",
-    "anm_er": "additive-noise data from Erdos-Renyi graphs",
-    "nonmonotone_er": "nonmonotone data from Erdos-Renyi graphs",
-    "diabetes": "categorical data from the diabetes network",
-    "mixed_er": "mixed continuous and categorical data from Erdos-Renyi graphs",
-    "discrete_er": "categorical data from Erdos-Renyi graphs",
-    "discrete_networks_chisq": "categorical data from the asia, child, insurance, alarm, and "
-    "hepar2 networks, tested with the chi-square test",
-    "discrete_networks_gsq": "categorical data from the asia, child, insurance, alarm, and "
-    "hepar2 networks, tested with the G-square test",
-    "interventional_gauss_er": "linear-Gaussian data from Erdos-Renyi graphs with interventions",
-    "multi_group_er": "linear non-Gaussian data in three groups sharing one Erdos-Renyi graph",
-    "latent_measurement": "linear data with latent variables, each measured by three indicators",
-    "domain_shift_er": "linear-Gaussian data from Erdos-Renyi graphs whose mechanisms shift "
-    "across domains",
-    "fcm_anm_er": "additive-noise data with Gaussian noise from Erdos-Renyi graphs, standardized, "
-    "in the method's claim",
-    "fcm_anm_gumbel_er": "additive-noise data with Gumbel noise from Erdos-Renyi graphs, "
-    "standardized, in the method's claim",
-    "fcm_anm_er_raw": "additive-noise data with Gaussian noise from Erdos-Renyi graphs, not "
-    "standardized, in the method's claim",
-    "fcm_anm_gumbel_er_raw": "additive-noise data with Gumbel noise from Erdos-Renyi graphs, not "
-    "standardized, in the method's claim",
-    "fcm_lsnm_er": "location-scale noise data from Erdos-Renyi graphs, standardized, outside the "
-    "method's claim",
-    "fcm_lsnm_er_raw": "location-scale noise data from Erdos-Renyi graphs, not standardized, "
-    "outside the method's claim",
-    "fcm_linear_gauss_er": "linear-Gaussian data from Erdos-Renyi graphs, standardized, outside "
-    "the method's claim",
-    "fcm_linear_gauss_er_raw": "linear-Gaussian data from Erdos-Renyi graphs, not standardized, "
-    "outside the method's claim",
-    "icp_appendix_g": "linear-Gaussian data in two environments, with noise interventions on "
-    "variables other than the target",
-    "icp_appendix_g_target": "linear-Gaussian data in two environments, with noise interventions "
-    "that can hit the target, outside the method's claim",
-    "icp_do": "linear-Gaussian data from observation and do-interventions on two or three "
-    "variables other than the target",
-    "icp_appendix_g_capped": "linear-Gaussian data in two environments with 16 or 21 variables, "
-    "the target's parents capped at three",
-    "icp_speed": "linear-Gaussian data in two environments with 9 to 15 variables",
-    "gnies_a": "linear-Gaussian data from Erdos-Renyi graphs, observation and three noise "
-    "interventions of one target each",
-    "gnies_b": "linear-Gaussian data from Erdos-Renyi graphs at mean degree 4, observation and "
-    "three noise interventions of one target each",
-    "gnies_c": "linear-Gaussian data from Erdos-Renyi graphs, observation and three noise "
-    "interventions of three targets each",
-    "gnies_d": "linear-Gaussian data from Erdos-Renyi graphs, observation and three weaker noise "
-    "interventions of one target each",
-    "gnies_e": "linear-Gaussian data from Erdos-Renyi graphs, four noise interventions of one "
-    "target each and no observation",
-    "gnies_f": "linear-Gaussian data from Erdos-Renyi graphs, observation and nine noise "
-    "interventions of one target each",
-    "gnies_g": "linear-Gaussian data from Erdos-Renyi graphs, 1,000 observed rows and three noise "
-    "interventions of 100 rows, one target each",
-    "gnies_h1": "linear-Gaussian data from Erdos-Renyi graphs, observation and one noise "
-    "intervention of one target",
-    "gnies_h2": "linear-Gaussian data from Erdos-Renyi graphs, observation and two noise "
-    "interventions of one target each",
-    "gnies_s": "linear-Gaussian data from Erdos-Renyi graphs with signed weights and unit noise, "
-    "observation and three noise interventions of one target each",
-    "gnies_hard": "linear-Gaussian data from Erdos-Renyi graphs, observation and three hard "
-    "interventions of one target each, outside the method's claim",
-    "gnies_mean_shift": "linear-Gaussian data from Erdos-Renyi graphs, observation and three mean "
-    "shifts of one target each, outside the method's claim",
-    "gnies_weights_halved": "linear-Gaussian data from Erdos-Renyi graphs, observation and three "
-    "interventions that halve one target's incoming weights, outside the method's claim",
-    "gnies_laplace": "linear data with Laplace noise from Erdos-Renyi graphs, observation and "
-    "three noise interventions of one target each, outside the method's claim",
-    "gnies_nonlinear": "additive nonlinear data from Erdos-Renyi graphs, observation and three "
-    "noise interventions of one target each, outside the method's claim",
-    "gnies_variables": "linear-Gaussian data from Erdos-Renyi graphs with 20 to 100 variables, "
-    "observation and three noise interventions of one target each, outside the method's claim",
-    "ut_igsp_g1_shift_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with no off-targets",
-    "ut_igsp_g1_shift_l1": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with one off-target each",
-    "ut_igsp_g1_shift_l2": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with two off-targets each",
-    "ut_igsp_g1_shift_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with three off-targets each",
-    "ut_igsp_g2_perfect_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that cut one target from its causes, with no off-targets",
-    "ut_igsp_g2_perfect_l1": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that cut one target from its causes, with one off-target each",
-    "ut_igsp_g2_perfect_l2": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that cut one target from its causes, with two off-targets each",
-    "ut_igsp_g2_perfect_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that cut one target from its causes, with three off-targets each",
-    "ut_igsp_g3_perfect_code_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and "
-    "five interventions that cut one target from its causes and nearly fix it, with no off-targets",
-    "ut_igsp_g3_perfect_code_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and "
-    "five interventions that cut one target from its causes and nearly fix it, with three "
-    "off-targets each",
-    "ut_igsp_g3_shift2_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 2, with no off-targets",
-    "ut_igsp_g3_shift2_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 2, with three off-targets each",
-    "ut_igsp_g4_variance_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that double one target's noise, with no off-targets",
-    "ut_igsp_g4_variance_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that double one target's noise, with three off-targets each",
-    "ut_igsp_g5_shift_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with no off-targets, and no targets given",
-    "ut_igsp_g5_shift_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with three off-targets each, and no targets "
-    "given",
-    "ut_igsp_g6_weight_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that halve the weights into one target, with no off-targets",
-    "ut_igsp_g6_weight_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that halve the weights into one target, with three off-targets each",
-    "ut_igsp_o1_shift_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with no off-targets, few rows per "
-    "intervention, outside the method's claim",
-    "ut_igsp_o1_shift_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with three off-targets each, few rows per "
-    "intervention, outside the method's claim",
-    "ut_igsp_o2_weak0p25_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 0.25, with no off-targets, outside the method's "
-    "claim",
-    "ut_igsp_o2_weak0p25_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 0.25, with three off-targets each, outside the "
-    "method's claim",
-    "ut_igsp_o2_weak0p5_l0": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 0.5, with no off-targets, outside the method's "
-    "claim",
-    "ut_igsp_o2_weak0p5_l3": "linear-Gaussian data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 0.5, with three off-targets each, outside the "
-    "method's claim",
-    "ut_igsp_o3_perfect_l0_deg5_k3": "linear-Gaussian data from Erdos-Renyi graphs with 50 "
-    "variables at mean degree 5, observation and three interventions that cut one target from its "
-    "causes, outside the method's claim",
-    "ut_igsp_o4_shift_l3": "linear-Gaussian data from Erdos-Renyi graphs with 50 and 100 "
-    "variables, observation and five interventions that shift one target's mean by 1, with three "
-    "off-targets each, outside the method's claim",
-    "ut_igsp_o5_shift_l0": "additive nonlinear data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with no off-targets, Gaussian tests, outside "
-    "the method's claim",
-    "ut_igsp_o5_shift_l3": "additive nonlinear data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with three off-targets each, Gaussian tests, "
-    "outside the method's claim",
-    "ut_igsp_o6_shift_l0": "additive nonlinear data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with no off-targets, kernel tests, outside "
-    "the method's claim",
-    "ut_igsp_o6_shift_l3": "additive nonlinear data from Erdos-Renyi graphs, observation and five "
-    "interventions that shift one target's mean by 1, with three off-targets each, kernel tests, "
-    "outside the method's claim",
-    "ut_igsp_o8_shift_l0_k1": "linear-Gaussian data from Erdos-Renyi graphs, observation and one "
-    "intervention that shifts one target's mean by 1, with no off-targets, outside the method's "
-    "claim",
-    "ut_igsp_o8_shift_l0_k2": "linear-Gaussian data from Erdos-Renyi graphs, observation and two "
-    "interventions that shift one target's mean by 1, with no off-targets, outside the method's "
-    "claim",
-    "ut_igsp_o8_shift_l3_k1": "linear-Gaussian data from Erdos-Renyi graphs, observation and one "
-    "intervention that shifts one target's mean by 1, with three off-targets each, outside the "
-    "method's claim",
-    "ut_igsp_o8_shift_l3_k2": "linear-Gaussian data from Erdos-Renyi graphs, observation and two "
-    "interventions that shift one target's mean by 1, with three off-targets each, outside the "
-    "method's claim",
-    "ut_igsp_o9_shift_l0_obs2000": "linear-Gaussian data from Erdos-Renyi graphs, 2,000 observed "
-    "rows and five interventions of 300 rows that shift one target's mean by 1, with no "
-    "off-targets, outside the method's claim",
-    "ut_igsp_o9_shift_l3_obs2000": "linear-Gaussian data from Erdos-Renyi graphs, 2,000 observed "
-    "rows and five interventions of 300 rows that shift one target's mean by 1, with three "
-    "off-targets each, outside the method's claim",
-    "igsp_s_family45_c0p1": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.1 in size, observation and one intervention on variables 4 and 5",
-    "igsp_s_family45_c0p25": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.25 in size, observation and one intervention on variables 4 and 5",
-    "igsp_s_family45_c0p5": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.5 in size, observation and one intervention on variables 4 and 5",
-    "igsp_s_family4_c0p1": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.1 in size, observation and one intervention on variable 4",
-    "igsp_s_family4_c0p25": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.25 in size, observation and one intervention on variable 4",
-    "igsp_s_family4_c0p5": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.5 in size, observation and one intervention on variable 4",
-    "igsp_s_family5_c0p1": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.1 in size, observation and one intervention on variable 5",
-    "igsp_s_family5_c0p25": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.25 in size, observation and one intervention on variable 5",
-    "igsp_s_family5_c0p5": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "weights at least 0.5 in size, observation and one intervention on variable 5",
-    "igsp_w_k1": "linear-Gaussian data from Erdos-Renyi graphs, observation and one intervention "
-    "on five variables, ten at 20 variables",
-    "igsp_w_k2": "linear-Gaussian data from Erdos-Renyi graphs, observation and two interventions "
-    "on four variables each, eight at 20 variables",
-    "igsp_y5_imperfect": "linear-Gaussian data from Erdos-Renyi graphs with 20 variables, "
-    "observation and one intervention per variable, each cutting it from its causes on half the "
-    "rows",
-    "igsp_y5_inhibiting": "linear-Gaussian data from Erdos-Renyi graphs with 20 variables, "
-    "observation and one intervention per variable, each dividing the weights into it by 10",
-    "igsp_y5_perfect": "linear-Gaussian data from Erdos-Renyi graphs with 20 variables, "
-    "observation and one intervention per variable, each cutting it from its causes",
-    "igsp_y6_imperfect_k1": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention of one target, each cutting it from its causes on half the "
-    "rows",
-    "igsp_y6_imperfect_k10": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention per variable, each cutting it from its causes on half the "
-    "rows",
-    "igsp_y6_imperfect_k2": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and two interventions of one target, each cutting it from its causes on half the "
-    "rows",
-    "igsp_y6_imperfect_k4": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and four interventions of one target, each cutting it from its causes on half the "
-    "rows",
-    "igsp_y6_imperfect_k6": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and six interventions of one target, each cutting it from its causes on half the "
-    "rows",
-    "igsp_y6_imperfect_k8": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and eight interventions of one target, each cutting it from its causes on half "
-    "the rows",
-    "igsp_y6_inhibiting_k1": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention of one target, each dividing the weights into it by 10",
-    "igsp_y6_inhibiting_k10": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention per variable, each dividing the weights into it by 10",
-    "igsp_y6_inhibiting_k2": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and two interventions of one target, each dividing the weights into it by 10",
-    "igsp_y6_inhibiting_k4": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and four interventions of one target, each dividing the weights into it by 10",
-    "igsp_y6_inhibiting_k6": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and six interventions of one target, each dividing the weights into it by 10",
-    "igsp_y6_inhibiting_k8": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and eight interventions of one target, each dividing the weights into it by 10",
-    "igsp_y6_perfect_k1": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention of one target, each cutting it from its causes",
-    "igsp_y6_perfect_k10": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention per variable, each cutting it from its causes",
-    "igsp_y6_perfect_k2": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and two interventions of one target, each cutting it from its causes",
-    "igsp_y6_perfect_k4": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and four interventions of one target, each cutting it from its causes",
-    "igsp_y6_perfect_k6": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and six interventions of one target, each cutting it from its causes",
-    "igsp_y6_perfect_k8": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and eight interventions of one target, each cutting it from its causes",
-    "igsp_y8_imperfect": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention per pair of variables, each cutting both from their causes "
-    "on half the rows",
-    "igsp_y8_inhibiting": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention per pair of variables, each dividing the weights into both "
-    "by 10",
-    "igsp_y8_perfect": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and one intervention per pair of variables, each cutting both from their causes",
-    "igsp_k_kci_k4": "additive nonlinear data from Erdos-Renyi graphs, observation and four "
-    "interventions, kernel tests, outside the method's claim",
-    "igsp_o1_perfect_k10": "linear-Gaussian data from Erdos-Renyi graphs with 50 and 100 "
-    "variables, observation and ten interventions, outside the method's claim",
-    "igsp_o2_perfect_k4": "linear-Gaussian data from Erdos-Renyi graphs with 10 variables, "
-    "observation and four interventions, few rows each, outside the method's claim",
-    "igsp_o2_perfect_k8": "linear-Gaussian data from Erdos-Renyi graphs with 20 variables, "
-    "observation and eight interventions, few rows each, outside the method's claim",
-    "igsp_o3_perfect_k8": "linear-Gaussian data from Erdos-Renyi graphs at mean degree 3, "
-    "observation and eight interventions, outside the method's claim",
-    "igsp_o8_wang_k4_laplace": "linear data with Laplace noise from Erdos-Renyi graphs, "
-    "observation and four interventions, outside the method's claim",
-    "igsp_o8_wang_k4_uniform": "linear data with uniform noise from Erdos-Renyi graphs, "
-    "observation and four interventions, outside the method's claim",
-    "igsp_o9_family45_c0p25": "linear-Gaussian data on the seven-variable graph of the IGSP paper, "
-    "more observed rows than each intervention's, interventions on variables 4 and 5, outside the "
-    "method's claim",
-    "igsp_o9_family45_c0p25_c10": "linear-Gaussian data on the seven-variable graph of the IGSP "
-    "paper, ten times as many observed rows as each intervention's, interventions on variables 4 "
-    "and 5, outside the method's claim",
-    "igsp_o9_family45_c0p25_c3": "linear-Gaussian data on the seven-variable graph of the IGSP "
-    "paper, three times as many observed rows as each intervention's, interventions on variables 4 "
-    "and 5, outside the method's claim",
-    "igsp_o9_perfect_k4_c10": "linear-Gaussian data from Erdos-Renyi graphs, ten times as many "
-    "observed rows as each of four interventions', outside the method's claim",
-    "igsp_o9_perfect_k4_c3": "linear-Gaussian data from Erdos-Renyi graphs, three times as many "
-    "observed rows as each of four interventions', outside the method's claim",
-    "dynotears_paper": "linear time series with Gaussian noise, same-step and lag-1 links",
-    "dynotears_paper_exponential": "linear time series with centered exponential noise",
-    "dynotears_paper_ba_sbm": "linear time series from Barabasi-Albert and two-block graphs",
-    "dynotears_paper_uncentered": "linear time series with exponential noise not centered, as in "
-    "the paper's simulations",
-    "dynotears_paper_standardized": "linear time series with Gaussian noise, standardized, outside "
-    "the method's claim",
-    "dynotears_sin_tanh": "time series with sine and tanh effects, outside the method's claim",
-    "latent_anm_er": "additive-noise data from Erdos-Renyi graphs with one variable in five hidden",
-    "latent_anm_er_tenth": "additive-noise data from Erdos-Renyi graphs with one variable in ten "
-    "hidden",
-    "camuv_paper": "nonlinear data from the CAM-UV paper's simulation, with hidden common causes "
-    "and hidden intermediates",
-    "fci_jci_s4": "linear-Gaussian data with hidden confounders from the JCI paper's simulation, "
-    "observation and a mechanism change, 500 rows each",
-    "fci_jci_s4p": "linear-Gaussian data with hidden confounders from the JCI paper's simulation, "
-    "observation and a perfect intervention, 500 rows each",
-    "fci_jci_l10": "linear-Gaussian data with hidden confounders from the JCI paper's simulation, "
-    "observation and a mechanism change, 500 rows each",
-    "fci_jci_x100": "linear-Gaussian data with hidden confounders from the JCI paper's simulation, "
-    "observation and a mechanism change, 100 rows each",
-    "fci_jci_s4m": "linear-Gaussian data with hidden confounders from the JCI paper's simulation, "
-    "observation and two mechanism changes as one environment, outside the method's claim",
-    "fci_jci_l10m": "linear-Gaussian data with hidden confounders from the JCI paper's simulation, "
-    "observation and ten mechanism changes as one environment, outside the method's claim",
-    "fci_jci_l10n100": "linear-Gaussian data with hidden confounders from the JCI paper's "
-    "simulation, observation and a mechanism change, 100 rows each, outside the method's claim",
-    "fci_jci_l10n2000": "linear-Gaussian data with hidden confounders from the JCI paper's "
-    "simulation, observation and a mechanism change, 2,000 rows each, outside the method's claim",
-    "bgf_p20_deg2_l0": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "2, with no hidden variables",
-    "bgf_p20_deg2_l4": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "2, with up to 4 hidden confounders",
-    "bgf_p20_deg2_l8": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "2, with up to 8 hidden confounders",
-    "bgf_p20_deg4_l0": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "4, with no hidden variables",
-    "bgf_p20_deg4_l4": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "4, with up to 4 hidden confounders",
-    "bgf_p20_deg4_l8": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "4, with up to 8 hidden confounders",
-    "bgf_p20_deg6_l0": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "6, with no hidden variables",
-    "bgf_p20_deg6_l4": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "6, with up to 4 hidden confounders",
-    "bgf_p20_deg6_l8": "linear-Gaussian data from the BOSS-FCI paper's random DAGs at mean degree "
-    "6, with up to 8 hidden confounders",
-    "bgf_o3_deg4_l4": "linear-Gaussian data from Erdos-Renyi graphs at mean degree 4 with 4 of 24 "
-    "variables hidden, standardized, outside the method's claim",
-}
-# J-PCMCI+'s cells at alpha 0.05, keyed as its summary keys them: linear time series of 5 variables
-# from the J-PCMCI+ paper's script, with every context observed, or one of each kind and the
-# datasets where no hidden context confounds an observed one and a variable; and, outside the claim,
-# the model of andrey.data.sample_context_series and the script's model with 10 and 15 variables.
-JPCMCIPLUS_PAPER = "linear time series from the J-PCMCI+ paper's script"
-REGIMES |= {
-    **{
-        f"jpcmciplus_all_m10_t{t}": f"{JPCMCIPLUS_PAPER}, 10 datasets of {t} steps, every context "
-        "observed"
-        for t in (10, 20, 30, 50, 100, 150, 200)
-    },
-    **{
-        f"jpcmciplus_half_m{m}_t{t}": f"{JPCMCIPLUS_PAPER}, {m} datasets of {t} steps, half the "
-        "contexts observed"
-        for m, t in [(10, t) for t in (10, 20, 30, 50, 100, 150, 200)]
-        + [(m, 10) for m in (5, 20, 30, 50, 100, 150, 200)]
-    },
-    **{
-        f"jpcmciplus_current_m{m}_t{t}": f"linear time series with same-step links, {m} datasets "
-        f"of {t} steps, every context observed, outside the method's claim"
-        for m, t in ((5, 100), (10, 50), (10, 100), (10, 200), (20, 50), (20, 100), (50, 10))
-    },
-    **{
-        f"jpcmciplus_all_n{n}_m10_t100": f"{JPCMCIPLUS_PAPER} with {n} variables, 10 datasets of "
-        "100 steps, every context observed, outside the method's claim"
-        for n in (10, 15)
-    },
-}
-# The 0.16.0 summary's cells: LOCI on cause-effect pairs whose noise scale changes with the cause,
-# under Gaussian, Gumbel, and Laplace noise, each also with the cause rescaled to unit variance
-# before the effect reads it, and on the five synthetic sets of Tagasovska et al. (2020).
-LSNM_PAIRS = "cause-effect pairs with location-scale noise"
-REGIMES |= {
-    **{
-        f"lsnm_{key}{tail}pair": f"{LSNM_PAIRS}, {noise}{scale}"
-        for key, noise in (("", "Gaussian"), ("gumbel_", "Gumbel"), ("laplace_", "Laplace"))
-        for tail, scale in (("", ""), ("rescaled_", ", the cause rescaled"))
-    },
-    **{
-        f"tagasovska_{key}_pair": f"the {name} cause-effect pairs of Tagasovska et al. (2020)"
-        for key, name in (
-            ("an", "AN"),
-            ("ans", "AN-s"),
-            ("ls", "LS"),
-            ("lss", "LS-s"),
-            ("mnu", "MN-U"),
-        )
-    },
-}
-# The 0.19.0 summary's CPCM cells: the pairs of the CPCM paper's Table 1 by the family fitted, its
-# Table 2 (the Tagasovska et al. sets and its Poisson and Pareto setups) by family arm, its model
-# (16), and its graphs of Section 6.4 and Appendix B.1.1.
-CPCM_PAPER = "the CPCM paper's"
-REGIMES |= {
-    **{
-        f"cpcm_table1_{family}": f"{CPCM_PAPER} Table 1 pairs with exponential effects, fitted "
-        f"with the {name} family"
-        for family, name in (
-            ("exponential", "exponential"),
-            ("gamma_fixed_shape", "gamma, fixed shape,"),
-            ("pareto", "Pareto"),
-            ("gamma", "gamma"),
-            ("gumbel", "Gumbel"),
-            ("gumbel_fixed_scale", "Gumbel, fixed scale,"),
-            ("gaussian", "Gaussian location-scale"),
-            ("gaussian_fixed_scale", "Gaussian, fixed scale,"),
-        )
-    },
-    "cpcm_table2": f"{CPCM_PAPER} Table 2 pairs: the Tagasovska et al. (2020) sets and its Poisson "
-    "and Pareto setups",
-    "cpcm_table2_other_arm": f"{CPCM_PAPER} Table 2 pairs, fitted with the other family",
-    "cpcm_pareto16": f"{CPCM_PAPER} Pareto pairs of model (16)",
-    "cpcm_graph_paper": f"{CPCM_PAPER} graphs of 5 variables",
-    "cpcm_graph_paper_lambda1": f"{CPCM_PAPER} graphs of 5 variables, edge penalty 1",
-    "cpcm_graph_greedy": f"{CPCM_PAPER} exponential graphs of 4 to 8 variables",
-}
-# The 0.19.0 summary's SkewD cells: the SkewD paper's skewed pairs with the Tagasovska et al.
-# location-scale sets, and its skew-normal graphs of 6 and 10 variables.
-# The 0.20.0 summary's cells: LGES on its paper's simulation, run with the authors' generator, and
-# Regime-PCMCI on the toy models of its paper.
-REGIMES |= {
-    "lges_paper": "linear-Gaussian data from the LGES paper's simulation, generated by its "
-    "authors' generator",
-    "rpcmci_paper": "lagged linear time series that switch between regimes, from the Regime-PCMCI "
-    "paper's toy models",
-}
-REGIMES |= {
-    "skewd_pairs": "the SkewD paper's skewed pairs and two Gaussian location-scale pair sets",
-    "skewd_mv_graphs": "the SkewD paper's skew-normal location-scale graphs of 6 and 10 variables",
-}
-# The 0.17.0 summary's cells: SCORE and NoGAM on the simulation of their papers, with Gaussian,
-# Laplace, or Gumbel noise, every column z-scored, or each variable rescaled to unit variance
-# before its children read it.
-STEIN_PAPER = "nonlinear data from the SCORE and NoGAM papers' simulation"
-REGIMES |= {
-    f"score_paper{key}{tail}": f"{STEIN_PAPER}, {noise} noise, {scale}"
-    for key, noise in (("", "Gaussian"), ("_laplace", "Laplace"), ("_gumbel", "Gumbel"))
-    for tail, scale in (("_standardized", "z-scored"), ("_rescaled", "each variable rescaled"))
-}
-# NOTEARS on the simulation of its paper, with Gaussian, exponential, or Gumbel noise and every
-# column z-scored, the cells its claim is judged in.
-REGIMES |= {
-    f"notears_paper{key}_standardized": "linear data from the NOTEARS paper's simulation, "
-    f"{noise} noise, z-scored"
-    for key, noise in (("", "Gaussian"), ("_exponential", "exponential"), ("_gumbel", "Gumbel"))
-}
-# AGES on the 10-variable simulation of its paper, by the share of variable pairs that hold a weak
-# edge. Its cells are at mean degrees from 0.9 to 9, so ``MEAN_DEGREE`` leaves them to the card.
-REGIMES |= {
-    f"ages_paper_weak{share}": "linear Gaussian data from the AGES paper's simulation, "
-    + (f"{share}% of the variable pairs a weak edge" if share else "no weak edges")
-    for share in (0, 10, 30, 50, 70)
-}
 METHOD_KEYS = {"method", "comparator", "regime", "hardware", "build", "rows"}
 ROW_KEYS = {"d", "seeds", "andrey_s", "comparator_s", "ratio"}
-# How each kind of summary counts a graph's errors: the row keys for Andrey's count, the other
-# package's, and the empty graph's (None where a summary records none), then what one error is, as
-# the accuracy section says it.
+# How each kind of summary counts a graph's errors (:func:`error_kind`): the row keys for Andrey's
+# count, the other package's, and the empty graph's (None where a summary records none).
 ERRORS = {
-    "shd": (
-        ("andrey_shd", "comparator_shd", "empty_shd"),
-        "an edge to add, remove, or reorient to reach the true graph",
-    ),
-    "directed": (
-        ("andrey_directed_errors", "comparator_directed_errors", "empty_directed_errors"),
-        "on data with hidden common causes, a directed edge that only one of the learned and "
-        "true graphs has",
-    ),
-    "direction": (
-        ("andrey_reversed", "comparator_reversed", None),
-        "on a cause-effect pair, the reversed direction",
-    ),
-    "temporal": (
-        ("andrey_errors", "comparator_errors", "empty_errors"),
-        "in a time series, a link that the learned and true graphs do not share, or a link end "
-        "they mark differently",
-    ),
-    "latents": (
-        ("andrey_latents_missed", "comparator_latents_missed", "empty_latents_missed"),
-        "a latent variable whose indicators the learned model does not group as one cluster",
-    ),
+    "shd": ("andrey_shd", "comparator_shd", "empty_shd"),
+    "directed": ("andrey_directed_errors", "comparator_directed_errors", "empty_directed_errors"),
+    "direction": ("andrey_reversed", "comparator_reversed", None),
+    "temporal": ("andrey_errors", "comparator_errors", "empty_errors"),
+    "latents": ("andrey_latents_missed", "comparator_latents_missed", "empty_latents_missed"),
     "direct": (
-        ("andrey_direct_errors_mean", "comparator_direct_errors_mean", "empty_direct_errors_mean"),
-        "on data with hidden variables, an edge between two observed variables that no hidden "
-        "variable joins, missing, added, or reversed, a reversed edge counting twice",
+        "andrey_direct_errors_mean",
+        "comparator_direct_errors_mean",
+        "empty_direct_errors_mean",
     ),
     # Last: the summaries of the other kinds give these keys too, beside their own.
-    "window": (
-        ("andrey_shd_mean", "comparator_shd_mean", "empty_shd_mean"),
-        "in a time series, a same-step edge or a lag-1 link that the learned and true graphs do "
-        "not share, or a same-step edge they orient differently",
-    ),
+    "window": ("andrey_shd_mean", "comparator_shd_mean", "empty_shd_mean"),
 }
 # The density the homepage shows. A summary that measures more than one mean degree at a size
-# gives the panel, the charts, and the counts its rows at mean degree 2, the density of the other
+# gives the panel and the counts its rows at mean degree 2, the density of the other
 # summaries' Erdos-Renyi graphs.
 MEAN_DEGREE = 2.0
 # Comparisons excluded from page counts, keyed by the summary's ``comparison``: earlier Andrey
@@ -678,8 +209,6 @@ SHOWN_SETTINGS = {
     "GRaSP on discrete data, BDeu score": "GRaSP",
     "ICP, approximate test": "ICP",
 }
-# The one-line description, as pyproject.toml and the README give it.
-DESCRIPTION = "Andrey: accelerated, accurate, agentic causal discovery."
 # The homepage's search and link-preview title includes "fast", "causal discovery", "Python",
 # and "agents" alongside the product name.
 SEARCH_TITLE = "Andrey: fast causal discovery in Python, built for AI agents"
@@ -735,11 +264,9 @@ def load_summary(path: Path, *, placeholder: bool = False) -> dict:
         name = method.get("method", "?")
         if METHOD_KEYS - method.keys():
             raise ValueError(f"{name} lacks {sorted(METHOD_KEYS - method.keys())}")
-        if method["regime"] not in REGIMES:
-            raise ValueError(f"{name}: describe regime {method['regime']!r} in REGIMES")
         registry_name(method)
         kind = error_kind(method)
-        keys = ROW_KEYS | {key for key in ERRORS[kind][0] if key}
+        keys = ROW_KEYS | {key for key in ERRORS[kind] if key}
         for row in method["rows"]:
             if keys - row.keys():
                 raise ValueError(f"{name} d={row.get('d')} lacks {sorted(keys - row.keys())}")
@@ -844,22 +371,18 @@ def error_kind(method: dict) -> str:
     of the count.
     """
     kinds = [
-        kind
-        for kind, ((ours, _, _), _) in ERRORS.items()
-        if all(ours in row for row in method["rows"])
+        kind for kind, (ours, _, _) in ERRORS.items() if all(ours in row for row in method["rows"])
     ]
     if not kinds:
         raise ValueError(f"{method.get('method', '?')}: name how its rows count errors in ERRORS")
     return kinds[0]
 
 
-def claimed_ratio(row: dict) -> tuple[float | None, bool]:
-    """A row's speedup and whether it is a lower bound. Where a package hit its time cap on some
-    datasets, the summary flags ``ratio_is_lower_bound`` and gives the bound as
-    ``ratio_lower_bound``, which stands for ``ratio``."""
-    if row.get("ratio_is_lower_bound"):
-        return row["ratio_lower_bound"], True
-    return row["ratio"], False
+def claimed_ratio(row: dict) -> float | None:
+    """A row's speedup. Where a package hit its time cap on some datasets, the summary flags
+    ``ratio_is_lower_bound`` and gives the bound as ``ratio_lower_bound``, which stands for
+    ``ratio``."""
+    return row["ratio_lower_bound"] if row.get("ratio_is_lower_bound") else row["ratio"]
 
 
 def cpu_type(row: dict) -> str | None:
@@ -877,16 +400,14 @@ def shown_rows(method: dict) -> list[dict]:
       remains, along with rows that name no CPU.
     """
     rows = [r for r in method["rows"] if r.get("mean_degree", MEAN_DEGREE) == MEAN_DEGREE]
-    timed = [r for r in rows if claimed_ratio(r)[0] is not None]
+    timed = [r for r in rows if claimed_ratio(r) is not None]
     if method.get("lane") in GRID_LANES and timed:
         smallest = min(r["n"] for r in timed)
         rows = [r for r in rows if r["n"] == smallest]
         timed = [r for r in timed if r["n"] == smallest]
     cpus = {cpu_type(r) for r in timed} - {None}
     if len(cpus) > 1:
-        slowest = min(
-            cpus, key=lambda c: min(claimed_ratio(r)[0] for r in timed if cpu_type(r) == c)
-        )
+        slowest = min(cpus, key=lambda c: min(claimed_ratio(r) for r in timed if cpu_type(r) == c))
         rows = [r for r in rows if cpu_type(r) in (slowest, None)]
     return rows
 
@@ -895,14 +416,14 @@ def comparisons(summary: dict) -> list[dict]:
     """A summary's comparisons in one layout, whatever kind of summary it is.
 
     Each keeps the summary's method, package (``comparator``), regime, hardware, and build, and
-    adds the registry's name (``spec``), family, and status, its ``error_kind``, and the ``unit``
-    of its sizes: "variables", or "rows" for a pairwise method. Each row gives:
+    adds the registry's name (``spec``), family, and status, and the ``unit`` of its sizes:
+    "variables", or "rows" for a pairwise method. Each row gives:
 
     - ``d``: the size, in ``unit``: the variables the method gets, the observed ones on data with
       hidden variables, or a cause-effect pair's rows, since every pair has two variables;
     - ``n``: the sample size, ``None`` where the summary records none;
     - ``andrey_s`` and ``comparator_s``: the median fit times, ``None`` past a time cap;
-    - ``ratio`` and ``at_least``: the speedup, from :func:`claimed_ratio`;
+    - ``ratio``: the speedup, from :func:`claimed_ratio`;
     - ``andrey_errors`` and ``comparator_errors``: each graph's errors, from :func:`error_kind`;
     - ``card_verdict``: the release card's verdict on the row, "better", "tie", or "worse"; null
       where the card did not judge it, and "unrecorded" where the summary predates the field.
@@ -914,20 +435,17 @@ def comparisons(summary: dict) -> list[dict]:
     out = []
     for method in summary["methods"]:
         spec = specs[registry_name(method)]
-        kind = error_kind(method)
-        ours, theirs, empty = ERRORS[kind][0]
+        ours, theirs, empty = ERRORS[error_kind(method)]
         pairs = spec.family == "pairwise"
         rows = []
         for row in shown_rows(method):
-            ratio, at_least = claimed_ratio(row)
             rows.append(
                 {
                     "d": row["n"] if pairs else row.get("observed", row["d"]),
                     "n": row.get("n"),
                     "andrey_s": row["andrey_s"],
                     "comparator_s": row["comparator_s"],
-                    "ratio": ratio,
-                    "at_least": at_least,
+                    "ratio": claimed_ratio(row),
                     "andrey_errors": row[ours],
                     "comparator_errors": row[theirs],
                     "card_verdict": row.get("card_verdict", "unrecorded"),
@@ -936,9 +454,6 @@ def comparisons(summary: dict) -> list[dict]:
                     "empty_errors": row["paired"] if pairs else row.get(empty) if empty else None,
                     # A temporal summary's link F1: cross-links, or LPCMCI's adjacencies.
                     "andrey_f1": row.get("andrey_cross_f1", row.get("andrey_adjacency_f1")),
-                    "comparator_f1": row.get(
-                        "comparator_cross_f1", row.get("comparator_adjacency_f1")
-                    ),
                 }
             )
         out.append(
@@ -948,7 +463,6 @@ def comparisons(summary: dict) -> list[dict]:
                 "release": summary.get("release", RELEASES[0]),
                 "family": spec.family,
                 "status": spec.status,
-                "error_kind": kind,
                 "unit": "rows" if pairs else "variables",
                 "rows": rows,
             }
@@ -965,27 +479,11 @@ def supported(summaries: list[dict]) -> list[dict]:
     return sorted(found, key=lambda method: rank[method["family"]])
 
 
-def sizes_text(sizes: list[int]) -> str:
-    """Join problem sizes: d = 400; d = 200 and 400; d = 20, 50, and 100."""
-    words = [f"{d:,}" for d in sizes]
-    if len(words) > 2:
-        words = [", ".join(words[:-1]) + ",", words[-1]]
-    return "d = " + " and ".join(words)
-
-
 def listed(words: list[str]) -> str:
     """Join words as a list: a; a and b; a, b, and c."""
     if len(words) > 2:
         return ", ".join(words[:-1]) + f", and {words[-1]}"
     return " and ".join(words)
-
-
-def ordered(summary: dict) -> list[dict]:
-    """A summary's comparisons by registry family, in ``SPEC_FAMILIES`` order, keeping the
-    summary's order within one."""
-    rank = {family: i for i, family in enumerate(SPEC_FAMILIES)}
-    family = {s.name: s.family for s in list_specs()}
-    return sorted(summary["methods"], key=lambda m: rank[family[registry_name(m)]])
 
 
 def _largest(found: list[dict]) -> tuple[dict, dict]:
@@ -1056,15 +554,15 @@ def fastest(summary: dict) -> tuple[dict, dict]:
 
 
 def claimed_comparisons(summaries: list[dict]) -> list[dict]:
-    """The comparisons the charts cover: the supported ones with a published ratio at some size."""
+    """The supported comparisons with a published ratio at some size."""
     return [m for m in supported(summaries) if any(r["ratio"] is not None for r in m["rows"])]
 
 
 def time_groups(summaries: list[dict]) -> list[tuple[str, list[dict]]]:
-    """The comparisons a chart each: a method's comparisons share one chart when they come from
-    the same runs, otherwise one chart apiece. A comparison joins a chart when it measures a size
-    every comparison in the chart measures, and Andrey's times agree with each of them at every
-    size they share."""
+    """The comparisons (:func:`claimed_comparisons`) in groups that come from the same runs, each
+    with its first comparison's method name. A comparison joins a group of its method when it
+    measures a size every comparison in the group measures, and Andrey's times agree with each of
+    them at every size they share."""
 
     def times(method: dict) -> dict[int, Counter]:
         out: dict[int, Counter] = {}
@@ -1093,473 +591,43 @@ def time_groups(summaries: list[dict]) -> list[tuple[str, list[dict]]]:
     return groups
 
 
-def andrey_rows(methods: list[dict]) -> list[dict]:
-    """Andrey's rows across a chart's comparisons (:func:`time_groups`), smallest size first: each
-    size from the first comparison that measures it, since the chart's comparisons agree there."""
-    rows: list[dict] = []
-    for method in methods:
-        known = {r["d"] for r in rows}
-        rows += [r for r in method["rows"] if r["d"] not in known]
-    return sorted(rows, key=lambda r: r["d"])
-
-
-def log_scale(lo: float, hi: float, a: float, b: float):
-    """Map ``lo..hi`` on a log scale onto ``a..b``."""
-    span = math.log10(hi / lo)
-    return lambda v: a + (b - a) * math.log10(v / lo) / span
-
-
-def time_chart(name: str, methods: list[dict], xr: tuple[float, float]) -> str:
-    """Fit time (x) against problem size (y) for Andrey and each package, both on log scales.
-
-    Up and to the left is better: larger problems in less time. The size is in the comparisons'
-    ``unit``, variables or rows, and its axis spans and labels the sizes the chart measures. A
-    hollow point is a size with no paired ratio; a package past its time cap has no point at that
-    size.
-    """
-    unit = methods[0]["unit"]
-    sizes = sorted({r["d"] for m in methods for r in m["rows"]})
-    w, h, left, right, top, bottom = 320, 232, 44, 306, 22, 196
-    x = log_scale(xr[0], xr[1], left, right)
-    lo, hi = (sizes[0], sizes[-1]) if len(sizes) > 1 else (sizes[0] / 2, sizes[0] * 2)
-    y = log_scale(lo, hi, bottom, top)
-    grid = []
-    for k in range(round(math.log10(xr[0])), round(math.log10(xr[1])) + 1):
-        v = 10.0**k
-        grid.append(
-            f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{top}" y2="{bottom}" class="tc-grid"/>'
-            f'<text x="{x(v):.1f}" y="{bottom + 14}" text-anchor="middle">{seconds_axis(v)}</text>'
-        )
-    for d in sizes:
-        grid.append(
-            f'<line x1="{left}" x2="{right}" y1="{y(d):.1f}" y2="{y(d):.1f}" class="tc-grid"/>'
-            f'<text x="{left - 6}" y="{y(d) + 3:.1f}" text-anchor="end">{d:,}</text>'
-        )
-    ours = [(r["d"], r["andrey_s"], r["ratio"] is not None) for r in andrey_rows(methods)]
-    series = [("Andrey", ours, "tc-andrey")]
-    series += [
-        (
-            m["comparator"],
-            [(r["d"], r["comparator_s"], r["ratio"] is not None) for r in m["rows"]],
-            f"tc-other tc-other-{i}",
-        )
-        for i, m in enumerate(methods)
-    ]
-    marks = []
-    for label, points, cls in series:
-        timed = [(d, t, claim) for d, t, claim in points if t is not None]
-        if not timed:
-            continue
-        path = " ".join(f"{x(t):.1f},{y(d):.1f}" for d, t, _ in timed)
-        marks.append(f'<polyline class="tc-line {cls}" points="{path}"/>')
-        for d, t, claim in timed:
-            tip = f"{label}, {d:,} {unit}: {seconds_text(t)}" + (
-                "" if claim else ", no paired ratio"
-            )
-            marks.append(
-                f'<circle class="tc-point {cls}{"" if claim else " is-open"}" cx="{x(t):.1f}" '
-                f'cy="{y(d):.1f}" r="4"><title>{escape(tip)}</title></circle>'
-            )
-    best = max(
-        (r for m in methods for r in m["rows"] if r["ratio"] is not None),
-        key=lambda r: r["ratio"],
-    )
-    _, shown = more_than(best["ratio"])
-    peers = " and ".join(m["comparator"] for m in methods)
-    legend = "".join(
-        f'<span class="tc-key {cls}"><i aria-hidden="true"></i>{escape(label)}</span>'
-        for label, _, cls in series
-    )
-    return (
-        '<figure class="tchart"><figcaption>'
-        f'<span class="tchart-name"><strong>{escape(name)}</strong></span>'
-        f'<span class="tchart-up"><b>{shown:,}x+</b></span></figcaption>'
-        f'<p class="tc-legend">{legend}</p>'
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="{escape(name)}: fit time against '
-        f'the number of {unit} for Andrey and {escape(peers)}">'
-        f'<g class="tc-axis">{"".join(grid)}</g>'
-        f'<text class="tc-title" x="{left}" y="{h - 4}">seconds (log)</text>'
-        f'<text class="tc-title" x="4" y="{top - 8}">{unit}</text>'
-        f"{''.join(marks)}</svg></figure>"
-    )
-
-
-def seconds_axis(v: float) -> str:
-    """A decade of seconds as an axis label: 0.01, 0.1, 1, 10, 100, 1k, 10k."""
-    return {1000: "1k", 10000: "10k"}.get(v, f"{v:g}")
-
-
-def speed_groups(summaries: list[dict]) -> list[tuple[str, list[dict]]]:
-    """Groups from ``time_groups`` where Andrey is faster in every comparison.
-
-    Other comparisons appear in the release cards' tables.
-    """
-    return [(n, ms) for n, ms in time_groups(summaries) if all(faster(m) for m in ms)]
-
-
-def speed_figures(summaries: list[dict]) -> list[tuple[str, str]]:
-    """A chart per method (or per run where a method's comparisons differ), each with its largest
-    speedup, as (registry family, chart). The charts share one time axis, so they compare at a
-    glance; each size axis spans its own chart's sizes."""
-    groups = speed_groups(summaries)
-    times = [
-        t
-        for _, methods in groups
-        for m in methods
-        for r in m["rows"]
-        for t in (r["andrey_s"], r["comparator_s"])
-        if t is not None
-    ]
-    xr = (10 ** math.floor(math.log10(min(times))), 10 ** math.ceil(math.log10(max(times))))
-    return [(methods[0]["family"], time_chart(name, methods, xr)) for name, methods in groups]
-
-
-def speed_chart(summaries: list[dict]) -> str:
-    """The speed charts on a belt."""
-    return belt([figure for _, figure in speed_figures(summaries)])
-
-
-def belt(figures: list[str]) -> str:
-    """Figures on a belt that slides sideways in a loop. The second copy makes the loop seamless
-    and is hidden from assistive technology; the duration grows with the count, so the speed
-    holds."""
-    shown = "".join(figures)
-    copy = re.sub(r'<figure class="([^"]*)">', r'<figure class="\1" aria-hidden="true">', shown)
-    return (
-        f'<div class="tc-belt"><div class="tc-track" style="--n: {len(figures)}">'
-        f'{shown}<div class="tc-copy" aria-hidden="true">{copy}</div></div></div>'
-    )
-
-
-def exceptions(summary: dict) -> list[str]:
-    """Every cell where Andrey is slower, has no paired ratio, or a package ran past its cap."""
-    notes = []
-    for method in ordered(summary):
-        name, comparator, rows = method["method"], method["comparator"], method["rows"]
-        timed = [r for r in rows if r["andrey_s"] is not None and r["comparator_s"] is not None]
-        if timed and all(r["ratio"] is None for r in rows):
-            # The charts skip this comparison, and the table below lists its rows, so the notes
-            # say nothing about it beyond a run that hit its cap.
-            notes += capped_notes(name, comparator, rows)
-            continue
-        for r in rows:
-            if r["ratio"] is not None and r["ratio"] < 1:
-                notes.append(
-                    f"{name} is slower than {comparator} at d = {r['d']:,}: "
-                    f"{ratio_text(r['ratio'])}, {seconds_text(r['andrey_s'])} compared with "
-                    f"{seconds_text(r['comparator_s'])}."
-                )
-        unpaired = [r["d"] for r in timed if r["ratio"] is None]
-        if unpaired:
-            notes.append(
-                f"No paired datasets for {name} compared with {comparator} at "
-                f"{sizes_text(unpaired)}, so no ratio."
-            )
-        notes += capped_notes(name, comparator, rows)
-    return notes
-
-
-def capped_notes(name: str, comparator: str, rows: list[dict]) -> list[str]:
-    """Name the sizes where a package ran past its time cap."""
-    notes = []
-    for side, key in ((comparator, "comparator_s"), ("Andrey", "andrey_s")):
-        capped = [r["d"] for r in rows if r[key] is None]
-        if capped:
-            notes.append(
-                f"{side} did not finish {name} within the time cap at {sizes_text(capped)}."
-            )
-    return notes
-
-
 # ---- quality in the same comparisons ---------------------------------------------------------
-def error_comparisons(methods: list[dict]) -> list[dict]:
-    """Each size where both packages have a graph, per package: Andrey's errors against theirs.
-
-    The errors are each comparison's own count (:func:`error_kind`). The change is a share of the
-    other package's errors, rounded against Andrey: fewer rounds down and more rounds up. Against
-    a package with no errors it is a count. Past a time cap a package has no graph to count.
-    """
-    out = []
-    for d in sorted({r["d"] for m in methods for r in m["rows"]}):
-        for method in methods:
-            row = next((r for r in method["rows"] if r["d"] == d), None)
-            if row is None or row["andrey_errors"] is None or row["comparator_errors"] is None:
-                continue
-            ours, theirs = row["andrey_errors"], row["comparator_errors"]
-            if abs(ours - theirs) < 1e-9:
-                kind, change, label = "same", 0.0, "same"
-            elif theirs == 0:
-                kind, change, label = "more", 100.0, f"{number_text(ours)} more"
-            else:
-                change = 100 * abs(ours - theirs) / theirs
-                kind = "fewer" if ours < theirs else "more"
-                whole = math.floor(change) if kind == "fewer" else math.ceil(change)
-                label = f"{whole}% {kind}" if whole else f"<1% {kind}"
-            out.append(
-                {
-                    "d": d,
-                    "method": method,
-                    "row": row,
-                    "kind": kind,
-                    "change": change,
-                    "label": label,
-                }
-            )
-    return out
-
-
-def settings_text(cells: list[tuple[dict, dict]]) -> str:
-    """Name settings, a comparison and row each, with one comparison's sizes together: "FCI
-    compared with causal-learn on <regime> at 50 and 100 variables"."""
-    sizes: dict[tuple[str, str, str, str], list[int]] = {}
-    for method, row in cells:
-        key = (method["method"], method["comparator"], method["regime"], method["unit"])
-        sizes.setdefault(key, []).append(row["d"])
-    return listed(
-        [
-            f"{name} compared with {comparator} on {REGIMES[regime]} at "
-            f"{listed([f'{d:,}' for d in dict.fromkeys(ds)])} {unit}"
-            for (name, comparator, regime, unit), ds in sizes.items()
-        ]
-    )
-
-
-def recorded_outcomes(summaries: list[dict]) -> tuple[dict[str, list], dict[str, list]]:
-    """The outcome the summaries record at each setting of the comparisons the charts cover
-    (:func:`claimed_comparisons`), as (comparison, row) pairs, in two groups.
-
-    The first holds the settings a release card judges (``card_verdict``), by verdict: "tie"
-    where the paired 95% interval of the difference in errors contains 0, "better", or "worse";
-    a setting the card did not judge is left out. The second holds the settings from summaries
-    that predate ``card_verdict``, by the two packages' error counts alone, as
-    :func:`error_comparisons` compares them: "same", "fewer", or "more". Past a time cap a
-    package has no graph to count.
-    """
-    judged: dict[str, list] = {"tie": [], "better": [], "worse": []}
-    counted: dict[str, list] = {"same": [], "fewer": [], "more": []}
-    for m in claimed_comparisons(summaries):
-        for r in m["rows"]:
-            ours, theirs = r["andrey_errors"], r["comparator_errors"]
-            if r["card_verdict"] in judged:
-                judged[r["card_verdict"]].append((m, r))
-            elif r["card_verdict"] == "unrecorded" and ours is not None and theirs is not None:
-                kind = "same" if abs(ours - theirs) < 1e-9 else "fewer" if ours < theirs else "more"
-                counted[kind].append((m, r))
-    return judged, counted
-
-
-def quality_intro(summaries: list[dict]) -> str:
-    """Say what an error is in each count the comparisons use, the outcome the summaries record
-    (:func:`recorded_outcomes`), naming every setting where Andrey makes more errors, and that
-    releases are tested against true graphs (the quality gate, which every publish job needs)."""
-    kinds = dict.fromkeys(m["error_kind"] for m in claimed_comparisons(summaries))
-    errors = ", or, ".join(ERRORS[kind][1] for kind in kinds)
-    judged, counted = recorded_outcomes(summaries)
-
-    def outcome(cells: list) -> str:
-        return str(len(cells)) if cells else "none"
-
-    def named(cells: list) -> str:
-        return f": {settings_text(cells)}." if cells else "."
-
-    text = f"An error is {errors}. The charts give both packages' errors at each size."
-    if any(judged.values()):
-        text += (
-            f" Of the {sum(map(len, judged.values()))} settings in the charted comparisons that "
-            "a release card judges, Andrey ties the other package in "
-            f"{outcome(judged['tie'])}, where the paired 95% interval of the difference in errors "
-            f"contains 0, makes fewer errors in {outcome(judged['better'])}, and makes more in "
-            f"{outcome(judged['worse'])}" + named(judged["worse"])
-        )
-    if any(counted.values()):
-        text += (
-            f" Of the {sum(map(len, counted.values()))} settings in the charted comparisons "
-            "without a card's verdict, compared by their error counts alone, Andrey makes the "
-            f"same number of errors as the other package in {outcome(counted['same'])}, fewer "
-            f"in {outcome(counted['fewer'])}, and more in {outcome(counted['more'])}"
-            + named(counted["more"])
-        )
-    return text + " Every release is tested against the true graphs that generated the data."
-
-
-def accuracy_card(name: str, methods: list[dict]) -> str:
-    """One method's comparisons as a table: each size, each package, and Andrey's errors against
-    theirs. Every card has the same columns, so rows line up across cards; the bar grows with the
-    share of errors Andrey avoids."""
-    rows, first_at = [], set()
-    scored = error_comparisons(methods)
-    for c in scored:
-        method, row, d = c["method"], c["row"], c["d"]
-        size = "" if d in first_at else f"{d:,}"
-        first_at.add(d)
-        if c["kind"] == "fewer":
-            mark = f'<span class="rt-bar" style="--f: {min(c["change"], 100):.1f}%"></span>'
-        elif c["kind"] == "same":
-            mark = '<span class="rt-dot"></span>'
-        else:
-            mark = ""
-        tip = (
-            f"{method['comparator']}, {d:,} {method['unit']}: Andrey "
-            f"{number_text(row['andrey_errors'])} errors, {method['comparator']} "
-            f"{number_text(row['comparator_errors'])}"
-        )
-        rows.append(
-            f'<span class="rt-d">{size}</span><span class="rt-who">'
-            f"{escape(method['comparator'])}</span>"
-            f'<span class="rt-track" title="{escape(tip)}">{mark}</span>'
-            f'<span class="rt-v">{escape(c["label"])}</span>'
-        )
-    good = sum(c["kind"] != "more" for c in scored)
-    return (
-        '<figure class="tchart rtable"><figcaption>'
-        f'<strong class="rt-name">{escape(name)}</strong>'
-        f'<span class="rt-score"><b>{good} of {len(scored)}</b>'
-        "<span>same or fewer errors</span></span></figcaption>"
-        f'<div class="rt-grid"><span class="rt-h rt-d">{methods[0]["unit"].capitalize()}</span>'
-        '<span class="rt-h">Compared with</span><span class="rt-h">Fewer errors &rarr;</span>'
-        f'<span class="rt-h"></span>{"".join(rows)}</div></figure>'
-    )
-
-
-def accuracy_cards(summaries: list[dict]) -> list[str]:
-    """A card per speed chart, for the comparisons with a graph each."""
-    groups = [(n, ms) for n, ms in time_groups(summaries) if error_comparisons(ms)]
-    return [accuracy_card(name, methods) for name, methods in groups]
-
-
-def accuracy_rows(summaries: list[dict]) -> list[dict]:
-    """Per method and package compared: the method's name and spec, the package, and both
-    packages' errors summed over the sizes where both have a graph.
-
-    Where a summary records the release card's verdicts (``card_verdict`` in
-    :func:`comparisons`), the sums leave out the rows the card did not judge, and a method is
-    left out against a package unless the card counts one of its rows there better and none
-    worse, over every setting the homepage shows. So a comparison the card calls a tie, or worse
-    anywhere, never reads as a win. Its ties stay in the sums, as every row does in the older
-    summaries. A comparator in ``RESEARCH_CODE`` has no row here.
-    """
-    groups = time_groups(summaries)
-    verdicts: dict[tuple[str, str], set] = {}
-    for _, methods in groups:
-        for m in methods:
-            key = (m["spec"], m["comparator"])
-            verdicts.setdefault(key, set()).update(r["card_verdict"] for r in m["rows"])
-
-    def counted(key: tuple[str, str]) -> bool:
-        seen = verdicts[key] - {None}
-        return seen == {"unrecorded"} or ("better" in seen and "worse" not in seen)
-
-    rows = []
-    for name, methods in groups:
-        by: dict[str, dict] = {}
-        for c in error_comparisons(methods):
-            if c["row"]["card_verdict"] is None or not counted(
-                (c["method"]["spec"], c["method"]["comparator"])
-            ):
-                continue
-            if c["method"]["comparator"] in RESEARCH_CODE:
-                continue
-            row = by.setdefault(
-                c["method"]["comparator"],
-                {"name": name, "spec": c["method"]["spec"], "family": c["method"]["family"],
-                 "comparator": c["method"]["comparator"], "ours": 0.0, "theirs": 0.0},
-            )  # fmt: skip
-            row["ours"] += c["row"]["andrey_errors"]
-            row["theirs"] += c["row"]["comparator_errors"]
-        rows += by.values()
-    return rows
-
-
 def fewest_errors(summaries: list[dict]) -> float:
-    """Andrey's largest cut in errors against a package compared, in percent, over
-    :func:`accuracy_rows`: the README's accuracy line."""
-    return max(-accuracy_change(r) for r in accuracy_rows(summaries))
+    """Andrey's largest cut in errors against a package compared, in percent: the README's accuracy
+    line.
 
-
-def accuracy_change(row: dict) -> float:
-    """Andrey's errors against the other package's in a row of ``accuracy_rows``, as a percent
-    change: -50 is half as many."""
-    return 100 * row["ours"] / row["theirs"] - 100 if row["theirs"] else 0.0
-
-
-def accuracy_chart(summaries: list[dict]) -> str:
-    """The accuracy cards on a belt."""
-    return belt(accuracy_cards(summaries))
-
-
-def notes_list(notes: list[str]) -> str:
-    """The exceptions as a list under the chart; nothing when there are none."""
-    if not notes:
-        return ""
-    return '<ul class="speed-notes">' + "".join(f"<li>{escape(n)}</li>" for n in notes) + "</ul>"
-
-
-def speed_source(summary: dict) -> str:
-    """Where the numbers come from, and what SHD measures."""
-    return (
-        f"Numbers from the benchmark summary generated on {escape(summary['generated'])}. SHD is "
-        "the structural Hamming distance to the true graph; lower is better."
-    )
-
-
-def speed_table(summary: dict, *, notes: bool = True) -> str:
-    """Every row of a summary, the chart's table-view equivalent, each comparison's errors in its
-    own measure (:func:`error_kind`).
-
-    With ``notes=False`` the exceptions and the source line are left out.
+    Per group of :func:`time_groups` and package, both packages' errors are summed over the sizes
+    where both have a graph, the first row at each. Where a summary records the release card's
+    verdicts (``card_verdict`` in :func:`comparisons`), the sums leave out the rows the card did
+    not judge, and a method is left out against a package unless the card counts one of its rows
+    there better and none worse, over every setting the homepage shows. So a comparison the card
+    calls a tie, or worse anywhere, never reads as a win. Its ties stay in the sums, as every row
+    does in the older summaries. A comparator in ``RESEARCH_CODE`` is left out.
     """
-    head = (
-        "<tr><th scope='col'>d</th><th scope='col'>Datasets</th>"
-        "<th scope='col' class='ct-ours'>Andrey</th>"
-        "<th scope='col'>Other package</th><th scope='col'>Speedup</th>"
-        "<th scope='col' class='ct-ours'>Andrey errors</th><th scope='col'>Other errors</th>"
-        "<th scope='col'>Empty-graph errors</th></tr>"
-    )
-    body = []
-    for method in ordered(summary):
-        ours, theirs, empty = ERRORS[error_kind(method)][0]
-        body.append(
-            f"<tr><th scope='rowgroup' colspan='8'><strong>{escape(method['method'])}</strong> "
-            f"with {escape(method['comparator'])}: {REGIMES[method['regime']]}; "
-            f"{escape(method['hardware'])}; Andrey {escape(method['build'])}"
-            "</th></tr>"
+    groups = [methods for _, methods in time_groups(summaries)]
+    verdicts: dict[tuple[str, str], set] = {}
+    for m in (m for methods in groups for m in methods):
+        seen = verdicts.setdefault((m["spec"], m["comparator"]), set())
+        seen.update(r["card_verdict"] for r in m["rows"])
+
+    def counted(method: dict) -> bool:
+        seen = verdicts[method["spec"], method["comparator"]] - {None}
+        return method["comparator"] not in RESEARCH_CODE and (
+            seen == {"unrecorded"} or ("better" in seen and "worse" not in seen)
         )
-        for r in method["rows"]:
-            ratio = "-" if r["ratio"] is None else ratio_text(r["ratio"])
-            cells = [
-                f"{r['d']:,}",
-                str(r["seeds"]),
-                seconds_text(r["andrey_s"]),
-                seconds_text(r["comparator_s"]),
-                ratio,
-                number_text(r[ours]),
-                number_text(r[theirs]),
-                "-" if empty is None else number_text(r[empty]),
-            ]
-            # Andrey's columns are tinted, and the lower time and the fewer errors are bold, as in
-            # every comparison table on the site.
-            classes = [[] for _ in cells]
-            for k in (2, 5):
-                classes[k].append("ct-ours")
-            for k, (a, b) in ((2, (r["andrey_s"], r["comparator_s"])), (5, (r[ours], r[theirs]))):
-                if a is not None and b is not None and a != b:
-                    classes[k if a < b else k + 1].append("ct-best")
-            body.append(
-                "<tr>"
-                + "".join(
-                    f'<td class="{" ".join(c)}">{v}</td>' if c else f"<td>{v}</td>"
-                    for v, c in zip(cells, classes)
-                )
-                + "</tr>"
-            )
-    listed_notes = notes_list(exceptions(summary)) if notes else ""
-    source = f'<p class="generated">{speed_source(summary)}</p>' if notes else ""
-    return (
-        '<details class="speed-table"><summary>Show every measurement</summary>'
-        f"{listed_notes}"
-        f'<div class="table-scroll"><table><thead>{head}</thead><tbody>{"".join(body)}</tbody>'
-        f"</table></div>{source}</details>"
-    )
+
+    cuts = []
+    for methods in groups:
+        totals: dict[str, tuple[float, float]] = {}
+        for method in filter(counted, methods):
+            for d in sorted({r["d"] for r in method["rows"]}):
+                row = next(r for r in method["rows"] if r["d"] == d)
+                errors = (row["andrey_errors"], row["comparator_errors"])
+                if None not in (*errors, row["card_verdict"]):
+                    ours, theirs = totals.get(method["comparator"], (0.0, 0.0))
+                    totals[method["comparator"]] = (ours + errors[0], theirs + errors[1])
+        cuts += [100 - 100 * ours / theirs if theirs else 0.0 for ours, theirs in totals.values()]
+    return max(cuts)
 
 
 # ---- the method list -------------------------------------------------------------------------
@@ -1970,13 +1038,13 @@ def chip(icon: str, url: str, text: str, *, primary: bool = False) -> str:
     return f'<a class="{kind}" href="{escape(url)}">{glyph(icon)}{escape(text)}</a>'
 
 
-# The hero's art (site/brand/art-<name>.jpg), which the first section's title shares, the art of
-# "From data to graph" and of the documentation, and each bento tile's (site/brand/bento/
-# <name>.jpg): a crop of a cover's art at twice the tile's size.
+# The hero's art (site/brand/art-<name>.jpg), which the first section's title shares, and the art
+# of "From data to graph" and of the documentation; then the size of a hero card's picture
+# (site/brand/bento/<name>.jpg), a crop of a cover's art at twice the card's size.
 HERO_ART = "lanes"
 EXAMPLE_ART = "start"
 DOCS_ART = "docs"
-TILE_SIZES = {"4": (768, 416), "6": (1168, 416)}
+CARD_PICTURE = (1168, 416)
 PRIORITY = ' fetchpriority="high"'
 
 
@@ -2007,16 +1075,6 @@ def hero_art() -> str:
     """The hero's art, the fast lanes: it stays on the screen while the hero's type scrolls away
     and the first section's title comes up over it."""
     return cover_frame(HERO_ART, priority=True)
-
-
-def tile_art(name: str, size: str) -> str:
-    """A tile's art, behind its text: a crop of the art of the same name."""
-    width, height = TILE_SIZES[size]
-    return picture(
-        f"bento/{name}",
-        f'class="tile-art" alt="{escape(cover_alt(name), quote=True)}" width="{width}" '
-        f'height="{height}" loading="lazy"',
-    )
 
 
 # The prompt that installs the agent skill, as the README and the FAQ give it.
@@ -2094,14 +1152,14 @@ def plus() -> str:
 
 
 # The page's four sections, each a word of the headline: its id, title, cover art (site/brand/
-# art-*.jpg), and the picture its card in the hero shows, with its size: a tile's crop
+# art-*.jpg), and the picture its card in the hero shows, with its size: a crop of the art
 # (site/brand/bento/*.jpg), or the cover itself where the crop is cobalt only and would lose the
 # art's amber.
 ACTS = (
-    ("accelerated", "Accelerated", "lanes", ("bento/lanes.jpg", TILE_SIZES["6"])),
+    ("accelerated", "Accelerated", "lanes", ("bento/lanes.jpg", CARD_PICTURE)),
     ("accurate", "Accurate", "contour", ("art-contour.jpg", (1600, 640))),
-    ("agentic", "Agentic", "agentic", ("bento/agentic.jpg", TILE_SIZES["6"])),
-    ("all-in-one", "All-in-one", "methods", ("bento/methods.jpg", TILE_SIZES["6"])),
+    ("agentic", "Agentic", "agentic", ("bento/agentic.jpg", CARD_PICTURE)),
+    ("all-in-one", "All-in-one", "methods", ("bento/methods.jpg", CARD_PICTURE)),
 )
 
 
@@ -2333,16 +1391,6 @@ def coverage_tiles(graphs: str) -> str:
             f'<div class="glass-graphs">{names_only(graphs)}</div>',
             key="graphs",
         )
-    )
-
-
-def tile(key: str, size: str, body: str, *, kind: str = "") -> str:
-    """One bento tile: a link that opens the dialog ``key`` and, without script, jumps to the same
-    id, where the dialog's content is shown in the page."""
-    classes = f"tile tile--{size}" + (f" tile--{kind}" if kind else "")
-    return (
-        f'<li class="{classes}"><a class="tile-face" href="#{key}" data-tile="{key}">{body}{plus()}'
-        "</a></li>"
     )
 
 
@@ -2686,25 +1734,6 @@ def code_css(scope: str, theme: str) -> str:
     return "\n".join(f"{scope}{rule}" for rule in rules if rule.startswith(".hl ."))
 
 
-def tokens_css() -> str:
-    """CSS custom properties for both palettes, and the code colors for each: the system theme, or
-    the one the docs stored."""
-    return "\n\n".join(
-        [
-            "/* Generated by site/build.py from andrey.viz.theme; do not edit. */",
-            palette_block(":root", andrey.viz.LIGHT),
-            code_css("", "light"),
-            "@media (prefers-color-scheme: dark) {\n"
-            + palette_block(':root:not([data-theme="light"])', andrey.viz.DARK)
-            + "\n"
-            + code_css(':root:not([data-theme="light"]) ', "dark")
-            + "\n}",
-            palette_block(':root[data-theme="dark"]', andrey.viz.DARK),
-            code_css(':root[data-theme="dark"] ', "dark"),
-        ]
-    )
-
-
 def homepage_code_css() -> str:
     """The code colors in both themes, keyed on the ``data-theme`` that the navbar's switch sets."""
     return code_css("", "light") + "\n" + code_css('html[data-theme="dark"] ', "dark")
@@ -2755,8 +1784,6 @@ def homepage_context(summary: dict, *, placeholder: bool = False) -> dict[str, s
         "hero_image": f"_static/art-{HERO_ART}.avif",
         "hero_chips": hero_chips(),
         "hero_art": hero_art(),
-        "tile_art": tile_art,
-        "plus": plus(),
         "act_cards": act_cards(claims),
         "act_covers": act_covers(claims),
         "example_cover": example_cover(),
@@ -2767,7 +1794,6 @@ def homepage_context(summary: dict, *, placeholder: bool = False) -> dict[str, s
         "coverage_tiles": coverage_tiles(interface_figures),
         "dialog_head": dialog_head,
         "dialog_tail": DIALOG_TAIL,
-        "method_count": str(len(list_specs())),
         "graph_title": graph_title(),
         "interface_figures": interface_figures,
         "example_code": code_html(code.rstrip(), "python"),
@@ -2780,8 +1806,8 @@ def homepage_context(summary: dict, *, placeholder: bool = False) -> dict[str, s
 
 
 # ---- one featured method per family ---------------------------------------------------------
-# Comparators that are a method's authors' research code, not a package: they stay in the charts
-# and on their release cards, and they do not count among the packages a method is compared with.
+# Comparators that are a method's authors' research code, not a package: they stay on their release
+# cards, and they do not count among the packages a method is compared with.
 RESEARCH_CODE = {
     "LOCI authors' code, LOCI-H",
     "SCORE authors' code",
@@ -2800,8 +1826,8 @@ F1_FAMILIES = {"temporal"}
 
 def default_settings(summaries: list[dict]) -> dict[str, tuple[str, list[dict]]]:
     """Per registry method, the setting it is shown under and that setting's comparisons: the
-    chart (:func:`time_groups`) whose name ``SHOWN_SETTINGS`` lists, else the shortest-named one,
-    the first among equals. The name is the one ``SHOWN_SETTINGS`` gives, or the chart's."""
+    group (:func:`time_groups`) whose name ``SHOWN_SETTINGS`` lists, else the shortest-named one,
+    the first among equals. The name is the one ``SHOWN_SETTINGS`` gives, or the group's."""
     found: dict[str, tuple[str, list[dict]]] = {}
     for name, methods in time_groups(summaries):
         shown = found.get(methods[0]["spec"])
