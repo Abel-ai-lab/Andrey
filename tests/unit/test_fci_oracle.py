@@ -220,8 +220,9 @@ FULL_SET_EDGES += [(9, 6), (10, 5), (10, 7)]
 @pytest.mark.parametrize("possible_dsep", ["order_free", "fast"])
 def test_only_the_full_possible_dsep_set_separates_6_and_7(monkeypatch, possible_dsep):
     """``possible_dsep_set="restricted"`` keeps the false edge ``6 - 7`` under every collider rule;
-    ``"full"`` searches Possible-D-SEP, removes it, and returns the true PAG under the
-    separating-set rule, for every labeling."""
+    ``"full"`` removes it and returns the true PAG under every rule, for every labeling. No subset
+    of the neighbors of 6 or 7 separates them, so under the voting rules the recorded set decides
+    the triples ``6 - 4 - 7`` and ``6 - 5 - 7``."""
     truth = np.array(
         [
             [_, _, _, _, _, C, T, _],
@@ -247,16 +248,20 @@ def test_only_the_full_possible_dsep_set_separates_6_and_7(monkeypatch, possible
         assert pag[6, 7] != _ and pag[7, 6] != _
     rng = np.random.default_rng(0)
     for order in [np.arange(8), *(rng.permutation(8) for _ in range(6))]:
-        pag = _oracle_fci(
-            monkeypatch,
-            8,
-            _relabel(8, FULL_SET_EDGES, order),
-            data=x[:, order],
-            possible_dsep=possible_dsep,
-            possible_dsep_set="full",
-            collider_rule="sepsets",
-        )
-        np.testing.assert_array_equal(pag, truth[np.ix_(order, order)])
+        for collider_rule in ("sepsets", "conservative", "majority"):
+            ambiguous: set = set()
+            pag = _oracle_fci(
+                monkeypatch,
+                8,
+                _relabel(8, FULL_SET_EDGES, order),
+                data=x[:, order],
+                possible_dsep=possible_dsep,
+                possible_dsep_set="full",
+                collider_rule=collider_rule,
+                _ambiguous=ambiguous,
+            )
+            assert not ambiguous
+            np.testing.assert_array_equal(pag, truth[np.ix_(order, order)])
 
 
 # A DAG over the observed nodes 0..7 and the hidden nodes 8..10.

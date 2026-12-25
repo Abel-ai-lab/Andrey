@@ -37,13 +37,16 @@ names its pull request.
 
 ### Added
 
-- `fci`, `gfci`, and `fci_jci` take `possible_dsep_set` to select the set searched in the
-  possible-d-separation step. `"restricted"`, the default, leaves results unchanged. `"full"`
-  searches a set that contains Possible-D-SEP (Colombo et al. 2012, Definition 3.3) and can be
-  larger, built once after the first collider pass. With exact tests, `"full"` removes edges
-  `"restricted"` can keep; its cost grows quickly with the number of variables. On simulated data
-  with hidden variables, `"full"` gave less accurate PAGs in FCI and GFCI; in FCI-JCI it kept fewer
-  false edges and lost more true ones. ([#1551])
+- `fci`, `gfci`, and `fci_jci` take `possible_dsep_set`. `"restricted"`, the default, leaves results
+  unchanged. With `"full"`, the possible-d-separation step searches a set that contains
+  Possible-D-SEP (Colombo et al. 2012, Definition 3.3) and can be larger, built once after the first
+  collider pass. Under `collider_rule="majority"` and `"conservative"`, `"full"` also applies one
+  condition of that paper's conservative FCI, and extends it to `"majority"`, which the paper does
+  not define: when no tested subset of the neighbors of a triple's ends separates them, the
+  separating set that removed the edge decides the triple instead of leaving it ambiguous. With
+  exact tests, `"full"` removes edges `"restricted"` can keep; its cost grows quickly with the
+  number of variables. On simulated data with hidden variables, `"full"` gave less accurate PAGs in
+  FCI and GFCI; in FCI-JCI it kept fewer false edges and lost more true ones. ([#1551], [#1555])
 - `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
   it: whether it is measured or simulated on a published network, the kind of data, source URLs,
   license, and citation. A loaded dataset's `info` is the record of the file read:
@@ -3999,3 +4002,4 @@ First alpha release.
 [#1548]: https://github.com/Abel-ai-lab/Andrey/pull/1548
 [#1551]: https://github.com/Abel-ai-lab/Andrey/pull/1551
 [#1553]: https://github.com/Abel-ai-lab/Andrey/pull/1553
+[#1555]: https://github.com/Abel-ai-lab/Andrey/pull/1555
