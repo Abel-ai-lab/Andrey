@@ -327,7 +327,7 @@ def test_the_accuracy_line_counts_the_packages_andrey_beats():
     # Past its time cap a package has no graph to count: 6 against 8.
     capped = lane("bnlearn", ["better", "better"], [(6, 8), (1, None)])
     assert line(capped) == 25.0
-    # A summary without the cards' verdicts counts every size: PC, FCI, and DirectLiNGAM here.
+    # A summary without the cards' verdicts counts every size; here FCI has the largest cut.
     assert line(*SUMMARY["methods"]) == pytest.approx(100 - 100 * 1392 / 1400)
 
 
