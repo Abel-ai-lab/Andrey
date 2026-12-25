@@ -37,6 +37,7 @@ from scipy.sparse.csgraph import connected_components
 
 from ._bitset import nodes, row_lists, row_masks
 from .structure import ARROW, NULL, TAIL, GraphStructure, Kind, topological_order
+from .warning_policy import DeprecatedArgumentWarning, warn_each
 
 __all__ = [
     "meek",
@@ -811,7 +812,9 @@ def cpdag_of_pdag_near(pdag: np.ndarray, seeds: Iterable[int], limit: int) -> np
 def orient_colliders(
     skeleton: np.ndarray, sepsets: Mapping[tuple[int, int], Iterable[int] | None]
 ) -> np.ndarray:
-    """Orient unshielded colliders on an undirected skeleton (the PC collider rule).
+    """Orient unshielded colliders on an undirected skeleton, with a warning; removed in 0.23.0.
+
+    :func:`andrey.constraint.pc.orient_colliders` is the function PC uses.
 
     For every unshielded triple ``x - z - y`` (``x`` and ``y`` both adjacent to ``z`` but not to
     each other), ``z`` is a collider ``x -> z <- y`` iff ``z`` is not in ``sepsets[(x, y)]``. Every
@@ -821,6 +824,11 @@ def orient_colliders(
     Conflicting colliders resolve last-writer-wins on the shared edge. An engine that prioritizes
     stronger colliders must resolve conflicts using strengths unavailable in ``sepsets``.
     """
+    warn_each(
+        "andrey.core.orient.orient_colliders is deprecated and is removed in 0.23.0; use "
+        "andrey.constraint.pc.orient_colliders",
+        DeprecatedArgumentWarning,
+    )
     adj = _validate_adjacency(skeleton)
     n = adj.shape[0]
     pdag = np.where(adj != NULL, np.int8(TAIL), np.int8(NULL))

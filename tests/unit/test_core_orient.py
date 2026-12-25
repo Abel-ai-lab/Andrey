@@ -12,18 +12,25 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from andrey.core import orient
 from andrey.core.orient import (
     cpdag_of_pdag,
     dag2cpdag,
     from_structure,
     meek,
-    orient_colliders,
     pdag2dag,
     to_structure,
 )
 from andrey.core.structure import ARROW, NULL, TAIL
+from andrey.core.warning_policy import DeprecatedArgumentWarning
 
 # ---- construction helpers -----------------------------------------------------------------------
+
+
+def orient_colliders(skeleton: np.ndarray, sepsets: dict) -> np.ndarray:
+    """The deprecated function's result; every call must warn."""
+    with pytest.warns(DeprecatedArgumentWarning, match=r"orient_colliders is deprecated.*0\.23\.0"):
+        return orient.orient_colliders(skeleton, sepsets)
 
 
 def dag(pairs: list[tuple[int, int]], n: int) -> np.ndarray:
