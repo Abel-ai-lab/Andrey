@@ -580,39 +580,17 @@ class LPCMCISearch:
         if report and (key not in self.best or p_value > self.best[key][1]):
             self.best[key] = (statistic, p_value)
 
-    def separating(
-        self, a: Node, b: Node, conditions: Iterable[frozenset[Node]]
-    ) -> frozenset[Node] | None:
-        """Test the sets, all one size, in order until one separates; return it.
-
-        The tests made, up to the separating one, update the link's memories. The sets are tested
-        in batches that double in size up to :data:`BATCH`, so a search that separates early stops
-        early.
-        """
-        key, _ = _key(a, b)
-        sets = iter(conditions)
-        size = 16
-        while batch := list(islice(sets, size)):
-            statistics, p_values = self.run_tests(a, b, batch, rank=False, report=False)
-            first = next((k for k, p in enumerate(p_values) if p > self.alpha), None)
-            made = len(batch) if first is None else first + 1
-            for statistic, p_value in zip(statistics[:made], p_values[:made]):
-                self._record(key, statistic, p_value, rank=True, report=True)
-            if first is not None:
-                return batch[first]
-            size = min(2 * size, BATCH)
-        return None
-
     def separating_subsets(
         self, a: Node, b: Node, search: list[Node], sdef: frozenset[Node] | set[Node], p: int
     ) -> frozenset[Node] | None:
-        """:meth:`separating` over ``S | sdef`` for the ``p``-subsets ``S`` of ``search``, in the
-        order of :func:`itertools.combinations`.
+        """Test ``S | sdef`` for the ``p``-subsets ``S`` of ``search``, in the order of
+        :func:`itertools.combinations`, until one separates; return it.
 
-        The sets are built as rows of column numbers, so a batch costs one array operation rather
-        than one Python set per test; the tests, their order, and the memories they update are
-        those of :meth:`separating`. A search that :meth:`_lattice_subsets` takes reads the same
-        values from a lattice, with those the memories keep from the test.
+        The tests made, up to the separating one, update the link's memories. The sets are tested
+        in batches that double in size up to :data:`BATCH`, so a search that separates early stops
+        early. They are built as rows of column numbers, so a batch costs one array operation
+        rather than one Python set per test. A search that :meth:`_lattice_subsets` takes reads
+        the same values from a lattice, with those the memories keep from the test.
         """
         key, _ = _key(a, b)
         shift = -min(a[1], b[1])

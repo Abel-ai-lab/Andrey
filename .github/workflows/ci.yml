@@ -123,10 +123,10 @@ jobs:
         # first parent) and fails on a removed assertion, a looser tolerance, a new skip, a deleted
         # test, or a re-recorded baseline, unless a maintainer set the label test-change-approved.
         # It runs the copy of scripts/check_test_changes.py that the base branch has, never the
-        # pull request's own, and the script flags a change to itself or to this job; the base has
-        # no copy only for the pull request that adds it. It reads the label's events when it runs,
-        # so a re-run of this job sees a label set after a failure; a label set before the event's
-        # updated_at (the last push) is stale and does not count.
+        # pull request's own, and fails when the base has none; the script flags a change to itself
+        # or to this job. It reads the label's events when it runs, so a re-run of this job sees a
+        # label set after a failure; a label set before the event's updated_at (the last push) is
+        # stale and does not count.
         if: github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -136,12 +136,7 @@ jobs:
           git rev-parse --verify --quiet 'HEAD^1^{commit}' > /dev/null \
             || { echo "::error::The base commit is missing from the checkout."; exit 1; }
           detector="$RUNNER_TEMP/check_test_changes.py"
-          if git cat-file -e HEAD^1:scripts/check_test_changes.py 2> /dev/null; then
-            git show HEAD^1:scripts/check_test_changes.py > "$detector"
-          else
-            echo "::notice::The base has no check of test changes; this pull request's copy runs."
-            cp scripts/check_test_changes.py "$detector"
-          fi
+          git show HEAD^1:scripts/check_test_changes.py > "$detector"
           test -s "$detector" || { echo "::error::The check of test changes is empty."; exit 1; }
           uv run --no-project python -I "$detector" \
             --base HEAD^1 --pr "$PR_NUMBER" --since "$PR_UPDATED_AT"

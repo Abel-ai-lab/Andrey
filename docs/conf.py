@@ -1731,7 +1731,7 @@ def _blog_index(app, doctree, docname) -> None:  # noqa: ANN001
 INTERACTIVE = {
     "docs/examples/compare": (
         "compare.html",
-        lambda summary: compare.compare_page(heading=False),
+        lambda summary: compare.compare_page(),
         lambda summary: compare.compare_thumbnail(),
     ),
     "docs/examples/pc-replay": (

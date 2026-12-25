@@ -533,11 +533,8 @@ for (const input of document.querySelectorAll("input[name=method]")) {
 """
 
 
-def compare_page(heading=True):
-    """Build the standalone comparison page: both methods, both packages, and the truth.
-
-    ``heading=False`` leaves out the title and the introduction, for a page that gives its own.
-    """
+def compare_page():
+    """Build the standalone comparison page: both methods, both packages, and the truth."""
     data, _ = dataset()
     truth = truth_cpdag()
     positions = layout()
@@ -558,15 +555,8 @@ def compare_page(heading=True):
         for method in METHODS
     )
     n, d = data.shape
-    intro = (
-        "<h1>Compare on one dataset</h1>"
-        "<p>Andrey and causal-learn each learn a graph from the same simulated crop data. Each "
-        "estimate is shown beside the true graph, with every edge colored by how it compares with "
-        "the truth.</p>"
-    )
     body = (
-        f"<main>{intro if heading else ''}"
-        f'<p class="note">{n:,} samples of {d} variables from a linear-Gaussian model, '
+        f'<main><p class="note">{n:,} samples of {d} variables from a linear-Gaussian model, '
         f"standardized and rounded to six decimals, seed {SEED}, the columns in a random order "
         "set by the seed. causal-learn's graphs were "
         "recorded with causal-learn "
@@ -610,22 +600,14 @@ def compare_thumbnail(method="PC"):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument(
+    parser.add_argument(
         "--record",
         action="store_true",
+        required=True,
         help=f"record causal-learn's graphs (needs causal-learn {CAUSAL_LEARN})",
     )
-    action.add_argument(
-        "--out", type=Path, help="write compare.html and compare-thumbnail.svg into this directory"
-    )
-    args = parser.parse_args(argv)
-    if args.record:
-        record()
-        return
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "compare.html").write_text(compare_page(), encoding="utf-8")
-    (args.out / "compare-thumbnail.svg").write_text(compare_thumbnail(), encoding="utf-8")
+    parser.parse_args(argv)
+    record()
 
 
 if __name__ == "__main__":
