@@ -353,12 +353,13 @@ one subset separates them, make `z` a collider when none, or fewer than half, of
 subsets contain it. `"conservative"` gives the fewest false arrowheads and leaves more edges
 undirected; `"majority"` lies between the two, with far fewer false arrowheads than `"sepsets"`. A
 triple the vote cannot decide is ambiguous: no rule orients through it, and
-`metadata["ambiguous_triples"]` lists it. Each method's Notes give every outcome. The default is
-`"majority"` in `pc` and `fci`, where the rules were compared on simulated data, and `"sepsets"` in
-`cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, until the rules are compared in them.
-`pcmciplus` and `jpcmciplus` take the same three rules for their same-step colliders, with
-`"majority"` as their default, as in tigramite, since their orientations do not depend on the order
-of the variables.
+`metadata["ambiguous_triples"]` lists it. In `fci`, `gfci`, and `fci_jci`,
+`possible_dsep_set="full"` decides some of these triples. The Notes of `pc` and `fci` give every
+outcome. The default is `"majority"` in `pc` and `fci`, where the rules were compared on simulated
+data, and `"sepsets"` in `cdnod`, `gfci`, `boss_fci`, `grasp_fci`, and `fci_jci`, until the rules
+are compared in them. `pcmciplus` and `jpcmciplus` take the same three rules for their same-step
+colliders, with `"majority"` as their default, as in tigramite, since their orientations do not
+depend on the order of the variables.
 
 % concept: edge_removal
 `gfci`, `boss_fci`, and `grasp_fci` take `edge_removal`: which edges of the score search's CPDAG
@@ -719,17 +720,20 @@ orientations: nodes two steps apart on each path must be non-adjacent. R5 consid
 path, up to a fixed search bound. R8 checks each pair of endpoints in both orders, and the rules run
 in rounds, each setting together the marks every rule implies on the graph as it stands and leaving
 a circle where two of them disagree, so neither depends on the node labels. The same rules determine
-the oracle PAG returned by `andrey.data.latent.marginal(..., "pag")`. The possible-d-separation
-step of FCI, GFCI, and FCI-JCI visits the pairs and nodes by a rank computed from the data, so with
+the oracle PAG returned by `andrey.data.latent.marginal(..., "pag")`. The possible-d-separation step
+of FCI, GFCI, and FCI-JCI visits the pairs and nodes by a rank computed from the data, so with
 `possible_dsep="order_free"`, the default, their result does not depend on the column order unless
 two columns are identical; `"fast"` visits them in column order and is the default under
-`andrey.config(tie_break="position")`.
-`possible_dsep_set` selects the set searched in that step: `"restricted"`, the default, a smaller
-set rebuilt after each removal, or `"full"`, which contains Possible-D-SEP (Colombo et al. 2012),
-can be larger, and is built once after the first collider pass. With exact tests, `"full"` removes
-every edge a separating set can remove, whereas `"restricted"` can keep some. On simulated data with
-hidden variables, `"full"` gave less accurate PAGs in FCI and GFCI and took far longer, up to tens
-of minutes on 50 variables; in FCI-JCI it kept fewer false edges and lost more true ones.
+`andrey.config(tie_break="position")`. `possible_dsep_set` selects the set searched in that step:
+`"restricted"`, the default, a smaller set rebuilt after each removal, or `"full"`, which contains
+Possible-D-SEP (Colombo et al. 2012), can be larger, and is built once after the first collider
+pass. Under `collider_rule="majority"` and `"conservative"`, `"full"` also applies one condition of
+that paper's conservative FCI, and extends it to `"majority"`, which the paper does not define: when
+no tested subset of the neighbors of a triple's ends separates them, the separating set that removed
+the edge decides the triple, whereas `"restricted"` leaves it ambiguous. With exact tests, `"full"`
+removes every edge a separating set can remove, whereas `"restricted"` can keep some. On simulated
+data with hidden variables, `"full"` gave less accurate PAGs in FCI and GFCI and took far longer, up
+to tens of minutes on 50 variables; in FCI-JCI it kept fewer false edges and lost more true ones.
 
 FCI-JCI (Mooij, Magliacane, and Claassen 2020) runs FCI on data from several environments,
 with the environment index as one more variable that no data variable causes, so hidden common

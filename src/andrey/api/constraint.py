@@ -710,7 +710,8 @@ def fci(
         neighbors, and count the subsets that separate them (``p >= alpha``). If at least one does,
         ``"conservative"`` makes ``z`` a collider when none of them contains it and a non-collider
         when all do; ``"majority"`` when fewer than half contain it and when more than half do. Any
-        other triple is ambiguous, and no rule orients through it. Both run up to
+        other triple is ambiguous, and no rule orients through it; ``possible_dsep_set="full"``
+        decides some of these triples. Both run up to
         ``2**degree(x) + 2**degree(y)`` extra tests per pair. ``"sepsets"`` favors orienting more
         edges when effects are weak and rows are few compared with the variables; it gives up the
         most false arrowheads, from colliders that one test error creates. ``"conservative"`` favors
@@ -758,13 +759,18 @@ def fci(
         The set the possible-d-separation step searches for a subset that separates each pair.
         ``"restricted"`` keeps a reached node only when a node it was reached from has a possibly
         directed path to the endpoint or to that node, and rebuilds the sets after each removal.
-        ``"full"`` contains Possible-D-SEP [8]_ and can be larger: the nodes reached from the
-        endpoint along edges where each inner node is a collider or forms a triangle with its
-        neighbors on the route, built once after the first collider pass. ``"restricted"`` favors
-        time and, on the simulated data measured, accuracy; it can keep edges that exact tests would
-        remove. ``"full"`` favors removing every edge that exact tests can remove; it gives up time,
-        which grows quickly with the number of variables, and accuracy on the simulated data
-        measured. See Notes.
+        ``"full"`` follows Colombo et al. (2012) [8]_ in the search and in one case of the voting
+        collider rules. Its sets contain Possible-D-SEP and can be larger: the nodes reached from
+        the endpoint along edges where each inner node is a collider or forms a triangle with its
+        neighbors on the route, built once after the first collider pass. Under
+        ``collider_rule="conservative"`` and ``"majority"``, when no subset of the neighbors of a
+        triple's ends separates them, ``"full"`` decides the triple by the separating set that
+        removed the edge, and ``"restricted"`` leaves it ambiguous. ``"restricted"`` favors time
+        and, on the simulated data measured, accuracy; it can keep edges that exact tests would
+        remove. ``"full"`` favors completeness with exact tests: it removes every edge a separating
+        set can remove and decides triples that ``"restricted"`` leaves ambiguous. It gives up time,
+        which grows quickly with the number of variables, and, in both the search and the rule,
+        accuracy on the simulated data measured. See Notes.
     seed : int or None, default=None
         Random seed of the fit; ``None``, the default, is the configured seed. It is not a fresh
         random one, so a fit repeats; the configured seed is ``ANDREY_SEED``, or ``0`` when it is
@@ -923,12 +929,22 @@ def fci(
     every one does, and ambiguous otherwise. Under ``"majority"``, ``z`` is a collider when fewer
     than half contain it, a non-collider when more than half do, and ambiguous at exactly half. A
     triple whose ends no subset separates is ambiguous under both, as both rules call a triple
-    unambiguous only when some subset separates its ends [4]_ (Sections 4.2 and 4.4): the
-    separating set that removed the edge, from a possible-d-separation set or an earlier
-    neighborhood, does not vote. An ambiguous triple is never oriented as a collider, and rules
-    R1-R10 do not read it as a non-collider, so endpoints around it can stay circles. A vote reads
-    only the skeleton and the tests, so the rules keep the result independent of the column order
-    wherever ``"sepsets"`` does.
+    unambiguous only when some subset separates its ends [4]_ (Sections 4.2 and 4.4): the separating
+    set that removed the edge, from a possible-d-separation set or an earlier neighborhood, does not
+    vote. With ``possible_dsep_set="full"``, that set decides the triple, as under ``"sepsets"``,
+    unless a subset was not tested for lack of rows or no set is recorded, as for an edge that
+    ``knowledge`` forbids. Subsets larger than ``max_depth`` are never tested, and the set still
+    decides. Conservative FCI in [8]_ (Section 3, condition (ii)) treats such a triple as
+    unambiguous because the set need not lie among the ends' neighbors. FCI also applies this
+    condition to ``"majority"``, which [8]_ does not define. With either set, it does not apply
+    condition (i) of [8]_, that the votes also agree with the recorded set. With exact tests, both
+    rules gave the same PAG as ``"sepsets"`` on every latent graph measured. On simulated
+    linear-Gaussian data, the condition made the PAGs slightly less accurate on average because most
+    pairs it applied to were adjacent in the true graph. An ambiguous triple is never oriented as a
+    collider, and rules R1-R10 do not treat it as a non-collider, so endpoints around it can stay
+    circles. The rules keep the result independent of column order wherever ``"sepsets"`` does:
+    voting reads only the skeleton and the tests, and this condition also reads the recorded
+    separating sets.
 
     **Separating sets.** When several conditioning sets of the same size make a pair independent
     in the first step, FCI records their union as the pair's separating set. FCI keeps the union
@@ -1221,7 +1237,8 @@ def gfci(
         for :func:`~andrey.fci`. If at least one does, ``"conservative"`` makes ``z`` a collider
         when none of them contains it and a non-collider when all do; ``"majority"`` when fewer than
         half contain it and when more than half do. Any other triple is ambiguous, and no rule
-        orients through it. Both run ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden
+        orients through it; ``possible_dsep_set="full"`` decides some of these triples. Both run
+        ``2**degree(x) + 2**degree(y)`` tests per pair. With hidden
         variables the rules differ less than in :func:`~andrey.pc` and :func:`~andrey.fci`:
         ``"conservative"`` favors fewer false arrowheads and gives up true ones, with about the same
         overall error as ``"sepsets"``, and ``"majority"`` gives about the graph of ``"sepsets"``.
@@ -1242,13 +1259,15 @@ def gfci(
         depend on the column order; it gives up time on some large graphs, where its order needs
         more tests. ``"fast"`` favors time on some graphs; it gives up that independence. See Notes.
     possible_dsep_set : {"restricted", "full"}, default="restricted"
-        The set GFCI's possible-d-separation step searches for a subset that separates each pair.
-        As for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal,
-        and ``"full"`` contains Possible-D-SEP [8]_, can be larger, and is built once.
-        ``"restricted"`` favors time and, on the simulated data measured, accuracy; it can keep
-        edges that exact tests would remove. ``"full"`` favors removing every edge that exact tests
-        can remove; it gives up time, which grows quickly with the number of variables, and accuracy
-        on the simulated data measured.
+        The set GFCI's possible-d-separation step searches for a subset that separates each pair. As
+        for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal, and
+        ``"full"`` follows Colombo et al. (2012) [8]_ in the search and in one case of the voting
+        collider rules: its sets contain Possible-D-SEP, can be larger, and are built once, and the
+        recorded separating set decides a triple whose ends no subset of their neighbors separates,
+        unless a subset was not tested for lack of rows. ``"restricted"`` favors time and, on the
+        simulated data measured, accuracy; it can keep edges that exact tests would remove.
+        ``"full"`` favors completeness with exact tests; it gives up time, which grows quickly with
+        the number of variables, and accuracy on the simulated data measured.
     edge_removal : {"all", "triangles"}, default="all"
         Which edges of the GES CPDAG the tests may remove. ``"all"`` tests every edge, and
         ``"triangles"`` only the edges in a triangle of the CPDAG, whose ends share a neighbor in
@@ -2026,7 +2045,8 @@ def fci_jci(
         that separate them, with the index among the variables, which, if at least one subset
         separates them, makes ``z`` a collider when none of them contains it and a non-collider when
         all do (``"conservative"`` [4]_ [5]_), or when fewer than half and when more than half do
-        (``"majority"`` [4]_). Any other triple is ambiguous, and no rule orients through it.
+        (``"majority"`` [4]_). Any other triple is ambiguous, and no rule orients through it;
+        ``possible_dsep_set="full"`` decides some of these triples.
     possibly_separable : {"orient", "ambiguous"}, default="orient"
         How the orientation rules read a triple with a side listed in
         ``metadata["possibly_separable"]``. It applies on data with missing values, to a triple
@@ -2062,11 +2082,14 @@ def fci_jci(
     possible_dsep_set : {"restricted", "full"}, default="restricted"
         The set the possible-d-separation step searches for a subset that separates each pair. As
         for :func:`~andrey.fci`, ``"restricted"`` is a smaller set rebuilt after each removal, and
-        ``"full"`` contains Possible-D-SEP [8]_, can be larger, and is built once.
-        ``"restricted"`` favors time and keeping true edges; it can keep false edges, even with
-        exact tests. ``"full"`` favors fewer false edges; it gives up time, which grows quickly with
-        the number of variables, and true edges: on the simulated data measured, it lost more true
-        edges than it removed false ones.
+        ``"full"`` follows Colombo et al. (2012) [8]_ in the search and in one case of the voting
+        collider rules: its sets contain Possible-D-SEP, can be larger, and are built once, and the
+        recorded separating set decides a triple whose ends no subset of their neighbors separates,
+        unless a subset was not tested for lack of rows. ``"restricted"`` favors time and keeping
+        true edges; it can keep false edges, even with exact tests. ``"full"`` favors completeness
+        with exact tests and fewer false edges; it gives up time, which grows quickly with the
+        number of variables, and true edges: on the simulated data measured, it lost more true edges
+        than it removed false ones.
     confounded_index : bool, default=True
         Whether a hidden variable may cause both the index and a data variable. A patient's health,
         which decides both the hospital and an outcome, is one; allowing it is FCI-JCI1 [1]_.
