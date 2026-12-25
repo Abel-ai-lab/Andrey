@@ -175,3 +175,10 @@ def test_draw_warns_and_returns_the_mask_of_generate():
     with pytest.warns(andrey.DeprecatedArgumentWarning, match="named generate"):
         record = m.draw(X, m.mcar(0.2), seed=3)
     assert np.array_equal(record.mask, m.generate(X, m.mcar(0.2), seed=3).mask)
+
+
+def test_the_unused_list_of_mechanisms_warns_until_it_is_removed():
+    with pytest.warns(andrey.DeprecatedArgumentWarning, match="MECHANISMS is deprecated"):
+        assert m.MECHANISMS == ("mcar", "mar", "mnar", "self_masking")
+    with pytest.raises(AttributeError, match="no attribute 'MECHANISM'"):
+        m.MECHANISM

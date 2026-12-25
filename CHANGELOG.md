@@ -84,6 +84,10 @@ names its pull request.
   `d` variables, one candidate per ordered pair. A value set in `ANDREY_GES_PARALLEL_MIN_WORK` is
   used as given, and `andrey calibrate` prints no GES value when the pool is not faster at any size
   it measures. Every output is unchanged. ([#1536])
+- The getting-started guide compares the three ways to read three or more environments, and the
+  docstrings of the methods that take an environment index follow it: `"degen_gauss"` for sites or
+  experiments in no order, in place of the former advice, `"cond_gauss"`, which now stands for
+  changes in a variance or in the size of an effect. No default changes. ([#1574])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the
@@ -143,6 +147,9 @@ names its pull request.
 - `andrey.data.missingness.draw` is renamed to `missingness.generate`, and `soft(weights="redraw")`
   is renamed to `soft(weights="new")`. The old name and value still work in this release with an
   `andrey.DeprecatedArgumentWarning`, and they will be removed in 0.23.0. ([#1531])
+- `andrey.core.orient.orient_colliders` and `andrey.data.missingness.MECHANISMS`, which nothing in
+  Andrey uses, are deprecated and are removed in 0.23.0. `pc` orients colliders with
+  `andrey.constraint.pc.orient_colliders`. ([#1574])
 
 ### Fixed
 
@@ -4023,3 +4030,4 @@ First alpha release.
 [#1565]: https://github.com/Abel-ai-lab/Andrey/pull/1565
 [#1567]: https://github.com/Abel-ai-lab/Andrey/pull/1567
 [#1571]: https://github.com/Abel-ai-lab/Andrey/pull/1571
+[#1574]: https://github.com/Abel-ai-lab/Andrey/pull/1574

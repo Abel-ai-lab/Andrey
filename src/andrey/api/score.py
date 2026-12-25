@@ -94,13 +94,15 @@ def ges(
         sorted order, whatever the row order. When every row has the same value, the data come from
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
-        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
-        when one index holds many environments read as numbers: shifts that do not follow the
-        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
-        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
-        beats pooling given enough rows per environment. When the environments together shift every
-        variable, the index identifies no direction beyond the pooled graph's, and the result can
-        direct edges the data leave open.
+        than pooling the rows, when each environment shifts a few variables. When the environments
+        together shift every variable, the index identifies no direction beyond the pooled graph's,
+        and the result can direct edges the data leave open. With three or more environments,
+        ``score_func`` decides how the labels are read. ``"bic"`` reads numbers, which favors
+        changes that follow the labels' order, such as a drift over time, and gives up the others: a
+        shift in a middle environment alone can go unnoticed, and the search adds edges to explain
+        it. ``"degen_gauss"`` reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score objective: ``"bic"``, the linear-Gaussian BIC, for continuous data.
         ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
@@ -2101,13 +2103,15 @@ def hc(
         sorted order, whatever the row order. When every row has the same value, the data come from
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
-        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
-        when one index holds many environments read as numbers: shifts that do not follow the
-        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
-        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
-        beats pooling given enough rows per environment. When the environments together shift every
-        variable, the index identifies no direction beyond the pooled graph's, and the result can
-        direct edges the data leave open.
+        than pooling the rows, when each environment shifts a few variables. When the environments
+        together shift every variable, the index identifies no direction beyond the pooled graph's,
+        and the result can direct edges the data leave open. With three or more environments,
+        ``score_func`` decides how the labels are read. ``"bic"`` reads numbers, which favors
+        changes that follow the labels' order, such as a drift over time, and gives up the others: a
+        shift in a middle environment alone can go unnoticed, and the search adds edges to explain
+        it. ``"degen_gauss"`` reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score objective, as for :func:`~andrey.ges`. It is ``"bic"``, a covariance-based
         Gaussian BIC for continuous data; ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the
@@ -2479,13 +2483,15 @@ def tabu(
         sorted order, whatever the row order. When every row has the same value, the data come from
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
-        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
-        when one index holds many environments read as numbers: shifts that do not follow the
-        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
-        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
-        beats pooling given enough rows per environment. When the environments together shift every
-        variable, the index identifies no direction beyond the pooled graph's, and the result can
-        direct edges the data leave open.
+        than pooling the rows, when each environment shifts a few variables. When the environments
+        together shift every variable, the index identifies no direction beyond the pooled graph's,
+        and the result can direct edges the data leave open. With three or more environments,
+        ``score_func`` decides how the labels are read. ``"bic"`` reads numbers, which favors
+        changes that follow the labels' order, such as a drift over time, and gives up the others: a
+        shift in a middle environment alone can go unnoticed, and the search adds edges to explain
+        it. ``"degen_gauss"`` reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score objective, each choice as for :func:`~andrey.ges`. It is ``"bic"``, a
         covariance-based Gaussian BIC for continuous data; ``"bdeu"`` or ``"discrete_bic"``, the

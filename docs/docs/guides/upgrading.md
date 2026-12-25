@@ -29,6 +29,13 @@ svg = andrey.viz.draw(out.structure)
 svg = andrey.viz.plot(out.structure)
 ```
 
+### Two unused names
+
+`andrey.core.orient.orient_colliders` and `andrey.data.missingness.MECHANISMS` still work in 0.22
+with an `andrey.DeprecatedArgumentWarning` and are removed in 0.23.0. Replace the function with
+`andrey.constraint.pc.orient_colliders`, which `pc` uses; it also takes the pairs' p-values, which
+decide between conflicting colliders.
+
 ### Renames in `andrey.data`
 
 `missingness.draw` and `soft(weights="redraw")` still work in 0.22 with an

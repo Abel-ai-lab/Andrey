@@ -63,7 +63,6 @@ from .scm import MISSING, component_rng
 # ``draw``, the name of ``generate`` before 0.22.0, stays importable with ``*`` until 0.23.0.
 __all__ = ["Mechanism", "Missingness", "draw", "generate", "mar", "mcar", "mnar", "self_masking"]
 
-MECHANISMS = ("mcar", "mar", "mnar", "self_masking")
 FORMS = ("logistic", "quantile")
 
 # The probabilities of a missing value when the parent is below its quantile and when it is not,
@@ -302,6 +301,17 @@ def generate(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missing
     ((200, 3), [0, 1, 2])
     """
     return generate_from(data, mechanism, np.random.SeedSequence(seed))
+
+
+def __getattr__(name: str) -> tuple[str, ...]:
+    """``MECHANISMS``, which nothing reads, with a warning; removed in 0.23.0."""
+    if name == "MECHANISMS":
+        warn_each(
+            "andrey.data.missingness.MECHANISMS is deprecated and is removed in 0.23.0",
+            DeprecatedArgumentWarning,
+        )
+        return ("mcar", "mar", "mnar", "self_masking")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def draw(data: npt.ArrayLike, mechanism: Mechanism, *, seed: int) -> Missingness:

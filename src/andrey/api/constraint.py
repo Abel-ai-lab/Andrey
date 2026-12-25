@@ -1168,9 +1168,13 @@ def gfci(
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors over the data variables and more
         true arrowheads than pooling the rows, also when a hidden variable drives the environment;
-        it gives up a few false arrowheads on small graphs, and accuracy when one index holds many
-        environments that together shift every variable: read as numbers it adds false arrowheads,
-        and read as categories it misses edges.
+        it gives up a few false arrowheads on small graphs. With three or more environments,
+        ``score_func`` and ``indep_test`` decide how the labels are read. ``"bic"`` and
+        ``"fisherz"`` read numbers, which favors changes that follow the labels' order, such as a
+        drift over time, and gives up the others, such as a shift in a middle environment alone.
+        ``"degen_gauss"`` for both reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score driving the GES skeleton phase, as for :func:`~andrey.ges`. It is ``"bic"``, the
         linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"`` for categorical data, coded by whole
@@ -1788,14 +1792,20 @@ def cdnod(
     does not matter. With three domains coded ``0, 1, 2``, a shift in domain ``1`` alone can go
     undetected, and recoding the domains can change the result. A change in a variable's noise
     variance alone, or in the size of an effect whose cause has mean zero, leaves the mean
-    unchanged, so the index keeps no edge to that variable. ``"kci"``, the kernel
-    conditional-independence test the paper uses [1]_ [2]_, can detect such changes, at a far higher
-    cost per test. It reads the index through a Gaussian kernel that treats neighboring index values
-    as similar, so its power drops when a change does not follow the order of the index values, as
-    when a noise variance is sampled anew in each domain. ``"chisq"``, ``"gsq"``, ``"degen_gauss"``,
-    and ``"cond_gauss"`` take each index value as a category, so they find a shift in any domain,
-    whatever the coding. With ``"degen_gauss"`` or ``"cond_gauss"``, the index is categorical, so
-    every data column may be continuous.
+    unchanged, so the index keeps no edge to that variable.
+
+    ``"chisq"``, ``"gsq"``, ``"degen_gauss"``, and ``"cond_gauss"`` take each index value as a
+    category, so they find a shift in any domain, whatever the coding. With ``"degen_gauss"`` or
+    ``"cond_gauss"``, the index is categorical, so every data column may be continuous.
+    ``"degen_gauss"`` gives each domain its own mean. ``"cond_gauss"`` gives each its own regression
+    and noise variance, so it also finds a change in a variance or in the size of an effect; it
+    needs more rows per domain. See *Three or more environments* in the
+    :doc:`getting-started guide </docs/guides/getting-started>`.
+
+    ``"kci"``, the kernel conditional-independence test the paper uses [1]_ [2]_, can also detect
+    such changes, at a far higher cost per test. It reads the index through a Gaussian kernel that
+    treats neighboring index values as similar, so its power drops when a change does not follow the
+    order of the index values, as when a noise variance is sampled anew in each domain.
 
     With ``dependence_threshold`` set, the independent-change step [1]_ orients undirected edges
     between two variables that both keep an edge to the index. For a candidate direction
@@ -1846,7 +1856,8 @@ def cdnod(
     weight on a mean-zero cause, orients no edge. With ``"kci"``, a change in a variable's noise
     variance alone, sampled anew in each domain, often goes undetected, as it does with its authors'
     code; the index then keeps no edge into that variable, and the directions that edge would orient
-    are lost. Where the graph found is wrong, a true path claim can direct an edge against the
+    are lost. On linear-Gaussian data with many rows per domain, ``"cond_gauss"`` finds most of
+    these changes. Where the graph found is wrong, a true path claim can direct an edge against the
     truth; a known edge belongs in ``required``. The
     `0.10.0 <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ and
     `0.21.0 <https://andrey.abel.ai/docs/benchmarks/0.21.0.html#cdnod-variance-changes>`__ release
@@ -2227,7 +2238,9 @@ def fci_jci(
     alone can go undetected. ``"chisq"``, ``"gsq"``, ``"degen_gauss"``, and ``"cond_gauss"`` take
     each index value as a category, so they find a shift in any domain, whatever the coding. A
     change in a variable's noise variance alone, or in the size of an effect whose cause has mean
-    zero, leaves the means unchanged, so the tests other than the nonlinear ones do not find it.
+    zero, leaves the means unchanged. Only ``"cond_gauss"``, which gives each domain its own
+    regression and noise variance, and the nonlinear tests can find it. See *Three or more
+    environments* in the :doc:`getting-started guide </docs/guides/getting-started>`.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value; ``env`` must be complete. Each
     test reads only the rows where all of its variables are observed (test-wise deletion) [6]_ [7]_,
@@ -2253,8 +2266,14 @@ def fci_jci(
 
     **Limitations.** With hidden common causes and one context variable it made as many errors as
     its authors' code and fewer than the empty graph on every dataset. Its possible-d-separation
-    step tests subsets of each set, so its cost grows fast with the number of variables, and it
-    takes one environment variable, so domains that change different variables share one index. The
+    step tests subsets of each set, so its cost grows fast with the number of variables. On 10
+    variables, more of the ancestors its PAG identifies are wrong than with its authors' code, and
+    it finds more of the true ones: a removed pair's separating set combines every set that
+    separated the pair, which keeps the result independent of the column order but misses more
+    colliders. It takes one environment variable, so domains that change different variables share
+    one index; several context variables merged into it identify fewer ancestors than one column per
+    context variable, and fewer are lost with ``indep_test="cond_gauss"``. Test errors can give a
+    graph that is not a PAG, in rare cases with a directed cycle. The
     `0.15.0 release card <https://andrey.abel.ai/docs/benchmarks/0.15.0.html#fci-jci>`__ has the
     numbers.
 

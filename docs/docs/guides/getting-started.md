@@ -401,13 +401,9 @@ the variable whose parents it finds.
 With the environment index, `ges`, `hc`, `tabu`, `boss`, and `grasp` make fewer errors and orient
 more edges correctly than the same search on the pooled rows, when each environment shifts a few
 variables. `gfci`, `boss_fci`, and `grasp_fci` do so over the data variables, also when a hidden
-variable drives the environment, and add a few false arrowheads on small graphs. One index that
-holds many environments, which together shift every variable, can do worse than pooling. Read as
-numbers it adds edges, or false arrowheads in `gfci`, `boss_fci`, and `grasp_fci`, since a shift
-that does not follow the labels' order goes unnoticed. Read as categories (`score_func="cond_gauss"`
-with `categorical=[]`) it adds none: `ges`, `hc`, `tabu`, `boss`, and `grasp` then beat pooling
-given enough rows per environment, while `gfci`, `boss_fci`, and `grasp_fci` miss edges. The index
-then identifies no direction beyond the pooled graph's.
+variable drives the environment, and add a few false arrowheads on small graphs. When the
+environments together shift every variable, the index identifies no direction beyond the pooled
+graph's.
 
 `gies`, `igsp`, and `ut_igsp` take `targets` as a mapping from each label of `env` to a list of its
 variables, by name or position, with `[]` for an observational environment; as the name of a column
@@ -458,6 +454,33 @@ label.
 out = andrey.gies([observed, knockout], targets={0: [], 1: ["x"]})
 out = andrey.ut_igsp({"control": control, "drug": drug}, targets={"control": [], "drug": None})
 ```
+
+#### Three or more environments
+
+With two environments, it does not matter what the labels are. With three or more, the test and the
+score decide how the methods with an environment index read them, and no choice is best for all
+data:
+
+| Reading | Fits | Gives up |
+| --- | --- | --- |
+| Numbers, the default | Labels whose order matters, such as time steps or doses, and a label of its own for every row | Changes that do not follow the order: a shift in a middle environment alone usually goes unnoticed, and the search can add edges to explain it |
+| Categories, `"degen_gauss"` | Sites, batches, or experiments, in no order, with many rows each | Some steady drifts across many environments, mostly in the methods that take a `score_func`; changes in a variance or in the size of an effect |
+| Categories, `"cond_gauss"` | The same, when variances or effects change too | Accuracy when only the means shift, except in `cdnod`; it needs more rows per environment |
+
+Text labels are read as numbers too, by their alphabetical order, and so are the positions in a list
+of tables. When you declare categorical columns, the default test and score already read the
+environments as categories. To choose, name the test in `cdnod` and `fci_jci`, the score in `ges`,
+`hc`, `tabu`, `boss`, and `grasp`, and both in `gfci`, `boss_fci`, and `grasp_fci`:
+
+```python
+out = andrey.cdnod(data, "site", indep_test="degen_gauss")
+out = andrey.ges(data, "site", score_func="degen_gauss")
+out = andrey.gfci(data, "site", indep_test="degen_gauss", score_func="degen_gauss")
+```
+
+If you are not sure which reading fits, fit two and compare `metadata["changing_variables"]`, or
+`metadata["index_edges"]` for the methods that allow hidden variables: a variable that only one of
+them lists depends on the choice.
 
 ## Background knowledge
 

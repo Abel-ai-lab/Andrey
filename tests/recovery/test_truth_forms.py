@@ -7,9 +7,10 @@ against :func:`~andrey.data.interventions.domain_cpdag`, FCI-JCI against
 
 CD-NOD and FCI-JCI are checked twice. With d-separation in place of their tests, each returns
 its truth exactly. On data, each runs in a setting modeled on its paper's simulations: CD-NOD
-is held to the F1 score of its skeleton (Huang et al. 2020, Section 8.1.1), with its detection of
-the changing variables recorded, and FCI-JCI, at the 500 rows per context of Mooij et al. (2020,
-Sections 5.2 to 5.4), to being closer to its truth than the empty graph.
+is held to the F1 score of its skeleton with the kernel test, and of the changing variables with
+the conditional Gaussian test (Huang et al. 2020, Section 8.1.1), and FCI-JCI, at the 500 rows per
+context of Mooij et al. (2020, Sections 5.2 to 5.4), to being closer to its truth than the empty
+graph.
 
 References
 ----------
@@ -319,6 +320,25 @@ def test_cdnod_recovers_the_skeleton_as_in_its_paper(record_property):
     record_property("detected_with_causes", f"{detected[True]} of {changed[True]}")
     assert 2 * hits / (2 * hits + extras + misses) >= 0.85
     assert found_total < empty_total
+
+
+def test_cdnod_with_the_conditional_gaussian_test_detects_the_changes_of_its_paper():
+    """Over the same 20 datasets, whose effects are linear and noise Gaussian, the F1 score of the
+    changing variables is at least 0.96, the value of the paper's Table 2, and most changes of a
+    noise variance alone are found."""
+    found = false = without_causes = found_without_causes = changed = 0
+    for ds in _paper_datasets(_changing_modules):
+        out = andrey.cdnod(ds.data, ds.env, indep_test="cond_gauss")
+        targets = {int(j) for chosen in ds.targets.values() for j in chosen}
+        only_variance = targets - {int(effect) for _, effect in ds.params.edges}
+        flagged = {int(j) for j in out.metadata["changing_variables"]}
+        changed += len(targets)
+        found += len(flagged & targets)
+        false += len(flagged - targets)
+        without_causes += len(only_variance)
+        found_without_causes += len(flagged & only_variance)
+    assert 2 * found / (found + false + changed) >= 0.96
+    assert found_without_causes > without_causes / 2
 
 
 def test_fci_jci_is_closer_to_its_truth_than_the_empty_graph_in_its_papers_setting():

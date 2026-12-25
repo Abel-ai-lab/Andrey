@@ -85,13 +85,15 @@ def boss(
         sorted order, whatever the row order. When every row has the same value, the data come from
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
-        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
-        when one index holds many environments read as numbers: shifts that do not follow the
-        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
-        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
-        beats pooling given enough rows per environment. When the environments together shift every
-        variable, the index identifies no direction beyond the pooled graph's, and the result can
-        direct edges the data leave open.
+        than pooling the rows, when each environment shifts a few variables. When the environments
+        together shift every variable, the index identifies no direction beyond the pooled graph's,
+        and the result can direct edges the data leave open. With three or more environments,
+        ``score_func`` decides how the labels are read. ``"bic"`` reads numbers, which favors
+        changes that follow the labels' order, such as a drift over time, and gives up the others: a
+        shift in a middle environment alone can go unnoticed, and the search adds edges to explain
+        it. ``"degen_gauss"`` reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score objective, as for :func:`~andrey.ges`. ``"bic"`` is the covariance-based
         linear-Gaussian BIC; ``"bdeu"`` and ``"discrete_bic"`` are the BDeu score and the
@@ -468,13 +470,15 @@ def grasp(
         sorted order, whatever the row order. When every row has the same value, the data come from
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors and more correctly oriented edges
-        than pooling the rows, when each environment shifts a few variables; it gives up accuracy
-        when one index holds many environments read as numbers: shifts that do not follow the
-        labels' order go unnoticed, and the search adds edges to explain them. Reading the labels as
-        categories (``score_func="cond_gauss"`` with ``categorical=[]``) avoids those edges and
-        beats pooling given enough rows per environment. When the environments together shift every
-        variable, the index identifies no direction beyond the pooled graph's, and the result can
-        direct edges the data leave open.
+        than pooling the rows, when each environment shifts a few variables. When the environments
+        together shift every variable, the index identifies no direction beyond the pooled graph's,
+        and the result can direct edges the data leave open. With three or more environments,
+        ``score_func`` decides how the labels are read. ``"bic"`` reads numbers, which favors
+        changes that follow the labels' order, such as a drift over time, and gives up the others: a
+        shift in a middle environment alone can go unnoticed, and the search adds edges to explain
+        it. ``"degen_gauss"`` reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score objective, as for :func:`~andrey.ges`. ``"bic"`` is the covariance-based
         linear-Gaussian BIC; ``"bdeu"`` and ``"discrete_bic"`` are the BDeu score and the
@@ -1569,9 +1573,13 @@ def boss_fci(
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors over the data variables and more
         true arrowheads than pooling the rows, also when a hidden variable drives the environment;
-        it gives up a few false arrowheads on small graphs, and accuracy when one index holds many
-        environments that together shift every variable: read as numbers it adds false arrowheads,
-        and read as categories it misses edges.
+        it gives up a few false arrowheads on small graphs. With three or more environments,
+        ``score_func`` and ``indep_test`` decide how the labels are read. ``"bic"`` and
+        ``"fisherz"`` read numbers, which favors changes that follow the labels' order, such as a
+        drift over time, and gives up the others, such as a shift in a middle environment alone.
+        ``"degen_gauss"`` for both reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score driving the BOSS phase, as for :func:`~andrey.boss`. It is ``"bic"``, the
         linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"`` for categorical data, coded by whole
@@ -1913,9 +1921,13 @@ def grasp_fci(
         one environment, and the graph equals the one without ``env``. ``None``, the default, fits
         ``data`` as one environment. ``env`` favors fewer errors over the data variables and more
         true arrowheads than pooling the rows, also when a hidden variable drives the environment;
-        it gives up a few false arrowheads on small graphs, and accuracy when one index holds many
-        environments that together shift every variable: read as numbers it adds false arrowheads,
-        and read as categories it misses edges.
+        it gives up a few false arrowheads on small graphs. With three or more environments,
+        ``score_func`` and ``indep_test`` decide how the labels are read. ``"bic"`` and
+        ``"fisherz"`` read numbers, which favors changes that follow the labels' order, such as a
+        drift over time, and gives up the others, such as a shift in a middle environment alone.
+        ``"degen_gauss"`` for both reads categories, which favors environments in no order, such as
+        sites, and gives up part of the drifts. See *Three or more environments* in the
+        :doc:`getting-started guide </docs/guides/getting-started>`.
     score_func : str or None, default=None
         Local score driving the GRaSP phase, as for :func:`~andrey.grasp`. It is ``"bic"``, the
         linear-Gaussian BIC; ``"bdeu"`` or ``"discrete_bic"`` for categorical data, coded by whole
