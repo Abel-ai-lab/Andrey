@@ -6,9 +6,10 @@ generating time-series DAG ``G`` by :func:`andrey.data.latent.window_links`.
 :func:`true_window_pag` returns it as a :class:`~andrey_bench.window.WindowGraph` over the observed
 series with a PAG at lag 0.
 
-:class:`DesignOracle` answers LPCMCI's tests by d-separation in the unrolled ``G``, which gives the
-estimate of exact tests. By Theorem 2 of the paper, that estimate is the true PAG, so it checks
-:func:`true_window_pag` without the function it calls.
+:class:`DesignOracle` answers LPCMCI's tests by d-separation in ``G`` unrolled over ``past`` steps
+before the lagged design. When ``past`` reaches every common cause, these are exact tests, and by
+Theorem 2 of the paper LPCMCI returns the true PAG, which checks :func:`true_window_pag` without the
+function it calls.
 
 References
 ----------
