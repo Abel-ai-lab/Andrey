@@ -788,7 +788,7 @@ if hasattr(os, "register_at_fork"):
 def _latin_hypercube(rng: np.random.Generator, count: int, dim: int) -> np.ndarray:
     """``count`` scrambled Latin hypercube points in the ``dim``-dimensional unit cube.
 
-    The points of ``scipy.stats.qmc.LatinHypercube``, sampled from ``rng`` itself: that class
+    Same points as ``scipy.stats.qmc.LatinHypercube``, sampled directly from ``rng``; that class
     samples from a child of a generator passed as ``rng=``.
     """
     jitter = rng.uniform(size=(count, dim))

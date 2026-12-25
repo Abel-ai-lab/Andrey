@@ -155,7 +155,7 @@ def test_rcd_is_order_invariant():
 
 
 def test_rcd_does_not_depend_on_the_memory_layout():
-    """A C-ordered and a Fortran-ordered ``X`` give the same bits."""
+    """C- and Fortran-ordered ``X`` give the same bits."""
     from andrey.irregular.rcd import fit_rcd
 
     # Seeds on which a regression's last bits differ between the two layouts.
