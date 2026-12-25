@@ -442,7 +442,7 @@ def _fourier_features(
     if scale is None:
         scale = _median_distance(values)
     columns = values.shape[1]
-    points = qmc.Halton(d=columns + 1, scramble=True, rng=rng).random(count)
+    points = qmc.Halton(d=columns + 1, scramble=True, seed=rng).random(count)
     points = np.clip(points, 1e-12, 1.0 - 1e-12)  # finite normal quantiles
     weights = ndtri(points[:, :columns]).T
     offsets = 2.0 * np.pi * points[:, columns]

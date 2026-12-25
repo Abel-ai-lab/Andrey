@@ -81,7 +81,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 import numpy as np
-from scipy.sparse import csr_array
+from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
 from andrey.core.independence import hsic_gram, hsic_log_p
@@ -289,7 +289,7 @@ def drop_cycles(parents: list[set[int]], required: np.ndarray) -> np.ndarray:
     edges = np.zeros((d, d), dtype=bool)
     for child, found in enumerate(parents):
         edges[sorted(found), child] = True
-    _, component = connected_components(csr_array(edges), directed=True, connection="strong")
+    _, component = connected_components(csr_matrix(edges), directed=True, connection="strong")
     dropped = edges & (component[:, None] == component[None, :]) & ~required
     for parent, child in zip(*np.nonzero(dropped), strict=True):
         parents[child].discard(int(parent))
