@@ -921,29 +921,30 @@ def fci(
     columns are reordered; with ``"fast"``, they follow the column order.
 
     **Collider rules.** ``collider_rule="conservative"``, conservative FCI [4]_ after the idea of
-    conservative PC [5]_, and ``"majority"``, majority-rule FCI [4]_, decide each triple ``x - z -
-    y`` after the possible-d-separation step, on the final skeleton. They test ``x`` and ``y`` given
-    each subset of ``x``'s neighbors, then each subset of ``y``'s, the empty set included, and keep
-    the subsets that separate them; a subset both offer counts twice. Under ``"conservative"``,
-    ``z`` is a collider when no kept subset contains it, a non-collider when every one does, and
-    ambiguous otherwise. Under ``"majority"``, ``z`` is a collider when fewer than half contain it,
-    a non-collider when more than half do, and ambiguous at exactly half. A triple whose ends no
-    subset separates is ambiguous under both, as both rules call a triple unambiguous only when some
-    subset separates its ends [4]_ (Sections 4.2 and 4.4): the separating set that removed the edge,
-    from a possible-d-separation set or an earlier neighborhood, does not vote. With
-    ``possible_dsep_set="full"``, that set decides the triple, as under ``"sepsets"``, unless a
-    subset was not tested for lack of rows or no set is recorded, as for an edge that ``knowledge``
-    forbids. Subsets larger than ``max_depth`` are never tested, and the set still decides.
-    Conservative FCI in [8]_ (Section 3, condition (ii)) treats such a triple as unambiguous because
-    the set need not lie among the ends' neighbors. FCI also applies this condition to
-    ``"majority"``, which [8]_ does not define. It does not apply condition (i) of [8]_, that the
-    votes also agree with the recorded set, under either value. With exact tests, both rules gave
-    the same PAG as ``"sepsets"`` on every latent graph measured. On simulated linear-Gaussian data,
-    the condition made the PAGs slightly less accurate on average because most pairs it applied to
-    were adjacent in the true graph. An ambiguous triple is never oriented as a collider, and rules
-    R1-R10 do not treat it as a non-collider, so endpoints around it can stay circles. The rules
-    keep the result independent of column order wherever ``"sepsets"`` does: voting reads only the
-    skeleton and the tests, and this condition also reads the recorded separating sets.
+    conservative PC [5]_, and ``"majority"``, majority-rule FCI [4]_, decide each triple
+    ``x - z - y`` after the possible-d-separation step, on the final skeleton. They test ``x`` and
+    ``y`` given each subset of ``x``'s neighbors, then each subset of ``y``'s, the empty set
+    included, and keep the subsets that separate them; a subset both offer counts twice. Under
+    ``"conservative"``, ``z`` is a collider when no kept subset contains it, a non-collider when
+    every one does, and ambiguous otherwise. Under ``"majority"``, ``z`` is a collider when fewer
+    than half contain it, a non-collider when more than half do, and ambiguous at exactly half. A
+    triple whose ends no subset separates is ambiguous under both, as both rules call a triple
+    unambiguous only when some subset separates its ends [4]_ (Sections 4.2 and 4.4): the separating
+    set that removed the edge, from a possible-d-separation set or an earlier neighborhood, does not
+    vote. With ``possible_dsep_set="full"``, that set decides the triple, as under ``"sepsets"``,
+    unless a subset was not tested for lack of rows or no set is recorded, as for an edge that
+    ``knowledge`` forbids. Subsets larger than ``max_depth`` are never tested, and the set still
+    decides. Conservative FCI in [8]_ (Section 3, condition (ii)) treats such a triple as
+    unambiguous because the set need not lie among the ends' neighbors. FCI also applies this
+    condition to ``"majority"``, which [8]_ does not define. With either set, it does not apply
+    condition (i) of [8]_, that the votes also agree with the recorded set. With exact tests, both
+    rules gave the same PAG as ``"sepsets"`` on every latent graph measured. On simulated
+    linear-Gaussian data, the condition made the PAGs slightly less accurate on average because most
+    pairs it applied to were adjacent in the true graph. An ambiguous triple is never oriented as a
+    collider, and rules R1-R10 do not treat it as a non-collider, so endpoints around it can stay
+    circles. The rules keep the result independent of column order wherever ``"sepsets"`` does:
+    voting reads only the skeleton and the tests, and this condition also reads the recorded
+    separating sets.
 
     **Separating sets.** When several conditioning sets of the same size make a pair independent
     in the first step, FCI records their union as the pair's separating set. FCI keeps the union
