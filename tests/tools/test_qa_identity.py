@@ -29,6 +29,8 @@ from qa import datasets as qd
 from qa import identity
 from qa import quality_gate as qg
 
+pytestmark = pytest.mark.usefixtures("offline_datasets")
+
 
 @pytest.fixture(scope="module")
 def x() -> np.ndarray:

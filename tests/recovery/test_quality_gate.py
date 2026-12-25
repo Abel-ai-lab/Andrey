@@ -16,6 +16,8 @@ from andrey.data.sortability import causal_depth, index_correlation
 from qa import datasets as qd
 from qa import quality_gate as qg
 
+pytestmark = pytest.mark.usefixtures("offline_datasets")
+
 
 def test_every_cell_has_a_baseline_and_every_method_a_tolerance() -> None:
     ledger = qg.recorded()

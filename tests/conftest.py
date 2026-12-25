@@ -67,3 +67,13 @@ def _reset_backend_state():
     warning_policy._logged.clear()
     backend._dispatch_counts.clear()
     stats._CALIBRATED.clear()
+
+
+@pytest.fixture(scope="module")
+def offline_datasets(tmp_path_factory: pytest.TempPathFactory):
+    """Serve the published datasets from the unit tests' fixtures, with no network."""
+    from tests.unit.conftest import serve_datasets_offline
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        serve_datasets_offline(monkeypatch, tmp_path_factory.mktemp("cache"))
+        yield
