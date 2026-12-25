@@ -40,8 +40,9 @@ names its pull request.
 - `fci`, `gfci`, and `fci_jci` take `possible_dsep_set`. `"restricted"`, the default, leaves results
   unchanged. With `"full"`, the possible-d-separation step searches a set that contains
   Possible-D-SEP (Colombo et al. 2012, Definition 3.3) and can be larger, built once after the first
-  collider pass. Under `collider_rule="majority"` and `"conservative"`, `"full"` also follows that
-  paper's conservative FCI: when no subset of the neighbors of a triple's ends separates them, the
+  collider pass. Under `collider_rule="majority"` and `"conservative"`, `"full"` also applies one
+  condition of that paper's conservative FCI, and extends it to `"majority"`, which the paper does
+  not define: when no tested subset of the neighbors of a triple's ends separates them, the
   separating set that removed the edge decides the triple instead of leaving it ambiguous. With
   exact tests, `"full"` removes edges `"restricted"` can keep; its cost grows quickly with the
   number of variables. On simulated data with hidden variables, `"full"` gave less accurate PAGs in
