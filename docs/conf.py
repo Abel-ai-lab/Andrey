@@ -59,7 +59,6 @@ def _module(name: str, path: pathlib.Path):  # noqa: ANN202 -- a module loaded f
 site = _module("andrey_site", ROOT / "site" / "build.py")
 cards = _module("andrey_cards", ROOT / "site" / "cards.py")
 sys.path.insert(0, str(ROOT / "apps"))
-sys.path.insert(0, str(ROOT / "apps" / "live-discovery"))
 build_assets = _module("andrey_build_assets", ROOT / "apps" / "build_assets.py")
 compare = _module("andrey_compare", ROOT / "apps" / "compare.py")
 discovery = _module("andrey_discovery", HERE / "discovery.py")
@@ -1774,16 +1773,6 @@ def _write_examples(app) -> None:  # noqa: ANN001 -- Sphinx passes its applicati
         _write(GENERATED / "static" / "examples" / filename, page(summary))
         _write(THUMBS / (docname.rsplit("/", 1)[1] + ".svg"), thumbnail(summary))
     _write(GENERATED / "static" / "example-frame.js", build_assets.HOST_SCRIPT.strip() + "\n")
-    # The live demo's card, once its Space is public.
-    card = ""
-    if site.DEMO_URL:
-        card = (
-            "### Live demo\n\n::::{grid} 1 2 2 3\n:gutter: 3\n\n"
-            f":::{{grid-item-card}} Andrey on Hugging Face\n:link: {site.DEMO_URL}\n"
-            ":img-top: /_generated/thumbs/compare.svg\n\n"
-            "Run the methods on your own CSV.\n\n{bdg-secondary-line}`In your browser`\n:::\n::::\n"
-        )
-    _write(GENERATED / "examples" / "live-demo.md", card)
 
 
 def _gallery_last(app, env, docnames) -> None:  # noqa: ANN001

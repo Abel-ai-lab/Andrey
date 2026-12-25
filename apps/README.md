@@ -1,6 +1,6 @@
 ---
 name: apps
-description: Run the demo app locally and regenerate the README benchmark block.
+description: Generate the documentation's interactive examples and the README's blocks.
 meta:
   type: guide
   status: active
@@ -8,39 +8,10 @@ meta:
 
 # Andrey apps
 
-`live-discovery/` contains the Gradio Race, Benchmarks, Explore, and Learn tabs.
-`build_assets.py` and `compare.py` also write the interactive examples in the documentation's
-Examples gallery. Notebooks live in `examples/`. None of these ship in the wheel or sdist.
-
-## Run locally
-
-```shell
-uv sync --group docs
-uv run --group docs --with-requirements apps/live-discovery/requirements.txt python apps/build_assets.py
-uv run --with-requirements apps/live-discovery/requirements.txt python apps/live-discovery/app.py
-```
-
-The apps' packages are listed in `live-discovery/requirements.txt`, which the hosted app also
-installs. uv adds them in a temporary environment on top of the project's, so they stay out of
-`uv.lock`.
-
-The app uses the homepage's chart renderer and
-`benchmarks/published/0.1.0/summary.json`. Generated files go in the ignored
-`apps/live-discovery/data/` directory. A missing ratio means a package has no time there (it
-passed its time cap) or no datasets could be paired.
-
-Workers import and warm each package before accepting fits. Fits run sequentially with one numeric
-thread; each has a 60-second deadline. A timeout kills and reaps the worker's process group, and
-the next request starts a new worker. A failed fit reports its error message and keeps the worker.
-Startup has a separate 120-second deadline. Workers send protocol messages on a private pipe, so
-library output on stdout cannot corrupt them.
-
-PC and DirectLiNGAM use structural SHD. FCI uses endpoint SHD against the latent-projected truth
-PAG. A timing ratio is shown whenever both fits finish; each estimate's SHD is shown beside it.
-
-CSV uploads require a UTF-8 header and numeric, finite values: at most 5 MB, 50 columns, and
-20,000 rows, with at least three more rows than columns. Constant, duplicate, and perfectly
-correlated columns are rejected.
+`build_assets.py`, `compare.py`, and `learn.py` write the interactive examples in the
+documentation's Examples gallery: the PC replay, Meek's rules, the d-separation explorer, and the
+comparison on one dataset. `build_launch.py` writes the README's generated blocks and images.
+Notebooks live in `examples/`. None of these ship in the wheel or sdist.
 
 ## Compare on one dataset
 
@@ -50,7 +21,7 @@ SHA-256 of the data it was made on; the build refuses it once the dataset change
 with causal-learn installed:
 
 ```shell
-uv run --group docs --with-requirements apps/live-discovery/requirements.txt python apps/compare.py --record
+uv run --group docs --with causal-learn==0.1.4.8 python apps/compare.py --record
 ```
 
 ## README benchmark block
@@ -72,8 +43,8 @@ recording is not linked.
 ## Checks
 
 ```shell
-uv run --group docs --with-requirements apps/live-discovery/requirements.txt pytest \
-  tests/unit/test_demo_safeguards.py \
+uv run --group docs pytest \
+  tests/unit/test_teaching_pages.py \
   tests/unit/test_meek_trace.py tests/unit/test_pc_trace.py tests/unit/test_launch_material.py \
   tests/unit/test_compare_example.py
 uv run --group docs python -m pytest docs/test_built_site.py

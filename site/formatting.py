@@ -1,4 +1,4 @@
-"""Number formats shared by the homepage, the launch material, and the live demo."""
+"""Number formats shared by the homepage and the launch material."""
 
 from __future__ import annotations
 
