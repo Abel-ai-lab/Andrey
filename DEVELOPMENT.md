@@ -349,7 +349,7 @@ uv run python -m qa.capture_baselines --algorithms <NAME>
 
 `tests/recovery/test_regression_baselines.py` then fails whenever the output changes: a change to
 review, not necessarily a wrong one; recapture when it is intended. A pull request that recaptures
-a baseline needs a code owner's approval ([AI tools](#ai-tools)).
+a baseline needs a maintainer's approval ([AI tools](#ai-tools)).
 [`tests/recovery/README.md`](tests/recovery/README.md) describes the format and tolerances.
 
 ### 3. Device parity
@@ -532,7 +532,7 @@ contributors:
 - **Numbers and references are never generated.** A benchmark number comes from a recorded run, and
   a reference is cited only after it has been opened and found to support the claim; the author
   answers for it.
-- **A change that skips, loosens, or removes a test needs a code owner's approval.** A test or a
+- **A change that skips, loosens, or removes a test needs a maintainer's approval.** A test or a
   baseline is never changed to make a check pass. The `check-test-changes` job of a pull request
   into a release or topic branch runs `scripts/check_test_changes.py`, which compares the base and
   the head of `tests/` and `qa/` by their syntax trees, function by function, and flags a removed
@@ -548,22 +548,20 @@ contributors:
   `setup_module`, `setup_class`, `setup_method`, or `setup_function` that skips); a warning filter
   that lets a warning pass; a new or changed `pytest_*` hook; a function of `qa/` that is deleted or
   emptied; and a re-recorded baseline file. It prints each flagged change with its reason and fails
-  until a code owner of the script, who has read the flags, submits a review whose body has the line
-  the job prints, `test-changes-approved: <hash>`. A push that changes one of the files the check
-  reads needs a new one; [Testing](docs/docs/ci.md) says what the hash covers and what the check
-  leaves to review. A change to the script or to the workflow job that runs it is flagged too, and
-  so is a change to the pytest options of `pyproject.toml` that choose the tests or judge them
-  (`addopts`, `testpaths`, `filterwarnings`, and the like). An added test, a tightened tolerance,
-  and a test that only moved or was renamed are not flagged, and the release pull request into
-  `main` is not read, since each of its changes passed the check in its own pull request. The review
-  records a person's approval, so an agent never writes the approval line, although it may hold a
-  token that could: it explains each flag in the pull request and leaves the review to the code
-  owner. Run `uv run python scripts/check_test_changes.py --base origin/release/<x.y.z>` before
-  opening the pull request to see the flags and the hash. A pass is necessary and not sufficient:
-  the check cannot see an assertion rewritten to a weaker one, a tolerance passed through a
-  variable, a check that moved into a helper, a call of a function of `qa/` that was removed, a
-  nested function of `qa/` that was deleted, or an existing test pointed at a new baseline file, so
-  review still reads every change to a test.
+  until a maintainer named in the script's `APPROVERS`, who has read the flags, submits a review
+  whose whole body is the line the job prints, `test-changes-approved: <hash>`. A change to the
+  script, to its workflow, to a file that pytest takes its options from, or to a `conftest.py` in
+  the root is flagged too; in `pyproject.toml`, only the options that choose the tests or judge them
+  are (`addopts`, `testpaths`, `filterwarnings`, and the like). An added test, a tightened
+  tolerance, and a test that only moved or was renamed are not flagged, and the release pull request
+  into `main` is not read, since each of its changes passed the check in its own pull request. The
+  check stops a careless change, not a deliberate one, and it sees the account that submits the
+  review, not the person: an agent that uses a maintainer's account could approve. So an agent never
+  writes the approval line; it explains each flag in the pull request and leaves the review to the
+  maintainer. Run `uv run python scripts/check_test_changes.py --base origin/release/<x.y.z>` before
+  opening the pull request to see the flags and the hash. A pass is necessary and not sufficient, so
+  review still reads every change to a test: [Testing](docs/docs/ci.md) says what ends an approval
+  and what the check cannot see.
 - **Blog posts and release cards end with an AI statement.** It says how AI tools were used to
   write the page, as a conference asks of a paper's authors. The author sets `ai` (`none`,
   `edited`, or `drafted`) and `ai_tools` in the front matter, and the site writes the sentence

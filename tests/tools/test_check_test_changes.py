@@ -3747,6 +3747,16 @@ def test_a_pytest_hook_that_the_change_adds_or_edits_is_flagged(check):
         "pytest hook added or changed"
     ]
     assert reasons(check, HOOK, new, CONFTEST) == ["pytest hook added or changed"]
+    marked = "import pytest\n\n@pytest.hookimpl(tryfirst=True)\n" + HOOK
+    assert reasons(check, HOOK, marked, CONFTEST) == ["pytest hook added or changed"]
+
+
+def test_an_edit_of_only_the_docstring_of_a_pytest_hook_is_not_flagged(check):
+    head, body = HOOK.split("\n", 1)
+    documented = [f'{head}\n    """{text}"""\n{body}' for text in ("Keep all.", "Keep each item.")]
+    assert reasons(check, documented[0], documented[1], CONFTEST) == []
+    assert reasons(check, HOOK, documented[0], CONFTEST) == []
+    assert reasons(check, documented[0], HOOK.replace("i.name", "0"), CONFTEST) != []
 
 
 @pytest.mark.parametrize("path", [CONFTEST, "tests/unit/test_a.py"])
@@ -4241,32 +4251,17 @@ def test_a_change_outside_tests_and_qa_is_not_read(check, repo):
     assert check.main(["--base", "main"]) == 0
 
 
-# The check and the workflow job that runs it are guarded: a pull request cannot loosen the check
-# it is judged by without a code owner reading the change.
+# The check, its workflow, and the files that pytest takes options from: a change to one is flagged.
 
 WORKFLOW = textwrap.dedent("""
-    name: CI
+    name: test-changes
+    on: pull_request
     jobs:
-      lint:
-        steps:
-          - uses: actions/checkout@v7
-          - name: ty
-            run: ty check
       # A required check, by its name.
       check-test-changes:
-        if: github.event_name == 'pull_request'
         runs-on: ubuntu-24.04
         steps:
-          - uses: actions/checkout@v7
-          - name: Changes that skip, loosen, or remove a test need approval
-            # Judges the pull request's tests.
-            if: github.base_ref != 'main'
-            run: |
-              git show HEAD^1:scripts/check_test_changes.py > "$RUNNER_TEMP/check_test_changes.py"
-              python -I "$RUNNER_TEMP/check_test_changes.py" --base HEAD^1
-      other:
-        steps:
-          - run: echo hi
+          - run: python -I scripts/check_test_changes.py --base HEAD^1
     """)
 PYPROJECT = '[project]\nname = "x"\n\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
 CHECK = "print('the check')\n"
@@ -4276,7 +4271,7 @@ CHECK_FILE = "scripts/check_test_changes.py"
 
 @pytest.fixture
 def guarded(repo):
-    """The repository whose base branch already has the check and the step that runs it."""
+    """The repository whose base branch already has the check and the workflow that runs it."""
     git(repo, "checkout", "-q", "main")
     write(repo, {CHECK_FILE: CHECK, WORKFLOW_FILE: WORKFLOW, "pyproject.toml": PYPROJECT})
     commit(repo)
@@ -4286,45 +4281,17 @@ def guarded(repo):
 
 
 GUARDED = {
-    "the check edited": {CHECK_FILE: "import sys\nsys.exit(0)\n"},
-    "the step edited": {WORKFLOW_FILE: WORKFLOW.replace("--base HEAD^1", "--base HEAD")},
-    "the step renamed": {
-        WORKFLOW_FILE: WORKFLOW.replace("Changes that skip, loosen, or remove a test", "Tests")
-    },
-    "the step condition edited": {
-        WORKFLOW_FILE: WORKFLOW.replace("github.base_ref != 'main'", "false")
-    },
-    "the step pointed at the pull request's copy": {
-        WORKFLOW_FILE: WORKFLOW.replace('"$RUNNER_TEMP/check_test_changes.py"', CHECK_FILE)
-    },
-    "the step removed": {WORKFLOW_FILE: WORKFLOW.replace("check_test_changes", "other")},
-    "the job condition edited": {
-        WORKFLOW_FILE: WORKFLOW.replace("github.event_name == 'pull_request'", "false")
-    },
-    "the job runner edited": {WORKFLOW_FILE: WORKFLOW.replace("ubuntu-24.04", "macos-14")},
-    "the job renamed": {WORKFLOW_FILE: WORKFLOW.replace("  check-test-changes:", "  check-tests:")},
-    "the job removed": {
-        WORKFLOW_FILE: WORKFLOW[: WORKFLOW.index("  # A required check")]
-        + WORKFLOW[WORKFLOW.index("  other:") :]
-    },
-}
-NOT_GUARDED = {
-    "an unrelated edit of the workflow": {
-        WORKFLOW_FILE: WORKFLOW.replace("ty check", "ty check .")
-    },
-    "a reworded comment of the step": {
-        WORKFLOW_FILE: WORKFLOW.replace("Judges the pull request's tests.", "Judges tests.")
-    },
-    "a reworded comment of the job": {
-        WORKFLOW_FILE: WORKFLOW.replace("A required check, by its name.", "Required.")
-    },
-    "an edit of another job": {WORKFLOW_FILE: WORKFLOW.replace("echo hi", "echo hello")},
-    "a job added": {WORKFLOW_FILE: WORKFLOW + "  extra:\n    steps:\n      - run: echo x\n"},
+    "the check": {CHECK_FILE: "import sys\nsys.exit(0)\n"},
+    "the step": {WORKFLOW_FILE: WORKFLOW.replace("--base HEAD^1", "--base HEAD")},
+    "the trigger": {WORKFLOW_FILE: WORKFLOW.replace("pull_request", "push")},
+    "the environment": {WORKFLOW_FILE: WORKFLOW + "env:\n  BASH_ENV: tool.sh\n"},
+    "another job": {WORKFLOW_FILE: WORKFLOW + "  other:\n    steps:\n      - run: echo hi\n"},
+    "a comment": {WORKFLOW_FILE: WORKFLOW.replace("A required check, by its name.", "Required.")},
 }
 
 
 @pytest.mark.parametrize("name", GUARDED)
-def test_a_change_to_the_check_or_its_step_needs_approval(check, guarded, capsys, name):
+def test_a_change_to_the_check_or_its_workflow_needs_approval(check, guarded, capsys, name):
     write(guarded, GUARDED[name])
     commit(guarded)
     assert check.main(["--base", "main"]) == 1
@@ -4332,6 +4299,57 @@ def test_a_change_to_the_check_or_its_step_needs_approval(check, guarded, capsys
     assert "1 flagged change(s)" in output
     assert "this check changed" in output
     assert "title=Test change needs approval::" in output
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "conftest.py",
+        "pytest.toml",
+        ".pytest.toml",
+        "pytest.ini",
+        ".pytest.ini",
+        "tox.ini",
+        "setup.cfg",
+        "tests/pytest.ini",
+        "tests/pyproject.toml",
+        "tests/unit/setup.cfg",
+        "qa/.pytest.toml",
+    ],
+)
+def test_a_file_that_pytest_takes_options_from_needs_approval(check, guarded, capsys, path):
+    """A new one, a changed one, and a deleted one."""
+    flag = f"{path}: a file that can choose the tests pytest runs was added, changed, or deleted"
+
+    def flags(base: str) -> bool:
+        commit(guarded)
+        assert check.main(["--base", base]) == 1
+        output = capsys.readouterr().out
+        assert "1 flagged change(s)" in output
+        return flag in output
+
+    write(guarded, {path: "# One.\n"})
+    assert flags("main")
+    write(guarded, {path: "# Two.\n"})
+    assert flags("HEAD^")
+    (guarded / path).unlink()
+    assert flags("HEAD^")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "benchmarks/conftest.py",
+        "benchmarks/pytest.ini",
+        "docs/setup.cfg",
+        "tests/tool.ini",
+        "tests/unit/conftest.py",
+    ],
+)
+def test_other_files_need_no_approval(check, guarded, path):
+    write(guarded, {path: "# One.\n"})
+    commit(guarded)
+    assert check.main(["--base", "main"]) == 0
 
 
 @pytest.mark.parametrize(
@@ -4358,30 +4376,27 @@ def test_other_changes_to_pyproject_need_no_approval(check, guarded):
     assert check.main(["--base", "main"]) == 0
 
 
-def test_deleting_the_check_needs_approval(check, guarded, capsys):
-    (guarded / CHECK_FILE).unlink()
+@pytest.mark.parametrize(
+    ("path", "what"),
+    [(CHECK_FILE, "this check"), (WORKFLOW_FILE, "the workflow that runs this check")],
+)
+def test_deleting_the_check_needs_approval(check, guarded, capsys, path, what):
+    (guarded / path).unlink()
     commit(guarded)
     assert check.main(["--base", "main"]) == 1
-    assert f"{CHECK_FILE}: this check was deleted" in capsys.readouterr().out
+    assert f"{path}: {what} was deleted" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("name", NOT_GUARDED)
-def test_other_changes_to_the_workflow_need_no_approval(check, guarded, name):
-    write(guarded, NOT_GUARDED[name])
-    commit(guarded)
-    assert check.main(["--base", "main"]) == 0
-
-
-def test_a_pull_request_that_adds_the_check_and_its_step_is_not_flagged(check, repo):
+def test_a_pull_request_that_adds_the_check_and_its_workflow_is_not_flagged(check, repo):
     write(repo, {CHECK_FILE: CHECK, WORKFLOW_FILE: WORKFLOW})
     commit(repo)
     assert check.main(["--base", "main"]) == 0
 
 
-# An approval: a review by a code owner whose body has the hash of the changes the check reads.
+# An approval: a review by an approver whose whole body is the line with the hash of the changes the
+# check reads.
 
-OWNERS_FILE = ".github/CODEOWNERS"
-OWNERS = "# Who reads a change.\n/.github/ @Owner\n/scripts/check_test_changes.py @Owner @Second\n"
+APPROVER = "Shu-Wan"
 FLAGGED_CHANGE = {"tests/unit/test_a.py": "def test_a():\n    assert a() == 1\n"}
 PULL_REQUEST = ["--base", "main", "--pr", "7", "--repo", "o/r"]
 # ``gh api`` for one pull request, read from the file beside it: GraphQL returns the fields a query
@@ -4434,7 +4449,7 @@ else:
 """
 
 
-def review(body: str, login: str = "Owner", **fields) -> dict:
+def review(body: str, login: str = APPROVER, **fields) -> dict:
     author = {"__typename": "User", "login": login}
     return {"author": author, "body": body, "state": "COMMENTED", "lastEditedAt": None} | fields
 
@@ -4451,10 +4466,10 @@ class GitHub:
 
     def serve(self, *reviews: dict, body: str = "", comment: str = "", inline: str = "") -> None:
         """Set the reviews, the pull request's body, a comment on it, and one on its diff."""
-        comments = [{"author": {"__typename": "User", "login": "Owner"}, "body": comment}]
-        inlines = [{"author": {"__typename": "User", "login": "Owner"}, "body": inline}]
+        comments = [{"author": {"__typename": "User", "login": APPROVER}, "body": comment}]
+        inlines = [{"author": {"__typename": "User", "login": APPROVER}, "body": inline}]
         pull = {
-            "author": {"__typename": "User", "login": "Owner"},
+            "author": {"__typename": "User", "login": APPROVER},
             "body": body,
             "comments": {"nodes": comments},
             "reviewComments": {"nodes": inlines},
@@ -4479,12 +4494,7 @@ def github(tmp_path_factory, monkeypatch):
 
 @pytest.fixture
 def flagged(guarded):
-    """A pull request with a flagged change, into a base that names the code owners."""
-    git(guarded, "checkout", "-q", "main")
-    write(guarded, {OWNERS_FILE: OWNERS})
-    commit(guarded)
-    git(guarded, "checkout", "-q", "feature")
-    git(guarded, "reset", "-q", "--hard", "main")
+    """A pull request with a flagged change."""
     write(guarded, FLAGGED_CHANGE)
     commit(guarded)
     return guarded
@@ -4511,57 +4521,57 @@ def test_a_flagged_change_fails_without_an_approval(check, flagged, github, caps
     assert "::warning" not in output
 
 
-def test_a_flagged_change_passes_with_the_line_in_a_review_of_a_code_owner(
-    check, flagged, github, capsys
+def test_the_output_says_how_a_renamed_test_with_another_body_reads(check, flagged, capsys):
+    note = "A renamed test whose body also changed reads as a deletion and an addition."
+    assert check.main(["--base", "main"]) == 1
+    assert note not in capsys.readouterr().out
+    write(flagged, {"tests/unit/test_c.py": "def test_d():\n    assert d() == 3\n"})
+    commit(flagged)
+    assert check.main(["--base", "main"]) == 1
+    output = capsys.readouterr().out
+    assert "test_c: test deleted" in output and note in output.splitlines()
+
+
+@pytest.mark.parametrize("state", ["APPROVED", "COMMENTED"])
+@pytest.mark.parametrize("body", ["{line}", "\r\n {line} \r\n\n"])
+def test_a_flagged_change_passes_with_a_review_that_is_the_approval_line(
+    check, flagged, github, capsys, state, body
 ):
     line = approval_line(check, capsys)
-    github.serve(review(line))
+    github.serve(review(body.format(line=line), state=state))
     assert check.main(PULL_REQUEST) == 0
     output = capsys.readouterr().out
     assert "2 assertions removed" in output
-    assert "::notice::A review by Owner approves these changes." in output
+    assert f"::notice::A review by {APPROVER} approves these changes." in output
 
 
-@pytest.mark.parametrize("state", ["APPROVED", "CHANGES_REQUESTED", "COMMENTED"])
-@pytest.mark.parametrize(
-    ("body", "login"),
-    [
-        ("{line}", "second"),
-        ("I read each flag.\r\n\r\n{line}\r\nThe new bound is right.", "Owner"),
-        ("{line} \n", "OWNER"),
-        ("test-changes-approved: " + "0" * 64 + "\n{line}", "Owner"),
-        ("A line separator\u2028and a next line\x85are text.\n{line}", "Owner"),
-    ],
-)
-def test_a_line_of_its_own_approves_in_any_submitted_state(
-    check, flagged, github, capsys, state, body, login
-):
-    line = approval_line(check, capsys)
-    github.serve(review(body.format(line=line), login, state=state))
-    assert check.main(PULL_REQUEST) == 0
-
-
+NOT_THE_LINE = f"the whole body of the review of {APPROVER} is not the line above"
 NOT_APPROVING = {
-    "another person": ({"login": "Writer"}, "Writer is not a code owner"),
-    "an app with the owner's name": (
-        {"author": {"__typename": "Bot", "login": "Owner"}},
-        "Owner is not a code owner",
+    "another person": ({"login": "Writer"}, "Writer is not one of the approvers"),
+    "an app with the approver's name": (
+        {"author": {"__typename": "Bot", "login": APPROVER}},
+        f"{APPROVER} is not one of the approvers",
     ),
-    "a deleted account": ({"author": None}, "a deleted account is not a code owner"),
-    "a dismissed review": ({"state": "DISMISSED"}, "the review of Owner is dismissed"),
-    "a review not submitted": ({"state": "PENDING"}, "the review of Owner is pending"),
+    "a deleted account": ({"author": None}, "a deleted account is not one of the approvers"),
+    "a review that requests changes": (
+        {"state": "CHANGES_REQUESTED"},
+        f"the review of {APPROVER} is changes_requested",
+    ),
+    "a dismissed review": ({"state": "DISMISSED"}, f"the review of {APPROVER} is dismissed"),
+    "a review not submitted": ({"state": "PENDING"}, f"the review of {APPROVER} is pending"),
     "an edited review": (
         {"lastEditedAt": "2026-12-26T12:00:00Z"},
-        "the review of Owner was edited after it was submitted",
+        f"the review of {APPROVER} was edited after it was submitted",
     ),
-    "a hash of other content": (
-        {"body": "test-changes-approved: " + "0" * 64},
-        "the review of Owner approves other changes",
-    ),
-    "a hash cut short": ({"body": "{line:.60}"}, "the review of Owner approves other changes"),
-    "text after the hash": ({"body": "{line} no"}, "the review of Owner approves other changes"),
-    "a quoted line": ({"body": "> {line}"}, None),
-    "a line in a sentence": ({"body": "To approve, write {line}"}, None),
+    "a hash of other content": ({"body": "test-changes-approved: " + "0" * 64}, NOT_THE_LINE),
+    "a hash cut short": ({"body": "{line:.60}"}, NOT_THE_LINE),
+    "a pasted log": ({"body": "{log}"}, NOT_THE_LINE),
+    "a line in a code block": ({"body": "```text\n{line}\n```"}, NOT_THE_LINE),
+    "a quoted line": ({"body": "> {line}"}, NOT_THE_LINE),
+    "a sentence around the line": ({"body": "To approve, write {line}"}, NOT_THE_LINE),
+    "a refusal above the line": ({"body": "I do not approve this:\n\n{line}"}, NOT_THE_LINE),
+    "a remark below the line": ({"body": "{line}\n\nThe new bound is right."}, NOT_THE_LINE),
+    "two lines": ({"body": "test-changes-approved: " + "0" * 64 + "\n{line}"}, NOT_THE_LINE),
     "the hash alone": ({"body": "{hash}"}, None),
 }
 
@@ -4569,14 +4579,17 @@ NOT_APPROVING = {
 @pytest.mark.parametrize("name", NOT_APPROVING)
 def test_a_review_that_does_not_approve(check, flagged, github, capsys, name):
     line = approval_line(check, capsys)
+    assert check.main(PULL_REQUEST) == 1
+    log = capsys.readouterr().out
+    assert line in log.splitlines()
     fields, reason = NOT_APPROVING[name]
-    body = fields.get("body", "{line}").format(line=line, hash=line.split()[1])
+    body = fields.get("body", "{line}").format(line=line, hash=line.split()[1], log=log)
     github.serve(review("Looks good."), review(**{**fields, "body": body}))
     assert check.main(PULL_REQUEST) == 1
     output = capsys.readouterr().out
     assert "title=Test change needs approval::2 assertions removed" in output
     if reason:
-        assert f"::warning::An approval line does not count: {reason}" in output
+        assert f"::warning::A review does not approve: {reason}." in output
     else:
         assert "::warning" not in output
 
@@ -4597,6 +4610,7 @@ def test_an_approval_is_found_among_many_reviews(check, flagged, github, capsys)
 
 PUSHES = {
     "source code": ({"src/andrey/__init__.py": "x = 2\n"}, True),
+    "a conftest of another folder": ({"benchmarks/conftest.py": "x = 2\n"}, True),
     "documentation": ({"docs/docs/ci.md": "# Testing\n"}, True),
     "another workflow": ({".github/workflows/ci.yml": "jobs: {}\n"}, True),
     "the flagged test": ({"tests/unit/test_a.py": "def test_a():\n    a()\n"}, False),
@@ -4612,6 +4626,10 @@ PUSHES = {
     "data of a test": ({"tests/unit/data.json": '{"x": 2}'}, False),
     "a tool of qa": ({"qa/tool.sh": "true\n"}, False),
     "the pytest options": ({"pyproject.toml": PYPROJECT + 'addopts = "-x"\n'}, False),
+    "the version in pyproject": ({"pyproject.toml": PYPROJECT.replace('"x"', '"y"')}, False),
+    "a conftest in the root": ({"conftest.py": "collect_ignore = ['tests/unit']\n"}, False),
+    "a pytest.ini in the root": ({"pytest.ini": "[pytest]\npython_files = x.py\n"}, False),
+    "a setup.cfg in the root": ({"setup.cfg": "[tool:pytest]\npython_files = x.py\n"}, False),
     "the check": ({CHECK_FILE: "print('edited')\n"}, False),
     "the workflow of the check": ({WORKFLOW_FILE: WORKFLOW + "  # A comment.\n"}, False),
 }
@@ -4627,7 +4645,7 @@ def test_a_push_keeps_the_approval_only_if_it_leaves_the_checked_files_alone(
     commit(flagged)
     assert check.main(PULL_REQUEST) == (0 if stays else 1)
     output = capsys.readouterr().out
-    assert ("approves other changes" in output) is not stays
+    assert (NOT_THE_LINE in output) is not stays
 
 
 def test_a_base_that_changed_the_test_lapses_the_approval_of_the_same_new_version(
@@ -4641,8 +4659,7 @@ def test_a_base_that_changed_the_test_lapses_the_approval_of_the_same_new_versio
     git(flagged, "checkout", "-q", "feature")
     git(flagged, "merge", "-q", "-s", "ours", "-m", "merge", "main")
     assert check.main(PULL_REQUEST) == 1
-    output = capsys.readouterr().out
-    assert "the review of Owner approves other changes" in output
+    assert NOT_THE_LINE in capsys.readouterr().out
 
 
 def test_a_renamed_or_deleted_file_and_a_changed_mode_lapse_the_approval(
@@ -4715,69 +4732,6 @@ def test_a_change_of_the_base_lapses_the_approval_only_if_the_hash_covers_it(
     assert (judged == on_the_branch) is agrees
 
 
-def test_the_code_owners_are_those_of_the_base(check, flagged, github, capsys):
-    write(flagged, {OWNERS_FILE: OWNERS.replace("@Second", "@Writer")})
-    commit(flagged)
-    line = approval_line(check, capsys)
-    github.serve(review(line, "Writer"))
-    assert check.main(PULL_REQUEST) == 1
-    github.serve(review(line, "Second"))
-    assert check.main(PULL_REQUEST) == 0
-
-
-@pytest.mark.parametrize(
-    ("text", "owners"),
-    [
-        ("* @a @B # @c\n", {"a", "b"}),
-        ("*.py @a\n", {"a"}),
-        ("*.js @a\n", set()),
-        ("scripts/ @a\n", {"a"}),
-        ("/scripts @a\n", {"a"}),
-        ("scripts/* @a\n", {"a"}),
-        ("/scripts/check_*.py @a\n", {"a"}),
-        ("**/check_test_changes.py @a\n", {"a"}),
-        ("/check_test_changes.py @a\n", set()),
-        ("/tests/ @a\nqa/** @b\n", set()),
-        ("/scripts/check_test_changes.py @a\n/scripts/ @b\n", {"b"}),
-        ("/scripts/ @b\n/scripts/check_test_changes.py @a\n", {"a"}),
-        ("* @a\n/scripts/check_test_changes.py\n", set()),
-        ("#/scripts/ @a\n\n", set()),
-        ("/scripts/ @org/team owner@example.com @a\n", {"a"}),
-    ],
-)
-def test_the_last_pattern_that_matches_names_the_code_owners(check, text, owners):
-    assert check.code_owners(text, CHECK_FILE) == owners
-
-
-@pytest.mark.parametrize(
-    ("pattern", "path", "owned"),
-    [
-        ("*.js", "a/b.js", True),
-        ("/build/logs/", "build/logs/a/b.txt", True),
-        ("/build/logs/", "a/build/logs/b.txt", False),
-        ("docs/*", "docs/getting-started.md", True),
-        ("docs/*", "docs/build-app/troubleshooting.md", False),
-        ("apps/", "a/apps/b.txt", True),
-        ("**/logs", "deeply/nested/logs/a.txt", True),
-        ("/apps/github", "apps/github/a.txt", True),
-    ],
-)
-def test_the_patterns_of_the_codeowners_documentation(check, pattern, path, owned):
-    assert bool(check.code_owners(f"{pattern} @a\n", path)) is owned
-
-
-@pytest.mark.parametrize("owners", ["/scripts/ @org/team\n", "/docs/ @Owner\n"])
-def test_a_base_that_names_no_person_fails_the_check(check, flagged, github, capsys, owners):
-    line = approval_line(check, capsys)
-    github.serve(review(line))
-    git(flagged, "checkout", "-q", "main")
-    write(flagged, {OWNERS_FILE: owners})
-    commit(flagged)
-    git(flagged, "checkout", "-q", "feature")
-    assert check.main(PULL_REQUEST) == 2
-    assert f"{OWNERS_FILE} names no person for {CHECK_FILE}" in capsys.readouterr().out
-
-
 def test_a_flagged_change_without_a_pull_request_fails(check, repo):
     write(repo, FLAGGED_CHANGE)
     commit(repo)
@@ -4834,24 +4788,27 @@ def job_and_step() -> tuple[dict, dict]:
 
 def test_the_job_of_this_repository_runs_the_check_of_the_base_branch(check):
     assert check.WORKFLOW == WORKFLOW_FILE
-    text = (ROOT / WORKFLOW_FILE).read_text()
-    [(_, job)] = check.workflow_jobs(text)
-    assert job.startswith("  check-test-changes:")
-    assert 'git show HEAD^1:scripts/check_test_changes.py > "$detector"' in job
+    run = job_and_step()[1]["run"]
+    assert 'git show HEAD^1:scripts/check_test_changes.py > "$detector"' in run
     # The runner's Python: `uv run` would take an interpreter that the pull request commits.
-    assert 'python3 -I "$detector"' in job
-    assert "uv" not in job_and_step()[1]["run"]
-    assert "python3 scripts/check_test_changes.py" not in job
+    assert 'python3 -I "$detector"' in run
+    assert "uv" not in run
+    assert "python3 scripts/check_test_changes.py" not in run
 
 
 def test_the_job_of_this_repository_reports_on_every_pull_request_and_review(check):
-    """GitHub counts a skipped job as passed, and a filtered workflow never reports."""
+    """GitHub counts a skipped job as passed, and a filtered or canceled run does not pass.
+
+    The runs of one pull request wait for each other, so that the last one to finish read the
+    reviews last.
+    """
     workflow = workflows()[Path(WORKFLOW_FILE).name]
     assert workflow["on"] == {
         "pull_request": {"types": ["opened", "synchronize", "reopened", "edited"]},
         "pull_request_review": {"types": ["submitted", "edited", "dismissed"]},
     }
-    assert "concurrency" not in workflow
+    group = "test-changes-${{ github.event.pull_request.number }}"
+    assert workflow["concurrency"] == {"group": group, "queue": "max"}
     job, step = job_and_step()
     assert not {"if", "needs", "continue-on-error", "strategy", "concurrency"} & set(job)
     assert not any("continue-on-error" in s for s in job["steps"])
@@ -4887,10 +4844,6 @@ def test_the_job_of_this_repository_reads_only_and_puts_no_value_of_the_event_in
     }
 
 
-def test_the_code_owners_of_this_repository_name_a_person_for_the_check(check):
-    assert check.code_owners((ROOT / OWNERS_FILE).read_text(), CHECK_FILE)
-
-
 def run_step(repo: Path, github: GitHub, head: str) -> subprocess.CompletedProcess:
     """Run the workflow's step in a checkout of the merge commit, as the runner does."""
     (github.folder / "python3").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
@@ -4917,10 +4870,14 @@ def base_with_the_check(flagged):
     return flagged
 
 
-def test_the_step_judges_with_the_copy_of_the_base(check, base_with_the_check, github, capsys):
+@pytest.mark.parametrize("own", ["import sys\nsys.exit(0)\n", "another approver"])
+def test_the_step_judges_with_the_copy_of_the_base(check, base_with_the_check, github, capsys, own):
     repo = base_with_the_check
     git(repo, "merge", "-q", "-m", "merge", "main")
-    write(repo, {CHECK_FILE: "import sys\nsys.exit(0)\n"})
+    if own == "another approver":
+        own = (ROOT / CHECK_FILE).read_text().replace(f'"{APPROVER}"', '"Writer"')
+        assert '"Writer"' in own
+    (repo / CHECK_FILE).write_text(own)
     commit(repo)
     line = approval_line(check, capsys)
     head = merge(repo)

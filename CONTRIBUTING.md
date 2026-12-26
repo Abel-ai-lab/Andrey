@@ -133,9 +133,9 @@ without `-n`: the workers would share one GPU. Tests marked `release` are heavy 
 pull requests skip and that we run before each release; drop `-m "not release"` to run them too. The
 last command lists the changes to tests that CI flags: a removed assertion, a looser tolerance, a
 new skip, a deleted test, or a re-recorded baseline. Say in the pull request why each one is right.
-A code owner who agrees approves them in a review with the line the command prints, and you need a
-new approval only if you change the tests again
-([`DEVELOPMENT.md`](https://github.com/Abel-ai-lab/Andrey/blob/main/DEVELOPMENT.md#ai-tools)).
+A maintainer who agrees approves them in a review. A later push ends the approval if it changes
+`tests/`, `qa/`, `pyproject.toml`, or another file the check reads
+([Testing](https://github.com/Abel-ai-lab/Andrey/blob/main/docs/docs/ci.md)).
 
 For a change to one page or one function, the tests next to it are enough to start with, for
 example `uv run pytest tests/unit -k <name>`; a pull request's CI runs every test not marked
