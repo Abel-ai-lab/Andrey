@@ -44,11 +44,15 @@ manifest row gains two fields, the pieces' bytes go to a sidecar file next to th
 where the builds part, and groups the differences by fingerprint (:func:`report_checkpoints`). The
 exit status is the one the output hashes and counts decide.
 
+``--part K/N`` fits only part ``K`` of ``N`` of a method's generated datasets, each with all its
+refits, so that a long fit runs as several jobs.
+
     uv run python -m qa.identity -o before.json             # fit the corpus, write a manifest
     uv run python -m qa.identity --compare before.json after.json  # exit 1 on any difference
     uv run python -m qa.identity --shuffle 3                # exit 1 if an order changes a graph
     uv run python -m qa.identity GES GFCI --workers 4       # exit 1 if 4 workers change one
     uv run python -m qa.identity PC -o a.json --checkpoints # a manifest and its sidecar
+    uv run python -m qa.identity SkewDMV --part 1/4 -o 1.json  # the first of its four datasets
 """
 
 from __future__ import annotations
@@ -791,13 +795,38 @@ def load(dataset: str, count: int | None = COUNT) -> tuple[qd.Dataset, ...]:
     return qd.load_dataset(dataset, count=count)
 
 
-def corpus(methods: Iterable[str], count: int) -> Iterator[tuple[str, str, int, np.ndarray]]:
-    """Yield ``(method, dataset, seed, data)`` for the first ``count`` datasets of each id, where
+def parse_part(spec: str) -> tuple[int, int]:
+    """Return ``(K, N)`` of a ``K/N`` option value, with ``1 <= K <= N``."""
+    try:
+        index, parts = (int(number) for number in spec.split("/"))
+    except ValueError:
+        index = parts = 0
+    if not 1 <= index <= parts:
+        raise argparse.ArgumentTypeError(f"takes K/N with 1 <= K <= N, not {spec!r}")
+    return index, parts
+
+
+def selected(
+    method: str, count: int, part: tuple[int, int] | None = None
+) -> list[tuple[str, int, qd.Dataset]]:
+    """Return ``(id, position, dataset)`` for the generated datasets ``method`` is fitted on: the
+    first ``count`` of each id, or, with ``part`` ``(K, N)``, every ``N``-th of them from the
+    ``K``-th on, so the ``N`` parts are disjoint and together hold them all."""
+    index, parts = part or (1, 1)
+    generated = [
+        (name, k, ds) for name in datasets(method) for k, ds in enumerate(load(name, count))
+    ]
+    return generated[index - 1 :: parts]
+
+
+def corpus(
+    methods: Iterable[str], count: int, part: tuple[int, int] | None = None
+) -> Iterator[tuple[str, str, int, np.ndarray]]:
+    """Yield ``(method, dataset, seed, data)`` for each method's :func:`selected` datasets, where
     ``seed`` is the dataset's position, the rows' key."""
     for method in methods:
-        for dataset in datasets(method):
-            for position, ds in enumerate(load(dataset, count)):
-                yield method, dataset, position, np.ascontiguousarray(ds.data)
+        for dataset, position, ds in selected(method, count, part):
+            yield method, dataset, position, np.ascontiguousarray(ds.data)
 
 
 def dataset_digest(dataset: qd.Dataset) -> str:
@@ -819,14 +848,15 @@ def _content(obj: Any) -> Any:
     return obj
 
 
-def dataset_digests(methods: Iterable[str], count: int) -> dict[str, str]:
-    """Return the :func:`dataset_digest` of each dataset of the corpus, keyed
+def dataset_digests(
+    methods: Iterable[str], count: int, part: tuple[int, int] | None = None
+) -> dict[str, str]:
+    """Return the :func:`dataset_digest` of each :func:`selected` dataset, keyed
     ``"<id> <position>"``."""
     return {
         f"{dataset} {position}": dataset_digest(ds)
         for method in methods
-        for dataset in datasets(method)
-        for position, ds in enumerate(load(dataset, count))
+        for dataset, position, ds in selected(method, count, part)
     }
 
 
@@ -1606,11 +1636,17 @@ def commit() -> dict[str, Any]:
 
 
 def header(
-    code: dict[str, Any], count: int, shuffle: int, workers: int, checkpoints: str | None = None
+    code: dict[str, Any],
+    count: int,
+    shuffle: int,
+    workers: int,
+    checkpoints: str | None = None,
+    part: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
     """Return ``code`` (:func:`commit`, read before the fits), the versions, the BLAS and OpenMP
     libraries loaded by now, the CPU, and the thread settings; with ``checkpoints``, the name of
-    the sidecar that holds the pieces of the stages (:func:`sidecar_name`)."""
+    the sidecar that holds the pieces of the stages (:func:`sidecar_name`); with ``part``, the part
+    of the generated datasets that was fitted, as ``"K/N"``."""
     blas = [
         {key: value for key, value in pool.items() if key != "filepath"}
         for pool in threadpoolctl.threadpool_info()
@@ -1630,7 +1666,12 @@ def header(
             "n_jobs": 1,
             **{name: os.environ.get(name) for name in THREAD_VARIABLES},
         },
-        "corpus": {"count": count, "shuffle": shuffle, "workers": workers},
+        "corpus": {
+            "count": count,
+            "shuffle": shuffle,
+            "workers": workers,
+            **({} if part is None else {"part": f"{part[0]}/{part[1]}"}),
+        },
         # A refit on more workers sends every GES pass, every skeleton pass, every possible-d-sep
         # search, every full-graph fit of IAMB, Inter-IAMB, and MMPC, every fit of PCMCI and
         # Regime-PCMCI, and every regression of RESIT and of the exact search of CPCM to the worker
@@ -1789,16 +1830,43 @@ def documented(method: str, changed: list[str]) -> str | None:
     return reason if changed and set(changed) <= allowed else None
 
 
+def refits(method: str, shuffle: int, workers: int) -> list[tuple[int, int]]:
+    """Return the ``(permutation, workers)`` of each refit of one of ``method``'s generated
+    datasets: ``shuffle`` column orders, unless its :class:`Fit` is not ``shuffled``, then
+    ``workers`` workers, when above 1 and for :data:`WORKER_METHODS`."""
+    orders = [(k, 1) for k in range(1, shuffle + 1)] if FITS[method].shuffled else []
+    return orders + [(0, workers)] * (workers > 1 and method in WORKER_METHODS)
+
+
+def row_keys(
+    methods: Iterable[str],
+    count: int,
+    shuffle: int = 0,
+    workers: int = 1,
+    part: tuple[int, int] | None = None,
+) -> list[tuple]:
+    """Return the :data:`KEY` values of the rows :func:`run` writes for the same arguments, in its
+    order, from the same selection of datasets and refits, without fitting."""
+    return [
+        (method, dataset, position, permutation, n_workers)
+        for method in methods
+        for dataset, position, _ in selected(method, count, part)
+        for permutation, n_workers in [(0, 1), *refits(method, shuffle, workers)]
+    ]
+
+
 def run(
     methods: list[str],
     count: int,
     shuffle: int = 0,
     workers: int = 1,
     checkpoints: dict[tuple, list[Record]] | None = None,
+    part: tuple[int, int] | None = None,
 ) -> tuple[list[dict], list[tuple[str, str]]]:
     """Fit ``methods`` on the corpus; return the manifest's rows and the refits that differ.
 
-    Each generated dataset is fitted once with its queries counted. ``shuffle`` refits it on that
+    Each generated dataset, or each of ``part`` (:func:`selected`), is fitted once with its queries
+    counted. ``shuffle`` refits it on that
     many column orders, the k-th set by ``(seed, k)``, unless its :class:`Fit` is not ``shuffled``,
     and hashes each answer mapped back (:func:`unpermute`). ``workers`` above 1 refits
     :data:`WORKER_METHODS` on that many workers, with every GES pass, every skeleton pass of
@@ -1817,7 +1885,7 @@ def run(
     """
     rows, findings = [], []
     with andrey.config(backend="numpy", n_jobs=1), threadpool_limits(limits=1):
-        for method, dataset, seed, x in corpus(methods, count):
+        for method, dataset, seed, x in corpus(methods, count, part):
             fit = FITS[method]
             with counting(fit.alpha) as counts, checkpointing(checkpoints is not None) as recorder:
                 out = fit.call(x)
@@ -1827,9 +1895,24 @@ def run(
                 assert checkpoints is not None
                 checkpoints[tuple(rows[-1][k] for k in KEY)] = recorder.records
             print(f"{method:24s} {dataset:40s} seed {seed}  {_brief(rows[-1])}", flush=True)
-            refits = []  # (permutation, workers, the first fit hashed as the refit is, the refit)
+            answers = []  # (permutation, workers, the first fit hashed as the refit is, the refit)
             n_vars = x.shape[-1] // fit.blocks
-            for k in range(1, shuffle + 1 if fit.shuffled else 1):
+            for k, n_workers in refits(method, shuffle, workers):
+                if k == 0:
+                    with (
+                        andrey.config(n_jobs=n_workers),
+                        _environ("ANDREY_GES_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_SKELETON_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_POSSIBLE_DSEP_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_RCOT_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_BLANKET_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_RPCMCI_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_PCMCI_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_RESIT_PARALLEL_MIN_WORK", "0"),
+                        _environ("ANDREY_CPCM_PARALLEL_MIN_WORK", "0"),
+                    ):
+                        answers.append((0, n_workers, out, fit.call(x)))
+                    continue
                 rng = np.random.default_rng([seed, k])
                 if fit.refit is None:
                     order = rng.permutation(n_vars)
@@ -1838,22 +1921,8 @@ def run(
                 else:
                     refit = fit.refit(x, rng)
                     first = unpermute(out, np.arange(out.structure.n_nodes))
-                refits.append((k, 1, first, refit))
-            if workers > 1 and method in WORKER_METHODS:
-                with (
-                    andrey.config(n_jobs=workers),
-                    _environ("ANDREY_GES_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_SKELETON_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_POSSIBLE_DSEP_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_RCOT_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_BLANKET_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_RPCMCI_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_PCMCI_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_RESIT_PARALLEL_MIN_WORK", "0"),
-                    _environ("ANDREY_CPCM_PARALLEL_MIN_WORK", "0"),
-                ):
-                    refits.append((0, workers, out, fit.call(x)))
-            for permutation, n_workers, first, refit in refits:
+                answers.append((k, 1, first, refit))
+            for permutation, n_workers, first, refit in answers:
                 rows.append(row(method, dataset, seed, permutation, n_workers, refit))
                 if found := classify(first, refit, column_order=permutation > 0):
                     kind, changed = found
@@ -1906,6 +1975,56 @@ def _counters(r: dict) -> dict[str, int]:
     return out
 
 
+#: How each kind of difference between two manifests (:func:`differences`) reads in the report.
+KINDS = {
+    "graph": "graph differs",
+    "kind": "only the kind differs",
+    "bits": "only bits differ",
+    "metadata": "only metadata differs",
+    "only": "in one manifest only",
+    "rose": "count rose",
+    "fell": "count fell",
+    "data": "data or truth differs",
+}
+
+
+def differences(before: dict, after: dict) -> dict[str, list[tuple[str, str]]]:
+    """Return how manifest ``after`` differs from ``before``: for each of :data:`KINDS`, the row (or
+    the dataset) and what changed in it, as ``(label, detail)``.
+
+    A row whose graph differs keeps its edges when its :func:`parts` show that only the kind
+    changed. A row whose graph is unchanged differs in its bits, or, when its :func:`parts` show
+    that only metadata values changed, in its metadata; the detail names the metadata keys. A
+    dataset is compared when both manifests hold its digest."""
+    old = {tuple(r[k] for k in KEY): r for r in before["rows"]}
+    new = {tuple(r[k] for k in KEY): r for r in after["rows"]}
+    found: dict[str, list[tuple[str, str]]] = {kind: [] for kind in KINDS}
+    for key in sorted(old.keys() & new.keys(), key=str):
+        a, b = old[key], new[key]
+        label = " ".join(map(str, key))
+        if a["graph_hash"] != b["graph_hash"]:
+            changed = kind_change(a.get("parts", {}), b.get("parts", {}))
+            if changed is None:
+                found["graph"].append((label, ""))
+            else:
+                found["kind"].append((label, ", ".join(changed)))
+        elif a["hash"] != b["hash"]:
+            changed = metadata_keys(a.get("parts", {}), b.get("parts", {}))
+            found["metadata" if changed else "bits"].append((label, ", ".join(changed)))
+        ca, cb = _counters(a), _counters(b)
+        for name in sorted(ca.keys() | cb.keys()):
+            x, y = ca.get(name, 0), cb.get(name, 0)
+            if x != y:
+                found["rose" if y > x else "fell"].append((label, f"{name}: {x} -> {y}"))
+    found["only"] = [
+        (label, "") for label in sorted(" ".join(map(str, k)) for k in old.keys() ^ new.keys())
+    ]
+    old_data, new_data = before.get("datasets", {}), after.get("datasets", {})
+    changed = sorted(k for k in old_data.keys() & new_data.keys() if old_data[k] != new_data[k])
+    found["data"] = [(key, "") for key in changed]
+    return found
+
+
 def compare(
     before: dict,
     after: dict,
@@ -1913,82 +2032,47 @@ def compare(
     allow_fewer: bool = False,
     stages: tuple[Mapping[tuple, Stages], Mapping[tuple, Stages]] | None = None,
 ) -> int:
-    """Print how manifest ``after`` differs from ``before``; return 1 if a row's hash differs, a row
-    is in one only, or a count rose or fell, else 0. A count that fell passes with ``allow_fewer``:
-    it is either a real algorithmic change or a query the counting no longer sees.
+    """Print how manifest ``after`` differs from ``before`` (:func:`differences`); return 1 if a
+    row's hash differs, a row is in one only, or a count rose or fell, else 0. A count that fell
+    passes with ``allow_fewer``: it is either a real algorithmic change or a query the counting no
+    longer sees.
 
     With the ``stages`` of both manifests' fits, read from their sidecars or recorded by
     :func:`run`, it also reports, after the lines above, the first stage and piece where each
     differing fit parts (:func:`report_checkpoints`). The report does not change the return value.
-
-    A row whose graph differs keeps its edges when its :func:`parts` show that only the kind
-    changed. A row whose graph is unchanged differs in its bits, or, when its :func:`parts` show
-    that only metadata values changed, in its metadata, and the compare names the metadata keys."""
+    """
     for key in sorted(before["header"].keys() | after["header"].keys()):
         if before["header"].get(key) != after["header"].get(key):
             print(f"header {key}: {before['header'].get(key)} -> {after['header'].get(key)}")
     old = {tuple(r[k] for k in KEY): r for r in before["rows"]}
     new = {tuple(r[k] for k in KEY): r for r in after["rows"]}
-    graph, kind, bits, metadata, raised, lowered = [], [], [], [], [], []
-    keys: set[str] = set()
-    for key in sorted(old.keys() & new.keys(), key=str):
-        a, b = old[key], new[key]
-        label = " ".join(map(str, key))
-        if a["graph_hash"] != b["graph_hash"]:
-            changed = kind_change(a.get("parts", {}), b.get("parts", {}))
-            if changed is None:
-                graph.append(label)
-            else:
-                kind.append(f"{label} {', '.join(changed)}".rstrip())
-                keys.update(changed)
-        elif a["hash"] != b["hash"]:
-            changed = metadata_keys(a.get("parts", {}), b.get("parts", {}))
-            if changed:
-                metadata.append(f"{label} {', '.join(changed)}")
-                keys.update(changed)
-            else:
-                bits.append(label)
-        ca, cb = _counters(a), _counters(b)
-        for name in sorted(ca.keys() | cb.keys()):
-            change = f"{label} {name}: {ca.get(name, 0)} -> {cb.get(name, 0)}"
-            if cb.get(name, 0) > ca.get(name, 0):
-                raised.append(change)
-            elif cb.get(name, 0) < ca.get(name, 0):
-                lowered.append(change)
-    only = sorted(" ".join(map(str, k)) for k in old.keys() ^ new.keys())
-    for title, lines in (
-        ("graph differs", graph),
-        ("only the kind differs", kind),
-        ("only bits differ", bits),
-        ("only metadata differs", metadata),
-        ("in one manifest only", only),
-        ("count rose", raised),
-        ("count fell", lowered),
-    ):
-        for line in lines:
-            print(f"{title}: {line}")
+    found = differences(before, after)
+    for kind, title in KINDS.items():
+        for label, detail in found[kind] if kind != "data" else ():
+            print(f"{title}: {label} {detail}".rstrip())
     with_records = [any("checkpoints" in r for r in m["rows"]) for m in (before, after)]
     if stages is not None:
         report_checkpoints(old, new, stages)
     elif any(with_records):
         reason = "only one manifest has them" if not all(with_records) else "no sidecar was read"
         print(f"checkpoints: {reason}, so there is no checkpoint report")
-    changed = []
     if "datasets" in before and "datasets" in after:  # manifests written before 0.22.0 have none
-        old_data, new_data = before["datasets"], after["datasets"]
-        changed = sorted(k for k in old_data.keys() & new_data.keys() if old_data[k] != new_data[k])
-        for key in changed:
-            print(f"data or truth differs: {key}")
-        print(f"{len(old_data.keys() & new_data.keys())} datasets in both: {len(changed)} differ.")
-    named = f" ({', '.join(sorted(keys))})" if keys else ""
+        for key, _ in found["data"]:
+            print(f"{KINDS['data']}: {key}")
+        both = before["datasets"].keys() & after["datasets"].keys()
+        print(f"{len(both)} datasets in both: {len(found['data'])} differ.")
+    details = [detail for kind in ("kind", "metadata") for _, detail in found[kind] if detail]
+    keys = sorted({key for detail in details for key in detail.split(", ")})
+    named = f" ({', '.join(keys)})" if keys else ""
+    n = {kind: len(rows) for kind, rows in found.items()}
     print(
-        f"\n{len(old.keys() & new.keys())} rows in both: {len(graph)} with a different graph, "
-        f"{len(bits)} with only different bits, {len(metadata)} with only different metadata, "
-        f"{len(kind)} with only a different kind{named}; {len(only)} in one only; "
-        f"{len(raised)} counts rose, {len(lowered)} fell."
+        f"\n{len(old.keys() & new.keys())} rows in both: {n['graph']} with a different graph, "
+        f"{n['bits']} with only different bits, {n['metadata']} with only different metadata, "
+        f"{n['kind']} with only a different kind{named}; {n['only']} in one only; "
+        f"{n['rose']} counts rose, {n['fell']} fell."
     )
-    differs = graph or kind or bits or metadata or only or raised or changed
-    return 1 if differs or (lowered and not allow_fewer) else 0
+    fatal = [kind for kind in KINDS if found[kind] and not (kind == "fell" and allow_fewer)]
+    return 1 if fatal else 0
 
 
 def metadata_keys(before: Mapping[str, str], after: Mapping[str, str]) -> list[str]:
@@ -2287,6 +2371,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="record the stages of each fit, for --compare to name where builds part (needs -o)",
     )
+    ap.add_argument(
+        "--part",
+        type=parse_part,
+        metavar="K/N",
+        help="fit only part K of N of each method's generated datasets",
+    )
     args = ap.parse_args(argv)
 
     if args.compare:
@@ -2306,15 +2396,18 @@ def main(argv: list[str] | None = None) -> int:
     unknown = sorted(set(args.methods) - set(FITS))
     if unknown:
         ap.error(f"unknown methods {unknown}; known: {list(FITS)}")
+    methods = args.methods or list(FITS)
+    if args.part:
+        for method in methods:
+            if (total := len(selected(method, args.count))) < args.part[1]:
+                ap.error(f"{method} has {total} generated datasets, fewer than the parts")
     code = commit()
     records: dict[tuple, list[Record]] | None = {} if args.checkpoints else None
-    rows, findings = run(
-        args.methods or list(FITS), args.count, args.shuffle, args.workers, records
-    )
+    rows, findings = run(methods, args.count, args.shuffle, args.workers, records, args.part)
     if args.out:
         name = sidecar_name(args.out) if args.checkpoints else None
-        head = header(code, args.count, args.shuffle, args.workers, name)
-        write(args.out, head, rows, dataset_digests(args.methods or list(FITS), args.count))
+        head = header(code, args.count, args.shuffle, args.workers, name, args.part)
+        write(args.out, head, rows, dataset_digests(methods, args.count, args.part))
         if records is not None and name is not None:
             write_checkpoints(args.out.with_name(name), records)
     for kind, line in findings:

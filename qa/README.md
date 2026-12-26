@@ -10,6 +10,8 @@ comparisons with other packages and older Andrey builds live in `benchmarks/`.
 | `reference_parity.py` | Flag a published row where Andrey makes more errors than the reference package. |
 | `capture_baselines.py` | Record Andrey outputs in `tests/recovery/baselines/`; a recapture that changes a recorded value needs the `test-change-approved` label. |
 | `identity.py` | Hash every supported method's full output, to show a change returns the same bits. |
+| `release_identity.py` | Compare every identity fit and generated dataset with the previous release; `identity_base.py` names that release and the expected differences. |
+| `suite_outcomes.py` | Record each test's outcome, and check that a split run ran the whole suite. |
 | `profiler.py` | Time one method's fit and show where it spends its time. |
 | `column_order.py` | Count how often a column relabeling changes FCI's and GFCI's marks. |
 | `gnies_order.py` | Count how often a column or row order changes GnIES's result, and why. |
@@ -94,6 +96,11 @@ beyond rounding:
 Method names select methods, as in `uv run python -m qa.identity PC GES --workers 4`, and `--count`
 sets the datasets per id.
 
+`--part K/N` fits part `K` of `N` of a method's generated datasets, each with all its refits, so
+that a long fit runs as several jobs, as in `uv run python -m qa.identity SkewDMV --part 1/4`. The
+parts are disjoint and together hold every dataset. A part's manifest compares with the same part of
+the other side.
+
 A compare names the fit that differs, not where inside it the two builds parted. `--checkpoints`
 (with `-o`) records, for each generated dataset's first fit, one worker and no column order, a
 digest of the algorithm's state at each of its stages, and the compare names the first stage and
@@ -162,6 +169,47 @@ separating-set searches reach subsets of four or more nodes in the thousands. Th
 each subset's partial correlation from the subset lattice (`andrey.temporal.lpcmci_lattice`),
 which the gate's series do not reach, and the identity check counts the tests the lattice answers
 as it counts the others.
+
+### The identity check of a release
+
+`release_identity.py` fits every method above, with `--shuffle 5 --workers 4`, on the head and on
+the previous release, whose source tree is a second checkout, and compares the two manifests:
+
+```shell
+git worktree add --detach ../base v<previous release>
+uv run --no-sync python -m qa.release_identity --base-tree ../base --shard 1/5 -o manifests
+uv run --no-sync python -m qa.release_identity --base-tree ../base --check manifests
+uv run --no-sync python -m qa.release_identity --base-tree ../base --corpus
+```
+
+- `--shard K/N` fits share `K` of `N`, each method on both sides in one job, since two CPU models
+  give other bits. The four generated datasets of `SkewDMV`, the slowest fit, are four parts, which
+  can go to different jobs.
+- `--check` reads the manifests of every share. Both sides must hold every manifest and every row.
+- `--corpus` compares the datasets alone: the head's harness on both packages, and the previous
+  release's own harness.
+- `--control` takes the head's own commit as the base and expects no difference.
+
+Both sides run the head's `identity.py` in the head's environment. A side fails when it imported
+another commit than its tree's, and the pair when the two do not name the same CPU, BLAS kernel,
+Python, NumPy, and SciPy. The report names the numeric packages that the two `uv.lock` files pin
+differently.
+
+`identity_base.py` holds what belongs to one previous release, and the check refuses any other: the
+stand-ins for the names the head's harness reads and that release does not have, each made from the
+release's own code, and the differences the CHANGELOG announces, by method, dataset, and position.
+Any other difference fails, and the report lists each expected one that no fit shows. Write an
+expected difference from the CHANGELOG, before a fit shows it, and never from a compare.
+
+`.github/workflows/release-gates.yml` runs all of it ([`DEVELOPMENT.md`](../DEVELOPMENT.md)).
+
+## Suite outcomes
+
+`suite_outcomes.py` is a pytest plugin that writes the outcome of every test, and a command that
+checks the files of a split run against the ids of an unsplit collection. It fails on a test that
+did not run, ran in two jobs, or failed, and on a skip for any reason but the two in
+`ALLOWED_SKIPS`: no accelerator, and a method that does not offer the option. It also compares two
+whole runs test by test. The module's docstring has the commands.
 
 ## Profile
 

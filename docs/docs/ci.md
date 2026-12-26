@@ -69,11 +69,32 @@ least 10 datasets, lies above 0. A row is exempt when a cited source shows that 
 method's paper or that the reference has a defect. Unlike a method that does not pass, a flag does
 not fail the gate; the release checklist reviews every flag.
 
+Before each release we also run its release gates, on our own machine and, by hand, as the
+`release-gates` workflow on GitHub's runners:
+
+- the whole test suite, the `release`-marked checks included, on Python 3.14;
+- the suite without those checks on Python 3.11, with every dependency at the lowest version we
+  support;
+- the identity check: every supported method, and options such as missing values, fitted to the same
+  data by this release and by the previous one, again under five column orders and with worker
+  processes. Every result is equal bit for bit, except on the datasets where a change that the
+  CHANGELOG announces shows. One job fits both releases, since the same code gives other last bits
+  on another CPU;
+- the datasets `andrey.data` generates, compared with the previous release's;
+- the public names, parameters, and defaults of the documented modules: the CHANGELOG must name each
+  one that was added, removed, or changed;
+- a scan of the release's commits, merges included, for secrets.
+
+The workflow's last job fails if one test or one fit is missing. It also fails on a skipped test,
+unless the test needs a GPU or an option its method does not offer.
+
 | Platform | What is tested |
 |---|---|
 | Linux x86_64 | everything above |
-| macOS arm64 | on demand: install, import, the command line, PC and GES fits, worker processes, scripts with and without the `__main__` guard, and the unit tests with PyTorch on the CPU, without the `release`-marked checks unless a manual run asks for them |
-| Windows x86_64 | on demand: install, import, the command line, PC and GES fits, worker processes, and scripts with and without the `__main__` guard, on the CPU |
+| macOS arm64 | on demand: install, import, the command line, PC and GES fits, worker processes, scripts with and without the `__main__` guard, and the unit tests with PyTorch on the CPU, without the `release`-marked checks unless a manual run asks for them; in a full run, the suite without those checks on Python 3.11 and 3.14 and every fit of the identity check |
+| Windows x86_64 | on demand: install, import, the command line, PC and GES fits, worker processes, and scripts with and without the `__main__` guard, on the CPU; in a full run, the same suite and fits as on macOS |
+
+We start a full run on macOS and Windows for each release, beside the release gates.
 
 ## GPUs
 

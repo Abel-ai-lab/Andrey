@@ -371,7 +371,7 @@ def test_a_documented_exception_is_not_a_failure_under_a_column_order(monkeypatc
         identity.DOCUMENTED, "PCMCIplus", (frozenset({"metadata.p_values"}), "a documented reason")
     )
     corpus = iter([("PCMCIplus", "d", 0, np.zeros((3, 2)))])
-    monkeypatch.setattr(identity, "corpus", lambda methods, seeds: corpus)
+    monkeypatch.setattr(identity, "corpus", lambda methods, count, part: corpus)
     _, findings = identity.run(["PCMCIplus"], 1, shuffle=1)
     assert [kind for kind, _ in findings] == ["documented"]
     assert "a documented reason" in findings[0][1]
@@ -834,6 +834,59 @@ def test_pnl_is_refitted_on_workers_and_gives_the_same_bits() -> None:
     rows, findings = identity.run(["PNL"], count=1, workers=2)
     assert findings == []
     assert {r["workers"] for r in rows} == {1, 2}
+
+
+# ---- a method's generated datasets in parts ----
+
+
+@pytest.fixture
+def small_corpus(monkeypatch) -> None:
+    """Every method on four generated datasets of two small ids."""
+    monkeypatch.setattr(identity, "datasets", lambda _method: ("linear_gauss_er_d10", "asia_gauss"))
+
+
+@pytest.mark.parametrize("parts", [1, 2, 3, 4])
+def test_the_parts_of_a_fit_are_disjoint_and_together_hold_every_row(parts, small_corpus) -> None:
+    whole = identity.row_keys(["PC"], 2, shuffle=5, workers=4)
+    split = [identity.row_keys(["PC"], 2, 5, 4, (k, parts)) for k in range(1, parts + 1)]
+    assert all(split)
+    assert sorted(key for part in split for key in part) == sorted(whole)
+    assert len(whole) == 4 * 7  # the first fit, five column orders, and the workers
+
+
+@pytest.mark.parametrize("method", ["PC", "HC", "RPCMCI"])
+def test_a_run_writes_the_listed_rows(method: str, monkeypatch) -> None:
+    """PC is refitted on workers, HC is not, and Regime-PCMCI is not refitted on column orders."""
+    small = "regime_sign_d2_n600" if method == "RPCMCI" else "linear_gauss_er_d10"
+    monkeypatch.setattr(identity, "datasets", lambda _method: (small,))
+    rows, _ = identity.run([method], 2, shuffle=2, workers=2, part=(2, 2))
+    keys = [tuple(r[k] for k in identity.KEY) for r in rows]
+    assert keys == identity.row_keys([method], 2, 2, 2, (2, 2))
+    refits = {"PC": [(1, 1), (2, 1), (0, 2)], "HC": [(1, 1), (2, 1)], "RPCMCI": [(0, 2)]}
+    assert [key[3:] for key in keys] == [(0, 1), *refits[method]]
+
+
+def test_the_manifest_of_a_part_holds_its_rows_and_datasets(tmp_path, small_corpus) -> None:
+    out = tmp_path / "2.json"
+    assert identity.main(["PC", "--shuffle", "1", "--part", "2/3", "-o", str(out)]) == 0
+    manifest = json.loads(out.read_text())
+    assert manifest["header"]["corpus"]["part"] == "2/3"
+    held = [tuple(r[k] for k in identity.KEY) for r in manifest["rows"]]
+    assert held == identity.row_keys(["PC"], identity.COUNT, 1, 1, (2, 3))
+    assert manifest["datasets"].keys() == {f"{key[1]} {key[2]}" for key in held}
+
+
+@pytest.mark.parametrize("spec", ["0/2", "3/2", "2", "a/b", "1/2/3"])
+def test_a_malformed_part_is_a_usage_error(spec: str, capsys) -> None:
+    with pytest.raises(SystemExit):
+        identity.main(["PC", "--part", spec])
+    assert "K/N" in capsys.readouterr().err
+
+
+def test_a_part_that_could_hold_nothing_is_refused(small_corpus, capsys) -> None:
+    with pytest.raises(SystemExit):
+        identity.main(["PC", "--part", "1/5"])
+    assert "PC has 4 generated datasets" in capsys.readouterr().err
 
 
 def test_the_header_names_the_imported_package_and_its_tree(tmp_path, monkeypatch) -> None:

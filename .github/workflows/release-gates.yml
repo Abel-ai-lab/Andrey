@@ -1,0 +1,316 @@
+name: release-gates
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+  && format('Release gates of {0} against {1}', github.ref_name, inputs.base)
+  || 'release-gates' }}
+
+# The checks a release passes before its tag, run by hand on `release/<x.y.z>` against the previous
+# release's tag: the whole test suite, the suite at the lowest versions, every identity fit on both
+# releases, the generated datasets and the public names of both, and a scan for secrets. The last
+# job, `verdict`, checks that no test and no fit is missing. With `control` as the base, the head is
+# compared with itself, and every comparison must be equal. A pull request that changes this file
+# runs the first job alone. macOS and Windows have their own run, cross-platform.yml. See
+# docs/docs/ci.md.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The previous release's tag (v0.21.0), or control to compare the head with itself
+        type: string
+        required: true
+  pull_request:
+    paths: [.github/workflows/release-gates.yml]
+
+concurrency:
+  group: release-gates-${{ github.ref }}-${{ inputs.base }}
+  cancel-in-progress: true
+
+env:
+  CONTROL: ${{ inputs.base == 'control' && 'yes' || '' }}  # empty in any other run
+  ANDREY_DEVICE: cpu
+  OMP_NUM_THREADS: 1
+  OPENBLAS_NUM_THREADS: 1
+  MKL_NUM_THREADS: 1
+  NUMEXPR_NUM_THREADS: 1
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash  # with pipefail, so that a command piped into tee keeps its exit status
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+    steps:
+      - &checkout-history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Resolve the base
+        id: base
+        # A pull request has no input and takes the release qa/identity_base.py is written for.
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          if [ -z "$BASE" ]; then
+            BASE="v$(sed -n 's/^BASE = "\(.*\)"$/\1/p' qa/identity_base.py)"
+          fi
+          if [ "$BASE" = control ]; then
+            commit=HEAD
+          elif [[ "$BASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.post[0-9]+)?$ ]]; then
+            commit="refs/tags/$BASE"
+          else
+            echo "::error::the base must be a release tag, such as v0.21.0, or control"
+            exit 1
+          fi
+          sha=$(git rev-parse --verify "$commit^{commit}")
+          if ! git merge-base --is-ancestor "$sha" HEAD; then
+            echo "::error::$BASE is not an ancestor of the head"
+            exit 1
+          fi
+          if [ "$BASE" != control ] && [ "$sha" = "$(git rev-parse HEAD)" ]; then
+            echo "::error::$BASE is the head itself; only a control run compares a commit with itself"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "- Head: $(git rev-parse HEAD), tree $(git rev-parse 'HEAD^{tree}')"
+            echo "- Base: $BASE, $sha"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  suite:
+    # Every test, the `release`-marked ones included.
+    needs: setup
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - &setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - &sync
+        name: Sync with every extra and the docs group on Python 3.14
+        # The tests of the docs site import the docs group.
+        run: |
+          uv python install 3.14
+          uv sync --locked --all-extras --group docs --python 3.14
+      - name: Collect every test
+        run: |
+          uv run --no-sync python -m pytest tests --collect-only -q \
+            -p qa.suite_outcomes --outcomes collected.tsv | tail -n 2
+      - name: Tests, shard ${{ matrix.shard }}
+        run: |
+          uv run --no-sync python -m pytest tests --shard ${{ matrix.shard }} \
+            -n logical --dist loadfile -q -rs --durations=25 -p qa.suite_outcomes --outcomes ran.tsv
+      - name: Upload the outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: suite-${{ strategy.job-index }}
+          path: |
+            collected.tsv
+            ran.tsv
+
+  lowest:
+    # The suite without the `release`-marked checks on Python 3.11, with every direct dependency at
+    # the lowest version pyproject.toml allows. The pytest tools, which do not run the suite at their
+    # own lowest versions, and what the docs site's tests import install apart.
+    needs: setup
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    steps:
+      - *checkout
+      - *setup-uv
+      - name: Install the lowest versions
+        run: |
+          uv venv --python 3.11 .venv-lowest
+          uv pip install -p .venv-lowest --resolution lowest-direct -e ".[torch,viz]"
+          uv pip install -p .venv-lowest pytest pytest-xdist ablog ipykernel nbclient resvg-py
+          uv pip list -p .venv-lowest
+      - name: Collect every test
+        run: |
+          .venv-lowest/bin/python -m pytest tests -m "not release" --collect-only -q \
+            -p qa.suite_outcomes --outcomes collected.tsv | tail -n 2
+      - name: Tests, shard ${{ matrix.shard }}
+        run: |
+          .venv-lowest/bin/python -m pytest tests -m "not release" --shard ${{ matrix.shard }} \
+            -n logical --dist loadfile -q -rs --durations=25 -p qa.suite_outcomes --outcomes ran.tsv
+      - name: Upload the outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lowest-${{ strategy.job-index }}
+          path: |
+            collected.tsv
+            ran.tsv
+
+  identity:
+    # Each job fits its share on the head and on the base, since two runners can have different
+    # CPUs, on which the same commit gives other bits.
+    needs: setup
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/5", "2/5", "3/5", "4/5", "5/5"]
+    steps:
+      - *checkout
+      - &checkout-base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.setup.outputs.base }}
+          path: base
+      - *setup-uv
+      - *sync
+      - name: Fit both sides of share ${{ matrix.shard }}
+        run: |
+          uv run --no-sync python -u -m qa.release_identity --base-tree base ${CONTROL:+--control} \
+            --shard ${{ matrix.shard }} -o manifests
+      - name: Upload the manifests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: identity-${{ strategy.job-index }}
+          path: manifests
+
+  surface:
+    needs: setup
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *checkout-base
+      - *setup-uv
+      - *sync
+      - name: The generated datasets are the base's
+        run: uv run --no-sync python -m qa.release_identity --base-tree base ${CONTROL:+--control} --corpus
+      - name: The CHANGELOG names every public change
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python scripts/public_names.py --base-tree base
+
+  repository:
+    needs: setup
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_SHA: ${{ needs.setup.outputs.base }}
+    steps:
+      - *checkout-history
+      - name: Install gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          file="gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/$file"
+          echo "$SHA256  $RUNNER_TEMP/$file" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" gitleaks
+      - name: No secret in the release's commits
+        # `git log -p` leaves out what a merge commit itself adds. With the options here it shows it,
+        # and the scan first has to find a made-up key that only a merge commit adds.
+        run: |
+          scan() {
+            "$RUNNER_TEMP/gitleaks" git "$1" --no-banner --redact --exit-code 3 \
+              --log-opts="--diff-merges=first-parent $2"
+          }
+          planted() { git -C "$RUNNER_TEMP/planted" -c user.name=t -c user.email=t@example.com "$@"; }
+          git init -q -b main "$RUNNER_TEMP/planted"
+          planted commit -q --allow-empty -m first
+          planted checkout -q -b side
+          planted commit -q --allow-empty -m side
+          planted checkout -q main
+          planted merge -q --no-ff --no-commit side
+          printf 'aws_key = "AKIA%s"\n' Q3EGRZ7X2MWB5TNC > "$RUNNER_TEMP/planted/settings.py"
+          planted add settings.py
+          planted commit -q -m merge
+          status=0
+          scan "$RUNNER_TEMP/planted" main || status=$?
+          if [ "$status" -ne 3 ]; then
+            echo "::error::the scan did not find the planted key (exit status $status)"
+            exit 1
+          fi
+          scan . "${BASE_SHA:?the setup job gave no base}..HEAD"
+      - name: No link to an AI tool's session
+        if: ${{ !cancelled() }}
+        run: |
+          pattern='claude[.]ai/|Claude[-]Session'
+          git log --format='%h %B' "${BASE_SHA:?the setup job gave no base}..HEAD" > "$RUNNER_TEMP/messages"
+          # A search exits 1 when nothing matches; 0 is a match, and any other status an error.
+          messages=0
+          grep -nE "$pattern" "$RUNNER_TEMP/messages" || messages=$?
+          files=0
+          git grep -nE "$pattern" HEAD || files=$?
+          if [ "$messages" -ne 1 ] || [ "$files" -ne 1 ]; then
+            echo "::error::a commit message or a file links an AI tool's session"
+            exit 1
+          fi
+
+  verdict:
+    # The result of the gates. It reads what every job handed over, so a job that did not run, or
+    # ran less than its share, fails here. A cancelled run cancels it too: under `always()` it would
+    # go on without its checks.
+    needs: [setup, suite, lowest, identity, surface, repository]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *checkout-base
+      - *setup-uv
+      - *sync
+      - name: Download what the jobs handed over
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: jobs
+      - name: Every job passed
+        if: ${{ !cancelled() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<< "$NEEDS" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+      - name: The suite's jobs ran every test once
+        if: ${{ !cancelled() }}
+        run: |
+          uv run --no-sync python -m qa.suite_outcomes --collected jobs/suite-*/collected.tsv \
+            --ran jobs/suite-*/ran.tsv -o suite.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The jobs at the lowest versions ran every test once
+        if: ${{ !cancelled() }}
+        run: |
+          uv run --no-sync python -m qa.suite_outcomes --collected jobs/lowest-*/collected.tsv \
+            --ran jobs/lowest-*/ran.tsv -o lowest.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Every identity fit is there and equal, or differs as the CHANGELOG says
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir manifests
+          cp -R jobs/identity-*/. manifests
+          uv run --no-sync python -m qa.release_identity --base-tree base ${CONTROL:+--control} --check manifests \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload each test's outcome
+        # `python -m qa.suite_outcomes --compare` compares it with another machine's.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: outcomes
+          path: "*.tsv"
