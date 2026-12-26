@@ -493,6 +493,17 @@ def _canonical_columns(arr: np.ndarray) -> np.ndarray:
     return z
 
 
+def _rounded(target: np.ndarray) -> np.ndarray:
+    """``target``, computed from other fits, rounded to ``_DECIMALS`` places relative to its size.
+
+    Trees fitted to a few rows often have several splits that divide them alike. The last bits of
+    the target decide between those, and they differ between systems. The scale is a power of two,
+    so scaling is exact.
+    """
+    exponent = int(np.frexp(np.abs(target).max())[1])
+    return np.ldexp(np.round(np.ldexp(target, -exponent), _DECIMALS), exponent)
+
+
 class _RegressionTest:
     """The data layout and the regressions the three tests share."""
 
@@ -591,6 +602,11 @@ class _RegressionTest:
         n_folds = min(_BOOST_FOLDS, m)
         perm = np.random.default_rng([self._seed, m]).permutation(m)
         return self._fit_boosting(features, target, (np.arange(m) % n_folds)[perm])
+
+    def _fit_computed(self, features: np.ndarray, target: np.ndarray) -> Predictor:
+        """:meth:`_fit` of a ``target`` computed from other fits, which trees read rounded."""
+        trees = self._regression in ("boosting", "forest")
+        return self._fit(features, _rounded(target) if trees else target)
 
     def _residual(self, target: np.ndarray, features: np.ndarray) -> np.ndarray:
         """``target`` minus its in-sample regression on ``features``."""
@@ -802,9 +818,7 @@ class WGCM(_RegressionTest):
     on other columns.
 
     **Limitations.** ``"est"`` tests on 70% of the rows, and its p-value changes with the seed. With
-    ``"boosting"`` it can also differ between systems for the same data and seed, enough to change a
-    decision near the level: the trees that fit the weight break equal splits by rounding. A
-    ``"boosting"`` query takes several times as long as the GCM's, and ``"est"`` runs several
+    ``"boosting"`` a query takes several times as long as the GCM's, and ``"est"`` runs several
     regressions per query. ``"fix"`` spreads its maximum over more weights as the conditioning set
     grows, and with many conditioning variables it rejects more often than ``"est"`` (see
     ``variant``). With ``"boosting"`` at a few hundred rows both variants reject a true independence
@@ -869,7 +883,7 @@ class WGCM(_RegressionTest):
             z = rows[:, features]
             return self._residual(rows[:, x], z) * self._residual(rows[:, y], z)
 
-        weight = self._fit(estimate[:, features], products(estimate))(test[:, features])
+        weight = self._fit_computed(estimate[:, features], products(estimate))(test[:, features])
         return _estimated_answer(products(test), weight)
 
     def _sample_multipliers(self) -> np.ndarray:
@@ -1110,18 +1124,19 @@ class PCM(_RegressionTest):
         g_learn = g(xz[learn])
         g_tilde = g.term if isinstance(g, _Additive) else None
         gt_learn = g_learn if g_tilde is None else g_tilde(0, xz[learn, 0])
-        m = self._fit(z[learn], g_learn)
+        m = self._fit_computed(z[learn], g_learn)
         m_learn = m(z[learn])
         h_learn = gt_learn - m_learn
         sign = -1.0 if np.mean((y[learn] - g_learn + h_learn) * h_learn) < 0 else 1.0
         squares = (y[learn] - g_learn) ** 2
-        fit_v = _fit_additive_log if self._regression == "additive" else self._fit
+        fit_v = _fit_additive_log if self._regression == "additive" else self._fit_computed
         v = fit_v(xz[learn], squares)
         shift = _variance_shift(squares, np.maximum(v(xz[learn]), 0.0))
         variance = _conditional_variance(v(xz[test]), shift)
         gt_test = g(xz[test]) if g_tilde is None else g_tilde(0, xz[test, 0])
         f = sign * (gt_test - m(z[test])) / variance
-        statistic = _normalized_mean(self._residual(y[test], z[test]) * self._residual(f, z[test]))
+        residual_f = f - self._fit_computed(z[test], f)(z[test])
+        statistic = _normalized_mean(self._residual(y[test], z[test]) * residual_f)
         return 0.0 if np.isnan(statistic) else statistic
 
 

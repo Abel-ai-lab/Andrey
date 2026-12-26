@@ -664,3 +664,12 @@ def test_variance_shift_brings_the_mean_ratio_to_one():
 def test_invalid_settings_raise(cls, options, match):
     with pytest.raises(ValueError, match=match):
         cls(_chain(20), **options)
+
+
+@pytest.mark.parametrize("scale", [2.0**-300, 1e-13, 1.0, 1e200])
+def test_a_computed_target_loses_its_last_bits_at_any_size(scale):
+    """Values one unit in the last place apart round alike, and small ones do not round to 0."""
+    target = np.random.default_rng(0).normal(size=200) * scale
+    rounded = cr._rounded(target)
+    np.testing.assert_array_equal(cr._rounded(np.nextafter(target, np.inf)), rounded)
+    np.testing.assert_allclose(rounded, target, rtol=0, atol=1e-8 * scale)
