@@ -666,27 +666,31 @@ def test_invalid_settings_raise(cls, options, match):
         cls(_chain(20), **options)
 
 
-@pytest.mark.parametrize(
-    ("cls", "options"),
-    [
-        (cr.WGCM, {"regression": "forest"}),
-        (cr.PCM, {"regression": "forest", "n_splits": 1}),
-    ],
-)
-def test_the_last_bits_of_the_fits_do_not_choose_the_splits(cls, options, monkeypatch):
-    """A p-value stays when every tree regression's fitted values move by one unit in the last
-    place, as they do between systems."""
-    data = [_nonlinear(seed=seed) for seed in range(4)]
-    plain = [cls(d, seed=0, **options)(0, 1, [2]) for d in data]
+@pytest.mark.parametrize(("cls", "options"), [(cr.WGCM, {}), (cr.PCM, {"n_splits": 1})])
+def test_the_last_bits_of_the_fits_do_not_reach_the_trees(cls, options, monkeypatch):
+    """Every tree regression reads the same target when the fitted values before it move by one
+    unit in the last place, as they do between systems."""
     fit, rng = cr._fit_forest, np.random.default_rng(0)
 
-    def nudged(*args):
-        predict = fit(*args)
-        return lambda rows: np.nextafter(p := predict(rows), rng.choice([-np.inf, np.inf], len(p)))
+    def run(nudge):
+        targets = []
 
-    monkeypatch.setattr(cr, "_fit_forest", nudged)
-    moved = [cls(d, seed=0, **options)(0, 1, [2]) for d in data]
-    np.testing.assert_allclose(moved, plain, rtol=0, atol=1e-12)
+        def spy(features, target, seed):
+            targets.append(target.copy())
+            predict = fit(features, target, seed)
+            return lambda rows: nudge(predict(rows))
+
+        monkeypatch.setattr(cr, "_fit_forest", spy)
+        return cls(_nonlinear(), regression="forest", seed=0, **options)(0, 1, [2]), targets
+
+    plain, targets = run(lambda fitted: fitted)
+    moved, moved_targets = run(
+        lambda fitted: np.nextafter(fitted, rng.choice([-np.inf, np.inf], len(fitted)))
+    )
+    assert len(targets) == len(moved_targets) == 5
+    for target, moved_target in zip(targets, moved_targets, strict=True):
+        np.testing.assert_array_equal(moved_target, target)
+    assert moved == pytest.approx(plain, abs=1e-12)
 
 
 def test_a_mean_is_not_rounded():
