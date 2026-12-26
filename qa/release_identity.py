@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import tomllib
 from collections import Counter
 from dataclasses import dataclass
@@ -285,7 +286,9 @@ def run_shard(fits: list[Share], trees: Trees, out: Path) -> list[str]:
         found = []
         for side in trees.sides(share.method):
             print(f"\n=== {share.name}, {side}", flush=True)
+            start = time.perf_counter()
             status = fit(side, share, trees, out)
+            print(f"=== {share.name}, {side}: {time.perf_counter() - start:.0f} s", flush=True)
             path = out / side / f"{share.name}.json"
             if not path.exists():
                 found.append(f"the {side} side wrote no manifest (exit status {status})")

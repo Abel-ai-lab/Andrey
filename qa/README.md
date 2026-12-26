@@ -10,6 +10,8 @@ comparisons with other packages and older Andrey builds live in `benchmarks/`.
 | `reference_parity.py` | Flag a published row where Andrey makes more errors than the reference package. |
 | `capture_baselines.py` | Record Andrey outputs in `tests/recovery/baselines/`; a recapture that changes a recorded value needs the `test-change-approved` label. |
 | `identity.py` | Hash every supported method's full output, to show a change returns the same bits. |
+| `release_identity.py` | Compare every identity fit and generated dataset with the previous release; `identity_base.py` names that release and the expected differences. |
+| `suite_outcomes.py` | Record each test's outcome, and check that a split run ran the whole suite. |
 | `profiler.py` | Time one method's fit and show where it spends its time. |
 | `column_order.py` | Count how often a column relabeling changes FCI's and GFCI's marks. |
 | `gnies_order.py` | Count how often a column or row order changes GnIES's result, and why. |
@@ -173,6 +175,53 @@ separating-set searches reach subsets of four or more nodes in the thousands. Th
 each subset's partial correlation from the subset lattice (`andrey.temporal.lpcmci_lattice`),
 which the gate's series do not reach, and the identity check counts the tests the lattice answers
 as it counts the others.
+
+### The identity check of a release
+
+A release is compared with the one before it. `release_identity.py` fits every method above, with
+`--shuffle 5 --workers 4`, on the head and on the previous release, whose source tree is a second
+checkout, and compares the two manifests:
+
+```shell
+git worktree add --detach ../base v<previous release>
+uv run --no-sync python -m qa.release_identity --base-tree ../base --shard 1/5 -o manifests
+uv run --no-sync python -m qa.release_identity --base-tree ../base --check manifests
+uv run --no-sync python -m qa.release_identity --base-tree ../base --corpus
+```
+
+- `--shard K/N` fits share `K` of `N`, each method on both sides in one job, since two CPU models
+  give other bits. The four generated datasets of `SkewDMV`, the slowest fit, are four parts, which
+  can go to different jobs.
+- `--check` reads the manifests of every share. Each side must hold every row of every fit once.
+- `--corpus` compares the datasets alone: the head's harness on both packages, and the previous
+  release's own harness.
+
+Both sides run the head's `identity.py` in one environment. A side fails when it imported another
+commit than its tree's, and the pair fails when the two do not name the same CPU, BLAS kernel,
+Python, NumPy, and SciPy, or when the two `uv.lock` files pin different numeric packages.
+
+`identity_base.py` holds what belongs to one previous release, and the check refuses any other: the
+stand-ins for the names the head's harness reads and that release does not have, each made from the
+release's own code, and the differences the CHANGELOG announces. Any other difference fails. Write
+an expected difference from the CHANGELOG, before a fit shows it, and never from a compare. With the
+head's own commit as the base the run is a control, which expects no difference and uses no
+stand-in. Without `--base-tree` the head is fitted alone; the macOS and Windows jobs do that.
+
+`.github/workflows/release-gates.yml` runs all of it ([`DEVELOPMENT.md`](../DEVELOPMENT.md)).
+
+## Suite outcomes
+
+`suite_outcomes.py` is a pytest plugin that writes the outcome of every test, and a command that
+checks the files of a split run against the ids of an unsplit collection: it fails on a test that
+did not run, ran in two jobs, or failed. It also compares two whole runs test by test:
+
+```shell
+uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes all.tsv --collect-only -q
+uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes 1.tsv --shard 1/2
+uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes 2.tsv --shard 2/2
+uv run --no-sync python -m qa.suite_outcomes --collected all.tsv --ran 1.tsv 2.tsv -o suite.tsv
+uv run --no-sync python -m qa.suite_outcomes --compare suite.tsv other.tsv
+```
 
 ## Profile
 

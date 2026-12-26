@@ -447,12 +447,45 @@ request runs the quality gate (`qa/README.md`), also required, once for the whol
 Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
 of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
 the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
-release"`), on any trigger; they run with the whole suite at each release's freeze, outside CI.
+release"`), on any trigger; they run with the whole suite at each release's freeze, in the release
+gates.
 
-At each release's freeze the test suite also runs, outside CI, on the oldest versions
-`pyproject.toml` allows: Python 3.11 with every direct dependency at its declared floor. It must
-pass; a failure raises that floor to the oldest version that passes. The pytest tools install
-apart, since `--resolution lowest-direct` would give them their oldest releases too:
+The release gates ([Testing](docs/docs/ci.md) lists them) run at each release's freeze on the gate
+machine, whose results are the release's record, and beside it on GitHub's runners:
+
+```shell
+gh workflow run release-gates.yml --ref release/<x.y.z> -f base=v<previous release>
+```
+
+- `base=control` compares the head with itself. Every comparison must then be equal, so a control
+  run shows that the workflow itself works; it is not a record. `-f platforms=false` leaves out
+  macOS and Windows.
+- The `verdict` job is the result. It fails when another job did not pass, when a test of the
+  unsplit collection did not run exactly once, and when a row of an identity fit is missing or
+  differs without an entry in `qa/identity_base.py`. It lists the macOS and Windows results, which
+  `cross-platform.yml` produces with `suite: full`, without judging them.
+- `qa/identity_base.py` is written for one previous release. The first pull request of a new release
+  sets `BASE` and empties its stand-ins and its expected differences; a pull request that changes a
+  method's result on purpose adds the difference with its CHANGELOG entry, before any fit shows it.
+- `scripts/public_names.py` compares the public names, parameters, and defaults of both releases, and
+  fails on a change the CHANGELOG does not name above the previous release's heading.
+- A pull request that changes `release-gates.yml` runs its first job alone.
+
+The `outcomes` artifact holds each test's outcome. The gate machine writes the same file, and the
+two compare test by test:
+
+```shell
+uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes gate.tsv -n logical --dist loadfile
+uv run --no-sync python -m qa.suite_outcomes --compare gate.tsv suite.tsv
+```
+
+[`qa/README.md`](qa/README.md#the-identity-check-of-a-release) has the commands of the identity
+check.
+
+The gates also run the test suite on the oldest versions `pyproject.toml` allows: Python 3.11 with
+every direct dependency at its declared floor. It must pass; a failure raises that floor to the
+oldest version that passes. The pytest tools install apart, since `--resolution lowest-direct` would
+give them their oldest releases too:
 
 ```shell
 uv venv --python 3.11 .venv-lowest
