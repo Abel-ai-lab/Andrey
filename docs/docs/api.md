@@ -1067,9 +1067,9 @@ reference implementation of the `"cond_gauss"` test could be run there on data l
 | Option | Picked by `None` in | Supported in | Experimental in |
 |---|---|---|---|
 | `indep_test="degen_gauss"` | `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` | Every other method that takes it | `mmhc` |
-| `indep_test="cond_gauss"` | Every other method with a test | Every other method that takes it | `mmhc`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` |
+| `indep_test="cond_gauss"` | Every other method that takes it | Every other method that takes it | `mmhc`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` |
 | `score_func="degen_gauss"` | None | Every other method that takes it | `xges`, `lges`, `hc`, `tabu`, `mmhc`, `fges` |
-| `score_func="cond_gauss"` | Every method with a score | Every other method that takes it | `xges`, `lges`, `mmhc`, `fges` |
+| `score_func="cond_gauss"` | Every method that takes it | Every other method that takes it | `xges`, `lges`, `mmhc`, `fges` |
 
 - In `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, `"cond_gauss"` made more errors on
   simulated mixed data than reading the categories as numbers, so `None` picks `"degen_gauss"`
