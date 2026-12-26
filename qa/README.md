@@ -94,6 +94,17 @@ beyond rounding:
 Method names select methods, as in `uv run python -m qa.identity PC GES --workers 4`, and `--count`
 sets the datasets per id.
 
+`--part K/N` fits part `K` of `N` of a method's generated datasets, each with all its refits, so
+that a long fit runs as several jobs; the parts are disjoint and together hold every dataset. Its
+manifest compares with the same part of the other side. `--join` writes the manifests of all the
+parts, made on one machine, as the manifest of the unsplit fit, and exits 1 when a row of the
+unsplit fit is missing or in two parts, or when their headers differ in anything but the part:
+
+```shell
+uv run python -m qa.identity SkewDMV --part 1/4 -o part-1.json  # and 2/4, 3/4, 4/4
+uv run python -m qa.identity --join part-1.json part-2.json part-3.json part-4.json -o all.json
+```
+
 A compare names the fit that differs, not where inside it the two builds parted. `--checkpoints`
 (with `-o`) records, for each generated dataset's first fit, one worker and no column order, a
 digest of the algorithm's state at each of its stages, and the compare names the first stage and

@@ -836,6 +836,92 @@ def test_pnl_is_refitted_on_workers_and_gives_the_same_bits() -> None:
     assert {r["workers"] for r in rows} == {1, 2}
 
 
+# ---- a method's generated datasets in parts ----
+
+
+@pytest.fixture
+def small_corpus(monkeypatch) -> None:
+    """Every method on four generated datasets of two small ids."""
+    monkeypatch.setattr(identity, "datasets", lambda _method: ("linear_gauss_er_d10", "asia_gauss"))
+
+
+@pytest.mark.parametrize("parts", [1, 2, 3, 4])
+def test_the_parts_of_a_fit_are_disjoint_and_together_hold_every_row(parts, small_corpus) -> None:
+    whole = identity.row_keys(["PC"], 2, shuffle=5, workers=4)
+    split = [identity.row_keys(["PC"], 2, 5, 4, (k, parts)) for k in range(1, parts + 1)]
+    assert all(split)
+    assert sorted(key for part in split for key in part) == sorted(whole)
+    assert len(whole) == 4 * 7  # the first fit, five column orders, and the workers
+
+
+@pytest.mark.parametrize("method", ["PC", "HC", "RPCMCI"])
+def test_a_run_writes_the_listed_rows(method: str, monkeypatch) -> None:
+    """PC is refitted on workers, HC is not, and Regime-PCMCI is not refitted on column orders."""
+    small = "regime_sign_d2_n600" if method == "RPCMCI" else "linear_gauss_er_d10"
+    monkeypatch.setattr(identity, "datasets", lambda _method: (small,))
+    rows, _ = identity.run([method], 2, shuffle=2, workers=2, part=(2, 2))
+    keys = [tuple(r[k] for k in identity.KEY) for r in rows]
+    assert keys == identity.row_keys([method], 2, 2, 2, (2, 2))
+    refits = {"PC": [(1, 1), (2, 1), (0, 2)], "HC": [(1, 1), (2, 1)], "RPCMCI": [(0, 2)]}
+    assert [key[3:] for key in keys] == [(0, 1), *refits[method]]
+
+
+def _split_pc(tmp_path: Path) -> tuple[Path, list[Path]]:
+    """PC's manifest on the small corpus and those of its three parts, from the command line."""
+    whole, parts = tmp_path / "whole.json", [tmp_path / f"{k}.json" for k in (1, 2, 3)]
+    assert identity.main(["PC", "--shuffle", "1", "-o", str(whole)]) == 0
+    for k, path in enumerate(parts, 1):
+        assert identity.main(["PC", "--shuffle", "1", "--part", f"{k}/3", "-o", str(path)]) == 0
+    return whole, parts
+
+
+def test_the_joined_parts_are_the_unsplit_manifest(tmp_path, small_corpus, capsys) -> None:
+    whole, parts = _split_pc(tmp_path)
+    joined = tmp_path / "joined.json"
+    assert identity.main(["--join", *map(str, parts[::-1]), "-o", str(joined)]) == 0
+    assert identity.main(["--compare", str(whole), str(joined)]) == 0
+    a, b = (json.loads(path.read_text()) for path in (whole, joined))
+    assert (a["rows"], a["datasets"], a["header"]["corpus"]) == (
+        b["rows"],
+        b["datasets"],
+        b["header"]["corpus"],
+    )
+
+    short = tmp_path / "short.json"
+    assert identity.main(["--join", str(parts[0]), str(parts[2]), "-o", str(short)]) == 1
+    assert not short.exists()
+    capsys.readouterr()
+    manifests = [json.loads(path.read_text()) for path in parts]
+    lost = manifests[1]["rows"].pop()
+    with pytest.raises(ValueError, match=f"missing: .*{lost['dataset']}"):
+        identity.join(manifests)
+    manifests[1]["rows"].append(manifests[0]["rows"][0])
+    with pytest.raises(ValueError, match="a row is in two parts"):
+        identity.join(manifests)
+    manifests[1]["header"]["cpu"] = "another CPU"
+    with pytest.raises(ValueError, match="headers differ in cpu"):
+        identity.join(manifests)
+
+
+@pytest.mark.parametrize("spec", ["0/2", "3/2", "2", "a/b", "1/2/3"])
+def test_a_malformed_part_is_a_usage_error(spec: str, capsys) -> None:
+    with pytest.raises(SystemExit):
+        identity.main(["PC", "--part", spec])
+    assert "K/N" in capsys.readouterr().err
+
+
+def test_a_part_that_could_hold_nothing_or_lose_checkpoints_is_refused(
+    tmp_path, small_corpus, capsys
+) -> None:
+    out = ["-o", str(tmp_path / "m.json")]
+    with pytest.raises(SystemExit):
+        identity.main(["PC", "--part", "1/5", *out])
+    assert "PC has 4 generated datasets" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        identity.main(["PC", "--part", "1/2", "--checkpoints", *out])
+    assert "--checkpoints does not take --part" in capsys.readouterr().err
+
+
 def test_the_header_names_the_imported_package_and_its_tree(tmp_path, monkeypatch) -> None:
     code = identity.commit()
     assert code["andrey_path"] == str(Path(andrey.__file__).resolve().parent)
