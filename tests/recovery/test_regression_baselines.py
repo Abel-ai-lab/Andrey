@@ -123,7 +123,7 @@ def test_fits_run_on_numpy_whatever_the_environment(monkeypatch, module_fixture_
 #: arm64. Its weights come from boosted trees with tied splits, which the last bit of a sum decides;
 #: scikit-learn's build there rounds those sums differently and gives 0.031, where Linux and Windows
 #: give the recorded 0.050. Changes of one unit in the last place, made after the data are
-#: standardized, move the value between 0.025 and 0.063 on both Linux and macOS.
+#: standardized, give 0.025 to 0.053 on Linux and 0.026 to 0.063 on macOS.
 WGCM_ROUNDING_QUERY = 4
 WGCM_ROUNDING_RANGE = (0.02, 0.08)
 
