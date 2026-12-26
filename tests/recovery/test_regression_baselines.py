@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import platform
 import re
 import sys
 
@@ -118,11 +119,13 @@ def test_fits_run_on_numpy_whatever_the_environment(monkeypatch, module_fixture_
     assert module_fixture_backend == "numpy"
 
 
-#: The query of WGCM whose p-value the last bit of a sum decides. Its weights come from boosted
-#: trees with tied splits, and macOS on arm64 adds the trees with fused multiply-adds: 0.031 there,
-#: 0.050 elsewhere. Moving the inputs of those trees by one unit in the last place moves the value
-#: as far on Linux.
+#: WGCM's query with two conditioning variables, and the range its p-value has to lie in on macOS
+#: arm64. Its weights come from boosted trees with tied splits, which the last bit of a sum decides;
+#: scikit-learn's build there rounds those sums differently and gives 0.031, where Linux and Windows
+#: give the recorded 0.050. Changes of one unit in the last place, made after the data are
+#: standardized, move the value between 0.025 and 0.063 on both Linux and macOS.
 WGCM_ROUNDING_QUERY = 4
+WGCM_ROUNDING_RANGE = (0.02, 0.08)
 
 
 @pytest.mark.parametrize(("algorithm", "case"), BASELINES, ids=IDS)
@@ -139,11 +142,13 @@ def test_a_fit_reproduces_the_recorded_output(algorithm, case):
     if algorithm == "ExactSearch":
         dag = np.asarray(candidate["graph"], dtype=np.int8)
         harness.assert_recorded_class(algorithm, dag2cpdag(dag), case=case)
-    elif algorithm == "WGCM" and sys.platform == "darwin":
-        recorded = harness.check_input(case, algorithm)["output"]
-        both = [np.delete(out["pvalues"], WGCM_ROUNDING_QUERY) for out in (candidate, recorded)]
-        result = harness.compare(algorithm, {"pvalues": both[0]}, {"pvalues": both[1]})
-        assert result.ok, result.describe()
+    elif algorithm == "WGCM" and (sys.platform, platform.machine()) == ("darwin", "arm64"):
+        low, high = WGCM_ROUNDING_RANGE
+        pvalues = np.array(candidate["pvalues"])
+        assert low < pvalues[WGCM_ROUNDING_QUERY] < high
+        recorded = harness.load_baseline(algorithm, case)["output"]["pvalues"]
+        pvalues[WGCM_ROUNDING_QUERY] = recorded[WGCM_ROUNDING_QUERY]
+        harness.assert_baseline(algorithm, {**candidate, "pvalues": pvalues}, case=case)
     else:
         harness.assert_baseline(algorithm, candidate, case=case)
 
