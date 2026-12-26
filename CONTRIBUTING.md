@@ -131,8 +131,10 @@ results; `--dist loadfile` keeps the tests of one file on one worker, so they sh
 of ten disjoint parts of the tests, as one of CI's ten jobs per Python version does. Run `tests/gpu`
 without `-n`: the workers would share one GPU. Tests marked `release` are heavy accuracy checks that
 pull requests skip and that we run before each release; drop `-m "not release"` to run them too. The
-last command lists the changes to tests that CI flags for a maintainer's approval: a removed
-assertion, a looser tolerance, a new skip, a deleted test, or a re-recorded baseline
+last command lists the changes to tests that CI flags: a removed assertion, a looser tolerance, a
+new skip, a deleted test, or a re-recorded baseline. Say in the pull request why each one is right.
+A code owner who agrees approves them in a review with the line the command prints, and you need a
+new approval only if you change the tests again
 ([`DEVELOPMENT.md`](https://github.com/Abel-ai-lab/Andrey/blob/main/DEVELOPMENT.md#ai-tools)).
 
 For a change to one page or one function, the tests next to it are enough to start with, for

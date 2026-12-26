@@ -48,22 +48,33 @@ that moved into a helper, a call of a function of ``qa/`` that was removed, a ne
 ``qa/`` that was deleted, a ``collect_ignore`` or ``__test__`` set through a value it cannot read,
 or an existing test pointed at a new baseline file, so a pass is necessary and not sufficient.
 
-The script prints each flagged change with its reason and exits 1 unless the pull request carries
-the label ``test-change-approved``, which a maintainer sets after reading the flags. Run it in a
-checkout with the history of ``--base``; a pull request's merge commit is ``HEAD`` and its first
-parent ``HEAD^1``. ``--pr`` reads the label's events from GitHub with ``gh`` (``GH_TOKEN`` and
-``GITHUB_REPOSITORY`` set). The label approves only the head it was set after: one set before
-``--since``, the time the head last changed, is stale, so a push withdraws the approval and a
-maintainer removes the label and sets it again after reading the new flags. It exits 2 when it
-cannot decide.
+The script prints each flagged change with its reason, the hash of the changes it read, and the line
+that approves them. It exits 0 when nothing is flagged or ``--pr`` names a pull request that has an
+approval, 1 when a flag is not approved, and 2 when it cannot decide. An approval is a review by a
+code owner of this script whose body has the line ``test-changes-approved: <hash>``.
 
-CI runs the copy of this script that the base branch has, never the pull request's own, so a pull
-request cannot loosen the check it is judged by: it flags a change to this file, and to the
-workflow job that runs it, like any other change to a test. The workflow file itself is the pull
-request's, so a change to the rest of it that stops the job is for a reviewer to catch: the job is
-a required status check, and ``.github/`` and this script have code owners.
+The hash covers every changed file the script reads (``tests/``, ``qa/``, ``pyproject.toml``, the
+workflow that runs it, and the script itself), by path, mode, old blob, and new blob, and the base's
+copy of the script. A push that leaves those files alone keeps the approval; a change to one of
+them, or a new version of the script on the base, needs a new approval. A run on a branch prints the
+hash that the pull request's check prints, unless the base has since changed one of those files.
 
-    python3 scripts/check_test_changes.py --base HEAD^1 --pr 123 --since 2026-11-20T12:00:00Z
+A review counts in any submitted state (GitHub lets no author approve their own pull request) until
+it is dismissed or edited, whoever edits it. The code owners are the people whom
+``.github/CODEOWNERS`` on the base names for this script; a team or an email address there approves
+nothing, since the job's token cannot resolve it. An approval shows that a code owner's account
+submitted the review, and whoever holds a token of that account can submit one.
+
+CI runs the copy of this script that the base branch has, never the pull request's own, and the
+script flags a change to itself and to the workflow job that runs it. The workflow file itself is
+the pull request's, so a change to it that keeps the job from running this script is for a reviewer
+to catch: the job is a required status check, and ``.github/`` and this script have code owners.
+
+Run it in a checkout with the history of ``--base``; a pull request's merge commit is ``HEAD`` and
+its first parent ``HEAD^1``. ``--pr`` reads the reviews from GitHub with ``gh`` (``GH_TOKEN`` and
+``GITHUB_REPOSITORY`` set).
+
+    python3 scripts/check_test_changes.py --base HEAD^1 --pr 123
 """
 
 from __future__ import annotations
@@ -72,6 +83,7 @@ import argparse
 import ast
 import copy
 import fnmatch
+import hashlib
 import json
 import math
 import operator
@@ -82,14 +94,31 @@ import sys
 import tomllib
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Sequence
-from datetime import datetime
 from typing import Any, NamedTuple
 
-LABEL = "test-change-approved"
 ROOTS = ("tests", "qa")
-# This script and the workflow whose job runs it: a change to either needs the label too.
+# This script and the workflow whose job runs it: a change to either needs approval too.
 DETECTOR = "scripts/check_test_changes.py"
-WORKFLOW = ".github/workflows/ci.yml"
+WORKFLOW = ".github/workflows/test-changes.yml"
+# Every path the script reads for flags: the hash of an approval covers the changed files of these.
+READ = (*ROOTS, "pyproject.toml", WORKFLOW, DETECTOR)
+CODEOWNERS = ".github/CODEOWNERS"
+# The line of a review that approves the changes whose hash follows it.
+APPROVAL = "test-changes-approved:"
+# The states of a review that was submitted and not dismissed.
+SUBMITTED = frozenset({"APPROVED", "CHANGES_REQUESTED", "COMMENTED"})
+REVIEWS = """
+query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(first: 100, after: $endCursor) {
+        nodes { author { __typename login } body state lastEditedAt }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}
+"""
 # The conftest names that make pytest skip collecting from a path, and the xunit-style setups.
 COLLECT_IGNORES = frozenset({"collect_ignore", "collect_ignore_glob"})
 PYTEST_FIXTURES = frozenset({"pytest.fixture", "pytest.yield_fixture"})
@@ -1821,7 +1850,7 @@ def guard_findings(base: str, head: str, root: str) -> list[Finding]:
     """Flag a change to this script or to the workflow job that runs it.
 
     CI runs the copy of this script on the base branch, so a pull request cannot loosen the check
-    it is judged by without a maintainer reading the change. A file the base does not have yet is
+    it is judged by without a code owner reading the change. A file the base does not have yet is
     not a change.
     """
     merge_base = _git("merge-base", base, head, root=root).decode().strip()
@@ -1866,23 +1895,82 @@ def report(findings: Sequence[Finding]) -> str:
     return "\n".join(lines)
 
 
-def _time(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+def change_hash(base: str, head: str, root: str) -> str:
+    """Hash the changed files the script reads and the base's copy of the script.
+
+    Renames count as a deletion and an addition, so the hash does not depend on how Git pairs them.
+    """
+    merge_base = _git("merge-base", base, head, root=root).decode().strip()
+    judge = _git("ls-tree", "-z", base, "--", DETECTOR, root=root)
+    # Per file: ":<old mode> <new mode> <old blob> <new blob> <status>", then its path.
+    raw = _git("diff-tree", "-r", "-z", "--no-renames", merge_base, head, "--", *READ, root=root)
+    return hashlib.sha256(judge + raw).hexdigest()
 
 
-def label_applied(repository: str, pull_request: str, label: str) -> datetime | None:
-    """Return when a pull request got the label it carries now, read from GitHub; else None."""
-    path = f"repos/{repository}/issues/{pull_request}/events"
-    jq = '.[] | [.event, (.label.name // ""), .created_at] | @tsv'
-    out = subprocess.run(
-        ["gh", "api", "--paginate", path, "--jq", jq], check=True, capture_output=True, text=True
-    ).stdout
-    applied = None
-    for line in out.splitlines():
-        event, name, when = line.split("\t")
-        if name == label and event in {"labeled", "unlabeled"}:
-            applied = _time(when) if event == "labeled" else None
-    return applied
+def _owns(pattern: str, path: str) -> bool:
+    """Return whether a pattern of a CODEOWNERS file matches a path."""
+    wildcards = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    tokens = re.split(r"(\*\*/|\*\*|\*|\?)", pattern.strip("/"))
+    regex = "".join(wildcards.get(token, re.escape(token)) for token in tokens)
+    # A slash before the end ties a pattern to the root; otherwise it matches at any depth.
+    above = "" if "/" in pattern.rstrip("/") else "(?:.*/)?"
+    # "docs/" owns what is below it, "docs/*" only the files in it, and "docs" may be either.
+    below = "/.*" if pattern.endswith("/") else "" if pattern.endswith("/*") else "(?:/.*)?"
+    return re.fullmatch(above + regex + below, path) is not None
+
+
+def code_owners(text: str, path: str) -> frozenset[str]:
+    """Return the logins, in lower case, of the people a CODEOWNERS file names for a path.
+
+    The last pattern that matches the path decides, as on GitHub. Teams and email addresses are left
+    out.
+    """
+    owners: list[str] = []
+    for line in text.splitlines():
+        pattern, *names = line.split("#", 1)[0].split() or [""]
+        if pattern and _owns(pattern, path):
+            owners = names
+    return frozenset(n[1:].lower() for n in owners if n.startswith("@") and "/" not in n)
+
+
+def pull_request_reviews(repository: str, pull_request: int) -> list[dict[str, Any]]:
+    """Read the reviews of a pull request from GitHub, whose REST API does not show an edit."""
+    owner, _, name = repository.partition("/")
+    command = ["gh", "api", "graphql", "--paginate", "--slurp", "-f", f"query={REVIEWS}"]
+    command += ["-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={pull_request}"]
+    out = subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
+    pages = [page["data"]["repository"]["pullRequest"]["reviews"] for page in json.loads(out)]
+    return [review for page in pages for review in page["nodes"]]
+
+
+def approval(
+    reviews: Sequence[dict[str, Any]], owners: frozenset[str], digest: str
+) -> tuple[str | None, list[str]]:
+    """Return the code owner whose review approves the hash, or None and why no review does.
+
+    The reasons cover only the reviews that have an approval line.
+    """
+    rejected = []
+    for review in reviews:
+        lines = [line.rstrip() for line in review["body"].split("\n")]
+        hashes = [
+            line.removeprefix(APPROVAL).strip() for line in lines if line.startswith(APPROVAL)
+        ]
+        if not hashes:
+            continue
+        author = review["author"] or {"__typename": "", "login": "a deleted account"}
+        login = author["login"]
+        if author["__typename"] != "User" or login.lower() not in owners:
+            rejected.append(f"{login} is not a code owner of {DETECTOR}")
+        elif review["state"] not in SUBMITTED:
+            rejected.append(f"the review of {login} is {review['state'].lower()}")
+        elif review["lastEditedAt"] is not None:
+            rejected.append(f"the review of {login} was edited after it was submitted")
+        elif digest not in hashes:
+            rejected.append(f"the review of {login} approves other changes")
+        else:
+            return login, []
+    return None, rejected
 
 
 def _detail(error: Exception) -> str:
@@ -1896,16 +1984,9 @@ def main(argv: Sequence[str] = ()) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="the revision the change starts from")
     parser.add_argument("--head", default="HEAD", help="the revision to check (default HEAD)")
-    parser.add_argument("--pr", help="the pull request whose label approves the change")
-    parser.add_argument(
-        "--since",
-        help="the time the pull request's head last changed; a label set before it is stale",
-    )
+    parser.add_argument("--pr", type=int, help="the pull request whose reviews approve the change")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
-    parser.add_argument("--label", default=LABEL, help=f"the approving label (default {LABEL})")
     args = parser.parse_args(argv)
-    if args.pr and not args.since:
-        parser.error("--pr needs --since, the time of the pull request's last head change")
     try:
         root = _git("rev-parse", "--show-toplevel").decode().strip()
         changes, findings = load(args.base, args.head, root)
@@ -1915,27 +1996,31 @@ def main(argv: Sequence[str] = ()) -> int:
                 f"No change between {args.base} and {args.head} skips, loosens, or removes a test."
             )
             return 0
+        digest = change_hash(args.base, args.head, root)
         print(f"{len(findings)} flagged change(s) in tests/ and qa/:\n\n{report(findings)}\n")
-        applied = label_applied(args.repo, args.pr, args.label) if args.pr else None
-        since = _time(args.since) if args.since else None
+        print(f"The hash of these changes is {digest}. The line that approves them:\n")
+        print(f"{APPROVAL} {digest}\n")
+        approver, rejected = None, []
+        if args.pr:
+            owners = code_owners(_show(root, args.base, CODEOWNERS).decode(), DETECTOR)
+            if not owners:
+                raise ValueError(f"{CODEOWNERS} names no person for {DETECTOR}")
+            approver, rejected = approval(pull_request_reviews(args.repo, args.pr), owners, digest)
     except (subprocess.CalledProcessError, OSError, ValueError) as error:
         print(f"::error::The check of test changes could not run: {error} {_detail(error)}")
         return 2
-    if applied is not None and since is not None:
-        if applied > since:
-            print(f"::notice::The label {args.label} approves these changes.")
-            return 0
-        print(
-            f"::warning::The label {args.label} was set before the pull request's head last "
-            "changed, so it does not approve these changes."
-        )
+    if approver:
+        print(f"::notice::A review by {approver} approves these changes.")
+        return 0
+    for reason in rejected:
+        print(f"::warning::An approval line does not count: {reason}.")
     for finding in findings:
         location = f"file={finding.path},line={max(finding.line, 1)}"
         print(f"::error {location},title=Test change needs approval::{finding.reason}")
     print(
         "::error::The pull request skips, loosens, or removes tests, or re-records baselines. A "
-        f"maintainer who has read the flags above approves it by setting the label {args.label} "
-        "(remove it first if it is set), after the last push; then re-run this job."
+        f"code owner of {DETECTOR} who has read the flags above approves it by submitting a review "
+        "of the pull request (Comment is enough) with the approval line above in its body."
     )
     return 1
 
