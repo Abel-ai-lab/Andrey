@@ -349,7 +349,7 @@ uv run python -m qa.capture_baselines --algorithms <NAME>
 
 `tests/recovery/test_regression_baselines.py` then fails whenever the output changes: a change to
 review, not necessarily a wrong one; recapture when it is intended. A pull request that recaptures
-a baseline needs the label `test-change-approved` ([AI tools](#ai-tools)).
+a baseline needs a maintainer's approval ([AI tools](#ai-tools)).
 [`tests/recovery/README.md`](tests/recovery/README.md) describes the format and tolerances.
 
 ### 3. Device parity
@@ -444,8 +444,11 @@ any other branch, or from a release branch whose `pyproject.toml` version is not
 fails one that changes anything under `src/` or whose `main` is not at `<x.y.z>`. The release pull
 request runs the quality gate (`qa/README.md`), also required, once for the whole release.
 
-Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
-of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
+A pull request, and each review of one, runs the check of changes to tests
+(`.github/workflows/test-changes.yml`, [AI tools](#ai-tools)).
+
+Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the unit
+and tool tests, the cheap recovery checks, and
 the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
 release"`), on any trigger; they run with the whole suite at each release's freeze, outside CI.
 
@@ -484,9 +487,8 @@ Every pull request has exactly one type label, which also gives its section in t
 
 Two optional flags put a change first: `highlight` lists it under Highlights and `breaking` under
 Breaking. A third, `release`, marks a release's pull request and the issue that tracks its
-checklist; the release notes leave the release pull request out. A fourth, `test-change-approved`,
-records a maintainer's approval of the pull request's changes to tests ([AI tools](#ai-tools)); it
-is not a type label. Every pull request also has a milestone, the release it ships in. A maintainer
+checklist; the release notes leave the release pull request out. Every pull request also has a
+milestone, the release it ships in. A maintainer
 sets the labels and the milestone when the pull request is opened or reviewed, and a `feature` or
 `bug` pull request adds a bullet under `## [Unreleased]` in `CHANGELOG.md` that ends with a link to
 it, `([#<number>])`, defined at the end of the file.
@@ -546,24 +548,20 @@ contributors:
   `setup_module`, `setup_class`, `setup_method`, or `setup_function` that skips); a warning filter
   that lets a warning pass; a new or changed `pytest_*` hook; a function of `qa/` that is deleted or
   emptied; and a re-recorded baseline file. It prints each flagged change with its reason and fails
-  until the pull request carries the label `test-change-approved`, which a maintainer sets after
-  reading the flags; the job reads the label when it runs, so re-run it after the label is set. The
-  label approves the head it was set after: a push withdraws it, and a maintainer removes it and
-  sets it again after reading the new flags. The job runs the copy of the script that the base
-  branch has, not the pull request's, and a change to the script or to the workflow job that runs it
-  is flagged too, so a pull request cannot loosen the check it is judged by. The job is a required
-  status check, and `.github/` and the script have code owners (`.github/CODEOWNERS`); a workflow
-  change elsewhere that stops the job from running is for the code owner asked to read it. A change
-  to the pytest options of `pyproject.toml` that choose the tests or judge them (`addopts`,
-  `testpaths`, `filterwarnings`, and the like) is flagged too. An added test, a tightened tolerance,
-  and a test that only moved or was renamed are not flagged, and the release pull request into
-  `main` is not read, since each of its changes passed the check in its own pull request. A person's
-  approval is what the label records, so an agent never sets it. Run `uv run python
-  scripts/check_test_changes.py --base origin/release/<x.y.z>` before opening the pull request to
-  see the flags. A pass is necessary and not sufficient: the check cannot see an assertion rewritten
-  to a weaker one, a tolerance passed through a variable, a check that moved into a helper, a call
-  of a function of `qa/` that was removed, a nested function of `qa/` that was deleted, or an
-  existing test pointed at a new baseline file, so review still reads every change to a test.
+  until a maintainer named in the script's `APPROVERS`, who has read the flags, submits a review
+  whose whole body is the line the job prints, `test-changes-approved: <hash>`. A change to the
+  script, to its workflow, to a file that pytest takes its options from, or to a `conftest.py` in
+  the root is flagged too; in `pyproject.toml`, only the options that choose the tests or judge them
+  are (`addopts`, `testpaths`, `filterwarnings`, and the like). An added test, a tightened
+  tolerance, and a test that only moved or was renamed are not flagged, and the release pull request
+  into `main` is not read, since each of its changes passed the check in its own pull request. The
+  check stops a careless change, not a deliberate one, and it sees the account that submits the
+  review, not the person: an agent that uses a maintainer's account could approve. So an agent never
+  writes the approval line; it explains each flag in the pull request and leaves the review to the
+  maintainer. Run `uv run python scripts/check_test_changes.py --base origin/release/<x.y.z>` before
+  opening the pull request to see the flags and the hash. A pass is necessary and not sufficient, so
+  review still reads every change to a test: [Testing](docs/docs/ci.md) says what ends an approval
+  and what the check cannot see.
 - **Blog posts and release cards end with an AI statement.** It says how AI tools were used to
   write the page, as a conference asks of a paper's authors. The author sets `ai` (`none`,
   `edited`, or `drafted`) and `ai_tools` in the front matter, and the site writes the sentence

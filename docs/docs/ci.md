@@ -38,23 +38,49 @@ base by syntax trees and flags:
 - a deleted test (or a test file renamed so that pytest no longer collects it), a removed
   `parametrize` case, a warning filter that lets a warning pass, and a function of `qa/` that is
   deleted or emptied;
-- a re-recorded baseline file, and a change to the pytest options of `pyproject.toml` that choose
-  the tests or judge them (`addopts`, `testpaths`, `filterwarnings`, and the like).
+- a re-recorded baseline file;
+- a change to what chooses the tests or judges them: the pytest options of `pyproject.toml`
+  (`addopts`, `testpaths`, `filterwarnings`, and the like), a `conftest.py` in the root, another
+  file that pytest can take its options from (`pytest.ini`, `tox.ini`, `setup.cfg`, and the like),
+  the script `scripts/check_test_changes.py`, and its workflow
+  `.github/workflows/test-changes.yml`.
 
-It prints each flagged change with its reason and fails until a maintainer, who has read the flags,
-sets the label `test-change-approved`; re-run the job after the label is set. A push withdraws the
-approval: the maintainer removes the label and sets it again after reading the new flags. The job
-runs the copy of the script that the base branch has, never the pull request's own, and flags a
-change to the script or to the workflow job that runs it (its condition and runner included), so a
-pull request cannot loosen the check it is judged by. The job is a required status check, and
-`.github/` and the script have code owners (`.github/CODEOWNERS`); a change to the workflow
-elsewhere that stops the job from running is for the code owner who is asked to read it. An added
-test, a tighter tolerance, and a test that only moved or was renamed are not flagged. The check
-cannot see an assertion rewritten to a weaker one, a tolerance passed through a variable, a check
-that moved into a helper, a call of a function of `qa/` that was removed, a nested function of `qa/`
-that was deleted, or an existing test pointed at a new baseline file. A pass is necessary and not
-sufficient, so it does not replace review. To see the flags before you push, run `uv run python
-scripts/check_test_changes.py --base origin/<release branch>`.
+It prints each flagged change with its reason, a hash of the changes it read, and the line that
+approves them. It fails until a maintainer whom the script names, and who has read the flags,
+submits a review of the pull request (Comment or Approve) whose whole body is that line:
+
+```text
+test-changes-approved: <hash>
+```
+
+A review with any other text, or one that requests changes, approves nothing. The review runs the
+job again. If the earlier failed run still blocks the merge, re-run that one: the job reads the
+reviews when it runs. To withdraw an approval, edit the review: one that was edited or dismissed
+approves nothing.
+
+The hash covers the old and the new content of every changed file of `tests/` and `qa/` and of the
+other files the list above names (`pyproject.toml` as a whole), and the base branch's copy of the
+script. A push that leaves those files alone keeps the approval; one that changes any of them needs
+a new one, even when the change itself is not flagged.
+
+The job runs the copy of the script that the base branch has, never the pull request's own, and it
+is a required status check. It stops a careless change, not a deliberate one:
+
+- A pull request brings its own copy of the workflow, so one that keeps the job from running the
+  script is not flagged by it.
+- The account that submits the review is all the check sees. An agent that uses a maintainer's
+  account can approve, and there the review is no stronger than a label would be.
+- An administrator of the repository can merge without the check.
+
+An added test, a tighter tolerance, and a test that only moved or was renamed are not flagged; a
+renamed test whose body also changed reads as a deletion and an addition. The check cannot see an
+assertion rewritten to a weaker one, a tolerance passed through a variable, a check that moved into
+a helper, a call of a function of `qa/` that was removed, a nested function of `qa/` that was
+deleted, an existing test pointed at a new baseline file, a test moved into a folder that pytest
+does not search or below a new autouse fixture that skips, or a change to the marks, paths, and jobs
+of `ci.yml` that select the tests. A pass is necessary and not sufficient, so it does not replace
+review. To see the flags and the hash before you push, run
+`uv run python scripts/check_test_changes.py --base origin/<release branch>`.
 
 Each release's pull request into `main` also runs a quality gate that fits every supported method
 ({{ n_supported }}) and the supported nonlinear tests to data with known graphs, and many of them to

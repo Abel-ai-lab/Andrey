@@ -1,0 +1,65 @@
+name: test-changes
+
+# A required check, by its job's stable name: a pull request into a release or topic branch whose
+# changes to tests/ and qa/ skip, loosen, or remove an existing test fails until a maintainer
+# approves them in a review (docs/docs/ci.md; DEVELOPMENT.md, AI tools). It is a workflow of its own
+# so that a review runs this job and nothing else.
+#
+# GitHub counts a skipped job as passed, and the required check is one name on the head commit. So
+# the job has no `if`, the triggers have no filter, and drafts run it too. `edited` runs it when the
+# pull request is retargeted.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# The runs of one pull request wait for each other, so that the last one to finish read the reviews
+# last. `queue: max` lets up to 100 of them wait; without it, a new run cancels the one that waits,
+# and a canceled run can block the merge.
+concurrency:
+  group: test-changes-${{ github.event.pull_request.number }}
+  queue: max
+
+permissions: {}
+
+jobs:
+  check-test-changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read   # the reviews
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # A pull request's merge commit and its two parents.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Changes that skip, loosen, or remove a test need a maintainer's approval
+        # Runs the copy of the script that the base branch has, never the pull request's own, with
+        # the runner's Python: uv would take an interpreter that the checkout names. The merge commit
+        # must be the one of the head this check reports on. The release pull request into main is
+        # not read: each of its changes passed this check in its own pull request. `base_ref` is
+        # empty on a review, so the condition reads the event.
+        if: github.event.pull_request.base.ref != 'main' && !github.event.pull_request.merged_at
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          merged=$(git rev-parse --verify --quiet 'HEAD^2^{commit}' || echo none)
+          if [[ "$merged" != "$HEAD_SHA" ]]; then
+            echo "::error::The checkout is not the merge commit of the pull request's head."
+            exit 1
+          fi
+          detector="$RUNNER_TEMP/check_test_changes.py"
+          git show HEAD^1:scripts/check_test_changes.py > "$detector"
+          test -s "$detector" || { echo "::error::The check of test changes is empty."; exit 1; }
+          # A base whose copy approves by label compares the label's time with the merge commit's:
+          # release/0.22.0 until it has this workflow, then lcd and fcm until they take it.
+          since=()
+          if grep -q -e '"--since"' "$detector"; then
+            since=(--since "$(git show -s --format=%cI HEAD)")
+          fi
+          python3 -I "$detector" --base HEAD^1 --pr "$PR_NUMBER" "${since[@]}"

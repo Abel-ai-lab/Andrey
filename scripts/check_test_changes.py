@@ -37,33 +37,42 @@ function by function, and flags:
   ``pass``, ``...``, a docstring, or a plain return; one that moved to another file is not deleted;
 - a re-recorded baseline file: a changed or deleted file of ``baselines/`` or named for one, and a
   JSON baseline whose recorded values changed;
-- a change to this script or to the workflow job that runs it (see below), or to the pytest options
-  of ``pyproject.toml`` that choose the tests or judge them (``addopts``, ``testpaths``,
+- a change to this script or to the workflow file that runs it, to the pytest options of
+  ``pyproject.toml`` that choose the tests or judge them (``addopts``, ``testpaths``,
   ``norecursedirs``, ``python_files``, ``python_classes``, ``python_functions``, ``xfail_strict``,
-  ``filterwarnings``).
+  ``filterwarnings``), to a ``conftest.py`` in the root, or to another file that pytest can take its
+  options from (such as ``pytest.ini``, ``tox.ini``, or ``setup.cfg``), in the root or below
+  ``tests/`` and ``qa/``.
 
-An added test, a tightened tolerance, and a test that only moved or was renamed are not flagged. It
-cannot see an assertion rewritten to a weaker one, a tolerance passed through a variable, a check
-that moved into a helper, a call of a function of ``qa/`` that was removed, a nested function of
-``qa/`` that was deleted, a ``collect_ignore`` or ``__test__`` set through a value it cannot read,
-or an existing test pointed at a new baseline file, so a pass is necessary and not sufficient.
+An added test, a tightened tolerance, and a test that only moved or was renamed are not flagged; a
+renamed test whose body also changed reads as a deletion and an addition. It cannot see an assertion
+rewritten to a weaker one, a tolerance passed through a variable, a check that moved into a helper,
+a call of a function of ``qa/`` that was removed, a nested function of ``qa/`` that was deleted, a
+``collect_ignore`` or ``__test__`` set through a value it cannot read, an existing test pointed at a
+new baseline file, a test moved into a folder that pytest does not search or below a new autouse
+fixture that skips, or the tests that a workflow selects, so a pass is necessary and not sufficient.
 
-The script prints each flagged change with its reason and exits 1 unless the pull request carries
-the label ``test-change-approved``, which a maintainer sets after reading the flags. Run it in a
-checkout with the history of ``--base``; a pull request's merge commit is ``HEAD`` and its first
-parent ``HEAD^1``. ``--pr`` reads the label's events from GitHub with ``gh`` (``GH_TOKEN`` and
-``GITHUB_REPOSITORY`` set). The label approves only the head it was set after: one set before
-``--since``, the time the head last changed, is stale, so a push withdraws the approval and a
-maintainer removes the label and sets it again after reading the new flags. It exits 2 when it
-cannot decide.
+The script prints each flagged change with its reason, the hash of the changes it read, and the line
+that approves them. It exits 0 when nothing is flagged or ``--pr`` names a pull request that has an
+approval, 1 when a flag is not approved, and 2 when it cannot decide. An approval is a review by one
+of ``APPROVERS`` that approves or comments and whose whole body is the line
+``test-changes-approved: <hash>``. A review that was dismissed or edited approves nothing.
 
-CI runs the copy of this script that the base branch has, never the pull request's own, so a pull
-request cannot loosen the check it is judged by: it flags a change to this file, and to the
-workflow job that runs it, like any other change to a test. The workflow file itself is the pull
-request's, so a change to the rest of it that stops the job is for a reviewer to catch: the job is
-a required status check, and ``.github/`` and this script have code owners.
+The hash covers every changed file the script reads (``READ``), by path, mode, old blob, and new
+blob, and the base's copy of the script. A push that leaves those files alone keeps the approval; a
+change to one of them, or a new version of the script on the base, needs a new approval. A run on a
+branch prints the hash that the pull request's check prints, unless the base has since changed one
+of those files.
 
-    python3 scripts/check_test_changes.py --base HEAD^1 --pr 123 --since 2026-11-20T12:00:00Z
+CI runs the copy of this script that the base branch has, never the pull request's own. The check
+stops a careless change, not a deliberate one: the workflow file is the pull request's own, and
+whoever holds a token of an approver's account can submit the review.
+
+Run it in a checkout with the history of ``--base``; a pull request's merge commit is ``HEAD`` and
+its first parent ``HEAD^1``. ``--pr`` reads the reviews from GitHub with ``gh`` (``GH_TOKEN`` and
+``GITHUB_REPOSITORY`` set).
+
+    python3 scripts/check_test_changes.py --base HEAD^1 --pr 123
 """
 
 from __future__ import annotations
@@ -72,6 +81,7 @@ import argparse
 import ast
 import copy
 import fnmatch
+import hashlib
 import json
 import math
 import operator
@@ -82,14 +92,39 @@ import sys
 import tomllib
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Sequence
-from datetime import datetime
 from typing import Any, NamedTuple
 
-LABEL = "test-change-approved"
 ROOTS = ("tests", "qa")
-# This script and the workflow whose job runs it: a change to either needs the label too.
+# This script and the workflow that runs it: a change to either needs approval too.
 DETECTOR = "scripts/check_test_changes.py"
-WORKFLOW = ".github/workflows/ci.yml"
+WORKFLOW = ".github/workflows/test-changes.yml"
+# The files besides ``pyproject.toml`` that pytest takes its options from, by name.
+PYTEST_FILES = (
+    "pytest.toml",
+    ".pytest.toml",
+    "pytest.ini",
+    ".pytest.ini",
+    "tox.ini",
+    "setup.cfg",
+)
+# Every path the script reads for flags: the hash of an approval covers the changed files of these.
+READ = (*ROOTS, "pyproject.toml", "conftest.py", *PYTEST_FILES, WORKFLOW, DETECTOR)
+# The GitHub accounts whose review approves a flagged change.
+APPROVERS = frozenset({"Shu-Wan"})
+# The body of a review that approves the changes whose hash follows this word.
+APPROVAL = "test-changes-approved:"
+REVIEWS = """
+query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(first: 100, after: $endCursor) {
+        nodes { author { __typename login } body state lastEditedAt }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}
+"""
 # The conftest names that make pytest skip collecting from a path, and the xunit-style setups.
 COLLECT_IGNORES = frozenset({"collect_ignore", "collect_ignore_glob"})
 PYTEST_FIXTURES = frozenset({"pytest.fixture", "pytest.yield_fixture"})
@@ -1499,6 +1534,12 @@ def _hook(unit: Unit) -> bool:
     return unit.is_function and unit.qualname.rsplit(".", 1)[-1].startswith("pytest_")
 
 
+def _hook_code(unit: Unit) -> str:
+    """Return what a pytest hook does: its decorators, arguments, and body without the docstring."""
+    assert isinstance(unit.node, ast.FunctionDef | ast.AsyncFunctionDef)
+    return "".join(ast.dump(d) for d in unit.node.decorator_list) + _body_key(unit)
+
+
 def _xunit(unit: Unit) -> bool:
     """Whether a unit is an xunit-style setup that pytest runs: ``setup_module`` and the like.
 
@@ -1516,7 +1557,7 @@ def _xunit(unit: Unit) -> bool:
 def _stops_tests(unit: Unit, was: Unit | None) -> str:
     """Return why a unit, new or changed, stops tests that exist from running; "" if it does not."""
     if _hook(unit):
-        same = was is not None and _hook(was) and ast.dump(was.node) == ast.dump(unit.node)
+        same = was is not None and _hook(was) and _hook_code(was) == _hook_code(unit)
         return "" if same else "pytest hook added or changed"
     skips = any(_markers(unit._replace(inherited=[])).values())
     if skips and _autouse(unit) and not (was is not None and _autouse(was)):
@@ -1549,6 +1590,7 @@ def _skipping(units: dict[str, Unit], old_units: dict[str, Unit]) -> list[Findin
     return findings
 
 
+DELETED = "test deleted"
 QA_DELETED = "function of qa/ deleted"
 
 
@@ -1607,7 +1649,7 @@ def analyze(changes: Sequence[Change]) -> list[Finding]:
             line = getattr(error, "lineno", None) or 1
             findings.append(Finding(change.path, line, "", f"does not parse: {error}"))
             continue
-        reason = "test deleted"
+        reason = DELETED
         if _collected(change.old_path) and not _collected(change.path):
             # Renamed out of the names pytest collects: the tests are gone, not moved.
             reason = f"test no longer collected: the file was renamed to {change.path}"
@@ -1784,53 +1826,27 @@ def _pytest_options(root: str, revision: str) -> dict[str, Any]:
         return {}
 
 
-def workflow_jobs(workflow: str) -> list[tuple[int, str]]:
-    """Return the jobs of a workflow file that run this script, found by content: (line, text).
-
-    A job is the mapping under its name in ``jobs:``, up to the next line at or left of its name.
-    Its text leaves out blank lines and comments, so a reworded comment is not a change, and keeps
-    the job's own condition, runner, and permissions, which decide whether its steps run.
-    """
-    lines = workflow.splitlines()
-    name = DETECTOR.rsplit("/", 1)[-1][:-3]
-    heads = [i for i, line in enumerate(lines) if re.fullmatch(r"jobs:\s*", line)]
-    if not heads:
-        return []
-
-    def content(i: int) -> bool:
-        return bool(lines[i].strip()) and not lines[i].lstrip().startswith("#")
-
-    def indent(i: int) -> int:
-        return len(lines[i]) - len(lines[i].lstrip())
-
-    rest = [i for i in range(heads[0] + 1, len(lines)) if content(i)]
-    if not rest:
-        return []
-    column = indent(rest[0])
-    starts = [i for i in rest if indent(i) == column]
-    jobs = []
-    for start, stop in zip(starts, [*starts[1:], len(lines)]):
-        end = next((i for i in rest if i > start and indent(i) < column), len(lines))
-        block = [lines[i].rstrip() for i in range(start, min(stop, end)) if content(i)]
-        if any(name in line for line in block):
-            jobs.append((start + 1, "\n".join(block)))
-    return jobs
-
-
 def guard_findings(base: str, head: str, root: str) -> list[Finding]:
-    """Flag a change to this script or to the workflow job that runs it.
+    """Flag a change to this script, to its workflow, or to a file that pytest takes options from.
 
-    CI runs the copy of this script on the base branch, so a pull request cannot loosen the check
-    it is judged by without a maintainer reading the change. A file the base does not have yet is
-    not a change.
+    CI runs the copy of this script on the base branch, so a pull request that loosens the check is
+    judged without its own change. A script or workflow that the base does not have yet is not a
+    change; a new file with pytest options is one.
     """
     merge_base = _git("merge-base", base, head, root=root).decode().strip()
+    command = ["diff-tree", "-r", "-z", "--name-only", "--no-renames", merge_base, head, "--"]
     findings = []
-    if _exists(root, merge_base, DETECTOR):
-        if not _exists(root, head, DETECTOR):
-            findings.append(Finding(DETECTOR, 0, "", "this check was deleted"))
-        elif _show(root, head, DETECTOR) != _show(root, merge_base, DETECTOR):
-            findings.append(Finding(DETECTOR, 0, "", "this check changed"))
+    for path in _git(*command, *READ, root=root).decode("utf-8", "surrogateescape").split("\0"):
+        folder, _, name = path.rpartition("/")
+        if path in (DETECTOR, WORKFLOW):
+            what = "this check" if path == DETECTOR else "the workflow that runs this check"
+            if not _exists(root, head, path):
+                findings.append(Finding(path, 0, "", f"{what} was deleted"))
+            elif _exists(root, merge_base, path):
+                findings.append(Finding(path, 0, "", f"{what} changed"))
+        elif path == "conftest.py" or name in PYTEST_FILES or (folder and name == "pyproject.toml"):
+            reason = "a file that can choose the tests pytest runs was added, changed, or deleted"
+            findings.append(Finding(path, 0, "", reason))
     changed = [
         key
         for key in PYTEST_OPTIONS
@@ -1839,18 +1855,6 @@ def guard_findings(base: str, head: str, root: str) -> list[Finding]:
     if changed:
         reason = f"pytest options that choose or judge the tests changed: {', '.join(changed)}"
         findings.append(Finding("pyproject.toml", 0, "", reason))
-    if _exists(root, merge_base, WORKFLOW):
-        before = workflow_jobs(_show(root, merge_base, WORKFLOW).decode("utf-8", "replace"))
-        text = (
-            _show(root, head, WORKFLOW).decode("utf-8", "replace")
-            if _exists(root, head, WORKFLOW)
-            else ""
-        )
-        after = workflow_jobs(text)
-        if before and [job for _, job in before] != [job for _, job in after]:
-            line = after[0][0] if after else 0
-            reason = "the workflow job that runs this check changed or was removed"
-            findings.append(Finding(WORKFLOW, line, "", reason))
     return findings
 
 
@@ -1863,26 +1867,56 @@ def report(findings: Sequence[Finding]) -> str:
         lines.append(f"{where}:{unit} {finding.reason}")
         lines += [f"    - {line}" for line in finding.before.splitlines()]
         lines += [f"    + {line}" for line in finding.after.splitlines()]
+    if any(finding.reason == DELETED for finding in findings):
+        lines.append("A renamed test whose body also changed reads as a deletion and an addition.")
     return "\n".join(lines)
 
 
-def _time(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+def change_hash(base: str, head: str, root: str) -> str:
+    """Hash the changed files the script reads and the base's copy of the script.
+
+    Renames count as a deletion and an addition, so the hash does not depend on how Git pairs them.
+    """
+    merge_base = _git("merge-base", base, head, root=root).decode().strip()
+    judge = _git("ls-tree", "-z", base, "--", DETECTOR, root=root)
+    # Per file: ":<old mode> <new mode> <old blob> <new blob> <status>", then its path.
+    raw = _git("diff-tree", "-r", "-z", "--no-renames", merge_base, head, "--", *READ, root=root)
+    return hashlib.sha256(judge + raw).hexdigest()
 
 
-def label_applied(repository: str, pull_request: str, label: str) -> datetime | None:
-    """Return when a pull request got the label it carries now, read from GitHub; else None."""
-    path = f"repos/{repository}/issues/{pull_request}/events"
-    jq = '.[] | [.event, (.label.name // ""), .created_at] | @tsv'
-    out = subprocess.run(
-        ["gh", "api", "--paginate", path, "--jq", jq], check=True, capture_output=True, text=True
-    ).stdout
-    applied = None
-    for line in out.splitlines():
-        event, name, when = line.split("\t")
-        if name == label and event in {"labeled", "unlabeled"}:
-            applied = _time(when) if event == "labeled" else None
-    return applied
+def pull_request_reviews(repository: str, pull_request: int) -> list[dict[str, Any]]:
+    """Read the reviews of a pull request from GitHub, whose REST API does not show an edit."""
+    owner, _, name = repository.partition("/")
+    command = ["gh", "api", "graphql", "--paginate", "--slurp", "-f", f"query={REVIEWS}"]
+    command += ["-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={pull_request}"]
+    out = subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
+    pages = [page["data"]["repository"]["pullRequest"]["reviews"] for page in json.loads(out)]
+    return [review for page in pages for review in page["nodes"]]
+
+
+def approval(reviews: Sequence[dict[str, Any]], line: str) -> tuple[str | None, list[str]]:
+    """Return the account whose review approves with the line, or None and why no review does.
+
+    The reasons cover only the reviews that mention an approval. A review has to be the line alone,
+    so that a pasted log, a quote, or a refusal that contains the line approves nothing.
+    """
+    rejected = []
+    for review in reviews:
+        if APPROVAL not in review["body"]:
+            continue
+        author = review["author"] or {"__typename": "", "login": "a deleted account"}
+        login = author["login"]
+        if author["__typename"] != "User" or login not in APPROVERS:
+            rejected.append(f"{login} is not one of the approvers")
+        elif review["state"] not in ("APPROVED", "COMMENTED"):
+            rejected.append(f"the review of {login} is {review['state'].lower()}")
+        elif review["lastEditedAt"] is not None:
+            rejected.append(f"the review of {login} was edited after it was submitted")
+        elif review["body"].strip() != line:
+            rejected.append(f"the whole body of the review of {login} is not the line above")
+        else:
+            return login, []
+    return None, rejected
 
 
 def _detail(error: Exception) -> str:
@@ -1896,16 +1930,9 @@ def main(argv: Sequence[str] = ()) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="the revision the change starts from")
     parser.add_argument("--head", default="HEAD", help="the revision to check (default HEAD)")
-    parser.add_argument("--pr", help="the pull request whose label approves the change")
-    parser.add_argument(
-        "--since",
-        help="the time the pull request's head last changed; a label set before it is stale",
-    )
+    parser.add_argument("--pr", type=int, help="the pull request whose reviews approve the change")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
-    parser.add_argument("--label", default=LABEL, help=f"the approving label (default {LABEL})")
     args = parser.parse_args(argv)
-    if args.pr and not args.since:
-        parser.error("--pr needs --since, the time of the pull request's last head change")
     try:
         root = _git("rev-parse", "--show-toplevel").decode().strip()
         changes, findings = load(args.base, args.head, root)
@@ -1915,27 +1942,29 @@ def main(argv: Sequence[str] = ()) -> int:
                 f"No change between {args.base} and {args.head} skips, loosens, or removes a test."
             )
             return 0
+        digest = change_hash(args.base, args.head, root)
+        line = f"{APPROVAL} {digest}"
         print(f"{len(findings)} flagged change(s) in tests/ and qa/:\n\n{report(findings)}\n")
-        applied = label_applied(args.repo, args.pr, args.label) if args.pr else None
-        since = _time(args.since) if args.since else None
+        print(f"The hash of these changes is {digest}. The line that approves them:\n\n{line}\n")
+        approver, rejected = None, []
+        if args.pr:
+            approver, rejected = approval(pull_request_reviews(args.repo, args.pr), line)
     except (subprocess.CalledProcessError, OSError, ValueError) as error:
         print(f"::error::The check of test changes could not run: {error} {_detail(error)}")
         return 2
-    if applied is not None and since is not None:
-        if applied > since:
-            print(f"::notice::The label {args.label} approves these changes.")
-            return 0
-        print(
-            f"::warning::The label {args.label} was set before the pull request's head last "
-            "changed, so it does not approve these changes."
-        )
+    if approver:
+        print(f"::notice::A review by {approver} approves these changes.")
+        return 0
+    for reason in rejected:
+        print(f"::warning::A review does not approve: {reason}.")
     for finding in findings:
         location = f"file={finding.path},line={max(finding.line, 1)}"
         print(f"::error {location},title=Test change needs approval::{finding.reason}")
     print(
-        "::error::The pull request skips, loosens, or removes tests, or re-records baselines. A "
-        f"maintainer who has read the flags above approves it by setting the label {args.label} "
-        "(remove it first if it is set), after the last push; then re-run this job."
+        "::error::The pull request skips, loosens, or removes tests, re-records baselines, or "
+        f"changes what decides which tests run. {' or '.join(sorted(APPROVERS))}, after reading "
+        "the flags above, approves it by submitting a review of the pull request (Comment is "
+        "enough) whose whole body is the approval line above."
     )
     return 1
 
