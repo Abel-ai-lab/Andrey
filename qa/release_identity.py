@@ -9,7 +9,8 @@ kernel, Python, NumPy, and SciPy, and on any difference that :data:`qa.identity_
 not list. The last job reads the manifests of every share (``--check``) and also fails unless each
 side holds every row of every fit exactly once. ``--corpus`` compares the generated datasets alone.
 
-With the head's own commit as the base, the run is a control: no difference is expected.
+With the head's own commit as the base, the run is a control: no difference is expected. Without
+``--base-tree`` it fits and checks the head alone, for manifests from macOS and Windows.
 
     python -m qa.release_identity --base-tree base --shard 1/6 -o manifests
     python -m qa.release_identity --base-tree base --check manifests
@@ -107,10 +108,11 @@ def shard(index: int, count: int) -> list[Share]:
 
 @dataclass(frozen=True)
 class Trees:
-    """The two source trees and their commits; ``base`` holds the previous release."""
+    """The two source trees and their commits; ``base`` holds the previous release, or is ``None``
+    when the head is fitted alone."""
 
-    base: Path
-    base_commit: str
+    base: Path | None
+    base_commit: str | None
     head_commit: str
 
     @property
@@ -118,10 +120,17 @@ class Trees:
         """Whether both sides are one commit, on which nothing may differ."""
         return self.base_commit == self.head_commit
 
-    def source(self, side: str) -> Path:
-        return ROOT if side == "head" else self.base
+    def sides(self, method: str) -> tuple[str, ...]:
+        """The sides ``method`` is fitted on."""
+        head_only = method in identity_base.HEAD_ONLY and not self.control
+        return SIDES[:1] if self.base is None or head_only else SIDES
 
-    def commit(self, side: str) -> str:
+    def source(self, side: str) -> Path:
+        tree = ROOT if side == "head" else self.base
+        assert tree is not None, "no base tree"
+        return tree
+
+    def commit(self, side: str) -> str | None:
         return self.head_commit if side == "head" else self.base_commit
 
 
@@ -144,8 +153,9 @@ def pins(lock: str) -> dict[str, list[str]]:
     return {n: sorted(p["version"] for p in packages if p["name"] == n) for n in NUMERIC}
 
 
-def read_trees(base: Path) -> Trees:
-    """Return the trees after checking that ``base`` is one this release can be compared with.
+def read_trees(base: Path | None) -> Trees:
+    """Return the trees after checking that ``base``, if any, is one this release can be compared
+    with.
 
     Raises
     ------
@@ -154,14 +164,18 @@ def read_trees(base: Path) -> Trees:
         tracked file of a tree is changed, or if the two trees lock different versions of a
         :data:`NUMERIC` package.
     """
+    if base is None:
+        return Trees(None, None, clean_commit(ROOT))
     trees = Trees(base.resolve(), clean_commit(base), clean_commit(ROOT))
-    version = tomllib.loads((base / "pyproject.toml").read_text())["project"]["version"]
+    project = (base / "pyproject.toml").read_text(encoding="utf-8")
+    version = tomllib.loads(project)["project"]["version"]
     if not trees.control and version != identity_base.BASE:
         raise ValueError(
             f"the base tree is Andrey {version}, but qa/identity_base.py is for "
             f"{identity_base.BASE}: rewrite its stand-ins and expected differences first"
         )
-    base_pins, head_pins = (pins((tree / "uv.lock").read_text()) for tree in (base, ROOT))
+    locks = [(tree / "uv.lock").read_text(encoding="utf-8") for tree in (base, ROOT)]
+    base_pins, head_pins = map(pins, locks)
     if base_pins != head_pins or not all(head_pins.values()):
         raise ValueError(f"uv.lock pins other numeric packages: {base_pins} -> {head_pins}")
     return trees
@@ -267,10 +281,9 @@ def run_shard(fits: list[Share], trees: Trees, out: Path) -> list[str]:
     """Fit both sides of every share, one after the other, and return each problem found."""
     problems = []
     for share in fits:
-        head_only = share.method in identity_base.HEAD_ONLY and not trees.control
         manifests = {}
         found = []
-        for side in SIDES[: 1 if head_only else 2]:
+        for side in trees.sides(share.method):
             print(f"\n=== {share.name}, {side}", flush=True)
             status = fit(side, share, trees, out)
             path = out / side / f"{share.name}.json"
@@ -306,9 +319,7 @@ def check(directory: Path, trees: Trees) -> list[str]:
     problems = []
     n_rows: Counter[str] = Counter()
     for method in identity.FITS:
-        for side in SIDES:
-            if side == "base" and method in identity_base.HEAD_ONLY and not trees.control:
-                continue
+        for side in trees.sides(method):
             rows = [r for m in manifests[side].values() for r in m["rows"] if r["method"] == method]
             problems += row_problems(side, method, rows)
             n_rows[side] += len(rows)
@@ -333,18 +344,18 @@ def corpus(trees: Trees) -> list[str]:
     """Return each dataset of the corpus that differs between the head, the previous release's
     package under the head's harness, and that release's own harness and package."""
 
-    def hashes(tree: Path, cwd: Path, *flags: str) -> dict[str, str]:
+    def hashes(side: str, cwd: Path, *flags: str) -> dict[str, str]:
         command = [sys.executable, str(ROOT / "qa" / "corpus_hash.py"), *flags]
-        env = {**os.environ, "PYTHONPATH": str(tree / "src")}
+        env = {**os.environ, "PYTHONPATH": str(trees.source(side) / "src")}
         run = subprocess.run(command, cwd=cwd, env=env, check=True, stdout=subprocess.PIPE)
         return json.loads(run.stdout)
 
-    head = hashes(ROOT, ROOT)
+    head = hashes("head", ROOT)
     stand_ins = () if trees.control else ("--base",)
     problems = []
     for name, other in (
-        ("the head's harness on the base's package", hashes(trees.base, ROOT, *stand_ins)),
-        ("the base's own harness and package", hashes(trees.base, trees.base)),
+        ("the head's harness on the base's package", hashes("base", ROOT, *stand_ins)),
+        ("the base's own harness and package", hashes("base", trees.source("base"))),
     ):
         found = corpus_differences(head, other, control=trees.control)
         print(f"{name}: {len(other)} datasets, {len(head)} on the head")
@@ -371,7 +382,7 @@ def corpus_differences(head: dict[str, str], base: dict[str, str], *, control: b
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--base-tree", type=Path, required=True, help="the previous release's tree")
+    ap.add_argument("--base-tree", type=Path, help="the previous release's tree")
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--shard", type=identity.parse_part, metavar="K/N", help="fit share K of N")
     what.add_argument("--check", type=Path, metavar="DIR", help="judge the manifests of every job")
@@ -380,13 +391,15 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if (args.shard is None) != (args.out is None):
         ap.error("--shard and -o go together")
+    if args.corpus and args.base_tree is None:
+        ap.error("--corpus needs --base-tree")
     try:
         trees = read_trees(args.base_tree)
     except ValueError as error:
         print(f"FAILED: {error}")
         return 1
     kind = "a control run on one commit" if trees.control else f"base {trees.base_commit}"
-    print(f"head {trees.head_commit}, {kind}")
+    print(f"head {trees.head_commit}, {kind if trees.base else 'no base'}")
     if args.shard:
         problems = run_shard(shard(*args.shard), trees, args.out)
     elif args.check:

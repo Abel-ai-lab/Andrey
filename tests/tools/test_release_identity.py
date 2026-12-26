@@ -212,6 +212,17 @@ def test_a_missing_or_repeated_row_and_a_changed_one_fail(tmp_path) -> None:
     assert "PC: graph differs" in problems(lambda rows: rows[0].update(graph_hash="x"))[0]
 
 
+def test_the_head_alone_needs_no_base_manifest(tmp_path) -> None:
+    alone = ri.Trees(None, None, HEAD)
+    _write(tmp_path)
+    for path in (tmp_path / "base").iterdir():
+        path.unlink()
+    assert ri.check(tmp_path, alone) == []
+    assert ri.check(tmp_path, TREES)
+    (tmp_path / "head" / "PC.json").unlink()
+    assert "head PC: " in ri.check(tmp_path, alone)[0]
+
+
 # ---- the trees ----
 
 

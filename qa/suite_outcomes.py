@@ -7,8 +7,9 @@ it writes the collected ids instead:
     python -m pytest tests -p qa.suite_outcomes --outcomes all.tsv --collect-only -q
     python -m pytest tests -p qa.suite_outcomes --outcomes 1.tsv --shard 1/2 -n logical
 
-As a command it checks the files of a split run against the collected ids, and compares two whole
-runs, such as the release gates' on two machines, test by test:
+As a command it checks the files of a split run against the collected ids, of which each job may
+write its own list, all alike, and compares two whole runs, such as the release gates' on two
+machines, test by test:
 
     python -m qa.suite_outcomes --collected all.tsv --ran 1.tsv 2.tsv -o suite.tsv
     python -m qa.suite_outcomes --compare one.tsv other.tsv
@@ -137,7 +138,9 @@ def summary(outcomes: dict[str, tuple[str, str]]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--collected", type=Path, metavar="FILE", help="the ids of the whole suite")
+    ap.add_argument(
+        "--collected", nargs="+", type=Path, metavar="FILE", help="the ids of the whole suite"
+    )
     ap.add_argument("--ran", nargs="+", type=Path, metavar="FILE", help="the split run's outcomes")
     ap.add_argument("-o", "--out", type=Path, help="with --ran, write the whole run's outcomes")
     ap.add_argument("--compare", nargs=2, type=Path, metavar=("ONE", "OTHER"))
@@ -152,7 +155,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{summary(one)}\n{summary(other)}\n{len(found)} differ")
         return 1 if found else 0
     jobs = [read(path) for path in args.ran]
-    problems = split_problems(read(args.collected), jobs)
+    collected, *others = map(read, args.collected)
+    problems = split_problems(collected, jobs)
+    problems += [
+        f"{path} collected other tests than {args.collected[0]}"
+        for path, other in zip(args.collected[1:], others, strict=True)
+        if other.keys() != collected.keys()
+    ]
     whole = {name: found for job in jobs for name, found in job.items()}
     if args.out:
         write(args.out, whole)

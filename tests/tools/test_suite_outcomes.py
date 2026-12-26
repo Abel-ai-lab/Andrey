@@ -121,6 +121,16 @@ def test_a_run_that_is_not_the_whole_suite_fails(jobs, message, tmp_path, capsys
     assert message in capsys.readouterr().out
 
 
+def test_jobs_that_collected_different_tests_fail(tmp_path, capsys) -> None:
+    command = _files(tmp_path, COLLECTED, JOBS)
+    same, less = tmp_path / "same.tsv", tmp_path / "less.tsv"
+    so.write(same, COLLECTED)
+    so.write(less, {name: found for name, found in COLLECTED.items() if name != "d"})
+    assert so.main([*command[:2], str(same), *command[2:]]) == 0
+    assert so.main([*command[:2], str(less), *command[2:]]) == 1
+    assert "less.tsv collected other tests" in capsys.readouterr().out
+
+
 def test_two_runs_compare_by_outcome_and_not_by_reason(tmp_path, capsys) -> None:
     one, other = tmp_path / "one.tsv", tmp_path / "other.tsv"
     so.write(one, JOBS[0])
