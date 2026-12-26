@@ -469,6 +469,8 @@ gh workflow run release-gates.yml --ref release/<x.y.z> -f base=v<previous relea
   method's result on purpose adds the difference with its CHANGELOG entry, before any fit shows it.
 - `scripts/public_names.py` compares the public names, parameters, and defaults of both releases, and
   fails on a change the CHANGELOG does not name above the previous release's heading.
+- The GPU checks and the benchmark harness's tests run on the gate machine only: no hosted runner has
+  a GPU, or the disk for the harness environments.
 - A pull request that changes `release-gates.yml` runs its first job alone.
 
 The `outcomes` artifact holds each test's outcome. The gate machine writes the same file, and the
