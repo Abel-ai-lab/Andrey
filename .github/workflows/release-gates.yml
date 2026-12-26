@@ -6,10 +6,11 @@ run-name: >-
 
 # The checks a release passes before its tag, run by hand on `release/<x.y.z>` against the previous
 # release's tag: the whole test suite, the suite at the lowest versions, every identity fit on both
-# releases, the generated datasets and the public names of both, a scan for secrets, and the suite
-# and the identity fits on macOS and Windows. The last job, `verdict`, checks that no test and no
-# fit is missing. With `control` as the base, the head is compared with itself, and every comparison
-# must be equal. A pull request that changes this file runs the first job alone. See docs/docs/ci.md.
+# releases, the generated datasets and the public names of both, and a scan for secrets. The last
+# job, `verdict`, checks that no test and no fit is missing. With `control` as the base, the head is
+# compared with itself, and every comparison must be equal. A pull request that changes this file
+# runs the first job alone. macOS and Windows have their own run, cross-platform.yml. See
+# docs/docs/ci.md.
 on:
   workflow_dispatch:
     inputs:
@@ -17,10 +18,6 @@ on:
         description: The previous release's tag (v0.21.0), or control to compare the head with itself
         type: string
         required: true
-      platforms:
-        description: Also run the suite and the identity fits on macOS and Windows
-        type: boolean
-        default: true
   pull_request:
     paths: [.github/workflows/release-gates.yml]
 
@@ -29,6 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  CONTROL: ${{ inputs.base == 'control' && 'yes' || '' }}  # empty in any other run
   ANDREY_DEVICE: cpu
   OMP_NUM_THREADS: 1
   OPENBLAS_NUM_THREADS: 1
@@ -75,6 +73,10 @@ jobs:
             echo "::error::$BASE is not an ancestor of the head"
             exit 1
           fi
+          if [ "$BASE" != control ] && [ "$sha" = "$(git rev-parse HEAD)" ]; then
+            echo "::error::$BASE is the head itself; only a control run compares a commit with itself"
+            exit 1
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           {
             echo "- Head: $(git rev-parse HEAD), tree $(git rev-parse 'HEAD^{tree}')"
@@ -103,10 +105,11 @@ jobs:
       - &setup-uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - &sync
-        name: Sync with every extra on Python 3.14
+        name: Sync with every extra and the docs group on Python 3.14
+        # The tests of the docs site import the docs group.
         run: |
           uv python install 3.14
-          uv sync --locked --all-extras --python 3.14
+          uv sync --locked --all-extras --group docs --python 3.14
       - name: Collect every test
         run: |
           uv run --no-sync python -m pytest tests --collect-only -q \
@@ -126,8 +129,8 @@ jobs:
 
   lowest:
     # The suite without the `release`-marked checks on Python 3.11, with every direct dependency at
-    # the lowest version pyproject.toml allows. The pytest tools install apart: at their own lowest
-    # versions they do not run the suite.
+    # the lowest version pyproject.toml allows. The pytest tools, which do not run the suite at their
+    # own lowest versions, and what the docs site's tests import install apart.
     needs: setup
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -143,7 +146,7 @@ jobs:
         run: |
           uv venv --python 3.11 .venv-lowest
           uv pip install -p .venv-lowest --resolution lowest-direct -e ".[torch,viz]"
-          uv pip install -p .venv-lowest pytest pytest-xdist
+          uv pip install -p .venv-lowest pytest pytest-xdist ablog nbclient resvg-py
           uv pip list -p .venv-lowest
       - name: Collect every test
         run: |
@@ -184,7 +187,7 @@ jobs:
       - *sync
       - name: Fit both sides of share ${{ matrix.shard }}
         run: |
-          uv run --no-sync python -u -m qa.release_identity --base-tree base \
+          uv run --no-sync python -u -m qa.release_identity --base-tree base ${CONTROL:+--control} \
             --shard ${{ matrix.shard }} -o manifests
       - name: Upload the manifests
         if: always()
@@ -204,7 +207,7 @@ jobs:
       - *setup-uv
       - *sync
       - name: The generated datasets are the base's
-        run: uv run --no-sync python -m qa.release_identity --base-tree base --corpus
+        run: uv run --no-sync python -m qa.release_identity --base-tree base ${CONTROL:+--control} --corpus
       - name: The CHANGELOG names every public change
         if: ${{ !cancelled() }}
         run: uv run --no-sync python scripts/public_names.py --base-tree base
@@ -229,25 +232,35 @@ jobs:
           echo "$SHA256  $RUNNER_TEMP/$file" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" gitleaks
       - name: No secret in the release's commits
-        # The scan first has to find a made-up key in a repository of one commit.
+        # `git log -p` leaves out what a merge commit itself adds. With the options here it shows it,
+        # and the scan first has to find a made-up key that only a merge commit adds.
         run: |
-          planted="$RUNNER_TEMP/planted"
-          git init -q "$planted"
-          printf 'aws_key = "AKIA%s"\n' Q3EGRZ7X2MWB5TNC > "$planted/settings.py"
-          git -C "$planted" add settings.py
-          git -C "$planted" -c user.name=t -c user.email=t@example.com commit -q -m planted
+          scan() {
+            "$RUNNER_TEMP/gitleaks" git "$1" --no-banner --redact --exit-code 3 \
+              --log-opts="--diff-merges=first-parent $2"
+          }
+          planted() { git -C "$RUNNER_TEMP/planted" -c user.name=t -c user.email=t@example.com "$@"; }
+          git init -q -b main "$RUNNER_TEMP/planted"
+          planted commit -q --allow-empty -m first
+          planted checkout -q -b side
+          planted commit -q --allow-empty -m side
+          planted checkout -q main
+          planted merge -q --no-ff --no-commit side
+          printf 'aws_key = "AKIA%s"\n' Q3EGRZ7X2MWB5TNC > "$RUNNER_TEMP/planted/settings.py"
+          planted add settings.py
+          planted commit -q -m merge
           status=0
-          "$RUNNER_TEMP/gitleaks" git "$planted" --no-banner --redact --exit-code 3 || status=$?
+          scan "$RUNNER_TEMP/planted" main || status=$?
           if [ "$status" -ne 3 ]; then
             echo "::error::the scan did not find the planted key (exit status $status)"
             exit 1
           fi
-          "$RUNNER_TEMP/gitleaks" git . --no-banner --redact --log-opts="$BASE_SHA..HEAD"
+          scan . "${BASE_SHA:?the setup job gave no base}..HEAD"
       - name: No link to an AI tool's session
         if: ${{ !cancelled() }}
         run: |
           pattern='claude[.]ai/|Claude[-]Session'
-          git log --format='%h %B' "$BASE_SHA..HEAD" > "$RUNNER_TEMP/messages"
+          git log --format='%h %B' "${BASE_SHA:?the setup job gave no base}..HEAD" > "$RUNNER_TEMP/messages"
           # A search exits 1 when nothing matches; 0 is a match, and any other status an error.
           messages=0
           grep -nE "$pattern" "$RUNNER_TEMP/messages" || messages=$?
@@ -257,72 +270,31 @@ jobs:
             echo "::error::a commit message or a file links an AI tool's session"
             exit 1
           fi
-      - name: What is open in the release's milestone
-        # Listed for the release manager; an open issue does not fail the run.
-        if: ${{ !cancelled() && startsWith(github.ref_name, 'release/') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#release/}"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/milestones?state=all&per_page=100" \
-            --jq '.[] | "\(.title)\t\(.number)"' > "$RUNNER_TEMP/milestones"
-          number=$(awk -F '\t' -v title="$version" '$1 == title { print $2 }' "$RUNNER_TEMP/milestones")
-          if [ -z "$number" ]; then
-            echo "::error::no milestone is named $version"
-            exit 1
-          fi
-          {
-            echo "Open in milestone $version:"
-            gh api --paginate \
-              "repos/$GITHUB_REPOSITORY/issues?milestone=$number&state=open&per_page=100" \
-              --jq '.[] | "- #\(.number) \(.title)"'
-            echo "Open pull requests into $GITHUB_REF_NAME:"
-            gh api --paginate \
-              "repos/$GITHUB_REPOSITORY/pulls?base=$GITHUB_REF_NAME&state=open&per_page=100" \
-              --jq '.[] | "- #\(.number) \(.title)"'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-
-  platforms:
-    needs: setup
-    if: github.event_name == 'workflow_dispatch' && inputs.platforms
-    uses: ./.github/workflows/cross-platform.yml
-    with:
-      suite: full
-
   verdict:
     # The result of the gates. It reads what every job handed over, so a job that did not run, or
-    # ran less than its share, fails here. The macOS and Windows results are listed and not judged.
-    needs: [setup, suite, lowest, identity, surface, repository, platforms]
-    if: always() && github.event_name == 'workflow_dispatch'
+    # ran less than its share, fails here. A cancelled run cancels it too: under `always()` it would
+    # go on without its checks.
+    needs: [setup, suite, lowest, identity, surface, repository]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - *checkout
+      - *checkout-base
+      - *setup-uv
+      - *sync
+      - name: Download what the jobs handed over
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: jobs
       - name: Every job passed
+        if: ${{ !cancelled() }}
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<< "$NEEDS" \
             | tee -a "$GITHUB_STEP_SUMMARY"
-          jq -e 'del(.platforms) | all(.[]; .result == "success")' <<< "$NEEDS"
-      - if: ${{ !cancelled() }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - if: ${{ !cancelled() }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.setup.outputs.base }}
-          path: base
-      - if: ${{ !cancelled() }}
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Sync with every extra on Python 3.14
-        if: ${{ !cancelled() }}
-        run: |
-          uv python install 3.14
-          uv sync --locked --all-extras --python 3.14
-      - name: Download what the jobs handed over
-        if: ${{ !cancelled() }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          path: jobs
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
       - name: The suite's jobs ran every test once
         if: ${{ !cancelled() }}
         run: |
@@ -338,31 +310,8 @@ jobs:
         run: |
           mkdir manifests
           cp -R jobs/identity-*/. manifests
-          uv run --no-sync python -m qa.release_identity --base-tree base --check manifests \
+          uv run --no-sync python -m qa.release_identity --base-tree base ${CONTROL:+--control} --check manifests \
             | tee -a "$GITHUB_STEP_SUMMARY"
-      # ---- macOS and Windows against Linux: the comparison goes here ----
-      # Which differences count against a platform is not settled, so this step only checks what the
-      # platforms' jobs handed over, and its failure does not fail the gates. The comparison reads
-      # `manifests` and `lowest.tsv` or `suite.tsv` above (Linux) and the files below.
-      - name: What macOS and Windows ran
-        if: ${{ !cancelled() && inputs.platforms }}
-        continue-on-error: true
-        run: |
-          {
-            status=0
-            for os in macOS Windows; do
-              for python in 3.11 3.14; do
-                echo "$os, Python $python"
-                uv run --no-sync python -m qa.suite_outcomes \
-                  --collected jobs/platform-suite-$os-$python-*/collected.tsv \
-                  --ran jobs/platform-suite-$os-$python-*/ran.tsv -o "$os-$python.tsv" || status=1
-              done
-              mkdir "manifests-$os"
-              cp -R jobs/platform-identity-$os-*/manifests/. "manifests-$os" || status=1
-              uv run --no-sync python -m qa.release_identity --check "manifests-$os" || status=1
-            done
-            exit $status
-          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload each test's outcome
         # `python -m qa.suite_outcomes --compare` compares it with another machine's.
         if: ${{ !cancelled() }}

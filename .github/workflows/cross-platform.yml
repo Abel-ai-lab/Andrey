@@ -3,17 +3,12 @@ name: cross-platform
 # On macOS and Windows: installs the core wheel and runs the CLI and small fits. On macOS, also runs
 # the unit tests with torch on the CPU. A run with `suite: full` runs instead, on macOS and Windows,
 # the whole test suite without the `release`-marked checks and every fit of the identity check
-# (qa/release_identity.py), both in shards. The release gates (release-gates.yml) call that run;
-# their own jobs are the Linux side. Runs on demand and on pull requests that change this file; see
+# (qa/release_identity.py), both in shards; it is part of each release's checks, beside
+# release-gates.yml on Linux. Runs on demand and on pull requests that change this file; see
 # docs/docs/ci.md.
 on:
   pull_request:
     paths: [.github/workflows/cross-platform.yml]
-  workflow_call:
-    inputs:
-      suite:
-        type: string
-        required: true
   workflow_dispatch:
     inputs:
       suite:
@@ -30,8 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  # A run that another workflow calls is one of that workflow's jobs, which cancels it itself.
-  group: cross-platform-${{ github.workflow == 'cross-platform' && github.ref || github.run_id }}
+  group: cross-platform-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -261,32 +255,27 @@ jobs:
           numpy.show_config()
           print(json.dumps(threadpoolctl.threadpool_info(), indent=1))
           EOF
-      - name: Collect every test
-        run: |
-          uv run --no-sync python -m pytest tests -m "not release" --collect-only -q \
-            -p qa.suite_outcomes --outcomes collected.tsv | tail -n 2
       - name: Tests, shard ${{ matrix.shard }}
         # pytest-timeout ends a test that hangs, such as a worker pool under spawn, after 15 minutes.
         run: |
           uv pip install pytest-timeout
           uv run --no-sync python -m pytest tests -m "not release" --shard ${{ matrix.shard }} \
-            -n logical --dist loadfile -q -rs --durations=25 --timeout=900 \
-            -p qa.suite_outcomes --outcomes ran.tsv --junitxml=junit.xml 2>&1 | tee pytest.log
-      - name: Upload the outcomes, the JUnit XML, and the log
+            -n logical --dist loadfile -q -rs --durations=25 --timeout=900 --junitxml=junit.xml \
+            2>&1 | tee pytest.log
+      - name: Upload the JUnit XML and the log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: platform-suite-${{ runner.os }}-${{ matrix.python-version }}-${{ strategy.job-index }}
           path: |
-            collected.tsv
-            ran.tsv
             junit.xml
             pytest.log
           if-no-files-found: warn
 
   identity:
-    # Every fit of the identity check with its refits, on the head alone: the release gates fit it
-    # on Linux with the same flags. A fit that raises leaves the others' manifests.
+    # Every fit of the identity check with its refits, on the head alone, with the flags the release
+    # gates use on Linux: a refit in another column order or with worker processes must be equal. A
+    # fit that raises leaves the others' manifests.
     if: inputs.suite == 'full'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300

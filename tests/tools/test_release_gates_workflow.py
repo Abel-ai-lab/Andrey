@@ -18,8 +18,6 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 GATES = yaml.safe_load((WORKFLOWS / "release-gates.yml").read_text(encoding="utf-8"))
 PLATFORMS = yaml.safe_load((WORKFLOWS / "cross-platform.yml").read_text(encoding="utf-8"))
 JOBS = GATES["jobs"]
-#: The jobs whose results the verdict lists and does not judge.
-LISTED = {"platforms"}
 
 bash = pytest.mark.skipif(sys.platform == "win32", reason="the gates' steps run in bash on Linux")
 
@@ -71,7 +69,9 @@ def repo(tmp_path) -> Path:
 
 def test_the_verdict_reads_every_job() -> None:
     assert set(JOBS["verdict"]["needs"]) == JOBS.keys() - {"verdict"}
-    assert "always()" in JOBS["verdict"]["if"], "a failed job would skip the verdict"
+    condition = JOBS["verdict"]["if"]
+    assert "!cancelled()" in condition, "a failed job would skip the verdict"
+    assert "always()" not in condition, "a cancelled run would keep the verdict without its checks"
 
 
 def test_a_pull_request_runs_the_first_job_alone() -> None:
@@ -104,10 +104,7 @@ def test_every_action_is_pinned_to_a_commit() -> None:
         assert all(re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", action) for action in uses), uses
 
 
-def test_macos_and_windows_run_the_full_jobs_of_one_workflow() -> None:
-    call = JOBS["platforms"]
-    assert call["uses"] == "./.github/workflows/cross-platform.yml"
-    assert call["with"] == {"suite": "full"}
+def test_a_full_run_covers_macos_and_windows() -> None:
     full = {n for n, job in PLATFORMS["jobs"].items() if job.get("if") == "inputs.suite == 'full'"}
     assert full == {"full-suite", "identity"}
     for name in full:
@@ -119,17 +116,14 @@ def test_macos_and_windows_run_the_full_jobs_of_one_workflow() -> None:
 
 def test_the_verdict_downloads_what_the_jobs_upload() -> None:
     scripts = " ".join(step.get("run", "") for step in JOBS["verdict"]["steps"])
-    read = set(re.findall(r"jobs/((?:platform-)?[a-z]+)-", scripts))
+    read = set(re.findall(r"jobs/([a-z]+)-", scripts))
     uploads = {
         step["with"]["name"].split("-${{")[0]
-        for workflow in (GATES, PLATFORMS)
-        for name, job in workflow["jobs"].items()
-        for step in job.get("steps", [])
+        for name, job in JOBS.items()
+        for step in job["steps"]
         if "upload-artifact" in step.get("uses", "") and name != "verdict"
     }
-    assert (
-        read == uploads == {*("suite", "lowest", "identity", "platform-suite", "platform-identity")}
-    )
+    assert read == uploads == {"suite", "lowest", "identity"}
 
 
 # ---- its steps ----
@@ -171,6 +165,23 @@ def test_a_base_that_is_no_earlier_release_fails(base: str, repo: Path) -> None:
 
 
 @bash
+def test_only_a_control_run_takes_the_head_as_its_base(repo: Path) -> None:
+    _git(repo, "tag", "v0.2.0")
+    run = _run("setup", "Resolve the base", repo, BASE="v0.2.0", GITHUB_REF_NAME="release/0.2.0")
+    assert run.returncode
+    assert "v0.2.0 is the head itself" in run.stdout
+    assert not (repo.parent / "GITHUB_OUTPUT").exists()
+
+
+def test_every_comparison_is_told_of_a_control_run() -> None:
+    assert GATES["env"]["CONTROL"] == "${{ inputs.base == 'control' && 'yes' || '' }}"
+    scripts = [step.get("run", "") for job in JOBS.values() for step in job["steps"]]
+    compared = [line for script in scripts for line in script.splitlines() if "qa.release" in line]
+    assert len(compared) == 3
+    assert all("--base-tree base ${CONTROL:+--control} " in line for line in compared)
+
+
+@bash
 def test_a_run_on_another_branch_says_so(repo: Path) -> None:
     run = _run("setup", "Resolve the base", repo, BASE="v0.1.0", GITHUB_REF_NAME="ci/topic")
     assert run.returncode == 0
@@ -194,8 +205,9 @@ def test_a_session_link_fails(place: str, repo: Path) -> None:
 
 
 @bash
-def test_a_session_scan_that_cannot_read_the_history_fails(repo: Path) -> None:
-    run = _run("repository", "No link to an AI tool's session", repo, BASE_SHA="no-commit")
+@pytest.mark.parametrize("base", ["no-commit", ""])
+def test_a_session_scan_that_cannot_read_the_history_fails(base: str, repo: Path) -> None:
+    run = _run("repository", "No link to an AI tool's session", repo, BASE_SHA=base)
     assert run.returncode
 
 
@@ -208,5 +220,5 @@ def test_a_job_that_did_not_pass_fails_the_verdict(job: str, result: str, tmp_pa
     needs[job]["result"] = result
     (tmp_path / "cwd").mkdir()
     run = _run("verdict", "Every job passed", tmp_path / "cwd", NEEDS=json.dumps(needs))
-    assert (run.returncode == 0) is (result == "success" or job in LISTED), run.stderr
+    assert (run.returncode == 0) is (result == "success"), run.stderr
     assert f"- {job}: {result}" in run.stdout
