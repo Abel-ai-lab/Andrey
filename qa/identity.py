@@ -45,8 +45,7 @@ where the builds part, and groups the differences by fingerprint (:func:`report_
 exit status is the one the output hashes and counts decide.
 
 ``--part K/N`` fits only part ``K`` of ``N`` of a method's generated datasets, each with all its
-refits, so that a long fit runs as several jobs. ``--join`` puts the manifests of the parts back
-together and fails unless they hold every row of the unsplit fit once (:func:`join`).
+refits, so that a long fit runs as several jobs.
 
     uv run python -m qa.identity -o before.json             # fit the corpus, write a manifest
     uv run python -m qa.identity --compare before.json after.json  # exit 1 on any difference
@@ -54,7 +53,6 @@ together and fails unless they hold every row of the unsplit fit once (:func:`jo
     uv run python -m qa.identity GES GFCI --workers 4       # exit 1 if 4 workers change one
     uv run python -m qa.identity PC -o a.json --checkpoints # a manifest and its sidecar
     uv run python -m qa.identity SkewDMV --part 1/4 -o 1.json  # the first of its four datasets
-    uv run python -m qa.identity --join 1.json 2.json 3.json 4.json -o all.json
 """
 
 from __future__ import annotations
@@ -1957,51 +1955,11 @@ def write(path: Path, head: dict, rows: list[dict], datasets: dict[str, str] | N
     path.write_text(f'{{\n  "header": {head_text},\n  "rows": [\n{lines}\n  ]{tail}\n}}\n')
 
 
-KEY = ("method", "dataset", "seed", "permutation", "workers")
-
-
-def join(parts: list[dict]) -> dict:
-    """Return the manifest of the unsplit fit from the manifests of its parts.
-
-    Raises
-    ------
-    ValueError
-        If the parts are not ``1/N`` to ``N/N`` of one split, if their headers differ in anything
-        but the part, such as the CPU or the commit, or if together they do not hold each row of
-        the unsplit fit (:func:`row_keys`) exactly once.
-    """
-    heads = [
-        {**m["header"], "corpus": {k: v for k, v in m["header"]["corpus"].items() if k != "part"}}
-        for m in parts
-    ]
-    for name in sorted(set().union(*heads)):
-        values = [head.get(name) for head in heads]
-        if any(value != values[0] for value in values):
-            raise ValueError(f"the parts' headers differ in {name}: {values}")
-    specs = [m["header"]["corpus"].get("part") for m in parts]
-    if sorted(specs, key=str) != sorted(f"{k}/{len(parts)}" for k in range(1, len(parts) + 1)):
-        raise ValueError(f"not the parts of one split: {specs}")
-    rows = {tuple(r[k] for k in KEY): r for m in parts for r in m["rows"]}
-    if len(rows) != sum(len(m["rows"]) for m in parts):
-        raise ValueError("a row is in two parts")
-    corpus_of = heads[0]["corpus"]
-    methods = dict.fromkeys(key[0] for key in rows)
-    expected = row_keys(methods, corpus_of["count"], corpus_of["shuffle"], corpus_of["workers"])
-    missing = [key for key in expected if key not in rows]
-    extra = [key for key in rows if key not in set(expected)]
-    if missing or extra:
-        raise ValueError(f"rows of the unsplit fit missing: {missing}; rows it lacks: {extra}")
-    digests: dict[str, str] = {}
-    for m in parts:
-        for name, value in m["datasets"].items():
-            if digests.setdefault(name, value) != value:
-                raise ValueError(f"the parts were fitted on different data: {name}")
-    return {"header": heads[0], "rows": [rows[key] for key in expected], "datasets": digests}
-
-
 # ==================================================================================================
 # Compare
 # ==================================================================================================
+
+KEY = ("method", "dataset", "seed", "permutation", "workers")
 
 
 def _counters(r: dict) -> dict[str, int]:
@@ -2419,13 +2377,6 @@ def main(argv: list[str] | None = None) -> int:
         metavar="K/N",
         help="fit only part K of N of each method's generated datasets",
     )
-    ap.add_argument(
-        "--join",
-        nargs="+",
-        type=Path,
-        metavar="PART",
-        help="write the manifests of the parts as one (needs -o); fail if a row is missing",
-    )
     args = ap.parse_args(argv)
 
     if args.compare:
@@ -2435,17 +2386,6 @@ def main(argv: list[str] | None = None) -> int:
             allow_fewer=args.allow_fewer_queries,
             stages=_sidecar_stages(args.compare, manifests),
         )
-    if args.join:
-        if not args.out:
-            ap.error("--join needs -o")
-        try:
-            whole = join([json.loads(path.read_text()) for path in args.join])
-        except ValueError as error:
-            print(f"not joined: {error}")
-            return 1
-        write(args.out, whole["header"], whole["rows"], whole["datasets"])
-        print(f"{len(whole['rows'])} rows in {len(args.join)} parts, every row of the unsplit fit")
-        return 0
     if args.checkpoints:
         if args.part:
             ap.error("--checkpoints does not take --part")

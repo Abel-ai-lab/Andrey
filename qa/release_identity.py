@@ -5,12 +5,13 @@ The same commit gives other bits on another CPU, so one machine fits both sides:
 of the fits (``--shard K/N``), runs each on the head and then on the previous release, whose source
 tree is ``--base-tree`` (:mod:`qa.identity_base`), and compares the two manifests. It fails when a
 side imported another commit than its tree's, when the two manifests do not name the same CPU, BLAS
-kernel, Python, NumPy, and SciPy, and on any difference that :data:`qa.identity_base.EXPECTED` does
-not list. The last job reads the manifests of every share (``--check``) and also fails unless each
-side holds every row of every fit exactly once. ``--corpus`` compares the generated datasets alone.
+kernel, Python, NumPy, and SciPy, when a side lacks a row, and on any difference that
+:data:`qa.identity_base.EXPECTED` does not list. The last job reads the manifests of every share
+(``--check``) and also fails when one is missing. ``--corpus`` compares only the generated datasets.
 
-With the head's own commit as the base, the run is a control: no difference is expected. Without
-``--base-tree`` it fits and checks the head alone, for manifests from macOS and Windows.
+``--control`` compares the head's commit with itself: no difference is expected. Without the flag, a
+base at the head's commit fails. Without ``--base-tree``, ``--shard`` fits the head alone, as the
+macOS and Windows jobs do.
 
     python -m qa.release_identity --base-tree base --shard 1/5 -o manifests
     python -m qa.release_identity --base-tree base --check manifests
@@ -42,7 +43,7 @@ PROGRAM = "import sys; from qa import {module}; sys.exit({module}.main())"
 #: The fits that run in parts, one generated dataset each, since one job could reach GitHub's limit
 #: of 6 hours.
 PARTS = {"SkewDMV": 4}
-#: Seconds of each fit of 100 s or more with its refits, one side, on four cores of an AMD EPYC
+#: Seconds of each fit of 500 s or more with its refits, one side, on four cores of an AMD EPYC
 #: 7713. They only balance the shares; every other fit counts as :data:`OTHER_SECONDS`, the mean of
 #: the others.
 SECONDS = {
@@ -53,27 +54,12 @@ SECONDS = {
     "CPCMGraph": 587,
     "BottomUpParceLiNGAM": 536,
     "SkewDMV-2-4": 507,
-    "CALM": 411,
-    "CAM-UV": 388,
-    "VARMA-LiNGAM": 379,
-    "NoGAM": 365,
-    "RESIT": 354,
-    "SkewDMV-4-4": 331,
-    "CAM": 253,
-    "DirectLiNGAM": 192,
-    "RCD": 162,
-    "ANM": 159,
-    "DYNOTEARS": 158,
-    "RPCMCI": 126,
-    "DAGMA": 103,
 }
-OTHER_SECONDS = 41
+OTHER_SECONDS = 78
 
-#: The packages the fits compute with: both releases' ``uv.lock`` must pin the same versions, since
-#: the base side runs in the head's environment.
+#: The packages the fits compute with. Both sides run in the head's environment, so the versions the
+#: previous release pinned change nothing here, and the report names the ones that differ.
 NUMERIC = ("numpy", "scipy", "scikit-learn", "statsmodels", "threadpoolctl", "torch")
-#: The other dependencies of the package, which read input, convert graphs, or run the command line.
-NOT_NUMERIC = ("matplotlib", "networkx", "pandas", "pydantic", "pygraphviz", "pyyaml", "typer")
 
 
 @dataclass(frozen=True)
@@ -118,16 +104,13 @@ def shard(index: int, count: int) -> list[Share]:
 @dataclass(frozen=True)
 class Trees:
     """The two source trees and their commits; ``base`` holds the previous release, or is ``None``
-    when the head is fitted alone."""
+    when the head is fitted alone. In a ``control`` run both are one commit, and nothing may
+    differ."""
 
     base: Path | None
     base_commit: str | None
     head_commit: str
-
-    @property
-    def control(self) -> bool:
-        """Whether both sides are one commit, on which nothing may differ."""
-        return self.base_commit == self.head_commit
+    control: bool = False
 
     def sides(self, method: str) -> tuple[str, ...]:
         """The sides ``method`` is fitted on."""
@@ -162,31 +145,36 @@ def pins(lock: str) -> dict[str, list[str]]:
     return {n: sorted(p["version"] for p in packages if p["name"] == n) for n in NUMERIC}
 
 
-def read_trees(base: Path | None) -> Trees:
+def read_trees(base: Path | None, *, control: bool = False) -> Trees:
     """Return the trees after checking that ``base``, if any, is one this release can be compared
-    with.
+    with, and print the :data:`NUMERIC` packages the two pin differently.
 
     Raises
     ------
     ValueError
-        If ``base`` is neither the head's commit nor the release :data:`qa.identity_base.BASE`, if a
-        tracked file of a tree is changed, or if the two trees lock different versions of a
-        :data:`NUMERIC` package.
+        If a tracked file of a tree is changed; if ``base`` is at the head's commit without
+        ``control``, or at another with it; or if it is not the release
+        :data:`qa.identity_base.BASE`.
     """
     if base is None:
         return Trees(None, None, clean_commit(ROOT))
-    trees = Trees(base.resolve(), clean_commit(base), clean_commit(ROOT))
+    trees = Trees(base.resolve(), clean_commit(base), clean_commit(ROOT), control)
+    if control != (trees.base_commit == trees.head_commit):
+        raise ValueError(
+            f"the base is at {trees.base_commit} and the head at {trees.head_commit}: a control "
+            "run (--control) takes one commit for both, and any other run takes two"
+        )
     project = (base / "pyproject.toml").read_text(encoding="utf-8")
     version = tomllib.loads(project)["project"]["version"]
-    if not trees.control and version != identity_base.BASE:
+    if not control and version != identity_base.BASE:
         raise ValueError(
             f"the base tree is Andrey {version}, but qa/identity_base.py is for "
             f"{identity_base.BASE}: rewrite its stand-ins and expected differences first"
         )
-    locks = [(tree / "uv.lock").read_text(encoding="utf-8") for tree in (base, ROOT)]
-    base_pins, head_pins = map(pins, locks)
-    if base_pins != head_pins or not all(head_pins.values()):
-        raise ValueError(f"uv.lock pins other numeric packages: {base_pins} -> {head_pins}")
+    was, now = (pins((tree / "uv.lock").read_text(encoding="utf-8")) for tree in (base, ROOT))
+    for name in NUMERIC:
+        if was[name] != now[name]:
+            print(f"uv.lock pins {name} {was[name]} on the base and {now[name]} on the head")
     return trees
 
 
@@ -230,40 +218,61 @@ def machine_problems(head: dict, base: dict) -> list[str]:
     ]
 
 
-def row_problems(side: str, method: str, rows: list[dict], part: str | None = None) -> list[str]:
-    """Return the rows of ``method`` that ``rows`` lack, hold twice, or should not hold: with
-    ``part``, against that part's, else against the unsplit fit's (:func:`qa.identity.row_keys`)."""
-    split = identity.parse_part(part) if part else None
-    expected = Counter(identity.row_keys([method], identity.COUNT, SHUFFLE, WORKERS, split))
-    held = Counter(tuple(r[k] for k in identity.KEY) for r in rows)
+def row_problems(side: str, share: Share, rows: list[dict]) -> list[str]:
+    """Return the rows of ``share`` (:func:`qa.identity.row_keys`) that ``rows`` lack, hold twice,
+    or should not hold."""
+    split = identity.parse_part(share.part) if share.part else None
+    keys = identity.row_keys([share.method], identity.COUNT, SHUFFLE, WORKERS, split)
+    expected, held = Counter(keys), Counter(tuple(r[k] for k in identity.KEY) for r in rows)
     return [
-        f"{side} {method}: {len(keys)} rows {what}, the first {keys[0]}"
-        for what, keys in (
+        f"the {side} side has {len(found)} rows {what}, the first {found[0]}"
+        for what, found in (
             ("missing", list((expected - held).elements())),
             ("too many", list((held - expected).elements())),
         )
-        if keys
+        if found
     ]
 
 
-def verdict(method: str, head: dict, base: dict, *, control: bool) -> tuple[list[str], list[str]]:
+#: The differences that :data:`qa.identity_base.EXPECTED` lists and a run saw, as ``(key, kind)``.
+Seen = set[tuple[str, str]]
+
+
+def verdict(share: Share, head: dict, base: dict, *, control: bool) -> tuple[list[str], Seen]:
     """Return the differences between the two sides of a fit that fail the check, and the ones that
-    :data:`qa.identity_base.EXPECTED` and :data:`~qa.identity_base.EXPECTED_DATA` list, each as a
-    line of the report."""
-    failing, expected = [], []
-    rule = None if control else identity_base.EXPECTED.get(method)
-    known_data = {} if control else identity_base.EXPECTED_DATA
+    :data:`qa.identity_base.EXPECTED` lists, which it prints."""
+    failing: list[str] = []
+    seen: Seen = set()
     for kind, found in identity.differences(base, head).items():
         for label, detail in found:
             line = f"{identity.KINDS[kind]}: {label} {detail}".rstrip()
-            reason = known_data.get(label) if kind == "data" else None
-            if rule is not None and kind in rule.kinds:
-                reason = rule.reason
-            if reason is None:
+            # The label of a row is its key, and that of a dataset lacks the method.
+            place = f"{share.method} {label}" if kind == "data" else label
+            key = " ".join(place.split(" ")[:3])
+            rule = None if control else identity_base.EXPECTED.get(key)
+            if rule is None or kind not in rule.kinds:
                 failing.append(line)
             else:
-                expected.append(f"{line} ({reason})")
-    return failing, expected
+                seen.add((key, kind))
+                print(f"expected: {line} ({rule.reason})")
+    return failing, seen
+
+
+def judge(share: Share, sides: dict[str, dict], trees: Trees) -> tuple[list[str], Seen]:
+    """Return each problem of the manifests of ``share``, one per side, and the expected
+    differences between them."""
+    problems, seen = [], set()
+    for side in trees.sides(share.method):
+        if side not in sides:
+            problems.append(f"the {side} side has no manifest")
+            continue
+        problems += side_problems(side, sides[side]["header"], trees)
+        problems += row_problems(side, share, sides[side]["rows"])
+    if len(sides) == 2:
+        problems += machine_problems(sides["head"]["header"], sides["base"]["header"])
+        failing, seen = verdict(share, sides["head"], sides["base"], control=trees.control)
+        problems += failing
+    return [f"{share.name}: {line}" for line in problems], seen
 
 
 # ==================================================================================================
@@ -298,55 +307,40 @@ def run_shard(fits: list[Share], trees: Trees, out: Path) -> list[str]:
             status = fit(side, share, trees, out)
             print(f"=== {share.name}, {side}: {time.perf_counter() - start:.0f} s", flush=True)
             path = out / side / f"{share.name}.json"
-            if not path.exists():
-                found.append(f"the {side} side wrote no manifest (exit status {status})")
-                continue
+            if path.exists():
+                manifests[side] = json.loads(path.read_text())
             if status and side == "head":  # the base's own refits are not under test
-                found.append("a refit of the head differs from its first fit")
-            manifests[side] = manifest = json.loads(path.read_text())
-            found += side_problems(side, manifest["header"], trees)
-            found += row_problems(side, share.method, manifest["rows"], share.part)
-        if len(manifests) == 2:
-            found += compare(share.method, manifests["head"], manifests["base"], trees)
+                found.append(f"{share.name}: the head's fit failed, or a refit of it differs")
+        found += judge(share, manifests, trees)[0]
         print(f"--- {share.name}: {'; '.join(found) or 'passed'}", flush=True)
-        problems += [f"{share.name}: {line}" for line in found]
+        problems += found
     return problems
 
 
-def compare(method: str, head: dict, base: dict, trees: Trees) -> list[str]:
-    """Return why the two sides of a fit fail, and print the differences the release expects."""
-    failing, expected = verdict(method, head, base, control=trees.control)
-    for line in expected:
-        print(f"expected: {line}")
-    return [*machine_problems(head["header"], base["header"]), *failing]
-
-
 def check(directory: Path, trees: Trees) -> list[str]:
-    """Return each problem of the manifests of every job together, and print their totals."""
+    """Return each problem of the manifests of every job together, and print their totals and the
+    expected differences that none of them shows."""
     manifests = {
         side: {p.stem: json.loads(p.read_text()) for p in sorted((directory / side).glob("*.json"))}
         for side in SIDES
     }
     problems = []
-    n_rows: Counter[str] = Counter()
-    for method in identity.FITS:
-        for side in trees.sides(method):
-            rows = [r for m in manifests[side].values() for r in m["rows"] if r["method"] == method]
-            problems += row_problems(side, method, rows)
-            n_rows[side] += len(rows)
+    seen: Seen = set()
+    for share in shares():
+        held = {side: of[share.name] for side, of in manifests.items() if share.name in of}
+        found, expected = judge(share, held, trees)
+        problems += found
+        seen |= expected
     for side, of_side in manifests.items():
-        for name, manifest in of_side.items():
-            problems += [f"{name}: {p}" for p in side_problems(side, manifest["header"], trees)]
-    pairs = sorted(manifests["head"].keys() & manifests["base"].keys())
-    methods = {share.name: share.method for share in shares()}
-    for name in pairs:
-        head, base = manifests["head"][name], manifests["base"][name]
-        problems += [f"{name}: {line}" for line in compare(methods[name], head, base, trees)]
+        wanted = {share.name for share in shares() if side in trees.sides(share.method)}
+        extra = sorted(of_side.keys() - wanted)
+        problems += [f"{side}/{name}.json belongs to no fit of this check" for name in extra]
+    for key, rule in ({} if trees.control else identity_base.EXPECTED).items():
+        if unseen := sorted(kind for kind in rule.kinds if (key, kind) not in seen):
+            print(f"expected, but no fit shows it: {key}: {', '.join(unseen)}")
+    n_rows = [sum(len(m["rows"]) for m in of.values()) for of in manifests.values()]
     cpus = Counter(manifest["header"]["cpu"] for manifest in manifests["head"].values())
-    print(
-        f"{len(identity.FITS)} fits, {n_rows['head']} rows on the head and {n_rows['base']} on the "
-        f"base, {len(pairs)} pairs of manifests compared"
-    )
+    print(f"{len(identity.FITS)} fits, {n_rows[0]} rows on the head and {n_rows[1]} on the base")
     print("CPU models: " + "; ".join(f"{cpu} ({n} manifests)" for cpu, n in cpus.items()))
     return problems
 
@@ -376,16 +370,15 @@ def corpus(trees: Trees) -> list[str]:
 
 def corpus_differences(head: dict[str, str], base: dict[str, str], *, control: bool) -> list[str]:
     """Return the datasets, ``"<method> <id> <position>"``, whose hash differs or that one side
-    lacks, less those of :data:`qa.identity_base.EXPECTED_DATA` and of a fit the base lacks."""
-    known = {} if control else identity_base.EXPECTED_DATA
+    lacks, less those of :data:`qa.identity_base.EXPECTED` and of a fit the base lacks."""
+    known = {} if control else identity_base.EXPECTED
     head_only = {} if control else identity_base.HEAD_ONLY
     found = []
     for key in sorted(head.keys() | base.keys()):
-        method, dataset = key.split(" ", 1)
-        if head.get(key) == base.get(key) or (method in head_only and key not in base):
+        if head.get(key) == base.get(key) or (key.split(" ")[0] in head_only and key not in base):
             continue
-        if key in head and key in base and dataset in known:
-            print(f"expected: {key} differs ({known[dataset]})")
+        if key in head and key in base and key in known and "data" in known[key].kinds:
+            print(f"expected: {key} differs ({known[key].reason})")
             continue
         found.append(f"{key}: {base.get(key, 'missing')} -> {head.get(key, 'missing')}")
     return found
@@ -394,6 +387,7 @@ def corpus_differences(head: dict[str, str], base: dict[str, str], *, control: b
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--base-tree", type=Path, help="the previous release's tree")
+    ap.add_argument("--control", action="store_true", help="the base tree is at the head's commit")
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--shard", type=identity.parse_part, metavar="K/N", help="fit share K of N")
     what.add_argument("--check", type=Path, metavar="DIR", help="judge the manifests of every job")
@@ -402,10 +396,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if (args.shard is None) != (args.out is None):
         ap.error("--shard and -o go together")
-    if args.corpus and args.base_tree is None:
-        ap.error("--corpus needs --base-tree")
+    if args.base_tree is None and (args.shard is None or args.control):
+        ap.error("only --shard goes without --base-tree")
     try:
-        trees = read_trees(args.base_tree)
+        trees = read_trees(args.base_tree, control=args.control)
     except ValueError as error:
         print(f"FAILED: {error}")
         return 1

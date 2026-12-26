@@ -5,10 +5,8 @@ from __future__ import annotations
 import copy
 import json
 import os
-import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -19,7 +17,8 @@ from qa import release_identity as ri
 ROOT = Path(__file__).resolve().parents[2]
 HEAD, BASE = "a" * 40, "b" * 40
 TREES = ri.Trees(ROOT / "base", BASE, HEAD)
-CONTROL = ri.Trees(ROOT / "base", HEAD, HEAD)
+CONTROL = ri.Trees(ROOT / "base", HEAD, HEAD, control=True)
+PC = ri.Share("PC")
 BLAS = {
     "user_api": "blas",
     "internal_api": "openblas",
@@ -54,20 +53,20 @@ def test_the_recorded_times_name_fits() -> None:
     assert ri.PARTS.keys() <= set(identity.FITS)
 
 
-def test_the_expected_differences_name_fits_and_datasets_of_the_check() -> None:
-    fits = identity_base.EXPECTED.keys() | identity_base.HEAD_ONLY.keys()
-    assert fits <= set(identity.FITS)
-    datasets = {f"{d} {k}" for m in identity.FITS for d in identity.datasets(m) for k in (0, 1)}
-    assert identity_base.EXPECTED_DATA.keys() <= datasets
+def test_the_expected_differences_name_datasets_of_the_check() -> None:
+    held = {" ".join(map(str, key[:3])) for key in identity.row_keys(identity.FITS, identity.COUNT)}
+    assert identity_base.EXPECTED.keys() <= held
+    assert identity_base.HEAD_ONLY.keys() <= set(identity.FITS)
     assert all(rule.kinds <= identity.KINDS.keys() for rule in identity_base.EXPECTED.values())
 
 
 # ---- one fit's two manifests ----
 
 
-def _manifest(side: str, method: str = "PC", *, trees: ri.Trees = TREES) -> dict:
-    """The complete manifest of a fit, without fitting: every row has one hash."""
-    keys = identity.row_keys([method], identity.COUNT, ri.SHUFFLE, ri.WORKERS)
+def _manifest(side: str, share: ri.Share = PC, *, trees: ri.Trees = TREES) -> dict:
+    """The complete manifest of a share, without fitting: every row has one hash."""
+    split = identity.parse_part(share.part) if share.part else None
+    keys = identity.row_keys([share.method], identity.COUNT, ri.SHUFFLE, ri.WORKERS, split)
     rows = [
         {
             **dict(zip(identity.KEY, key, strict=True)),
@@ -93,24 +92,20 @@ def _manifest(side: str, method: str = "PC", *, trees: ri.Trees = TREES) -> dict
 def _write(directory: Path, trees: ri.Trees = TREES) -> None:
     """The manifests every job of a passing check hands over."""
     for share in ri.shares():
-        split = identity.parse_part(share.part) if share.part else None
-        held = set(identity.row_keys([share.method], identity.COUNT, ri.SHUFFLE, ri.WORKERS, split))
         for side in ri.SIDES:
-            manifest = _manifest(side, share.method, trees=trees)
-            manifest["rows"] = [
-                r for r in manifest["rows"] if tuple(r[k] for k in identity.KEY) in held
-            ]
             path = directory / side / f"{share.name}.json"
             path.parent.mkdir(exist_ok=True)
-            path.write_text(json.dumps(manifest))
+            path.write_text(json.dumps(_manifest(side, share, trees=trees)))
+
+
+def _problems(head: dict, base: dict, trees: ri.Trees = TREES, share: ri.Share = PC) -> list[str]:
+    return ri.judge(share, {"head": head, "base": base}, trees)[0]
 
 
 def test_equal_sides_pass() -> None:
-    head, base = _manifest("head"), _manifest("base")
-    assert ri.compare("PC", head, base, TREES) == []
-    assert ri.side_problems("head", head["header"], TREES) == []
-    assert ri.side_problems("base", base["header"], TREES) == []
-    assert ri.row_problems("head", "PC", head["rows"]) == []
+    assert _problems(_manifest("head"), _manifest("base")) == []
+    both = _manifest("head"), _manifest("base", trees=CONTROL)
+    assert _problems(*both, CONTROL) == []
 
 
 @pytest.mark.parametrize("name", ["cpu", "machine", "python", "numpy", "scipy"])
@@ -118,16 +113,16 @@ def test_equal_sides_pass() -> None:
 def test_sides_from_two_machines_or_environments_fail(name: str, value: str | None) -> None:
     head, base = _manifest("head"), _manifest("base")
     base["header"][name] = value
-    assert f"same {name}" in "".join(ri.compare("PC", head, base, TREES))
+    assert f"same {name}" in "".join(_problems(head, base))
     head["header"][name] = value  # a value neither side could read fails too
-    assert bool(ri.compare("PC", head, base, TREES)) is (value is None)
+    assert bool(_problems(head, base)) is (value is None)
 
 
 @pytest.mark.parametrize("blas", [[], [{**BLAS, "architecture": "Zen"}]], ids=["none", "kernel"])
 def test_sides_on_two_blas_kernels_fail(blas: list) -> None:
     head, base = _manifest("head"), _manifest("base")
     base["header"]["blas"] = blas
-    assert "same BLAS kernel" in "".join(ri.compare("PC", head, base, TREES))
+    assert "same BLAS kernel" in "".join(_problems(head, base))
 
 
 def test_a_side_that_imported_another_tree_fails() -> None:
@@ -141,10 +136,8 @@ def test_a_side_that_imported_another_tree_fails() -> None:
     assert "harness is not the head's" in ri.side_problems("head", changed, TREES)[0]
 
 
-def _changed(kind: str, method: str) -> tuple[dict, dict]:
-    """A head and a base manifest that differ by one ``kind`` of :data:`qa.identity.KINDS`."""
-    head, base = _manifest("head", method), _manifest("base", method)
-    row = head["rows"][0]
+def _change(kind: str, head: dict, row: dict) -> None:
+    """Change ``row`` of ``head``, or its dataset, by one ``kind`` of :data:`qa.identity.KINDS`."""
     if kind == "graph":
         row |= {"graph_hash": "other", "hash": "other"}
     elif kind == "bits":
@@ -152,29 +145,30 @@ def _changed(kind: str, method: str) -> tuple[dict, dict]:
     elif kind == "metadata":
         row |= {"hash": "other", "parts": {"values": "v", "metadata.alpha": "2"}}
     elif kind == "only":
-        head["rows"].pop()
+        head["rows"].remove(row)
     elif kind in ("rose", "fell"):
         row["ci_queries"] += 1 if kind == "rose" else -1
     elif kind == "data":
-        head["datasets"][next(iter(head["datasets"]))] = "other"
-    return head, base
+        head["datasets"][f"{row['dataset']} {row['seed']}"] = "other"
 
 
 @pytest.mark.parametrize("kind", ["graph", "bits", "metadata", "only", "rose", "fell", "data"])
-@pytest.mark.parametrize("method", ["PC", "FCI-JCI", "GIES"])
-def test_a_difference_fails_unless_the_release_expects_it(kind, method, capsys) -> None:
-    head, base = _changed(kind, method)
-    assert identity.differences(base, head)[kind]
-    rule = identity_base.EXPECTED.get(method)
-    first = next(iter(base["datasets"]))
-    expected = (rule is not None and kind in rule.kinds) or (
-        kind == "data" and first in identity_base.EXPECTED_DATA
-    )
-    found = ri.compare(method, head, base, TREES)
-    assert bool(found) is not expected, found
-    assert ("expected: " in capsys.readouterr().out) is expected
-    base["header"]["andrey_commit"] = HEAD
-    assert ri.compare(method, head, base, CONTROL), "a control run expects no difference"
+@pytest.mark.parametrize("method", ["PC", "FCI-JCI", "FCI-JCI-ambiguous", "GIES"])
+def test_a_difference_fails_on_every_dataset_that_does_not_expect_it(kind, method, capsys) -> None:
+    share = ri.Share(method)
+    first_fits = [r for r in _manifest("head", share)["rows"] if r["permutation"] == 0]
+    for place in range(len(first_fits)):
+        head, base = _manifest("head", share), _manifest("base", share)
+        row = [r for r in head["rows"] if r["permutation"] == 0][place]
+        rule = identity_base.EXPECTED.get(f"{method} {row['dataset']} {row['seed']}")
+        _change(kind, head, row)
+        assert identity.differences(base, head)[kind]
+        expected = rule is not None and kind in rule.kinds
+        found = _problems(head, base, share=share)
+        assert bool(found) is not expected, found
+        assert ("expected: " in capsys.readouterr().out) is expected
+        base["header"]["andrey_commit"] = HEAD
+        assert _problems(head, base, CONTROL, share), "a control run expects no difference"
 
 
 # ---- the last job ----
@@ -186,15 +180,45 @@ def test_the_manifests_of_every_job_pass_together(tmp_path, capsys) -> None:
     out = capsys.readouterr().out
     n_rows = len(identity.row_keys(identity.FITS, identity.COUNT, ri.SHUFFLE, ri.WORKERS))
     assert f"{len(identity.FITS)} fits, {n_rows} rows on the head and {n_rows} on the base" in out
+    for key, rule in identity_base.EXPECTED.items():
+        assert f"no fit shows it: {key}: {', '.join(sorted(rule.kinds))}\n" in out
+
+
+def test_only_the_expected_differences_no_fit_shows_are_listed(tmp_path, capsys) -> None:
+    _write(tmp_path)
+    key, rule = next(iter(identity_base.EXPECTED.items()))
+    method, dataset, position = key.split(" ")
+    path = tmp_path / "head" / f"{method}.json"
+    head = json.loads(path.read_text())
+    row = next(r for r in head["rows"] if (r["dataset"], str(r["seed"])) == (dataset, position))
+    seen, *unseen = sorted(rule.kinds)
+    _change(seen, head, row)
+    path.write_text(json.dumps(head))
+    assert ri.check(tmp_path, TREES) == []
+    assert f"no fit shows it: {key}: {', '.join(unseen)}\n" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("side", ri.SIDES)
 @pytest.mark.parametrize("name", ["PC", "SkewDMV-3-4"])
-def test_a_missing_manifest_fails(side: str, name: str, tmp_path) -> None:
+def test_a_missing_or_renamed_manifest_fails(side: str, name: str, tmp_path) -> None:
     _write(tmp_path)
-    (tmp_path / side / f"{name}.json").unlink()
-    found = ri.check(tmp_path, TREES)
-    assert [line for line in found if line.startswith(f"{side} {name.split('-')[0]}: ")]
+    path = tmp_path / side / f"{name}.json"
+    path.rename(path.with_name("Other.json"))
+    missing = f"{name}: the {side} side has no manifest"
+    assert ri.check(tmp_path, TREES) == [
+        missing,
+        f"{side}/Other.json belongs to no fit of this check",
+    ]
+    path.with_name("Other.json").unlink()
+    assert ri.check(tmp_path, TREES) == [missing]
+
+
+def test_a_fit_the_base_lacks_has_no_base_manifest(tmp_path, monkeypatch) -> None:
+    monkeypatch.setitem(identity_base.HEAD_ONLY, "PC", "a new method")
+    _write(tmp_path)
+    assert ri.check(tmp_path, TREES) == ["base/PC.json belongs to no fit of this check"]
+    (tmp_path / "base" / "PC.json").unlink()
+    assert ri.check(tmp_path, TREES) == []
 
 
 def test_a_missing_or_repeated_row_and_a_changed_one_fail(tmp_path) -> None:
@@ -208,20 +232,17 @@ def test_a_missing_or_repeated_row_and_a_changed_one_fail(tmp_path) -> None:
         path.write_text(json.dumps(changed))
         return ri.check(tmp_path, TREES)
 
-    assert "head PC: 1 rows missing" in problems(lambda rows: rows.pop())[0]
-    assert "head PC: 1 rows too many" in problems(lambda rows: rows.append(rows[0]))[0]
+    assert "PC: the head side has 1 rows missing" in problems(lambda rows: rows.pop())[0]
+    assert "PC: the head side has 1 rows too many" in problems(lambda rows: rows.append(rows[0]))[0]
     assert "PC: graph differs" in problems(lambda rows: rows[0].update(graph_hash="x"))[0]
 
 
-def test_the_head_alone_needs_no_base_manifest(tmp_path) -> None:
+def test_the_head_alone_is_judged_by_its_rows() -> None:
     alone = ri.Trees(None, None, HEAD)
-    _write(tmp_path)
-    for path in (tmp_path / "base").iterdir():
-        path.unlink()
-    assert ri.check(tmp_path, alone) == []
-    assert ri.check(tmp_path, TREES)
-    (tmp_path / "head" / "PC.json").unlink()
-    assert "head PC: " in ri.check(tmp_path, alone)[0]
+    manifest = _manifest("head")
+    assert ri.judge(PC, {"head": manifest}, alone)[0] == []
+    manifest["rows"].pop()
+    assert ri.judge(PC, {"head": manifest}, alone)[0]
 
 
 # ---- the trees ----
@@ -242,45 +263,52 @@ def _tree(path: Path, version: str, numpy: str) -> Path:
     return path
 
 
-def test_only_the_named_release_with_the_same_numeric_packages_is_a_base(
-    tmp_path, monkeypatch
-) -> None:
+def test_only_the_named_release_is_a_base(tmp_path, monkeypatch, capsys) -> None:
     head = _tree(tmp_path / "head", "0.0.0", "2.4")
     monkeypatch.setattr(ri, "ROOT", head)
     base = _tree(tmp_path / "base", identity_base.BASE, "2.4")
     assert not ri.read_trees(base).control
-    assert ri.read_trees(head).control
+    assert "uv.lock" not in capsys.readouterr().out
     with pytest.raises(ValueError, match="rewrite its stand-ins and expected differences"):
         ri.read_trees(_tree(tmp_path / "old", "0.0.1", "2.4"))
-    with pytest.raises(ValueError, match="pins other numeric packages"):
-        ri.read_trees(_tree(tmp_path / "locked", identity_base.BASE, "2.3"))
+    ri.read_trees(_tree(tmp_path / "locked", identity_base.BASE, "2.3"))
+    assert "uv.lock pins numpy ['2.3'] on the base and ['2.4'] on the head" in (
+        capsys.readouterr().out
+    )
     (base / "pyproject.toml").write_text(f'[project]\nversion = "{identity_base.BASE}" # edited\n')
     with pytest.raises(ValueError, match="uncommitted changes"):
         ri.read_trees(base)
 
 
-def test_every_dependency_is_numeric_or_named_as_not() -> None:
-    """A new dependency is placed on one of the lists, so the base side's versions stay checked."""
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    extras = project["optional-dependencies"]
-    lines = [*project["dependencies"], *(line for name in extras for line in extras[name])]
-    named = {re.split(r"[^\w.-]", line, maxsplit=1)[0].lower() for line in lines}
-    assert named - {"andrey-core"} <= set(ri.NUMERIC) | set(ri.NOT_NUMERIC)
+def test_only_a_control_run_compares_a_commit_with_itself(tmp_path, monkeypatch) -> None:
+    head = _tree(tmp_path / "head", identity_base.BASE, "2.4")
+    monkeypatch.setattr(ri, "ROOT", head)
+    assert ri.read_trees(head, control=True).control
+    with pytest.raises(ValueError, match="takes one commit for both"):
+        ri.read_trees(head)
+    with pytest.raises(ValueError, match="takes one commit for both"):
+        ri.read_trees(_tree(tmp_path / "base", identity_base.BASE, "2.3"), control=True)
+
+
+def test_a_tree_without_a_commit_fails(tmp_path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    with pytest.raises(subprocess.CalledProcessError):
+        ri.clean_commit(tmp_path)
 
 
 # ---- the corpus ----
 
 
 def test_a_changed_or_missing_dataset_fails(capsys) -> None:
-    known = next(iter(identity_base.EXPECTED_DATA))
-    head = {"PC asia_gauss 0": "x", f"GIES {known}": "y"}
+    known = next(key for key, rule in identity_base.EXPECTED.items() if "data" in rule.kinds)
+    head = {"PC asia_gauss 0": "x", known: "y"}
     assert ri.corpus_differences(head, dict(head), control=False) == []
     assert ri.corpus_differences(head, {**head, "PC asia_gauss 0": "z"}, control=False)
-    assert ri.corpus_differences(head, {f"GIES {known}": "y"}, control=False)
-    assert ri.corpus_differences({f"GIES {known}": "y"}, head, control=False)
-    moved = {**head, f"GIES {known}": "z"}
+    assert ri.corpus_differences(head, {known: "y"}, control=False)
+    assert ri.corpus_differences({known: "y"}, head, control=False)
+    moved = {**head, known: "z"}
     assert ri.corpus_differences(head, moved, control=False) == []
-    assert f"expected: GIES {known}" in capsys.readouterr().out
+    assert f"expected: {known}" in capsys.readouterr().out
     assert ri.corpus_differences(head, moved, control=True)
 
 

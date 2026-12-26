@@ -866,41 +866,14 @@ def test_a_run_writes_the_listed_rows(method: str, monkeypatch) -> None:
     assert [key[3:] for key in keys] == [(0, 1), *refits[method]]
 
 
-def _split_pc(tmp_path: Path) -> tuple[Path, list[Path]]:
-    """PC's manifest on the small corpus and those of its three parts, from the command line."""
-    whole, parts = tmp_path / "whole.json", [tmp_path / f"{k}.json" for k in (1, 2, 3)]
-    assert identity.main(["PC", "--shuffle", "1", "-o", str(whole)]) == 0
-    for k, path in enumerate(parts, 1):
-        assert identity.main(["PC", "--shuffle", "1", "--part", f"{k}/3", "-o", str(path)]) == 0
-    return whole, parts
-
-
-def test_the_joined_parts_are_the_unsplit_manifest(tmp_path, small_corpus, capsys) -> None:
-    whole, parts = _split_pc(tmp_path)
-    joined = tmp_path / "joined.json"
-    assert identity.main(["--join", *map(str, parts[::-1]), "-o", str(joined)]) == 0
-    assert identity.main(["--compare", str(whole), str(joined)]) == 0
-    a, b = (json.loads(path.read_text()) for path in (whole, joined))
-    assert (a["rows"], a["datasets"], a["header"]["corpus"]) == (
-        b["rows"],
-        b["datasets"],
-        b["header"]["corpus"],
-    )
-
-    short = tmp_path / "short.json"
-    assert identity.main(["--join", str(parts[0]), str(parts[2]), "-o", str(short)]) == 1
-    assert not short.exists()
-    capsys.readouterr()
-    manifests = [json.loads(path.read_text()) for path in parts]
-    lost = manifests[1]["rows"].pop()
-    with pytest.raises(ValueError, match=f"missing: .*{lost['dataset']}"):
-        identity.join(manifests)
-    manifests[1]["rows"].append(manifests[0]["rows"][0])
-    with pytest.raises(ValueError, match="a row is in two parts"):
-        identity.join(manifests)
-    manifests[1]["header"]["cpu"] = "another CPU"
-    with pytest.raises(ValueError, match="headers differ in cpu"):
-        identity.join(manifests)
+def test_the_manifest_of_a_part_holds_its_rows_and_datasets(tmp_path, small_corpus) -> None:
+    out = tmp_path / "2.json"
+    assert identity.main(["PC", "--shuffle", "1", "--part", "2/3", "-o", str(out)]) == 0
+    manifest = json.loads(out.read_text())
+    assert manifest["header"]["corpus"]["part"] == "2/3"
+    held = [tuple(r[k] for k in identity.KEY) for r in manifest["rows"]]
+    assert held == identity.row_keys(["PC"], identity.COUNT, 1, 1, (2, 3))
+    assert manifest["datasets"].keys() == {f"{key[1]} {key[2]}" for key in held}
 
 
 @pytest.mark.parametrize("spec", ["0/2", "3/2", "2", "a/b", "1/2/3"])

@@ -9,9 +9,9 @@ release (:data:`BASE`), imported from its own source tree:
 The harness can read a name that release does not have yet. :data:`STAND_INS` supplies each one from
 the release's own code, so the fits and the data stay the release's, and a manifest's dataset
 digests show that the data did. This module also holds the differences from that release that the
-CHANGELOG announces (:data:`EXPECTED`), which :mod:`qa.release_identity` accepts. All of it is
-written for one release: the release that follows :data:`BASE` replaces it, before it compares any
-fit.
+CHANGELOG announces (:data:`EXPECTED`), one dataset at a time, which :mod:`qa.release_identity`
+accepts. All of it is written for one release: the release that follows :data:`BASE` replaces it,
+before it compares any fit.
 """
 
 from __future__ import annotations
@@ -34,31 +34,28 @@ BASE = "0.21.0"
 
 @dataclass(frozen=True)
 class Expected:
-    """The kinds of difference (:data:`qa.identity.KINDS`) one fit may show, and the CHANGELOG's
-    reason."""
+    """The kinds of difference (:data:`qa.identity.KINDS`) a fit may show on one dataset, and the
+    CHANGELOG's reason."""
 
     kinds: frozenset[str]
     reason: str
 
 
-_R4 = Expected(
-    frozenset({"graph", "metadata", "fell"}),
-    "#1508: rule R4 reads the recorded separating set and runs no test",
-)
-#: The fits whose rows may differ from :data:`BASE`; every other row, count, and dataset is equal.
+#: What may differ from :data:`BASE`, by ``"<fit> <dataset id> <position>"``. Everything else is
+#: equal.
 EXPECTED: dict[str, Expected] = {
-    "FCI-JCI": _R4,
-    "FCI-JCI-ambiguous": _R4,
-    "GIES": Expected(
-        frozenset({"bits", "metadata"}),
-        "#1507: its 100-variable data change in their last bits; the graphs stay",
+    "FCI-JCI fci_jci_l10 1": Expected(
+        frozenset({"graph", "fell"}),
+        "#1508: rule R4 reads the recorded separating set and runs no test",
+    ),
+    **dict.fromkeys(
+        ("GIES interventional_gauss_er_d100 0", "GIES interventional_gauss_er_d100 1"),
+        Expected(
+            frozenset({"data", "bits", "metadata"}),
+            "#1507: each environment's rows are generated separately, which moves the last bits",
+        ),
     ),
 }
-#: The datasets, ``"<id> <position>"``, whose data or truth may differ from :data:`BASE`.
-EXPECTED_DATA: dict[str, str] = dict.fromkeys(
-    ("interventional_gauss_er_d100 0", "interventional_gauss_er_d100 1"),
-    "#1507: each environment's rows are generated separately",
-)
 #: The fits of methods :data:`BASE` does not have, which have no base side, with the reason.
 HEAD_ONLY: dict[str, str] = {}
 
