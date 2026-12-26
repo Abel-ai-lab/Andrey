@@ -802,7 +802,9 @@ class WGCM(_RegressionTest):
     on other columns.
 
     **Limitations.** ``"est"`` tests on 70% of the rows, and its p-value changes with the seed. With
-    ``"boosting"`` a query takes several times as long as the GCM's, and ``"est"`` runs several
+    ``"boosting"`` it can also differ between systems for the same data and seed, enough to change a
+    decision near the level: the trees that fit the weight break equal splits by rounding. A
+    ``"boosting"`` query takes several times as long as the GCM's, and ``"est"`` runs several
     regressions per query. ``"fix"`` spreads its maximum over more weights as the conditioning set
     grows, and with many conditioning variables it rejects more often than ``"est"`` (see
     ``variant``). With ``"boosting"`` at a few hundred rows both variants reject a true independence

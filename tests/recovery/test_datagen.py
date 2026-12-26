@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import platform
+import sys
+
 import numpy as np
 import pytest
 
@@ -45,12 +48,13 @@ def test_confounder_is_dropped():
 
 
 def test_a_stored_input_is_the_simulation_from_its_seed():
-    """The stored inputs differ from a new simulation by rounding alone, on every system."""
+    """The stored inputs equal the simulation: exactly on Linux x86-64, else within 1e-12."""
+    exact = (sys.platform, platform.machine()) == ("linux", "x86_64")
     stored = {case for case, spec in datagen.CASES.items() if spec.get("stored")}
     assert stored == {path.stem for path in datagen.INPUTS_DIR.glob("*.npy")}
     for case_id in stored:
-        kept = datagen.generate(case_id, shuffle=False)
-        np.testing.assert_allclose(kept, datagen.simulate(case_id, 0), rtol=0, atol=1e-12)
+        kept, simulated = datagen.generate(case_id, shuffle=False), datagen.simulate(case_id, 0)
+        np.testing.assert_allclose(kept, simulated, rtol=0, atol=0 if exact else 1e-12)
 
 
 # --- column order ------------------------------------------------------------------------------
