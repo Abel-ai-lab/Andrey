@@ -7,10 +7,11 @@ variables on the conditioning set and tests the residual covariance. Tests follo
 
 The three share a data layout and regression layer. Each column is standardized, rounded to 9
 decimal places, and signed by its sorted values, making fit inputs independent of column units and
-sign. Each fit reads only its own columns, ordered by :func:`~andrey.core.ties.tie_ranks` within the
-block, with rows in lexicographic order of the block's values. Sample splits, cross-validation
-folds, and multipliers use ``seed`` over that row order, so a query's p-value depends only on its
-columns' values, regardless of row, column, or argument order, other columns, or previous queries.
+sign. A target computed from other fits is rounded alike before trees are fit to it. Each fit reads
+only its own columns, ordered by :func:`~andrey.core.ties.tie_ranks` within the block, with rows in
+lexicographic order of the block's values. Sample splits, cross-validation folds, and multipliers
+use ``seed`` over that row order, so a query's p-value depends only on its columns' values,
+regardless of row, column, or argument order, other columns, or previous queries.
 """
 
 from __future__ import annotations
@@ -494,11 +495,11 @@ def _canonical_columns(arr: np.ndarray) -> np.ndarray:
 
 
 def _rounded(target: np.ndarray) -> np.ndarray:
-    """``target``, computed from other fits, rounded to ``_DECIMALS`` places relative to its size.
+    """``target`` rounded to ``_DECIMALS`` places relative to its largest absolute value.
 
-    Trees fitted to a few rows often have several splits that divide them alike. The last bits of
-    the target decide between those, and they differ between systems. The scale is a power of two,
-    so scaling is exact.
+    Trees often have several splits that divide the rows alike. The last bits of the target decide
+    between them, and those of a target computed from other fits differ between systems; rounding
+    absorbs nearly all such differences. The scale is a power of two, so scaling is exact.
     """
     exponent = int(np.frexp(np.abs(target).max())[1])
     return np.ldexp(np.round(np.ldexp(target, -exponent), _DECIMALS), exponent)
@@ -588,8 +589,13 @@ class _RegressionTest:
             self._residuals[key] = residual
         return residual
 
-    def _fit(self, features: np.ndarray, target: np.ndarray) -> Predictor:
-        """The regression of ``target`` on ``features``; no features gives the mean."""
+    def _fit(
+        self, features: np.ndarray, target: np.ndarray, *, computed: bool = False
+    ) -> Predictor:
+        """The regression of ``target`` on ``features``; no features gives the mean.
+
+        Trees read a ``computed`` target, one made from other fits, rounded.
+        """
         m = len(target)
         if features.shape[1] == 0 or m < 4:
             return _constant(float(np.mean(target)))
@@ -597,20 +603,19 @@ class _RegressionTest:
             return _fit_linear(features, target)
         if self._regression == "additive":
             return _fit_additive(features, target)
+        if computed:
+            target = _rounded(target)
         if self._regression == "forest":
             return _fit_forest(features, target, self._seed % 2**32)
         n_folds = min(_BOOST_FOLDS, m)
         perm = np.random.default_rng([self._seed, m]).permutation(m)
         return self._fit_boosting(features, target, (np.arange(m) % n_folds)[perm])
 
-    def _fit_computed(self, features: np.ndarray, target: np.ndarray) -> Predictor:
-        """:meth:`_fit` of a ``target`` computed from other fits, which trees read rounded."""
-        trees = self._regression in ("boosting", "forest")
-        return self._fit(features, _rounded(target) if trees else target)
-
-    def _residual(self, target: np.ndarray, features: np.ndarray) -> np.ndarray:
+    def _residual(
+        self, target: np.ndarray, features: np.ndarray, *, computed: bool = False
+    ) -> np.ndarray:
         """``target`` minus its in-sample regression on ``features``."""
-        return target - self._fit(features, target)(features)
+        return target - self._fit(features, target, computed=computed)(features)
 
 
 def _normalized_mean(products: np.ndarray) -> float:
@@ -813,7 +818,9 @@ class WGCM(_RegressionTest):
     the statistic or ``0``, whichever is larger, so a larger statistic always means a smaller
     p-value. The weight of ``"est"`` is the fitted value, as in the authors' code; the paper takes
     its sign. The multiplier bootstrap samples of ``"fix"`` use the centered columns, as in the
-    paper; the authors' code leaves them uncentered. The split and the multipliers are set by
+    paper; the authors' code leaves them uncentered. The trees of the weight's fit read the products
+    rounded to nine places of their largest value, so that differences in the last digits between
+    systems rarely decide between equally good splits. The split and the multipliers are set by
     ``seed`` over the rows in lexicographic order of the query's own columns, so they do not depend
     on other columns.
 
@@ -883,7 +890,8 @@ class WGCM(_RegressionTest):
             z = rows[:, features]
             return self._residual(rows[:, x], z) * self._residual(rows[:, y], z)
 
-        weight = self._fit_computed(estimate[:, features], products(estimate))(test[:, features])
+        fit = self._fit(estimate[:, features], products(estimate), computed=True)
+        weight = fit(test[:, features])
         return _estimated_answer(products(test), weight)
 
     def _sample_multipliers(self) -> np.ndarray:
@@ -1007,7 +1015,10 @@ class PCM(_RegressionTest):
     constant ``c`` that brings the mean of the squared residuals over it to at most 1, is the
     conditional variance ``v``, at least 0.01. On the second part, ``f = h / v`` and ``y`` are
     each regressed on ``z``, and the statistic is the GCM statistic of the products of their
-    residuals. The ``n_splits`` statistics are averaged and the p-value is the standard normal tail
+    residuals. Trees are fit to ``g``, the squared residuals, and ``f`` rounded to nine places of
+    their largest value, so that differences in the last digits between systems rarely decide
+    between equally good splits.
+    The ``n_splits`` statistics are averaged and the p-value is the standard normal tail
     above the average, the one-sided test of Algorithm 1DR with its threshold at the normal
     quantile [1]_. The reported statistic is the average or ``0``, whichever is larger. A split
     whose products are all zero adds ``0``, and one whose products are one nonzero constant an
@@ -1124,18 +1135,20 @@ class PCM(_RegressionTest):
         g_learn = g(xz[learn])
         g_tilde = g.term if isinstance(g, _Additive) else None
         gt_learn = g_learn if g_tilde is None else g_tilde(0, xz[learn, 0])
-        m = self._fit_computed(z[learn], g_learn)
+        m = self._fit(z[learn], g_learn, computed=True)
         m_learn = m(z[learn])
         h_learn = gt_learn - m_learn
         sign = -1.0 if np.mean((y[learn] - g_learn + h_learn) * h_learn) < 0 else 1.0
         squares = (y[learn] - g_learn) ** 2
-        fit_v = _fit_additive_log if self._regression == "additive" else self._fit_computed
-        v = fit_v(xz[learn], squares)
+        if self._regression == "additive":
+            v = _fit_additive_log(xz[learn], squares)
+        else:
+            v = self._fit(xz[learn], squares, computed=True)
         shift = _variance_shift(squares, np.maximum(v(xz[learn]), 0.0))
         variance = _conditional_variance(v(xz[test]), shift)
         gt_test = g(xz[test]) if g_tilde is None else g_tilde(0, xz[test, 0])
         f = sign * (gt_test - m(z[test])) / variance
-        residual_f = f - self._fit_computed(z[test], f)(z[test])
+        residual_f = self._residual(f, z[test], computed=True)
         statistic = _normalized_mean(self._residual(y[test], z[test]) * residual_f)
         return 0.0 if np.isnan(statistic) else statistic
 

@@ -666,6 +666,41 @@ def test_invalid_settings_raise(cls, options, match):
         cls(_chain(20), **options)
 
 
+@pytest.mark.parametrize(
+    ("cls", "options"),
+    [
+        (cr.WGCM, {"regression": "forest"}),
+        (cr.PCM, {"regression": "forest", "n_splits": 1}),
+    ],
+)
+def test_the_last_bits_of_the_fits_do_not_choose_the_splits(cls, options, monkeypatch):
+    """A p-value stays when every tree regression's fitted values move by one unit in the last
+    place, as they do between systems."""
+    data = [_nonlinear(seed=seed) for seed in range(4)]
+    plain = [cls(d, seed=0, **options)(0, 1, [2]) for d in data]
+    fit, rng = cr._fit_forest, np.random.default_rng(0)
+
+    def nudged(*args):
+        predict = fit(*args)
+        return lambda rows: np.nextafter(p := predict(rows), rng.choice([-np.inf, np.inf], len(p)))
+
+    monkeypatch.setattr(cr, "_fit_forest", nudged)
+    moved = [cls(d, seed=0, **options)(0, 1, [2]) for d in data]
+    np.testing.assert_allclose(moved, plain, rtol=0, atol=1e-12)
+
+
+def test_a_mean_is_not_rounded():
+    """Without conditioning variables PCM's fits are means, whose residuals of a constant are 0."""
+    test = cr.PCM(_chain(20), regression="forest", seed=0)
+    target = np.full(6, 0.75 + 2.0**-32)
+    assert not test._residual(target, np.empty((6, 0)), computed=True).any()
+
+
+@pytest.mark.parametrize("target", [np.zeros(5), np.full(5, 3.0), np.array([0.5, -0.25, 0.0])])
+def test_rounding_keeps_a_target_it_can_represent(target):
+    np.testing.assert_array_equal(cr._rounded(target), target)
+
+
 @pytest.mark.parametrize("scale", [2.0**-300, 1e-13, 1.0, 1e200])
 def test_a_computed_target_loses_its_last_bits_at_any_size(scale):
     """Values one unit in the last place apart round alike, and small ones do not round to 0."""
