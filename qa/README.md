@@ -97,15 +97,9 @@ Method names select methods, as in `uv run python -m qa.identity PC GES --worker
 sets the datasets per id.
 
 `--part K/N` fits part `K` of `N` of a method's generated datasets, each with all its refits, so
-that a long fit runs as several jobs; the parts are disjoint and together hold every dataset. Its
-manifest compares with the same part of the other side. `--join` writes the manifests of all the
-parts, made on one machine, as the manifest of the unsplit fit, and exits 1 when a row of the
-unsplit fit is missing or in two parts, or when their headers differ in anything but the part:
-
-```shell
-uv run python -m qa.identity SkewDMV --part 1/4 -o part-1.json  # and 2/4, 3/4, 4/4
-uv run python -m qa.identity --join part-1.json part-2.json part-3.json part-4.json -o all.json
-```
+that a long fit runs as several jobs, as in `uv run python -m qa.identity SkewDMV --part 1/4`. The
+parts are disjoint and together hold every dataset. A part's manifest compares with the same part of
+the other side.
 
 A compare names the fit that differs, not where inside it the two builds parted. `--checkpoints`
 (with `-o`) records, for each generated dataset's first fit, one worker and no column order, a
@@ -178,9 +172,8 @@ as it counts the others.
 
 ### The identity check of a release
 
-A release is compared with the one before it. `release_identity.py` fits every method above, with
-`--shuffle 5 --workers 4`, on the head and on the previous release, whose source tree is a second
-checkout, and compares the two manifests:
+`release_identity.py` fits every method above, with `--shuffle 5 --workers 4`, on the head and on
+the previous release, whose source tree is a second checkout, and compares the two manifests:
 
 ```shell
 git worktree add --detach ../base v<previous release>
@@ -192,28 +185,32 @@ uv run --no-sync python -m qa.release_identity --base-tree ../base --corpus
 - `--shard K/N` fits share `K` of `N`, each method on both sides in one job, since two CPU models
   give other bits. The four generated datasets of `SkewDMV`, the slowest fit, are four parts, which
   can go to different jobs.
-- `--check` reads the manifests of every share. Each side must hold every row of every fit once.
+- `--check` reads the manifests of every share. Both sides must hold every manifest and every row.
 - `--corpus` compares the datasets alone: the head's harness on both packages, and the previous
   release's own harness.
+- `--control` takes the head's own commit as the base and expects no difference.
+- Without `--base-tree`, `--shard` fits the head alone, as the macOS and Windows jobs do.
 
-Both sides run the head's `identity.py` in one environment. A side fails when it imported another
-commit than its tree's, and the pair fails when the two do not name the same CPU, BLAS kernel,
-Python, NumPy, and SciPy, or when the two `uv.lock` files pin different numeric packages.
+Both sides run the head's `identity.py` in the head's environment. A side fails when it imported
+another commit than its tree's, and the pair when the two do not name the same CPU, BLAS kernel,
+Python, NumPy, and SciPy. The report names the numeric packages that the two `uv.lock` files pin
+differently.
 
 `identity_base.py` holds what belongs to one previous release, and the check refuses any other: the
 stand-ins for the names the head's harness reads and that release does not have, each made from the
-release's own code, and the differences the CHANGELOG announces. Any other difference fails. Write
-an expected difference from the CHANGELOG, before a fit shows it, and never from a compare. With the
-head's own commit as the base the run is a control, which expects no difference and uses no
-stand-in. Without `--base-tree` the head is fitted alone; the macOS and Windows jobs do that.
+release's own code, and the differences the CHANGELOG announces, by method, dataset, and position.
+Any other difference fails, and the report lists each expected one that no fit shows. Write an
+expected difference from the CHANGELOG, before a fit shows it, and never from a compare.
 
 `.github/workflows/release-gates.yml` runs all of it ([`DEVELOPMENT.md`](../DEVELOPMENT.md)).
 
 ## Suite outcomes
 
 `suite_outcomes.py` is a pytest plugin that writes the outcome of every test, and a command that
-checks the files of a split run against the ids of an unsplit collection: it fails on a test that
-did not run, ran in two jobs, or failed. It also compares two whole runs test by test:
+checks the files of a split run against the ids of an unsplit collection. It fails on a test that
+did not run, ran in two jobs, or failed, and on a skip for any reason but the two in
+`ALLOWED_SKIPS`: no accelerator, and a method that does not offer the option. It also compares two
+whole runs test by test:
 
 ```shell
 uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes all.tsv --collect-only -q

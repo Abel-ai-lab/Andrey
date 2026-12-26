@@ -49,9 +49,9 @@ names its pull request.
   FCI and GFCI; in FCI-JCI it kept fewer false edges and lost more true ones. ([#1551], [#1555])
 - `andrey.data.dataset_info(name)` returns a `DatasetInfo` describing a dataset without downloading
   it: whether it is measured or simulated on a published network, the kind of data, source URLs,
-  license, and citation. A loaded dataset's `info` is the record of the file read:
-  `dataset_info(name)`, or for `load_dataset("sachs", conditions=True)`, the record of the
-  nine-condition file. ([#1527])
+  license, and citation. The new `info` attribute of a loaded `RealDataset`, `CausePairs`, or
+  `CausePair` is the record of the file read: `dataset_info(name)`, or for
+  `load_dataset("sachs", conditions=True)`, the record of the nine-condition file. ([#1527])
 - `andrey.data.sample_contexts` generates data from the FCI-JCI paper's simulation (Mooij et al.
   2020): linear-Gaussian data from multiple contexts, a hidden confounder per confounded pair of
   variables, and context variables in a diagonal design. Each context variable shifts one target by
@@ -143,6 +143,11 @@ names its pull request.
   their styles and script, ten images no page shows, the headings that only the demo app showed on
   the interactive examples, and a CI step for a script's former name. The `dev` dependency group no
   longer lists `accessible-pygments`. The public API and the site's pages are unchanged. ([#1571])
+- For contributors, the release gates also run on GitHub's runners: `release-gates.yml`, started by
+  hand on a release branch, runs the whole test suite, the suite at the lowest versions, every
+  identity fit against the previous release, the generated datasets, the public names, and a scan for
+  secrets. `cross-platform.yml` with `suite: full` runs the suite and the identity fits on macOS and
+  Windows. `qa.identity --part K/N` splits a method's fits by generated dataset. ([#NNNN])
 
 ### Deprecated
 
@@ -4036,3 +4041,4 @@ First alpha release.
 [#1571]: https://github.com/Abel-ai-lab/Andrey/pull/1571
 [#1574]: https://github.com/Abel-ai-lab/Andrey/pull/1574
 [#1576]: https://github.com/Abel-ai-lab/Andrey/pull/1576
+[#NNNN]: https://github.com/Abel-ai-lab/Andrey/pull/NNNN

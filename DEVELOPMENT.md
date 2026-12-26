@@ -451,27 +451,38 @@ release"`), on any trigger; they run with the whole suite at each release's free
 gates.
 
 The release gates ([Testing](docs/docs/ci.md) lists them) run at each release's freeze on the gate
-machine, whose results are the release's record, and beside it on GitHub's runners:
+machine, whose results are the release's record, and beside it on GitHub's runners. There they are
+two runs, one on Linux and one on macOS and Windows, and the result of each counts:
 
 ```shell
 gh workflow run release-gates.yml --ref release/<x.y.z> -f base=v<previous release>
+gh workflow run cross-platform.yml --ref release/<x.y.z> -f suite=full
 ```
 
-- `base=control` compares the head with itself. Every comparison must then be equal, so a control
-  run shows that the workflow itself works; it is not a record. `-f platforms=false` leaves out
-  macOS and Windows.
-- The `verdict` job is the result. It fails when another job did not pass, when a test of the
-  unsplit collection did not run exactly once, and when a row of an identity fit is missing or
-  differs without an entry in `qa/identity_base.py`. It lists the macOS and Windows results, which
-  `cross-platform.yml` produces with `suite: full`, without judging them.
+- The `verdict` job is the result of the first run. It fails when another job did not pass; when a
+  test did not run exactly once, or was skipped for a reason `qa/suite_outcomes.py` does not list;
+  and when an identity fit is missing or differs on a dataset without an entry in
+  `qa/identity_base.py`.
 - `qa/identity_base.py` is written for one previous release. The first pull request of a new release
   sets `BASE` and empties its stand-ins and its expected differences; a pull request that changes a
-  method's result on purpose adds the difference with its CHANGELOG entry, before any fit shows it.
-- `scripts/public_names.py` compares the public names, parameters, and defaults of both releases, and
-  fails on a change the CHANGELOG does not name above the previous release's heading.
+  method's result on purpose adds the difference, dataset by dataset, with its CHANGELOG entry,
+  before any fit shows it.
+- `scripts/public_names.py` compares the public names, parameters, and defaults of both releases:
+  each module's `__all__`, for the modules `docs/docs/api.md` documents. A change fails unless one
+  bullet of the CHANGELOG names it and what it belongs to, in backticks. Changes to other names are
+  listed.
+- `base=control` compares the head with itself, and every comparison must be equal. It shows that
+  the workflow works and is no release's record. Any other base at the head's commit fails.
 - The GPU checks and the benchmark harness's tests run on the gate machine only: no hosted runner has
   a GPU, or the disk for the harness environments.
 - A pull request that changes `release-gates.yml` runs its first job alone.
+
+The run's summary names the commit it checked and that commit's tree. Before the tag, the release
+commit on `main` must have the same tree; otherwise the gates checked other files:
+
+```shell
+git fetch origin main && git rev-parse 'origin/main^{tree}'
+```
 
 The `outcomes` artifact holds each test's outcome. The gate machine writes the same file, and the
 two compare test by test:
@@ -481,18 +492,15 @@ uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes gate.tsv
 uv run --no-sync python -m qa.suite_outcomes --compare gate.tsv suite.tsv
 ```
 
-[`qa/README.md`](qa/README.md#the-identity-check-of-a-release) has the commands of the identity
-check.
-
 The gates also run the test suite on the oldest versions `pyproject.toml` allows: Python 3.11 with
 every direct dependency at its declared floor. It must pass; a failure raises that floor to the
-oldest version that passes. The pytest tools install apart, since `--resolution lowest-direct` would
-give them their oldest releases too:
+oldest version that passes. The pytest tools and what the docs site's tests import install apart,
+since `--resolution lowest-direct` would give them their oldest releases too:
 
 ```shell
 uv venv --python 3.11 .venv-lowest
 uv pip install -p .venv-lowest --resolution lowest-direct -e ".[torch,viz]"
-uv pip install -p .venv-lowest pytest pytest-xdist
+uv pip install -p .venv-lowest pytest pytest-xdist ablog nbclient resvg-py
 .venv-lowest/bin/python -m pytest -m "not release" -n auto --dist loadfile
 ```
 
