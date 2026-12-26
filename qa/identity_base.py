@@ -134,10 +134,17 @@ def _functional() -> None:
     _renamed(functional.Functional, names)
 
 
+def _missingness() -> None:
+    """The generator of missing values, which the release has under its former name (#1531)."""
+    missingness = importlib.import_module("andrey.data.missingness")
+    setattr(missingness, "generate", missingness.draw)
+
+
 #: Each name the harness reads that :data:`BASE` lacks, ``"module:attribute"``, and its supplier.
 STAND_INS: dict[str, Callable[[], None]] = {
     "andrey.data:DatasetInfo": _dataset_info,
     "andrey.data:sample_contexts": _contexts,
+    "andrey.data.missingness:generate": _missingness,
     "andrey.data.noise:Noise.sample": _noise,
     "andrey.data.functional:Functional.sample_weights": _functional,
 }
@@ -175,10 +182,13 @@ def install() -> None:
         supply()
 
 
-if __name__ in ("__main__", "__mp_main__"):  # the second is this module in a worker process
+def main() -> int:
+    """Run the harness on :data:`BASE`, with the arguments of ``python -m qa.identity``."""
     install()
-
-if __name__ == "__main__":
     from qa import identity  # reads the names the stand-ins supply
 
-    sys.exit(identity.main())
+    return identity.main()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

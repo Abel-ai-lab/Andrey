@@ -36,6 +36,9 @@ ROOT = Path(__file__).resolve().parents[1]
 #: The refits of every fit: column orders, and worker processes.
 SHUFFLE, WORKERS = 5, 4
 SIDES = ("head", "base")
+#: The program of each side. A worker process imports the module that ``python -m`` runs again, with
+#: the whole harness for ``qa.identity``; it imports nothing of a program given on the command line.
+PROGRAM = "import sys; from qa import {module}; sys.exit({module}.main())"
 #: The fits that run in parts, one generated dataset each, since one job could reach GitHub's limit
 #: of 6 hours.
 PARTS = {"SkewDMV": 4}
@@ -268,9 +271,9 @@ def fit(side: str, share: Share, trees: Trees, out: Path) -> int:
     path = out / side / f"{share.name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)
-    stand_ins = side == "base" and not trees.control
+    module = "identity_base" if side == "base" and not trees.control else "identity"
     command = [
-        *(sys.executable, "-m", "qa.identity_base" if stand_ins else "qa.identity"),
+        *(sys.executable, "-c", PROGRAM.format(module=module)),
         *(share.method, "--shuffle", str(SHUFFLE), "--workers", str(WORKERS), "-o", str(path)),
         *(("--part", share.part) if share.part else ()),
     ]

@@ -287,14 +287,24 @@ def test_a_changed_or_missing_dataset_fails(capsys) -> None:
 # ---- the previous release's side ----
 
 
+def _program(module: str) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, "-c", ri.PROGRAM.format(module=module), "--help"]
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+
+
 def test_the_stand_ins_refuse_a_release_that_has_their_names() -> None:
     """The head has every name they supply: a stand-in never replaces a release's own code."""
     for target in identity_base.STAND_INS:
         assert identity_base.has(target), f"the head lost {target}: rename its stand-in"
-    code = "import qa.identity_base as b; b.install()"
-    run = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    run = _program("identity_base")
     assert run.returncode
     assert "a stand-in is stale" in run.stderr
+
+
+def test_the_head_program_is_the_harness() -> None:
+    run = _program("identity")
+    assert run.returncode == 0, run.stderr
+    assert "--shuffle" in run.stdout
 
 
 def test_a_renamed_method_is_found_under_both_names_in_every_subclass() -> None:
