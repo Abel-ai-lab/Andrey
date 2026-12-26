@@ -2,6 +2,8 @@
 
 A depth-bounded search of tucks (:func:`_dfs`) relaxes a variable order; each variable's parents
 come from its persistent grow-shrink tree, BOSS's :class:`~andrey.search.boss.GrowShrinkTree`.
+When background knowledge forbids an edge without ordering its ends, BOSS's sweeps follow the tucks
+(:func:`_search_from`).
 Scores are negated local scores, so the search maximizes. The search runs on the columns sorted by
 tie rank (:func:`~andrey.search.boss.ranked_score`), so a variable's index is its tie rank. The
 algorithm and its reference are described on :func:`andrey.grasp`.
@@ -21,6 +23,7 @@ from andrey.search.boss import (
     permutation_search,
     precedence_sort,
 )
+from andrey.search.boss import _search_from as sweep_from
 
 
 def _settled(tree: GrowShrinkTree, prefix: set[int], parents: list[int]) -> float:
@@ -99,6 +102,11 @@ class _Order:
 
     def len(self) -> int:
         return len(self.order)
+
+    def reorder(self, order: list[int]) -> None:
+        """Replace the permutation; the parent sets and scores stay those of the old one."""
+        self.order = order
+        self._positions_dirty = True
 
     def _rebuild_positions(self) -> None:
         self._positions = {y: i for i, y in enumerate(self.order)}
@@ -238,27 +246,46 @@ def _dfs(
     return False
 
 
+def _grow_shrink(order: _Order, gsts: list[GrowShrinkTree]) -> None:
+    """Set every variable's parents and local score from the variables before it in ``order``."""
+    order.edges = 0
+    prefix: set[int] = set()
+    for y in order.order:
+        y_parents = order.get_parents(y)
+        y_parents.clear()
+        order.set_local_score(y, _settled(gsts[y], prefix, y_parents))
+        order.bump_edges(len(y_parents))
+        prefix.add(y)
+
+
 def _search_from(
     n_features: int,
     rng: random.Random,
     gsts: list[GrowShrinkTree],
     depth: int,
     before: np.ndarray | None,
+    sweep: bool = False,
 ) -> _Order:
-    """Grow-shrink every variable of an ``rng``-shuffled order, then tuck until none improves."""
-    order = _Order(n_features, rng, gsts, before)
-    prefix: set[int] = set()
-    for i in range(n_features):
-        y = order.get(i)
-        y_parents = order.get_parents(y)
-        local_score = _settled(gsts[y], prefix, y_parents)
-        order.set_local_score(y, local_score)
-        order.bump_edges(len(y_parents))
-        prefix.add(y)
+    """Grow-shrink every variable of an ``rng``-shuffled order, then tuck until none improves.
 
-    while _dfs(depth - 1, {_dag_key(order)}, order, gsts, rng, before):
-        pass
-    return order
+    With ``sweep``, BOSS's sweeps (:func:`~andrey.search.boss._search_from`) then move one variable
+    at a time to its best position, and the tucks resume from the order they reach, until neither
+    improves the score. A tuck needs an edge of the current DAG. Without knowledge that DAG has
+    an edge for every dependence the order leaves; a forbidden parent is left out of it, so the
+    tucks can stop at an order that contradicts the data, which moving one variable can improve.
+    """
+    order = _Order(n_features, rng, gsts, before)
+    while True:
+        _grow_shrink(order, gsts)
+        while _dfs(depth - 1, {_dag_key(order)}, order, gsts, rng, before):
+            pass
+        if not sweep:
+            return order
+        moved = list(order.order)
+        sweep_from(moved, rng, gsts, before)
+        if moved == order.order:
+            return order
+        order.reorder(moved)
 
 
 def grasp(
@@ -323,8 +350,10 @@ def grasp(
         Background knowledge: each variable's parents exclude the forbidden ones and include the
         required ones, and every order the search visits keeps
         :meth:`~andrey.core.knowledge.Constraints.precedence`: the seeded starting order is
-        rearranged as little as possible to keep it, and a tuck that breaks it is not taken. The
-        CPDAG is then narrowed by the knowledge (:func:`~andrey.core.knowledge.mpdag`).
+        rearranged as little as possible to keep it, and a tuck that breaks it is not taken. When
+        they forbid an edge ``a -> b`` without making ``b`` precede ``a``, BOSS's sweeps follow the
+        tucks (:func:`_search_from`). The CPDAG is then narrowed by the knowledge
+        (:func:`~andrey.core.knowledge.mpdag`).
     sources : tuple of int
         Columns no other column may cause, such as an environment index: they lead the starting
         order, a tuck that puts a column before them is not taken
@@ -351,7 +380,11 @@ def grasp(
         before: np.ndarray | None,
         known: Constraints | None,
     ) -> dict[int, list[int]]:
-        return _search_from(len(gsts), rng, gsts, depth, before).parents
+        # A forbidden edge whose ends the precedence orders is never missing from an order's DAG.
+        sweep = constraints is not None and bool(
+            (constraints.forbidden & ~constraints.precedence().T).any()
+        )
+        return _search_from(len(gsts), rng, gsts, depth, before, sweep).parents
 
     return permutation_search(
         data,

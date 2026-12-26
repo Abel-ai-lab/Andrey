@@ -62,3 +62,17 @@ def test_boss_deletes_the_extra_edge_an_order_under_knowledge_keeps(knowledge, s
         (2, 1, "directed"),
         (3, 2, "directed"),
     ]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_grasp_recovers_a_chain_whose_reversed_edges_are_forbidden(seed):
+    # Orthogonal noise columns give the sample exactly the covariance of 0 -> 1 -> 2. In an order
+    # that puts an effect before its cause, the forbidden parent is left out, and no tuck along the
+    # remaining edges improves the score: (0, 1, 2) is the one order whose DAG has both edges.
+    noise = np.random.default_rng(1).standard_normal((500, 3))
+    x = np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
+    for child in (1, 2):
+        x[:, child] += 0.9 * x[:, child - 1]
+    knowledge = andrey.Knowledge(forbidden=[(1, 0), (2, 1), (0, 2)])
+    found = andrey.grasp(x, seed=seed, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == [(0, 1, "directed"), (1, 2, "directed")]

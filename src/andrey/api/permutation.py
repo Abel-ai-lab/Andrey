@@ -682,6 +682,14 @@ def grasp(
     the paper runs its lower tiers, GRaSP0 and GRaSP1, first, and GRaSP does not. The final parent
     sets form a DAG, which is reduced to its CPDAG.
 
+    **Background knowledge.** A forbidden parent is left out of an order's DAG, so the DAG of an
+    order that contradicts the knowledge can lack edges the data need, and no tuck on the remaining
+    edges may improve it. When ``knowledge`` forbids an edge without ordering its two ends, as
+    ``forbidden`` and ``allowed`` do and ``required`` and ``tiers`` do not, the sweeps of
+    :func:`~andrey.boss` follow the tucks: each moves one variable at a time to its best position.
+    The tucks resume from the order the sweeps reach, until neither improves the score. The paper
+    does not cover knowledge [1]_. The result can still depend on the starting order.
+
     Tucks and parent changes must improve the score by more than ``1e-6``, the fixed absolute
     tolerance used by :func:`~andrey.boss`, and candidate parents within it of the best count as
     ties, as for :func:`~andrey.boss`. A tuck within this tolerance counts as leaving the score
