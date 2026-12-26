@@ -764,7 +764,8 @@ def grasp(
     **Limitations.** At ``penalty_discount=4.0`` and ``ebic_gamma=0.0``, on linear-Gaussian data it
     made fewer errors than the empty graph at every density and row count, into the hundreds of
     variables; sparse graphs of more variables were too slow. With fewer rows than columns the BIC
-    is unreliable. The
+    is unreliable. With ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the
+    pairs are the true ones, as :class:`~andrey.Knowledge` describes. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every size.
 
@@ -2157,7 +2158,9 @@ def grasp_fci(
     authors' code and fewer than the empty graph in every setting, though on dense graphs not by
     much. It runs a full :func:`~andrey.grasp` search before any test, so it takes at least as long
     as GRaSP, and with no possible-d-separation step it keeps the edge of a pair that only a set
-    outside both ends' remaining neighbors separates, which :func:`~andrey.gfci` removes. The
+    outside both ends' remaining neighbors separates, which :func:`~andrey.gfci` removes. With
+    ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the pairs are the true
+    ones, as :class:`~andrey.Knowledge` describes. The
     `0.15.0 release card <https://andrey.abel.ai/docs/benchmarks/0.15.0.html#grasp-fci>`__ has the
     numbers.
 

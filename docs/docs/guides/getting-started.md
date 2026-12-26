@@ -502,10 +502,12 @@ result = pc(data, knowledge=knowledge)
 
 `allowed` lists the only pairs that may be adjacent; listing a pair permits an edge but does not
 require one. A short list narrows the search, which can make it faster. PC, FCI, and CD-NOD start
-their adjacency search from the allowed pairs, and GFCI's GES phase searches only inside them, so
-you can screen first and then search inside the pairs that survived:
-`Knowledge.from_skeleton(pc(data, max_depth=1))`. `max_depth` is the maximum conditioning-set size
-of those four methods' tests, the cap pcalg names `m.max` and causal-learn's FCI names `depth`.
+their adjacency search from the allowed pairs, so you can screen first and then search inside the
+pairs that survived: `Knowledge.from_skeleton(pc(data, max_depth=1))`. `max_depth` is the maximum
+conditioning-set size of those three methods' tests and of GFCI's, the cap pcalg names `m.max` and
+causal-learn's FCI names `depth`. Do not screen for GES, GFCI, GRaSP, or GRaSP-FCI: limited to a
+list of pairs, they can direct edges the wrong way even when the list is right
+({py:class}`~andrey.Knowledge` explains why).
 
 The result honors every part: a required edge is there and directed, a forbidden one is not, and a
 pair outside `allowed` is not adjacent. In a CPDAG, the edges the knowledge decides are directed and

@@ -1491,7 +1491,9 @@ def gfci(
     **Limitations.** With hidden variables it made fewer errors than the empty graph wherever its
     fits finished, and fewer than :func:`~andrey.fci` at nearly every size, but some fits on large
     graphs did not finish in time. It runs a full :func:`~andrey.ges` search before any test, so it
-    takes at least as long as GES, and with fewer rows than columns its BIC score is unreliable. The
+    takes at least as long as GES, and with fewer rows than columns its BIC score is unreliable.
+    With ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the pairs are the
+    true ones, as :class:`~andrey.Knowledge` describes. The
     `0.8.0 release card <https://andrey.abel.ai/docs/benchmarks/0.8.0.html#fci-s-feasible-sizes>`__
     has the numbers.
 

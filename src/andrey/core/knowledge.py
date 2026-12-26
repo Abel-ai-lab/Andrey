@@ -165,7 +165,7 @@ class Knowledge:
         The only pairs that may be adjacent, in either direction. Listing a pair permits an edge
         but does not require one, and does not override ``forbidden`` or ``tiers``. ``None`` allows
         every pair, and an empty iterable allows none. Listing few pairs narrows the search, which
-        can make it faster.
+        can make it faster; it can also mislead a greedy search (see Notes).
     tiers : iterable of iterables of nodes, optional
         Temporal tiers, variables grouped in time order: no edge points from a variable of a later
         tier into one of an earlier tier. A variable in no tier is unconstrained; a variable may be
@@ -225,6 +225,12 @@ class Knowledge:
     starts from the adjacencies GES found. A pair the knowledge makes non-adjacent is still tested
     for a separating set, so colliders over it are oriented as usual; when the search finds none
     within ``max_depth``, no rule reads its unshielded triples as colliders or non-colliders.
+
+    With ``allowed``, GES can direct edges against the true DAG on any number of rows, even when the
+    pairs are exactly the true ones: its path to the right graph can add an edge that a later step
+    removes, and the pairs rule that edge out [9]_. The same can happen in ``gfci``, which starts
+    from GES, and in ``grasp`` and ``grasp_fci``. Give ``allowed`` to ``pc`` or ``fci`` instead:
+    they only remove edges, so they never need one outside the true pairs.
 
     A method whose result is a CPDAG directs every edge the knowledge decides and then applies
     Meek's rules R1-R4 [1]_, R4 being needed only with background knowledge. For a CPDAG and
@@ -341,6 +347,9 @@ class Knowledge:
        1225-1248.
     .. [8] Fang, Z., and He, Y. (2020). IDA with background knowledge. Proceedings of the 36th
        Conference on Uncertainty in Artificial Intelligence, PMLR 124, 270-279.
+    .. [9] Nandy, P., Hauser, A., and Maathuis, M. H. (2018). High-dimensional consistency in
+       score-based and hybrid structure learning. Annals of Statistics 46(6A), 3151-3183,
+       Section 3.
 
     Examples
     --------

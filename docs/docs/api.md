@@ -576,7 +576,8 @@ it directs. AGES computes the CPDAGs GES returns for every penalty from `penalty
 solution path, from one forward phase and a backward phase per distinct forward result, and overlays
 their orientations on the CPDAG of the minimum penalty, so the graph keeps that CPDAG's skeleton
 and can direct more of its edges. It scores with the standard BIC only, as one penalty per edge
-defines the path, and takes no `knowledge`, `max_parents`, `missing`, or `env`. It returns a
+defines the path, and takes no `knowledge`, `max_parents`, `missing`, or `env`; give background
+knowledge to {py:func}`~andrey.ges`. It returns a
 partially directed graph tagged `cpdag`, and `metadata["path_penalties"]` lists the path. The
 [0.17.0](benchmarks/0.17.0.md#ages) release card measures it on the paper's 10-variable
 simulation against pcalg.
