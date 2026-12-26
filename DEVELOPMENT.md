@@ -447,17 +447,60 @@ request runs the quality gate (`qa/README.md`), also required, once for the whol
 Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
 of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
 the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
-release"`), on any trigger; they run with the whole suite at each release's freeze, outside CI.
+release"`), on any trigger; they run with the whole suite at each release's freeze, in the release
+gates.
 
-At each release's freeze the test suite also runs, outside CI, on the oldest versions
-`pyproject.toml` allows: Python 3.11 with every direct dependency at its declared floor. It must
-pass; a failure raises that floor to the oldest version that passes. The pytest tools install
-apart, since `--resolution lowest-direct` would give them their oldest releases too:
+The release gates ([Testing](docs/docs/ci.md) lists them) run at each release's freeze on the gate
+machine, whose results are the release's record, and beside it on GitHub's runners. There they are
+two runs, one on Linux and one on macOS and Windows, and the result of each counts:
+
+```shell
+gh workflow run release-gates.yml --ref release/<x.y.z> -f base=v<previous release>
+gh workflow run cross-platform.yml --ref release/<x.y.z> -f suite=full
+```
+
+- The `verdict` job is the result of the first run. It fails when another job did not pass; when a
+  test did not run exactly once, or was skipped for a reason `qa/suite_outcomes.py` does not list;
+  and when an identity fit is missing or differs on a dataset without an entry in
+  `qa/identity_base.py`.
+- `qa/identity_base.py` is written for one previous release. The first pull request of a new release
+  sets `BASE` and empties its stand-ins and its expected differences; a pull request that changes a
+  method's result on purpose adds the difference, dataset by dataset, with its CHANGELOG entry,
+  before any fit shows it.
+- `scripts/public_names.py` compares the public names, parameters, and defaults of both releases, in
+  the modules `docs/docs/api.md` documents and the modules those export: the names in a module's
+  `__all__`, or every name it defines when it has none. A change fails unless one bullet of the
+  CHANGELOG names it and what it belongs to, in backticks. Changes to other names are listed.
+- `base=control` compares the head with itself, and every comparison must be equal. It shows that
+  the workflow works and is no release's record. Any other base at the head's commit fails.
+- The GPU checks and the benchmark harness's tests run on the gate machine only: no hosted runner
+  has a GPU, or the disk for the harness environments.
+- A pull request that changes `release-gates.yml` runs its first job alone.
+
+The run's summary names the commit it checked and that commit's tree. Before the tag, the release
+commit on `main` must have the same tree; otherwise the gates checked other files:
+
+```shell
+git fetch origin main && git rev-parse 'origin/main^{tree}'
+```
+
+The `outcomes` artifact holds each test's outcome. The gate machine writes the same file, and the
+two compare test by test:
+
+```shell
+uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes gate.tsv -n logical --dist loadfile
+uv run --no-sync python -m qa.suite_outcomes --compare gate.tsv suite.tsv
+```
+
+The gates also run the test suite on the oldest versions `pyproject.toml` allows: Python 3.11 with
+every direct dependency at its declared floor. It must pass; a failure raises that floor to the
+oldest version that passes. The pytest tools and what the docs site's tests import install apart,
+since `--resolution lowest-direct` would give them their oldest releases too:
 
 ```shell
 uv venv --python 3.11 .venv-lowest
 uv pip install -p .venv-lowest --resolution lowest-direct -e ".[torch,viz]"
-uv pip install -p .venv-lowest pytest pytest-xdist
+uv pip install -p .venv-lowest pytest pytest-xdist ablog ipykernel nbclient resvg-py
 .venv-lowest/bin/python -m pytest -m "not release" -n auto --dist loadfile
 ```
 
