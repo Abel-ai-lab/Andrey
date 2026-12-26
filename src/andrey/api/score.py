@@ -396,7 +396,9 @@ def ges(
     **Limitations.** At the standard BIC (``ebic_gamma=0.0``), on linear-Gaussian data it made fewer
     errors than the empty graph on sparse graphs of hundreds of variables, but on dense graphs at no
     size, where :func:`~andrey.boss` at ``penalty_discount=4.0`` made fewer on all but the smallest
-    graphs. The search never selects a parent set that fits its child exactly. The
+    graphs. The search never selects a parent set that fits its child exactly. With ``allowed``
+    pairs in ``knowledge`` it can direct edges wrongly even when the pairs are the true ones, as
+    :class:`~andrey.Knowledge` describes. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every setting.
 
@@ -598,7 +600,7 @@ def ages(
 
     AGES takes no ``knowledge``, ``max_parents``, ``missing``, or ``env``: the paper defines the
     aggregation for complete data from one environment, without background knowledge or a cap on
-    the parents.
+    the parents. Give background knowledge to :func:`~andrey.ges`, which takes every part of it.
 
     **Missing values.** A ``NaN`` in ``data`` raises ``ValueError``. The score sums one term per
     variable over every row; terms over different rows do not sum to one dataset's score, so the
