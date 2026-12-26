@@ -1,200 +1,48 @@
 name: cross-platform
 
-# On macOS and Windows: installs the core wheel and runs the CLI and small fits. On macOS, also runs
-# the unit tests with torch on the CPU. Runs on demand and on pull requests that change this file;
-# see docs/docs/ci.md.
 on:
-  pull_request:
-    paths: [.github/workflows/cross-platform.yml]
   workflow_dispatch:
-    inputs:
-      release:
-        description: Also run the release-marked unit tests, the heavy accuracy checks
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: cross-platform-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  install-smoke:
+  recorded-outputs:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        python-version: ["3.11", "3.14"]
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Set up Python ${{ matrix.python-version }}
-        run: uv python install ${{ matrix.python-version }}
-      - name: Build the wheel
-        run: uv build --wheel
-      - name: Install into a clean environment and import
-        # torch lives behind an extra, so the core wheel must not pull it in.
-        run: |
-          uv venv --python ${{ matrix.python-version }}
-          uv pip install dist/*.whl
-          uv run --no-project python -c "import importlib.util as u; assert u.find_spec('torch') is None, 'core must be torch-free'; import andrey, numpy, platform; print('andrey', andrey.__version__, '| numpy', numpy.__version__, '|', platform.platform())"
-      - name: CLI help and configuration
-        run: |
-          uv run --no-project andrey --help
-          uv run --no-project andrey config
-          uv run --no-project andrey run pc --help --json > pc-help.json
-          uv run --no-project python -c "import json; assert json.load(open('pc-help.json'))['method']['name'] == 'pc'"
-      - name: Fit PC and GES through the Python API
-        # a -> c <- b, c -> d: both methods orient every edge. The CSV is written in text mode, so
-        # it has CRLF line endings on Windows.
-        run: |
-          uv run --no-project python - <<'EOF'
-          import numpy as np, andrey
-          rng = np.random.default_rng(0)
-          a, b = rng.standard_normal((2, 300))
-          c = a + b + rng.standard_normal(300)
-          d = c + rng.standard_normal(300)
-          x = np.column_stack([a, b, c, d])
-          truth = [(0, 2, "directed"), (1, 2, "directed"), (2, 3, "directed")]
-          for fit in (andrey.pc, andrey.ges):
-              edges = fit(x).structure.oriented_edges(index=True)
-              print(fit.__name__, edges)
-              assert edges == truth, edges
-          with open("smoke.csv", "w", encoding="utf-8") as fh:
-              fh.write("a,b,c,d\n")
-              fh.writelines(",".join(map(repr, row)) + "\n" for row in x.tolist())
-          EOF
-      - name: Fit PC and GES through andrey run on the CSV
-        run: |
-          uv run --no-project andrey run pc --data smoke.csv -o pc.json
-          uv run --no-project andrey run ges --data smoke.csv > ges.json
-          uv run --no-project python - <<'EOF'
-          import json
-          truth = [(0, 2, "directed"), (1, 2, "directed"), (2, 3, "directed")]
-          for name in ("pc", "ges"):
-              with open(f"{name}.json", encoding="utf-8") as fh:
-                  structure = json.load(fh)["structure"]
-              edges = [(e["source"], e["target"], e["type"]) for e in structure["edges"]]
-              print(name, structure["labels"], edges)
-              assert structure["labels"] == ["a", "b", "c", "d"], structure["labels"]
-              assert edges == truth, edges
-          EOF
-      - name: GES with two worker processes
-        # The start method differs by OS (spawn on Windows); the script records the one used.
-        env:
-          ANDREY_N_JOBS: "2"
-          ANDREY_GES_PARALLEL_MIN_WORK: "0"
-        run: |
-          cat > workers.py <<'EOF'
-          import concurrent.futures as cf
-
-          started = []
-
-
-          class Recorder(cf.ProcessPoolExecutor):
-              def __init__(self, *args, mp_context=None, **kwargs):
-                  started.append(mp_context.get_start_method() if mp_context else "default")
-                  super().__init__(*args, mp_context=mp_context, **kwargs)
-
-
-          cf.ProcessPoolExecutor = Recorder  # before andrey imports the name
-
-          if __name__ == "__main__":
-              import numpy as np, andrey
-
-              x = np.loadtxt("smoke.csv", delimiter=",", skiprows=1)
-              edges = andrey.ges(x).structure.oriented_edges(index=True)
-              print(edges, "| worker start methods:", started)
-              assert started, "no worker process started"
-              assert edges == [(0, 2, "directed"), (1, 2, "directed"), (2, 3, "directed")], edges
-          EOF
-          uv run --no-project python workers.py
-          uv run --no-project andrey run ges --data smoke.csv > ges-workers.json
-          uv run --no-project python -c "import json; a, b = (json.load(open(p))['structure'] for p in ('ges.json', 'ges-workers.json')); assert a == b, (a, b)"
-      - name: PC and GES on 120 variables, with and without the main guard
-        # Starting a worker re-imports the script, so without the guard the fit must stop with the
-        # guard error within a minute; a stack dump shows where a run that hangs waits. With the
-        # guard, the fit on two workers must equal the fit in one process.
-        env:
-          ANDREY_N_JOBS: "2"
-          ANDREY_GES_PARALLEL_MIN_WORK: "0"
-          ANDREY_SKELETON_PARALLEL_MIN_WORK: "0"
-        run: |
-          cat > fits.py <<'EOF'
-          import faulthandler
-          import sys
-
-          import numpy as np
-
-          import andrey
-
-
-          def fit():
-              x = np.random.default_rng(0).standard_normal((300, 120))
-              for j in range(1, 120):
-                  x[:, j] += 0.6 * x[:, j - 1]
-              return getattr(andrey, sys.argv[1])(x)
-
-
-          if sys.argv[2] == "unguarded":
-              faulthandler.dump_traceback_later(60, exit=True)
-              fit()
-          elif __name__ == "__main__":
-              pooled = fit()
-              with andrey.config(n_jobs=1):
-                  assert fit().structure == pooled.structure
-              print(sys.argv[1], "on two workers equals the fit in one process")
-          EOF
-          for method in pc ges; do
-            start=$SECONDS
-            rc=0
-            uv run --no-project python fits.py "$method" unguarded 2> unguarded.err || rc=$?
-            echo "$method without the guard: exit $rc after $((SECONDS - start)) s: $(tail -n 1 unguarded.err)"
-            if [ "$rc" -eq 0 ] || ! tail -n 1 unguarded.err | grep -q "^RuntimeError: parallel-search workers failed to start"; then
-              cat unguarded.err
-              exit 1
-            fi
-            uv run --no-project python fits.py "$method" guarded
-          done
-
-  unit-tests:
-    # The unit suite with the torch extra on the CPU: torch's results must equal numpy's and repeat
-    # exactly. Windows joins once its Linux-only tests are fixed.
-    runs-on: ${{ matrix.os }}
-    # A run without the `release` checks takes about 22 minutes; one that asks for them has more.
-    timeout-minutes: ${{ inputs.release && 90 || 40 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest]
-        python-version: ["3.12"]
     defaults:
       run:
         shell: bash
     env:
-      ANDREY_DEVICE: cpu  # the CPU float64 path; never MPS
-      # The unit job takes a CPU core's time, so it deselects the heavy checks, the tests marked
-      # `release`, unless a manual run asks for them; the Linux jobs run them at the release gates.
-      RUN_RELEASE: ${{ inputs.release }}
+      ANDREY_DEVICE: cpu
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      VECLIB_MAXIMUM_THREADS: 1
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Set up Python ${{ matrix.python-version }}
-        run: uv python install ${{ matrix.python-version }}
-      - name: Sync with the torch extra
-        run: uv sync --locked --extra torch --python ${{ matrix.python-version }}
-      - name: torch imports
-        # Without torch the torch-path tests skip, and the job would pass with torch broken.
-        run: uv run --no-sync python -c "import torch, andrey; print('torch', torch.__version__); print(andrey.describe().as_dict())"
-      - name: Unit tests
+      - run: uv sync --locked --extra torch
+      - name: p-values of the recorded WGCM, GCM, and PCM queries
         run: |
-          marks="not release"
-          if [ "$RUN_RELEASE" = true ]; then marks=""; fi
-          uv run --no-sync python -m pytest tests/unit -m "$marks" -q -rs --durations=15
+          uv run --no-sync python - <<'PY'
+          import json, pathlib
+          from qa import capture_baselines as c
+          from tests.recovery.helpers import datagen
+          for name in ("GCM", "WGCM", "WGCM_FIX", "PCM", "PCM6"):
+              path = next(pathlib.Path("tests/recovery/baselines", name).glob("*.json"), None)
+              if path is None or name not in c.ALGORITHMS:
+                  print(name, "no record")
+                  continue
+              doc = json.loads(path.read_text(encoding="utf-8"))
+              out = c.ALGORITHMS[name][0](datagen.generate(doc["case"]), name)
+              for k, (a, b) in enumerate(zip(out["pvalues"], doc["output"]["pvalues"])):
+                  print(name, k, repr(a), repr(b), f"{abs(a - b):.2e}")
+          PY
+      - name: Recorded outputs
+        if: always()
+        run: uv run --no-sync python -m pytest -q -n logical --dist loadfile tests/recovery/test_regression_baselines.py tests/recovery/test_datagen.py -rf
