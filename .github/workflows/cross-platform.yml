@@ -7,13 +7,13 @@ permissions:
   contents: read
 
 jobs:
-  recorded-outputs:
+  p-values:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -27,22 +27,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv sync --locked --extra torch
-      - name: p-values of the recorded WGCM, GCM, and PCM queries
+      - name: P-values with and without the rounding
         run: |
-          uv run --no-sync python - <<'PY'
-          import json, pathlib
-          from qa import capture_baselines as c
-          from tests.recovery.helpers import datagen
-          for name in ("GCM", "WGCM", "WGCM_FIX", "PCM", "PCM6"):
-              path = next(pathlib.Path("tests/recovery/baselines", name).glob("*.json"), None)
-              if path is None or name not in c.ALGORITHMS:
-                  print(name, "no record")
-                  continue
-              doc = json.loads(path.read_text(encoding="utf-8"))
-              out = c.ALGORITHMS[name][0](datagen.generate(doc["case"]), name)
-              for k, (a, b) in enumerate(zip(out["pvalues"], doc["output"]["pvalues"])):
-                  print(name, k, repr(a), repr(b), f"{abs(a - b):.2e}")
-          PY
+          uv run --no-sync python probe/systems.py values.json 3
+          echo "VALUES $(python -c "import json;d=json.load(open('values.json'));print(json.dumps(d,separators=(',',':')))")"
       - name: Recorded outputs
         if: always()
-        run: uv run --no-sync python -m pytest -q -n logical --dist loadfile tests/recovery/test_regression_baselines.py tests/recovery/test_datagen.py -rf
+        run: uv run --no-sync python -m pytest -q -n logical --dist loadfile tests/recovery/test_regression_baselines.py tests/recovery/test_datagen.py tests/unit/test_ci_regression.py -rf
