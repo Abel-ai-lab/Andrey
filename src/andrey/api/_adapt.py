@@ -384,17 +384,18 @@ def default_test(
     indep_test: str | None,
     *,
     categorical: Sequence[str | int] | None = None,
+    mixed: str = "cond_gauss",
 ) -> tuple[str, Sequence[str | int] | None]:
     """Return the conditional-independence test on ``data`` and the ``categorical`` it reads.
 
     A given ``indep_test`` returns as it is, with ``categorical``. ``None`` picks from the declared
     column types (:func:`declared_columns`): ``"gsq"``, the G-square test, when every column is
-    categorical, ``"cond_gauss"``, the conditional Gaussian likelihood-ratio test, when some are,
-    returned with those columns by position, else ``"fisherz"``.
+    categorical, ``mixed``, by default the conditional Gaussian likelihood-ratio test, when some
+    are, returned with those columns by position, else ``"fisherz"``.
     """
     if indep_test is not None:
         return indep_test, categorical
-    return _by_declared_types(data, categorical, ("fisherz", "gsq", "cond_gauss"))
+    return _by_declared_types(data, categorical, ("fisherz", "gsq", mixed))
 
 
 def _by_declared_types(

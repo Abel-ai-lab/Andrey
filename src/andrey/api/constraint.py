@@ -372,12 +372,14 @@ def pc(
     continuous variables in each joint category of the categorical ones with a Gaussian of that
     category's own mean and covariance, so a category can change a variance as well as a mean. Each
     category's covariance is shrunk toward that of all rows by one pseudo-row [9]_, so a joint
-    category with few rows takes mostly the covariance of all rows; to tell its own apart, a test
-    needs several rows in each joint category of its categorical variables. Each compares the
-    likelihoods of the models with and without the dependence, a chi-square statistic on the
-    difference in their numbers of parameters. With no categorical column, both are the
-    likelihood-ratio form of the partial-correlation test, which agrees with ``"fisherz"`` as the
-    rows grow.
+    category with few rows takes mostly the covariance of all rows. Each compares the likelihoods of
+    the models with and without the dependence, a chi-square statistic on the difference in their
+    numbers of parameters. With no categorical column, both are the likelihood-ratio form of the
+    partial-correlation test, which agrees with ``"fisherz"`` as the rows grow. Each has one
+    weakness. ``"degen_gauss"`` reports false links between two categorical variables that share a
+    continuous cause. ``"cond_gauss"`` needs enough rows for every combination of the categories in
+    one query, those of the conditioning set included; with fewer, it misses links or reports false
+    ones.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Each test reads only the rows
     where all of its variables are observed (test-wise deletion) [12]_ [13]_, so it keeps rows that

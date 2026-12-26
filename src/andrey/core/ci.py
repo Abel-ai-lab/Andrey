@@ -2253,11 +2253,9 @@ DISCRETE_INDEP_TESTS: tuple[str, ...] = ("chisq", "gsq")
 #: always read several environments does not offer them, as the ranks would mix the environments.
 RANK_INDEP_TESTS: tuple[str, ...] = ("normal_scores",)
 MIXED_INDEP_TESTS: tuple[str, ...] = ("degen_gauss", "cond_gauss")
-#: The tests not yet supported, as the status column of the API reference marks them; the quality
-#: gate checks the other nonlinear tests. ``"normal_scores"`` is supported except in ``lpcmci``,
-#: whose ``indep_test`` entry says it is experimental there. ``"degen_gauss"`` and ``"cond_gauss"``
-#: are supported in ``pc`` and ``fci``, where they were measured, and experimental in the other
-#: methods.
+#: The tests not yet supported in any method, as the status column of the API reference marks them;
+#: the quality gate checks the other nonlinear tests. ``"degen_gauss"`` and ``"cond_gauss"`` are
+#: supported in most methods; the API reference's section on mixed data names the others.
 EXPERIMENTAL_INDEP_TESTS: tuple[str, ...] = ("gcm",)
 #: The shipped tests of continuous data: the partial-correlation and the nonlinear tests.
 CONTINUOUS_INDEP_TESTS: tuple[str, ...] = tuple(

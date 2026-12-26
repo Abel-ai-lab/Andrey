@@ -29,6 +29,22 @@ svg = andrey.viz.draw(out.structure)
 svg = andrey.viz.plot(out.structure)
 ```
 
+### The default test on mixed data in five methods
+
+With `indep_test=None`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` now pick
+`"degen_gauss"`, not `"cond_gauss"`, when some of your columns are categorical and some continuous,
+so results on such data change. Name the test to get the former ones:
+
+```python
+# 0.21
+out = andrey.pcmci(df)  # cond_gauss when some columns are categorical
+# 0.22
+out = andrey.pcmci(df)  # degen_gauss when some columns are categorical
+out = andrey.pcmci(df, indep_test="cond_gauss")
+```
+
+[Tests and scores for mixed data](../api.md#tests-and-scores-for-mixed-data) says why.
+
 ### Two unused names
 
 `andrey.core.orient.orient_colliders` and `andrey.data.missingness.MECHANISMS` still work in 0.22

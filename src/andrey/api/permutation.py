@@ -765,9 +765,10 @@ def grasp(
     made fewer errors than the empty graph at every density and row count, into the hundreds of
     variables; sparse graphs of more variables were too slow. With fewer rows than columns the BIC
     is unreliable. With ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the
-    pairs are the true ones, as :class:`~andrey.Knowledge` describes. The
-    `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
-    every size.
+    pairs are the true ones, as :class:`~andrey.Knowledge` describes. On mixed data with
+    ``"degen_gauss"``, one start can end at a worse graph than several; ``n_starts`` lowers the
+    errors and gives up time. The `0.10.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has every size.
 
     References
     ----------
@@ -900,9 +901,11 @@ def igsp(
         ``"wgcm"``, and ``"pcm"``, as for :func:`~andrey.pc`. ``"normal_scores"`` is not offered:
         the invariance tests compare a setting with the observational rows, and ranked over both, a
         column's normal scores mix their distributions. ``None`` picks from the declared column
-        types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are, else
-        ``"fisherz"``. ``metadata["indep_test"]`` names the test the fit used. ``"kci"`` favors
-        nonlinear effects; it gives up time, and with few rows accuracy.
+        types: ``"gsq"`` when every column is categorical, ``"degen_gauss"`` when some are, else
+        ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: each test conditions on
+        every earlier variable, and on simulated mixed data it made more errors than reading the
+        categories as numbers. ``metadata["indep_test"]`` names the test the fit used. ``"kci"``
+        favors nonlinear effects; it gives up time, and with few rows accuracy.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -1234,8 +1237,10 @@ def ut_igsp(
         ``"wgcm"``, and ``"pcm"``, as for :func:`~andrey.pc`. ``"normal_scores"`` is not offered:
         the invariance tests compare a setting with the observational rows, and ranked over both, a
         column's normal scores mix their distributions. ``None`` picks from the declared column
-        types: ``"gsq"`` when every column is categorical, ``"cond_gauss"`` when some are, else
-        ``"fisherz"``. ``metadata["indep_test"]`` names the test the fit used.
+        types: ``"gsq"`` when every column is categorical, ``"degen_gauss"`` when some are, else
+        ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: each test conditions on
+        every earlier variable, and on simulated mixed data it made more errors than reading the
+        categories as numbers. ``metadata["indep_test"]`` names the test the fit used.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning

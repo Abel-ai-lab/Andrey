@@ -819,6 +819,16 @@ def test_a_named_test_or_score_is_the_one_recorded_and_built(method):
     assert {key: recorded for key, (recorded, _) in found.items()} == named
 
 
+@pytest.mark.parametrize(
+    "method",
+    [m for m in REGISTRY if tagged(CONCEPTS["indep_test"], m) and m not in CONTINUOUS_ONLY],
+)
+def test_the_default_test_on_mixed_columns(method):
+    degenerate = {"igsp", "ut_igsp", "pcmci", "pcmciplus", "lpcmci"}
+    name = "degen_gauss" if method in degenerate else "cond_gauss"
+    assert used_settings(method, typed_frame("mixed"))["indep_test"] == (name, {name})
+
+
 def test_every_method_that_takes_a_test_or_a_score_records_the_one_it_used():
     takes = {m for m in REGISTRY if wanted_settings(m)}
     assert set(CONCEPTS["chosen_settings"].suitable) == takes

@@ -636,7 +636,7 @@ Each test and score reads the columns as one kind of data:
 |---|---|---|
 | Continuous | `fisherz` (the default when no column is categorical), `student_t`, `normal_scores` (monotone effects, any marginals); for nonlinear effects, `kci`, `rcot`, `cmiknn`, `gpdc`, `gcm` (experimental), `wgcm`, and `pcm` | `bic` (the default when no column is categorical), `normal_scores` (monotone transformations of Gaussian columns) |
 | Categorical | `chisq`, `gsq` (the default when every column is categorical) | `bdeu` (the default when every column is categorical), `discrete_bic` |
-| Mixed | `degen_gauss`, `cond_gauss` (the default when some columns are categorical) | `cond_gauss` (the default when some columns are categorical), `degen_gauss` |
+| Mixed | `cond_gauss` (the default when some columns are categorical, except in the methods below), `degen_gauss` | `cond_gauss` (the default when some columns are categorical), `degen_gauss` |
 
 {{ indep_test_names }} take the tests, except `normal_scores` in `cdnod`, `fci_jci`, `igsp`,
 `ut_igsp`, and `jpcmciplus`, whose tests read several environments at once; {{ score_func_names }}
@@ -659,10 +659,12 @@ start at 0, or, in a DataFrame, text, booleans, or a pandas `category`.
 column is categorical when `categorical=[...]` names it, by label or 0-based position, or when it is
 a DataFrame's `category`, `bool`, or text column. When every column is categorical, the tests
 default to `gsq` and the scores to `bdeu`; when some are, both default to `cond_gauss`, the
-conditional Gaussian; otherwise to `fisherz` and `bic`. Values never decide: a column of counts or
-ratings stays numbers until you declare it. An `indep_test` or `score_func` you pass is always the
-one used. The result's `metadata["indep_test"]` and `metadata["score_func"]` name the test and the
-score the fit used, the one picked for `None` included.
+conditional Gaussian, except that the test of `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`
+defaults to `degen_gauss`, the degenerate Gaussian; otherwise to `fisherz` and `bic`. Values never
+decide: a column of counts or ratings stays numbers until you declare it. An `indep_test` or
+`score_func` you pass is always the one used. The result's `metadata["indep_test"]` and
+`metadata["score_func"]` name the test and the score the fit used, the one picked for `None`
+included.
 
 ### Mixed data
 
@@ -671,13 +673,10 @@ indep_test="cond_gauss")` or `andrey.ges(data, score_func="cond_gauss")`. The de
 (`degen_gauss`) turns each categorical column into indicator columns and treats every column as
 Gaussian, so it suits effects that are linear and add up across categories. The conditional Gaussian
 (`cond_gauss`) gives each combination of categories its own Gaussian, so a category can change a
-variable's spread as well as its mean; it needs several rows for each combination of categories it
-conditions on. As tests in `pc` and `fci` both are supported: `degen_gauss` finds more of the true
-edges and orients more of them when the categorical variables stand for latent Gaussian variables,
-and `cond_gauss` is more accurate on conditional Gaussian data and when the categorical variables
-have only categorical parents; it is also more accurate than reading the category codes as numbers.
-Elsewhere, and as scores, both are experimental. With either score, `hc` and `tabu`, and so the
-score phase of `mmhc` and `rsmax2`, give no categorical column a continuous parent.
+variable's spread as well as its mean. [Tests and scores for mixed
+data](../api.md#tests-and-scores-for-mixed-data) says which one suits which data, where each is
+weak, and in which methods it is supported. With either score, `hc` and `tabu`, and so the score
+phase of `mmhc` and `rsmax2`, give no categorical column a continuous parent.
 
 ### Marking the categorical columns
 

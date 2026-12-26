@@ -77,7 +77,8 @@ The categorical settings, `indep_test="chisq"` or `"gsq"` and `score_func="bdeu"
 a column of numbers, each distinct value of a column one category. Every method that takes
 `indep_test` or `score_func` defaults it to `None`, which picks from the column types you declare,
 with `categorical` or a DataFrame's `category`, `bool`, or text columns: `"gsq"` and `"bdeu"` when
-every column is categorical, `"cond_gauss"` when some are, and otherwise `"fisherz"` and the
+every column is categorical, `"cond_gauss"` when some are (`"degen_gauss"` for the test of
+[five methods](#tests-and-scores-for-mixed-data)), and otherwise `"fisherz"` and the
 linear-Gaussian BIC, `"bic"`; the result's `metadata["indep_test"]` and `metadata["score_func"]`
 name the test and the score the fit used. Values never decide: a column of a few whole numbers reads
 as numbers, with a `DataTypeWarning` that it may hold category codes, from every method that reads
@@ -874,8 +875,9 @@ published.
 
 A method becomes supported once it has:
 
-- a benchmark campaign compared with another package, in a published summary and with a section
-  in its release's [release card](benchmarks.md);
+- a benchmark campaign compared with another package, or, where no other has the method, with the
+  supported choices, in a published summary and with a section in its release's
+  [release card](benchmarks.md);
 - recovery baselines in `tests/recovery/baselines/`;
 - a place in the release quality gate, `qa/quality_gate.py`;
 - an example notebook.
@@ -890,10 +892,10 @@ A method becomes supported once it has:
 |---|---|---|
 | `"fisherz"` | Partial correlation with Fisher's z-transform: linear effects, Gaussian noise | Supported |
 | `"student_t"` | Partial correlation with a Student-t p-value, exact for Gaussian data at any size | Supported |
-| `"normal_scores"` | Fisher's z-transform of the partial correlation of each column's normal scores: monotone effects, any marginals | Supported; experimental in `lpcmci` |
+| `"normal_scores"` | Fisher's z-transform of the partial correlation of each column's normal scores: monotone effects, any marginals | Supported |
 | `"chisq"`, `"gsq"` | Pearson's chi-square and G-square on category codes | Supported |
-| `"degen_gauss"` | Degenerate Gaussian likelihood ratio on mixed data: each categorical column as indicators of latent Gaussian variables | Supported in `pc` and `fci`; experimental in the other methods |
-| `"cond_gauss"` | Conditional Gaussian likelihood ratio on mixed data: each joint category its own Gaussian | Supported in `pc` and `fci`, with one gap; experimental in the other methods |
+| `"degen_gauss"` | Degenerate Gaussian likelihood ratio on mixed data: each categorical column as indicators of latent Gaussian variables | Supported in most methods; see [mixed data](#tests-and-scores-for-mixed-data) |
+| `"cond_gauss"` | Conditional Gaussian likelihood ratio on mixed data: each joint category its own Gaussian | Supported in most methods; see [mixed data](#tests-and-scores-for-mixed-data) |
 | `"kci"` | Kernel conditional-independence test, with a gamma approximation of its null | Supported |
 | `"rcot"` | Random-feature approximation of the kernel test; time linear in the rows | Supported |
 | `"cmiknn"` | Nearest-neighbor conditional mutual information, with a local permutation null | Supported |
@@ -905,20 +907,7 @@ A method becomes supported once it has:
 `"student_t"` favors exact p-values when the rows barely exceed the conditioning set; otherwise it
 gives the graphs of `"fisherz"`. `"normal_scores"` favors columns that are monotone transformations
 of Gaussian variables and data with heavy-tailed noise; it gives up some adjacencies on Gaussian
-data with few rows. In `lpcmci` it is experimental: its graph did not always equal the graph of
-`"fisherz"` on the normal scores of the data.
-
-On mixed data, `"degen_gauss"` favors data whose categorical variables stand for latent Gaussian
-variables, where it finds more of the true edges and orients more of them than `"cond_gauss"`; it
-gives up more false edges and false arrowheads, and accuracy on conditional Gaussian data and on
-data whose categorical variables have only categorical parents. `"cond_gauss"` favors data from the
-conditional Gaussian model and data whose categorical variables have only categorical parents, and
-on every kind of mixed data measured it is more accurate than reading the category codes as numbers
-with `"fisherz"`; it gives up some true edges and orientations to `"degen_gauss"` on data whose
-categorical variables stand for latent Gaussian variables. The one gap of `"cond_gauss"`: no
-reference implementation of its test could be run on data like its paper's, so there it was compared
-with the empty graph and with `"fisherz"` on the category codes, not with a reference. The [0.20.0
-release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html) has the comparisons.
+data with few rows.
 
 `normal_scores` ranks each column over every row its test reads, and its model is one distribution.
 Ranked over the rows of several environments, a column mixes their distributions, and its scores
@@ -1055,6 +1044,46 @@ likewise rebuilt for each query.
 
 .. currentmodule:: andrey
 ```
+
+### Tests and scores for mixed data
+
+Two models read continuous and categorical columns together, each as an `indep_test` and as a
+`score_func`:
+
+- `"degen_gauss"` suits data whose categorical variables have continuous causes or stand for latent
+  Gaussian variables; there it makes fewer errors than `"cond_gauss"` in most methods. As a test, it
+  reports false links between two categorical variables that share a continuous cause.
+- `"cond_gauss"` suits data from the conditional Gaussian model, where a category can change a
+  variance as well as a mean. It needs enough rows for every combination of the categories in one
+  query: with fewer, the test misses links or reports false ones, and the score leaves out true
+  causes.
+
+When the categorical variables have only categorical causes, the two are close, and which one is
+ahead depends on the method. In `pc` and `fci`, `"degen_gauss"` finds more of the true edges and
+gives more false ones, and `"cond_gauss"` is more accurate on conditional Gaussian data; no
+reference implementation of the `"cond_gauss"` test could be run there on data like its paper's
+([0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)).
+
+| Option | Picked by `None` in | Supported in | Experimental in |
+|---|---|---|---|
+| `indep_test="degen_gauss"` | `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` | Every other method that takes it | `mmhc` |
+| `indep_test="cond_gauss"` | Every other method with a test | Every other method that takes it | `mmhc`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` |
+| `score_func="degen_gauss"` | None | Every other method that takes it | `xges`, `lges`, `hc`, `tabu`, `mmhc`, `fges` |
+| `score_func="cond_gauss"` | Every method with a score | Every other method that takes it | `xges`, `lges`, `mmhc`, `fges` |
+
+- In `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, `"cond_gauss"` made more errors on
+  simulated mixed data than reading the categories as numbers, so `None` picks `"degen_gauss"`
+  there.
+- In `xges`, `lges`, and `mmhc`, and in `hc` and `tabu` with `"degen_gauss"`, a mixed-data option
+  makes fewer errors than reading the categories as numbers, but in no setting measured fewer than
+  every supported choice, and there is no reference implementation to compare with.
+- There is no reference implementation either for `exact_search`, `iamb`, and `inter_iamb` with
+  these options, nor for `rsmax2` with `"degen_gauss"`. They are supported because they do something
+  no other supported choice does on mixed data, a best-scoring DAG or the Markov blanket of one
+  variable, or, for `rsmax2`, because they made fewer errors than every supported choice when the
+  categorical variables have only categorical causes. They were compared with the empty graph, with
+  the categories read as numbers, and with connecting every pair that a test finds dependent.
+- `gfci`, `boss_fci`, `grasp_fci`, and `rsmax2` were measured with the same model as test and score.
 
 ### Rank-based score
 

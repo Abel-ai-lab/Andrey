@@ -119,12 +119,13 @@ def ges(
         altogether. With many rows the two give about the same graph on small networks.
         ``"degen_gauss"`` (degenerate Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian)
         [5]_ are BIC scores for mixed data, continuous and categorical columns. ``"degen_gauss"``
-        favors time and accuracy on smaller graphs; ``"cond_gauss"`` favors accuracy on larger
-        graphs and gives up time. ``None`` picks from the declared column types: ``"bdeu"`` when
-        every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column is
-        declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text
-        type, never by its values. See Notes. ``metadata["score_func"]`` names the score the fit
-        used: the one picked from the declared column types when this is ``None``.
+        favors data whose categorical variables have continuous causes; ``"cond_gauss"`` favors data
+        whose categorical variables have only categorical ones. ``None`` picks from the declared
+        column types: ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are,
+        else ``"bic"``. A column is declared categorical by ``categorical`` or by a DataFrame's
+        ``category``, ``bool``, or text type, never by its values. See Notes.
+        ``metadata["score_func"]`` names the score the fit used: the one picked from the declared
+        column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
         for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
@@ -2119,17 +2120,16 @@ def hc(
         Gaussian BIC for continuous data; ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the
         multinomial BIC, for categorical data coded by whole numbers; or ``"degen_gauss"`` and
         ``"cond_gauss"``, the degenerate and conditional Gaussian BICs for mixed data. On mixed data
-        ``"degen_gauss"`` favors time and ``"cond_gauss"`` gives up time, with neither ahead at
-        every size. On categorical data ``"bdeu"`` favors accuracy, at about the time of
-        ``"discrete_bic"``. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
-        score covers GES, so with this search it is the analogous construction, not a proven result.
-        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
-        declared column types when this is ``None``.
+        ``"cond_gauss"`` favors accuracy and ``"degen_gauss"`` favors time. On categorical data
+        ``"bdeu"`` favors accuracy, at about the time of ``"discrete_bic"``. ``"normal_scores"`` is
+        ``"bic"`` on each column's normal scores, for continuous data that are Gaussian only after
+        an unknown increasing transformation of each column, as :func:`~andrey.ges` describes, with
+        its limits; the consistency result for this score covers GES, so with this search it is the
+        analogous construction, not a proven result. ``None`` picks from the declared column types:
+        ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``.
+        A column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
+        ``bool``, or text type, never by its values. ``metadata["score_func"]`` names the score the
+        fit used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the

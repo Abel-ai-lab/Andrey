@@ -499,6 +499,10 @@ def uses_random_numbers(spec: MethodSpec, arguments: dict[str, Any]) -> bool:
 #: The concepts of the arguments that name a test or a score, each with the function that picks it
 #: from the declared column types when the call passes none.
 CHOSEN = {"indep_test": default_test, "score_func": default_score}
+#: The methods whose default test on mixed data is the degenerate Gaussian one: with the conditional
+#: Gaussian test, the default elsewhere, they made more errors than with the categories read as
+#: numbers.
+DEGEN_GAUSS_METHODS = frozenset({"igsp", "ut_igsp", "pcmci", "pcmciplus", "lpcmci"})
 
 
 def chosen_settings(spec: MethodSpec, arguments: dict[str, Any]) -> dict[str, str]:
@@ -520,6 +524,8 @@ def chosen_settings(spec: MethodSpec, arguments: dict[str, Any]) -> dict[str, st
         pick = CHOSEN.get(concept)
         if pick is None:
             continue
+        if concept == "indep_test" and spec.name in DEGEN_GAUSS_METHODS:
+            pick = functools.partial(default_test, mixed="degen_gauss")
         name, columns[concept] = pick(
             data, arguments.get(param.name, param.default), categorical=declared
         )

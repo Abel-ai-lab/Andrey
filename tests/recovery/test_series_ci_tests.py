@@ -107,10 +107,11 @@ def _mixed_var(seed: int, n: int = 500) -> pd.DataFrame:
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("indep_test", [None, "cond_gauss", "degen_gauss"])
 def test_a_mixed_data_test_recovers_a_mixed_var(method, indep_test):
-    """The category column alone is declared, so ``None`` runs the conditional Gaussian test."""
+    """The category column alone is declared, so ``None`` runs the degenerate Gaussian test."""
     out = _fit(method, _mixed_var(0), indep_test=indep_test)
     assert _links(out) == {(0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 2, 1), (2, 2, 1)}
     assert out.metadata["categorical"] == ["a"]
+    assert out.metadata["indep_test"] == (indep_test or "degen_gauss")
 
 
 @pytest.mark.parametrize("method", METHODS)
