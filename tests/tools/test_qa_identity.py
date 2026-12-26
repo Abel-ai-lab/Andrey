@@ -371,7 +371,7 @@ def test_a_documented_exception_is_not_a_failure_under_a_column_order(monkeypatc
         identity.DOCUMENTED, "PCMCIplus", (frozenset({"metadata.p_values"}), "a documented reason")
     )
     corpus = iter([("PCMCIplus", "d", 0, np.zeros((3, 2)))])
-    monkeypatch.setattr(identity, "corpus", lambda methods, seeds: corpus)
+    monkeypatch.setattr(identity, "corpus", lambda methods, count, part: corpus)
     _, findings = identity.run(["PCMCIplus"], 1, shuffle=1)
     assert [kind for kind, _ in findings] == ["documented"]
     assert "a documented reason" in findings[0][1]
