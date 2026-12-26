@@ -883,16 +883,10 @@ def test_a_malformed_part_is_a_usage_error(spec: str, capsys) -> None:
     assert "K/N" in capsys.readouterr().err
 
 
-def test_a_part_that_could_hold_nothing_or_lose_checkpoints_is_refused(
-    tmp_path, small_corpus, capsys
-) -> None:
-    out = ["-o", str(tmp_path / "m.json")]
+def test_a_part_that_could_hold_nothing_is_refused(small_corpus, capsys) -> None:
     with pytest.raises(SystemExit):
-        identity.main(["PC", "--part", "1/5", *out])
+        identity.main(["PC", "--part", "1/5"])
     assert "PC has 4 generated datasets" in capsys.readouterr().err
-    with pytest.raises(SystemExit):
-        identity.main(["PC", "--part", "1/2", "--checkpoints", *out])
-    assert "--checkpoints does not take --part" in capsys.readouterr().err
 
 
 def test_the_header_names_the_imported_package_and_its_tree(tmp_path, monkeypatch) -> None:

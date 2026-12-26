@@ -189,7 +189,6 @@ uv run --no-sync python -m qa.release_identity --base-tree ../base --corpus
 - `--corpus` compares the datasets alone: the head's harness on both packages, and the previous
   release's own harness.
 - `--control` takes the head's own commit as the base and expects no difference.
-- Without `--base-tree`, `--shard` fits the head alone, as the macOS and Windows jobs do.
 
 Both sides run the head's `identity.py` in the head's environment. A side fails when it imported
 another commit than its tree's, and the pair when the two do not name the same CPU, BLAS kernel,
@@ -210,15 +209,7 @@ expected difference from the CHANGELOG, before a fit shows it, and never from a 
 checks the files of a split run against the ids of an unsplit collection. It fails on a test that
 did not run, ran in two jobs, or failed, and on a skip for any reason but the two in
 `ALLOWED_SKIPS`: no accelerator, and a method that does not offer the option. It also compares two
-whole runs test by test:
-
-```shell
-uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes all.tsv --collect-only -q
-uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes 1.tsv --shard 1/2
-uv run --no-sync python -m pytest tests -p qa.suite_outcomes --outcomes 2.tsv --shard 2/2
-uv run --no-sync python -m qa.suite_outcomes --collected all.tsv --ran 1.tsv 2.tsv -o suite.tsv
-uv run --no-sync python -m qa.suite_outcomes --compare suite.tsv other.tsv
-```
+whole runs test by test. The module's docstring has the commands.
 
 ## Profile
 

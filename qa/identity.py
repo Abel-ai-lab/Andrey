@@ -2387,8 +2387,6 @@ def main(argv: list[str] | None = None) -> int:
             stages=_sidecar_stages(args.compare, manifests),
         )
     if args.checkpoints:
-        if args.part:
-            ap.error("--checkpoints does not take --part")
         if not args.out:
             ap.error("--checkpoints needs -o: the pieces of the stages go next to the manifest")
         try:

@@ -134,12 +134,11 @@ def test_the_verdict_downloads_what_the_jobs_upload() -> None:
     ("base", "commit"), [("v0.1.0", "v0.1.0"), ("control", "HEAD"), ("", "v0.1.0")]
 )
 def test_the_base_resolves_to_a_commit(base: str, commit: str, repo: Path) -> None:
-    run = _run("setup", "Resolve the base", repo, BASE=base, GITHUB_REF_NAME="release/0.2.0")
+    run = _run("setup", "Resolve the base", repo, BASE=base)
     assert run.returncode == 0, run.stdout + run.stderr
     sha = _git(repo, "rev-parse", commit)
     assert (repo.parent / "GITHUB_OUTPUT").read_text() == f"sha={sha}\n"
-    assert ("A control run" in run.stdout) is (base == "control")
-    assert "A rehearsal" not in run.stdout
+    assert f"- Base: {base or 'v0.1.0'}, {sha}" in run.stdout
 
 
 @bash
@@ -158,7 +157,7 @@ def test_the_base_resolves_to_a_commit(base: str, commit: str, repo: Path) -> No
     ],
 )
 def test_a_base_that_is_no_earlier_release_fails(base: str, repo: Path) -> None:
-    run = _run("setup", "Resolve the base", repo, BASE=base, GITHUB_REF_NAME="release/0.2.0")
+    run = _run("setup", "Resolve the base", repo, BASE=base)
     assert run.returncode
     assert not (repo.parent / "GITHUB_OUTPUT").exists()
     assert not (repo / "x").exists()
@@ -167,7 +166,7 @@ def test_a_base_that_is_no_earlier_release_fails(base: str, repo: Path) -> None:
 @bash
 def test_only_a_control_run_takes_the_head_as_its_base(repo: Path) -> None:
     _git(repo, "tag", "v0.2.0")
-    run = _run("setup", "Resolve the base", repo, BASE="v0.2.0", GITHUB_REF_NAME="release/0.2.0")
+    run = _run("setup", "Resolve the base", repo, BASE="v0.2.0")
     assert run.returncode
     assert "v0.2.0 is the head itself" in run.stdout
     assert not (repo.parent / "GITHUB_OUTPUT").exists()
@@ -179,13 +178,6 @@ def test_every_comparison_is_told_of_a_control_run() -> None:
     compared = [line for script in scripts for line in script.splitlines() if "qa.release" in line]
     assert len(compared) == 3
     assert all("--base-tree base ${CONTROL:+--control} " in line for line in compared)
-
-
-@bash
-def test_a_run_on_another_branch_says_so(repo: Path) -> None:
-    run = _run("setup", "Resolve the base", repo, BASE="v0.1.0", GITHUB_REF_NAME="ci/topic")
-    assert run.returncode == 0
-    assert "A rehearsal: ci/topic" in run.stdout
 
 
 @bash

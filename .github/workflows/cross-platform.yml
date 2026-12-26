@@ -270,7 +270,6 @@ jobs:
           path: |
             junit.xml
             pytest.log
-          if-no-files-found: warn
 
   identity:
     # Every fit of the identity check with its refits, on the head alone, with the flags the release
@@ -309,4 +308,3 @@ jobs:
           path: |
             manifests
             identity.log
-          if-no-files-found: warn

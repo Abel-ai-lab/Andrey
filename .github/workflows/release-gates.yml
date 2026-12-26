@@ -81,12 +81,6 @@ jobs:
           {
             echo "- Head: $(git rev-parse HEAD), tree $(git rev-parse 'HEAD^{tree}')"
             echo "- Base: $BASE, $sha"
-            if [ "$BASE" = control ]; then
-              echo "- A control run: it compares the head with itself and is no release's record."
-            fi
-            if ! [[ "$GITHUB_REF_NAME" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+(\.post[0-9]+)?$ ]]; then
-              echo "- A rehearsal: $GITHUB_REF_NAME is not a release branch."
-            fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   suite:
