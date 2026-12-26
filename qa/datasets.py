@@ -121,6 +121,8 @@ BENCHMARK_REGIME: dict[str, str] = {"anm_er_n1000": "anm_er"}
 #: doubles with each variable, and CALM, whose optimizer step's cost grows with the cube of the
 #: variable count, so it runs on the smaller one and ASIA only.
 SMALL_SIZES: tuple[tuple[int, int], ...] = ((10, 500), (15, 750))
+#: The size of the mixed-data cells: variables and rows.
+MIXED_SIZES = ((10, 2000),)
 SEEDS = range(10)
 ASIA_N = 1000
 
@@ -322,6 +324,27 @@ def regime_datasets(regime: str, d: int, n: int, count: int | None = None) -> tu
     seeds = SEEDS[:count]
     samples = (data.sample_scm(**regime_kwargs(regime, d, n, s)) for s in seeds)
     return tuple(Dataset(ds.data, ds.graph, seed=s) for s, ds in zip(seeds, samples))
+
+
+def mixed_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+    """Mixed data in the form of :func:`mixed_stack`. No categorical variable has a continuous
+    parent."""
+    out = []
+    for seed in SEEDS[:count]:
+        ds = data.sample_mixed(d=d, n=n, seed=seed)
+        x = mixed_stack(ds.data, ds.provenance["config"]["categorical"])
+        out.append(Dataset(x, ds.graph, seed=seed))
+    return tuple(out)
+
+
+def mixed_stack(x: np.ndarray, categorical: list[int]) -> np.ndarray:
+    """A 0/1 row marking the ``categorical`` columns, above the data."""
+    return np.vstack([np.isin(np.arange(x.shape[1]), categorical), x])
+
+
+def mixed_unstack(x: np.ndarray) -> tuple[np.ndarray, list[int]]:
+    """The data and the categorical columns of :func:`mixed_stack`."""
+    return x[1:], np.flatnonzero(x[0]).tolist()
 
 
 def pair_datasets(regime: str, n: int, count: int | None = None) -> tuple[Dataset, ...]:
@@ -968,6 +991,16 @@ DATASETS: dict[str, Entry] = {
         "benchmarks/jpcmciplus_cpu.py",
         _by_id("jpcmciplus", CONTEXT_CELLS, lambda c: {"cell": c}),
         context_datasets,
+    ),
+    "mixed_er": _entry(
+        "mixed_er",
+        "Conditional linear Gaussian data on Erdos-Renyi graphs of mean degree 2, half of the "
+        "variables categorical with 2 or 3 categories, below a row that marks them.",
+        "iid",
+        "dag",
+        "andrey.data.sample_mixed",
+        _sizes(MIXED_SIZES),
+        mixed_datasets,
     ),
     "asia": Entry(
         DatasetInfo(

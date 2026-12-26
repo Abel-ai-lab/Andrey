@@ -316,8 +316,8 @@ GRaSP-FCI, UT-IGSP, DirectLiNGAM, ICA-LiNGAM, MultiGroupDirectLiNGAM, RCD, Botto
 SCORE, NoGAM, DAS, CAM-UV, GIN, ANM, PNL, LOCI, CPCM, CPCM's graph search, SkewD, SkewD-MV, PCMCI,
 PCMCI+, LPCMCI, J-PCMCI+, VARMA-LiNGAM, LongitudinalLiNGAM, Granger, DYNOTEARS, and Regime-PCMCI on
 the datasets whose assumptions each method needs, PC with each supported nonlinear
-conditional-independence test, KCI, RCoT, CMIknn, GPDC, wGCM, and PCM, on nonlinear data, and the
-targets UT-IGSP learns:
+conditional-independence test, KCI, RCoT, CMIknn, GPDC, wGCM, and PCM, on nonlinear data, PC, GES,
+HC, and GFCI with the mixed-data options they support, and the targets UT-IGSP learns:
 
 | Dataset | Runs | Methods |
 |---|---|---|
@@ -327,6 +327,7 @@ targets UT-IGSP learns:
 | `ages_paper` with strong and weak shares `(0.1, 0.3)` and `(0.3, 0.3)`, `d = 10`, `n = 10000` | 10 runs each | AGES |
 | `latent_gauss_er` at `d = 20, 50` | 10 runs each | FCI, GFCI, BOSS-FCI, GRaSP-FCI |
 | `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 runs each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
+| `mixed_er` at `d = 10`, `n = 2000` | 10 runs | PC, GES, and GFCI with the degenerate and the conditional Gaussian; HC with the conditional Gaussian |
 | `interventional_gauss_er` at `d = 20, 50` | 10 runs each | GIES |
 | `noise_interventional_gauss_er` at `d = 10, 20`, four environments of `n = 1000` | 10 runs each | GnIES |
 | `unknown_target_shift_gauss_er`, `unknown_target_variance_gauss_er` at `d = 20`, six environments of `n = 1000` | 10 runs each | UT-IGSP, its graph and its targets |
@@ -388,6 +389,10 @@ targets UT-IGSP learns:
   0.25, each with one context variable that changes one variable's mechanism and 500 rows in each of
   its two regimes. The context variable, the environment, is the last column, and FCI-JCI runs at
   its defaults.
+- **Mixed data.** `mixed_er` is a conditional linear Gaussian network from
+  `andrey.data.sample_mixed`: half of the variables are categorical with 2 or 3 categories, and no
+  categorical variable has a continuous parent. A first row marks the categorical columns, which the
+  fits declare.
 - **Nonlinear regimes.** `anm_er` adds to each variable a weighted sum of `z + sin(z)` over its
   parents, and `nonmonotone_er` of `cos(z)`, where a child is uncorrelated with its parent, so
   partial correlation misses the edge; both have Gaussian noise. PC with a nonlinear test costs far
