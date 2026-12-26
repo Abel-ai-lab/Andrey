@@ -12,7 +12,7 @@ side holds every row of every fit exactly once. ``--corpus`` compares the genera
 With the head's own commit as the base, the run is a control: no difference is expected. Without
 ``--base-tree`` it fits and checks the head alone, for manifests from macOS and Windows.
 
-    python -m qa.release_identity --base-tree base --shard 1/6 -o manifests
+    python -m qa.release_identity --base-tree base --shard 1/5 -o manifests
     python -m qa.release_identity --base-tree base --check manifests
     python -m qa.release_identity --base-tree base --corpus
 """
@@ -42,27 +42,32 @@ PROGRAM = "import sys; from qa import {module}; sys.exit({module}.main())"
 #: The fits that run in parts, one generated dataset each, since one job could reach GitHub's limit
 #: of 6 hours.
 PARTS = {"SkewDMV": 4}
-#: Seconds of a fit and its refits on one AMD EPYC 7713 core, one side, for the slow ones. They only
-#: balance the shares; a fit that is not listed counts as :data:`OTHER_SECONDS`.
+#: Seconds of each fit of 100 s or more with its refits, one side, on four cores of an AMD EPYC
+#: 7713. They only balance the shares; every other fit counts as :data:`OTHER_SECONDS`, the mean of
+#: the others.
 SECONDS = {
-    "SkewD": 2228,
-    "NOTEARS": 854,
-    "BottomUpParceLiNGAM": 599,
-    "CPCMGraph": 556,
-    "CAM-UV": 418,
-    "VARMA-LiNGAM": 374,
-    "CALM": 374,
-    "NoGAM": 259,
-    "RESIT": 222,
-    "CAM": 216,
-    "DirectLiNGAM": 177,
-    "DYNOTEARS": 152,
-    "RCD": 136,
-    "ANM": 130,
-    "GIN": 119,
-    "RPCMCI": 113,
+    "SkewDMV-3-4": 3603,
+    "SkewDMV-1-4": 2304,
+    "SkewD": 2203,
+    "NOTEARS": 893,
+    "CPCMGraph": 587,
+    "BottomUpParceLiNGAM": 536,
+    "SkewDMV-2-4": 507,
+    "CALM": 411,
+    "CAM-UV": 388,
+    "VARMA-LiNGAM": 379,
+    "NoGAM": 365,
+    "RESIT": 354,
+    "SkewDMV-4-4": 331,
+    "CAM": 253,
+    "DirectLiNGAM": 192,
+    "RCD": 162,
+    "ANM": 159,
+    "DYNOTEARS": 158,
+    "RPCMCI": 126,
+    "DAGMA": 103,
 }
-OTHER_SECONDS = 25
+OTHER_SECONDS = 41
 
 #: The packages the fits compute with: both releases' ``uv.lock`` must pin the same versions, since
 #: the base side runs in the head's environment.
@@ -85,7 +90,7 @@ class Share:
 
     @property
     def seconds(self) -> int:
-        return SECONDS.get(self.name, SECONDS.get(self.method, OTHER_SECONDS))
+        return SECONDS.get(self.name, OTHER_SECONDS)
 
 
 def shares() -> list[Share]:

@@ -50,7 +50,7 @@ def test_every_part_holds_a_generated_dataset() -> None:
 
 
 def test_the_recorded_times_name_fits() -> None:
-    assert ri.SECONDS.keys() <= set(identity.FITS)
+    assert ri.SECONDS.keys() <= {share.name for share in ri.shares()}
     assert ri.PARTS.keys() <= set(identity.FITS)
 
 
