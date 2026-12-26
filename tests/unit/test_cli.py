@@ -1267,7 +1267,7 @@ def test_config_report_describes_the_machine_and_how_to_fill_its_gaps(capsys, mo
     code, out, err = _run(["config", "--json"], capsys)
     assert code == 0 and not err
     system = json.loads(out)["system"]
-    assert system["platform"] == "linux" and system["support"] == "supported"
+    assert system["platform"] == "linux"
     assert system["usable_cores"] == 2
     extras = {extra["name"]: extra for extra in system["extras"]}
     assert list(extras) == list(cli.EXTRAS)

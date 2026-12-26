@@ -114,4 +114,4 @@ Agents that run causal discovery end to end, and ensembles of methods for real-w
 
 ## 6. More platforms
 
-Full support on macOS and Windows, and Apple GPUs.
+Apple GPUs.
