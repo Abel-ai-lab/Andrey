@@ -130,6 +130,10 @@ names its pull request.
   `gfci`, `grasp`, and `grasp_fci` can direct edges wrongly even when the list is right, and the
   getting-started guide no longer suggests it for GFCI. `ages` points to `ges` for background
   knowledge. ([#1576])
+- For contributors, a maintainer approves a pull request that skips, loosens, or removes a test in a
+  review instead of with a label. The check prints the line to submit, which holds a hash of the
+  changed files it reads, so a push that leaves them alone keeps the approval. Changes to pytest
+  configuration files and to the check's workflow need approval too. ([#1577])
 - For contributors, the benchmark harness and the quality gate score LPCMCI against the true PAG
   from `andrey.data.latent.window_links`. The harness's own version looked further into the past
   until the graph stayed the same, which could miss a link between two series whose hidden common
@@ -4036,3 +4040,4 @@ First alpha release.
 [#1571]: https://github.com/Abel-ai-lab/Andrey/pull/1571
 [#1574]: https://github.com/Abel-ai-lab/Andrey/pull/1574
 [#1576]: https://github.com/Abel-ai-lab/Andrey/pull/1576
+[#1577]: https://github.com/Abel-ai-lab/Andrey/pull/1577
