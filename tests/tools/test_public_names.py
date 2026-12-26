@@ -45,7 +45,7 @@ def _judge(base: dict, head: dict, notes: str) -> tuple[list[str], list[str]]:
             {"pc": {"": (["pc"], {**PC[""][1], "data": "None"})}, "SCM": SCM},
             "pc(data): required -> None",
             "`pc(data=None)` reads the standard input.",
-            "`pc` is faster on large data.",
+            "`pc` is faster on large data, as `andrey.data.sample_scm` generates.",
         ),
         (
             {"pc": PC, "SCM": {k: v for k, v in SCM.items() if k != "edges"}},

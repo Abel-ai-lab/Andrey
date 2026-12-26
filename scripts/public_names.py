@@ -8,8 +8,9 @@ or, for a module without ``__all__``, when the module defines it.
 Each public name that was added, removed, or changed, down to one parameter or its default, must
 stand in a bullet of the CHANGELOG above the previous release's heading. The same bullet must name
 what it belongs to: the function of a parameter, the class of a method or a base class that defines
-it, the module of a function or class outside ``andrey`` itself. Only text in backticks counts. A
-change that no bullet names fails the check; a change to any other name is printed.
+it, the module of a function or class outside ``andrey`` itself. Only text in backticks counts, and
+for a parameter no part of a dotted name. A change that no bullet names fails the check; a change to
+any other name is printed.
 
     uv run python scripts/public_names.py --base-tree base
 """
@@ -101,37 +102,43 @@ def documented(reference: str, public: Mapping[str, Iterable[str]]) -> set[str]:
     return direct | ({f"{m}.{name}" for m in direct for name in public[m]} & public.keys())
 
 
-def changes(base: dict, head: dict) -> Iterator[tuple[str, str, list[list[str]]]]:
-    """Yield each difference as ``(module, what, words)``: a bullet names it when it holds one of
-    each list of ``words``."""
+def _word(*names: str) -> str:
+    """The pattern of one of ``names`` as a whole word."""
+    return rf"(?<!\w)(?:{'|'.join(map(re.escape, names))})(?!\w)"
+
+
+def changes(base: dict, head: dict) -> Iterator[tuple[str, str, list[str]]]:
+    """Yield each difference as ``(module, what, patterns)``: a bullet names it when it matches each
+    of the ``patterns``."""
     for module in sorted(base.keys() | head.keys()):
         old, now = base.get(module, {}), head.get(module, {})
-        owner = [[module.rpartition(".")[2]]] if "." in module else []
+        owner = [_word(module.rpartition(".")[2])] if "." in module else []
         for name in sorted(old.keys() | now.keys()):
             if name in old and name in now:
-                for what, words in _member_changes(old[name], now[name]):
-                    yield module, f"{name}{what}", words
+                for what, patterns in _member_changes(old[name], now[name]):
+                    yield module, f"{name}{what}", patterns
             else:
-                yield module, f"{name} {_moved(name, old)}", [*owner, [name]]
+                yield module, f"{name} {_moved(name, old)}", [*owner, _word(name)]
 
 
 def _moved(name: str, old: dict) -> str:
     return "removed" if name in old else "added"
 
 
-def _member_changes(old: dict, now: dict) -> Iterator[tuple[str, list[list[str]]]]:
+def _member_changes(old: dict, now: dict) -> Iterator[tuple[str, list[str]]]:
     for member in sorted(old.keys() | now.keys()):
         dotted = f".{member}" if member else ""
         owners, a = old.get(member) or now[member]
+        patterns = [_word(*owners), *([_word(member)] if member else [])]
         if member not in now or member not in old:
-            yield f"{dotted} {_moved(member, old)}", [owners, [member]]
+            yield f"{dotted} {_moved(member, old)}", patterns
             continue
         b = now[member][1]
         for parameter in sorted(a.keys() | b.keys()):
             was, now_is = a.get(parameter, "no parameter"), b.get(parameter, "no parameter")
-            if was != now_is:
-                words = [owners, [member], [parameter]] if member else [owners, [parameter]]
-                yield f"{dotted}({parameter}): {was} -> {now_is}", words
+            if was != now_is:  # `data` stands in every `andrey.data.name`, which names no parameter
+                alone = rf"(?<![\w.]){re.escape(parameter)}(?![\w.])"
+                yield f"{dotted}({parameter}): {was} -> {now_is}", [*patterns, alone]
 
 
 def released_since(changelog: str, version: str) -> str:
@@ -155,13 +162,12 @@ def judge(base: dict, head: dict, notes: str, public: set[str]) -> tuple[list[st
     blocks = re.split(r"^(?=\S)", notes, flags=re.MULTILINE)
     bullets = [" ".join(re.findall(r"`([^`]+)`", b)) for b in blocks if b.startswith("- ")]
 
-    def named(words: list[list[str]]) -> bool:
-        patterns = [rf"(?<!\w)(?:{'|'.join(map(re.escape, any_of))})(?!\w)" for any_of in words]
+    def named(patterns: list[str]) -> bool:
         return any(all(re.search(p, bullet) for p in patterns) for bullet in bullets)
 
     missing, other = [], []
-    for module, what, words in changes(base["public"], head["public"]):
-        if module in public and not named(words):
+    for module, what, patterns in changes(base["public"], head["public"]):
+        if module in public and not named(patterns):
             missing.append(f"{module}.{what}")
         else:
             other.append(f"{module}.{what}{'' if module in public else ' (not judged)'}")
