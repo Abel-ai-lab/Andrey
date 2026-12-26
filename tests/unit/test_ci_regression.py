@@ -667,21 +667,21 @@ def test_invalid_settings_raise(cls, options, match):
 
 
 @pytest.mark.parametrize(("cls", "options"), [(cr.WGCM, {}), (cr.PCM, {"n_splits": 1})])
-def test_the_last_bits_of_the_fits_do_not_reach_the_trees(cls, options, monkeypatch):
-    """Every tree regression reads the same target when the fitted values before it move by one
-    unit in the last place, as they do between systems."""
-    fit, rng = cr._fit_forest, np.random.default_rng(0)
+def test_the_last_bits_of_the_fits_do_not_reach_the_boosted_trees(cls, options, monkeypatch):
+    """Every boosting reads the same target when the fitted values before it move by one unit in
+    the last place, as they do between systems."""
+    fit, rng = cls._fit_boosting, np.random.default_rng(0)
 
     def run(nudge):
         targets = []
 
-        def spy(features, target, seed):
+        def spy(features, target, folds):
             targets.append(target.copy())
-            predict = fit(features, target, seed)
+            predict = fit(features, target, folds)
             return lambda rows: nudge(predict(rows))
 
-        monkeypatch.setattr(cr, "_fit_forest", spy)
-        return cls(_nonlinear(), regression="forest", seed=0, **options)(0, 1, [2]), targets
+        monkeypatch.setattr(cls, "_fit_boosting", staticmethod(spy))
+        return cls(_nonlinear(), regression="boosting", seed=0, **options)(0, 1, [2]), targets
 
     plain, targets = run(lambda fitted: fitted)
     moved, moved_targets = run(
@@ -695,7 +695,7 @@ def test_the_last_bits_of_the_fits_do_not_reach_the_trees(cls, options, monkeypa
 
 def test_a_mean_is_not_rounded():
     """Without conditioning variables PCM's fits are means, whose residuals of a constant are 0."""
-    test = cr.PCM(_chain(20), regression="forest", seed=0)
+    test = cr.PCM(_chain(20), regression="boosting", seed=0)
     target = np.full(6, 0.75 + 2.0**-32)
     assert not test._residual(target, np.empty((6, 0)), computed=True).any()
 

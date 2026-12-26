@@ -7,11 +7,11 @@ variables on the conditioning set and tests the residual covariance. Tests follo
 
 The three share a data layout and regression layer. Each column is standardized, rounded to 9
 decimal places, and signed by its sorted values, making fit inputs independent of column units and
-sign. A target computed from other fits is rounded alike before trees are fit to it. Each fit reads
-only its own columns, ordered by :func:`~andrey.core.ties.tie_ranks` within the block, with rows in
-lexicographic order of the block's values. Sample splits, cross-validation folds, and multipliers
-use ``seed`` over that row order, so a query's p-value depends only on its columns' values,
-regardless of row, column, or argument order, other columns, or previous queries.
+sign. A target computed from other fits is rounded alike before boosted trees are fit to it. Each
+fit reads only its own columns, ordered by :func:`~andrey.core.ties.tie_ranks` within the block,
+with rows in lexicographic order of the block's values. Sample splits, cross-validation folds, and
+multipliers use ``seed`` over that row order, so a query's p-value depends only on its columns'
+values, regardless of row, column, or argument order, other columns, or previous queries.
 """
 
 from __future__ import annotations
@@ -594,7 +594,7 @@ class _RegressionTest:
     ) -> Predictor:
         """The regression of ``target`` on ``features``; no features gives the mean.
 
-        Trees read a ``computed`` target, one made from other fits, rounded.
+        Boosted trees read a ``computed`` target, one made from other fits, rounded.
         """
         m = len(target)
         if features.shape[1] == 0 or m < 4:
@@ -603,10 +603,10 @@ class _RegressionTest:
             return _fit_linear(features, target)
         if self._regression == "additive":
             return _fit_additive(features, target)
-        if computed:
-            target = _rounded(target)
         if self._regression == "forest":
             return _fit_forest(features, target, self._seed % 2**32)
+        if computed:
+            target = _rounded(target)
         n_folds = min(_BOOST_FOLDS, m)
         perm = np.random.default_rng([self._seed, m]).permutation(m)
         return self._fit_boosting(features, target, (np.arange(m) % n_folds)[perm])
@@ -818,7 +818,7 @@ class WGCM(_RegressionTest):
     the statistic or ``0``, whichever is larger, so a larger statistic always means a smaller
     p-value. The weight of ``"est"`` is the fitted value, as in the authors' code; the paper takes
     its sign. The multiplier bootstrap samples of ``"fix"`` use the centered columns, as in the
-    paper; the authors' code leaves them uncentered. The trees of the weight's fit read the products
+    paper; the authors' code leaves them uncentered. ``"boosting"`` fits the weight to the products
     rounded to nine places of their largest value, so that differences in the last digits between
     systems rarely decide between equally good splits. The split and the multipliers are set by
     ``seed`` over the rows in lexicographic order of the query's own columns, so they do not depend
@@ -1015,9 +1015,9 @@ class PCM(_RegressionTest):
     constant ``c`` that brings the mean of the squared residuals over it to at most 1, is the
     conditional variance ``v``, at least 0.01. On the second part, ``f = h / v`` and ``y`` are
     each regressed on ``z``, and the statistic is the GCM statistic of the products of their
-    residuals. Trees are fit to ``g``, the squared residuals, and ``f`` rounded to nine places of
-    their largest value, so that differences in the last digits between systems rarely decide
-    between equally good splits.
+    residuals. ``"boosting"`` is fit to ``g``, the squared residuals, and ``f`` rounded to nine
+    places of their largest value, so that differences in the last digits between systems rarely
+    decide between equally good splits.
     The ``n_splits`` statistics are averaged and the p-value is the standard normal tail
     above the average, the one-sided test of Algorithm 1DR with its threshold at the normal
     quantile [1]_. The reported statistic is the average or ``0``, whichever is larger. A split

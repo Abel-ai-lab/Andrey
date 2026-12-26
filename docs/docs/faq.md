@@ -43,7 +43,8 @@ GitHub, and building from source.
 ### Which operating systems does it support?
 
 Linux, macOS, and Windows. [Testing](ci.md) lists the machines the tests run on. The GPU speedups
-need Linux and an NVIDIA GPU (CUDA).
+need Linux and an NVIDIA GPU (CUDA). The last digits of a result, and rarely a graph, can differ
+between systems.
 
 The defaults of the speed cutoffs, such as how large a pass must be to use the worker processes, are
 measured on Linux servers. On another machine, run `andrey calibrate` once and set the values it
