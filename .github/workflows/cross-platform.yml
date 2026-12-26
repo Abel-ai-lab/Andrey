@@ -1,17 +1,23 @@
 name: cross-platform
 
 # On macOS and Windows: installs the core wheel and runs the CLI and small fits. On macOS, also runs
-# the unit tests with torch on the CPU. A manual run with `suite: full` runs instead, on macOS and
-# Windows, the whole test suite without the `release`-marked checks, in shards, and fits the
-# identity corpus (qa/identity.py), on Linux too, so that the manifests can be compared. Runs on
-# demand and on pull requests that change this file; see docs/docs/ci.md.
+# the unit tests with torch on the CPU. A run with `suite: full` runs instead, on macOS and Windows,
+# the whole test suite without the `release`-marked checks and every fit of the identity check
+# (qa/release_identity.py), both in shards. The release gates (release-gates.yml) call that run;
+# their own jobs are the Linux side. Runs on demand and on pull requests that change this file; see
+# docs/docs/ci.md.
 on:
   pull_request:
     paths: [.github/workflows/cross-platform.yml]
+  workflow_call:
+    inputs:
+      suite:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       suite:
-        description: unit (the unit tests on macOS) or full (every test and the identity corpus)
+        description: unit (the unit tests on macOS) or full (every test and every identity fit)
         type: choice
         options: [unit, full]
         default: unit
@@ -24,7 +30,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cross-platform-${{ github.ref }}
+  # A run that another workflow calls is one of that workflow's jobs, which cancels it itself.
+  group: cross-platform-${{ github.workflow == 'cross-platform' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -209,7 +216,7 @@ jobs:
 
   full-suite:
     # Every test but the `release`-marked checks, with the extras of ci.yml's extras job (viz only
-    # where it installs), in the same three shards as there, so a shard's tests match Linux's.
+    # where it installs).
     if: inputs.suite == 'full'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
@@ -218,7 +225,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
         python-version: ["3.11", "3.14"]
-        shard: [1, 2, 3]
+        shard: ["1/3", "2/3", "3/3"]
     defaults:
       run:
         shell: bash
@@ -254,36 +261,40 @@ jobs:
           numpy.show_config()
           print(json.dumps(threadpoolctl.threadpool_info(), indent=1))
           EOF
-      - name: Tests, shard ${{ matrix.shard }} of 3
+      - name: Collect every test
+        run: |
+          uv run --no-sync python -m pytest tests -m "not release" --collect-only -q \
+            -p qa.suite_outcomes --outcomes collected.tsv | tail -n 2
+      - name: Tests, shard ${{ matrix.shard }}
         # pytest-timeout ends a test that hangs, such as a worker pool under spawn, after 15 minutes.
         run: |
           uv pip install pytest-timeout
-          set -o pipefail
-          uv run --no-sync python -m pytest tests -m "not release" --shard ${{ matrix.shard }}/3 \
+          uv run --no-sync python -m pytest tests -m "not release" --shard ${{ matrix.shard }} \
             -n logical --dist loadfile -q -rs --durations=25 --timeout=900 \
-            --junitxml=junit-${{ runner.os }}-${{ matrix.python-version }}-${{ matrix.shard }}.xml \
-            2>&1 | tee pytest-${{ runner.os }}-${{ matrix.python-version }}-${{ matrix.shard }}.log
-      - name: Upload the JUnit XML and the log
+            -p qa.suite_outcomes --outcomes ran.tsv --junitxml=junit.xml 2>&1 | tee pytest.log
+      - name: Upload the outcomes, the JUnit XML, and the log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: full-suite-${{ runner.os }}-${{ matrix.python-version }}-${{ matrix.shard }}
+          name: platform-suite-${{ runner.os }}-${{ matrix.python-version }}-${{ strategy.job-index }}
           path: |
-            junit-*.xml
-            pytest-*.log
+            collected.tsv
+            ran.tsv
+            junit.xml
+            pytest.log
           if-no-files-found: warn
 
   identity:
-    # Every method of the identity corpus at five column orders, one method at a time so that one
-    # fit that raises leaves the others' manifests; each manifest compares with another OS's by
-    # `python -m qa.identity --compare`.
+    # Every fit of the identity check with its refits, on the head alone: the release gates fit it
+    # on Linux with the same flags. A fit that raises leaves the others' manifests.
     if: inputs.suite == 'full'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        os: [macos-latest, windows-latest]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     defaults:
       run:
         shell: bash
@@ -291,40 +302,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Set up Python 3.12
+      - name: Set up Python 3.14
         run: |
-          uv python install 3.12
-          echo "UV_PYTHON=3.12" >> "$GITHUB_ENV"
+          uv python install 3.14
+          echo "UV_PYTHON=3.14" >> "$GITHUB_ENV"
       - *sync
       - *describe
-      - name: Fit the identity corpus
+      - name: Fit share ${{ matrix.shard }} of the identity check
         run: |
-          set -o pipefail
-          uv run --no-sync python - 2>&1 <<'EOF' | tee identity.log
-          import time, traceback
-          from pathlib import Path
-
-          from qa import identity
-
-          out = Path("identity")
-          out.mkdir(exist_ok=True)
-          with open(out / "summary.tsv", "w", encoding="utf-8") as fh:
-              for method in identity.FITS:
-                  start = time.perf_counter()
-                  try:
-                      code = identity.main([method, "--shuffle", "5", "-o", str(out / f"{method}.json")])
-                  except Exception:
-                      traceback.print_exc()
-                      code = "error"
-                  fh.write(f"{method}\t{code}\t{time.perf_counter() - start:.1f}\n")
-                  fh.flush()
-          EOF
+          uv run --no-sync python -u -m qa.release_identity --shard ${{ matrix.shard }} -o manifests \
+            2>&1 | tee identity.log
       - name: Upload the manifests
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: identity-${{ runner.os }}
+          name: platform-identity-${{ runner.os }}-${{ strategy.job-index }}
           path: |
-            identity
+            manifests
             identity.log
           if-no-files-found: warn

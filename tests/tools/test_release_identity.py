@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import subprocess
 import sys
@@ -235,7 +236,9 @@ def _tree(path: Path, version: str, numpy: str) -> Path:
     )
     git = ("git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.com")
     for command in (("init", "-q"), ("add", "."), ("commit", "-q", "-m", "tree")):
-        subprocess.run([*git, *command], check=True)
+        subprocess.run(
+            [*git, *command], check=True, env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}
+        )
     return path
 
 
