@@ -140,7 +140,7 @@ jobs:
         run: |
           uv venv --python 3.11 .venv-lowest
           uv pip install -p .venv-lowest --resolution lowest-direct -e ".[torch,viz]"
-          uv pip install -p .venv-lowest pytest pytest-xdist ablog nbclient resvg-py
+          uv pip install -p .venv-lowest pytest pytest-xdist ablog ipykernel nbclient resvg-py
           uv pip list -p .venv-lowest
       - name: Collect every test
         run: |

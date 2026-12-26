@@ -500,7 +500,7 @@ since `--resolution lowest-direct` would give them their oldest releases too:
 ```shell
 uv venv --python 3.11 .venv-lowest
 uv pip install -p .venv-lowest --resolution lowest-direct -e ".[torch,viz]"
-uv pip install -p .venv-lowest pytest pytest-xdist ablog nbclient resvg-py
+uv pip install -p .venv-lowest pytest pytest-xdist ablog ipykernel nbclient resvg-py
 .venv-lowest/bin/python -m pytest -m "not release" -n auto --dist loadfile
 ```
 
