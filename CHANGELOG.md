@@ -147,7 +147,7 @@ names its pull request.
   hand on a release branch, runs the whole test suite, the suite at the lowest versions, every
   identity fit against the previous release, the generated datasets, the public names, and a scan
   for secrets. `cross-platform.yml` with `suite: full` runs the suite and the identity fits on macOS
-  and Windows. `qa.identity --part K/N` splits a method's fits by generated dataset. ([#NNNN])
+  and Windows. `qa.identity --part K/N` splits a method's fits by generated dataset. ([#1578])
 
 ### Deprecated
 
@@ -4041,4 +4041,4 @@ First alpha release.
 [#1571]: https://github.com/Abel-ai-lab/Andrey/pull/1571
 [#1574]: https://github.com/Abel-ai-lab/Andrey/pull/1574
 [#1576]: https://github.com/Abel-ai-lab/Andrey/pull/1576
-[#NNNN]: https://github.com/Abel-ai-lab/Andrey/pull/NNNN
+[#1578]: https://github.com/Abel-ai-lab/Andrey/pull/1578
