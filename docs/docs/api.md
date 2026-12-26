@@ -1051,8 +1051,10 @@ Two models read continuous and categorical columns together, each as an `indep_t
 `score_func`:
 
 - `"degen_gauss"` suits data whose categorical variables have continuous causes or stand for latent
-  Gaussian variables; there it makes fewer errors than `"cond_gauss"` in most methods. As a test, it
-  reports false links between two categorical variables that share a continuous cause.
+  Gaussian variables. There it makes fewer errors than `"cond_gauss"` in `ges`, the order searches
+  `boss` and `grasp`, and the methods that start from one of the three; in `pc`, `fci`, `cdnod`, and
+  `hc`, `"cond_gauss"` makes fewer there too. As a test, it reports false links between two
+  categorical variables that share a continuous cause.
 - `"cond_gauss"` suits data from the conditional Gaussian model, where a category can change a
   variance as well as a mean. It needs enough rows for every combination of the categories in one
   query: with fewer, the test misses links or reports false ones, and the score leaves out true
@@ -1075,7 +1077,8 @@ reference implementation of the `"cond_gauss"` test could be run there on data l
   simulated mixed data than reading the categories as numbers, so `None` picks `"degen_gauss"`
   there. Many more rows did not change the choice: `"degen_gauss"` stayed ahead in all five. In
   `igsp`, `ut_igsp`, and `pcmci`, `"cond_gauss"` then misses fewer links and reports more false
-  ones; in `pcmciplus` and `lpcmci` it draws level with the categories read as numbers.
+  ones, mainly because its queries still leave few rows for each combination of the categories; in
+  `pcmciplus` and `lpcmci` it draws level with the categories read as numbers.
 - In `xges`, `lges`, and `mmhc`, and in `hc` and `tabu` with `"degen_gauss"`, a mixed-data option
   makes fewer errors than reading the categories as numbers, but in no setting measured fewer than
   every supported choice, and there is no reference implementation to compare with.
