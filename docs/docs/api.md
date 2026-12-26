@@ -1073,7 +1073,9 @@ reference implementation of the `"cond_gauss"` test could be run there on data l
 
 - In `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, `"cond_gauss"` made more errors on
   simulated mixed data than reading the categories as numbers, so `None` picks `"degen_gauss"`
-  there.
+  there. Many more rows did not change the choice: `"degen_gauss"` stayed ahead in all five. In
+  `igsp`, `ut_igsp`, and `pcmci`, `"cond_gauss"` then misses fewer links and reports more false
+  ones; in `pcmciplus` and `lpcmci` it draws level with the categories read as numbers.
 - In `xges`, `lges`, and `mmhc`, and in `hc` and `tabu` with `"degen_gauss"`, a mixed-data option
   makes fewer errors than reading the categories as numbers, but in no setting measured fewer than
   every supported choice, and there is no reference implementation to compare with.
