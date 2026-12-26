@@ -264,6 +264,7 @@ jobs:
             echo "::error::a commit message or a file links an AI tool's session"
             exit 1
           fi
+
   verdict:
     # The result of the gates. It reads what every job handed over, so a job that did not run, or
     # ran less than its share, fails here. A cancelled run cancels it too: under `always()` it would
