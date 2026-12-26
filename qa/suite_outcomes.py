@@ -8,8 +8,9 @@ it writes the collected ids instead:
     python -m pytest tests -p qa.suite_outcomes --outcomes 1.tsv --shard 1/2 -n logical
 
 As a command it checks the files of a split run against the collected ids, of which each job may
-write its own list, all alike, and compares two whole runs, such as the release gates' on two
-machines, test by test:
+write its own list, all alike: every test ran once and passed, or was skipped for one of the
+:data:`ALLOWED_SKIPS`. It also compares two whole runs, such as the release gates' on two machines,
+test by test:
 
     python -m qa.suite_outcomes --collected all.tsv --ran 1.tsv 2.tsv -o suite.tsv
     python -m qa.suite_outcomes --compare one.tsv other.tsv
@@ -18,6 +19,7 @@ machines, test by test:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -28,6 +30,12 @@ import pytest
 MODULE = "module skipped"
 #: The outcomes that fail a run.
 FAILING = ("failed", "error")
+#: The reasons a test or module may be skipped for: the machine has no accelerator, or a method does
+#: not offer the option under test. Any other skip, such as for a package that is not installed,
+#: fails a split run.
+ALLOWED_SKIPS = re.compile(
+    r"Skipped: (no CUDA/MPS accelerator on this machine|\w+ does not offer \w+)"
+)
 
 
 class Recorder:
@@ -93,28 +101,29 @@ def read(path: Path) -> dict[str, tuple[str, str]]:
     return {name: (found, why) for found, name, why in fields}
 
 
-def _modules(outcomes: dict[str, tuple[str, str]]) -> set[str]:
-    return {name for name, (found, _) in outcomes.items() if found == MODULE}
-
-
 def split_problems(
     collected: dict[str, tuple[str, str]], jobs: list[dict[str, tuple[str, str]]]
 ) -> list[str]:
     """Return why ``jobs`` are not one passing run of every ``collected`` test: a test that no job
-    ran, that two jobs ran, or that is not collected; a test that failed; and a module skipped on
-    one side only."""
-    modules = _modules(collected)
-    ran = Counter(name for job in jobs for name in job.keys() - _modules(job))
-    skipped = set().union(*(_modules(job) for job in jobs))
-    failed = sorted(n for job in jobs for n, (found, _) in job.items() if found in FAILING)
+    ran, that two jobs ran, or that is not collected; a test that failed; and a test or module
+    skipped for a reason :data:`ALLOWED_SKIPS` does not list."""
+    tests = {name for name, (found, _) in collected.items() if found != MODULE}
+    results = [(name, *result) for job in jobs for name, result in job.items()]
+    ran = Counter(name for name, found, _ in results if found != MODULE)
+    failed = {name for name, found, _ in results if found in FAILING}
+    skipped = {
+        name
+        for name, found, why in results
+        if found in (MODULE, "skipped") and not ALLOWED_SKIPS.fullmatch(why)
+    }
     return [
         f"{len(names)} {what}, the first {sorted(names)[0]}"
         for what, names in (
-            ("collected tests did not run", collected.keys() - modules - ran.keys()),
-            ("tests ran that were not collected", ran.keys() - collected.keys()),
+            ("collected tests did not run", tests - ran.keys()),
+            ("tests ran that were not collected", ran.keys() - tests),
             ("tests ran in two jobs", [name for name, n in ran.items() if n > 1]),
             ("tests failed", failed),
-            ("modules are skipped in the jobs or in the collection only", modules ^ skipped),
+            ("tests or modules were skipped for a reason that is not allowed", skipped),
         )
         if names
     ]

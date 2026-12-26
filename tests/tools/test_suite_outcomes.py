@@ -82,10 +82,13 @@ def test_a_collection_lists_the_ids_the_run_reports(suite, tmp_path) -> None:
     assert {found for found, _ in collected.values()} == {"collected", so.MODULE}
 
 
-COLLECTED = {name: ("collected", "") for name in "abcd"} | {"m.py": (so.MODULE, "why")}
+NO_GPU = "Skipped: no CUDA/MPS accelerator on this machine"
+NO_OPTION = "Skipped: fci_jci does not offer normal_scores"
+NO_PACKAGE = "Skipped: could not import 'ablog': No module named 'ablog'"
+COLLECTED = {name: ("collected", "") for name in "abcd"} | {"m.py": (so.MODULE, NO_GPU)}
 JOBS = [
-    {"a": ("passed", ""), "b": ("skipped", "why"), "m.py": (so.MODULE, "why")},
-    {"c": ("passed", ""), "d": ("xfailed", ""), "m.py": (so.MODULE, "why")},
+    {"a": ("passed", ""), "b": ("skipped", NO_OPTION), "m.py": (so.MODULE, NO_GPU)},
+    {"c": ("passed", ""), "d": ("xfailed", ""), "m.py": (so.MODULE, NO_GPU)},
 ]
 
 
@@ -112,9 +115,11 @@ def test_the_jobs_of_a_whole_run_pass_and_merge(tmp_path, capsys) -> None:
         ([JOBS[0], {**JOBS[1], "a": ("passed", "")}], "1 tests ran in two jobs, the first a"),
         ([JOBS[0], {**JOBS[1], "e": ("passed", "")}], "not collected, the first e"),
         ([JOBS[0], {**JOBS[1], "d": ("failed", "")}], "1 tests failed, the first d"),
-        ([JOBS[0], {**JOBS[1], "n.py": (so.MODULE, "")}], "the collection only, the first n.py"),
+        ([JOBS[0], {**JOBS[1], "c": ("skipped", NO_PACKAGE)}], "not allowed, the first c"),
+        ([JOBS[0], {**JOBS[1], "c": ("skipped", f"{NO_GPU} today")}], "not allowed, the first c"),
+        ([JOBS[0], {**JOBS[1], "n.py": (so.MODULE, NO_PACKAGE)}], "not allowed, the first n.py"),
     ],
-    ids=["a job is missing", "twice", "not collected", "failed", "module"],
+    ids=["missing job", "twice", "not collected", "failed", "skip", "longer reason", "module"],
 )
 def test_a_run_that_is_not_the_whole_suite_fails(jobs, message, tmp_path, capsys) -> None:
     assert so.main(_files(tmp_path, COLLECTED, jobs)) == 1
@@ -136,7 +141,7 @@ def test_two_runs_compare_by_outcome_and_not_by_reason(tmp_path, capsys) -> None
     so.write(one, JOBS[0])
     so.write(other, {**JOBS[0], "b": ("skipped", "another reason")})
     assert so.main(["--compare", str(one), str(other)]) == 0
-    so.write(other, {"a": ("skipped", "no GPU"), "b": ("skipped", "why")})
+    so.write(other, {"a": ("skipped", NO_GPU), "b": ("skipped", NO_OPTION)})
     assert so.main(["--compare", str(one), str(other)]) == 1
     out = capsys.readouterr().out
     assert "a: passed -> skipped" in out
