@@ -145,9 +145,9 @@ names its pull request.
   longer lists `accessible-pygments`. The public API and the site's pages are unchanged. ([#1571])
 - For contributors, the release gates also run on GitHub's runners: `release-gates.yml`, started by
   hand on a release branch, runs the whole test suite, the suite at the lowest versions, every
-  identity fit against the previous release, the generated datasets, the public names, and a scan for
-  secrets. `cross-platform.yml` with `suite: full` runs the suite and the identity fits on macOS and
-  Windows. `qa.identity --part K/N` splits a method's fits by generated dataset. ([#NNNN])
+  identity fit against the previous release, the generated datasets, the public names, and a scan
+  for secrets. `cross-platform.yml` with `suite: full` runs the suite and the identity fits on macOS
+  and Windows. `qa.identity --part K/N` splits a method's fits by generated dataset. ([#NNNN])
 
 ### Deprecated
 

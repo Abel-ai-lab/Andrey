@@ -1,4 +1,4 @@
-"""Release gate: every change to Andrey's public names since the previous release is in the CHANGELOG.
+"""Release gate: the CHANGELOG names every change to Andrey's public names since the last release.
 
 The script reads the names of two source trees, the checked-out one and the previous release's: the
 functions and classes of every module, with their parameters, defaults, methods, and attributes. A
@@ -88,9 +88,9 @@ def names() -> dict[str, dict[str, dict[str, Any]]]:
 
 
 def documented(reference: str, public: Mapping[str, Iterable[str]]) -> set[str]:
-    """Return the modules of ``public``, the public names per module, that ``reference``, the text of
-    ``docs/docs/api.md``, documents: the module or a member is named in full or is an entry under a
-    ``currentmodule``, or the module is itself a public name of such a module."""
+    """Return the modules of ``public``, the public names per module, that ``reference``, the text
+    of ``docs/docs/api.md``, documents: the module or a member is named in full or is an entry under
+    a ``currentmodule``, or the module is itself a public name of such a module."""
     named, current = set(), "andrey"
     for line in reference.splitlines():
         if directive := re.match(r"\.\. currentmodule:: (\S+)", line):

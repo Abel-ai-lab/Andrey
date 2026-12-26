@@ -467,14 +467,14 @@ gh workflow run cross-platform.yml --ref release/<x.y.z> -f suite=full
   sets `BASE` and empties its stand-ins and its expected differences; a pull request that changes a
   method's result on purpose adds the difference, dataset by dataset, with its CHANGELOG entry,
   before any fit shows it.
-- `scripts/public_names.py` compares the public names, parameters, and defaults of both releases:
-  each module's `__all__`, for the modules `docs/docs/api.md` documents. A change fails unless one
-  bullet of the CHANGELOG names it and what it belongs to, in backticks. Changes to other names are
-  listed.
+- `scripts/public_names.py` compares the public names, parameters, and defaults of both releases, in
+  the modules `docs/docs/api.md` documents and the modules those export: the names in a module's
+  `__all__`, or every name it defines when it has none. A change fails unless one bullet of the
+  CHANGELOG names it and what it belongs to, in backticks. Changes to other names are listed.
 - `base=control` compares the head with itself, and every comparison must be equal. It shows that
   the workflow works and is no release's record. Any other base at the head's commit fails.
-- The GPU checks and the benchmark harness's tests run on the gate machine only: no hosted runner has
-  a GPU, or the disk for the harness environments.
+- The GPU checks and the benchmark harness's tests run on the gate machine only: no hosted runner
+  has a GPU, or the disk for the harness environments.
 - A pull request that changes `release-gates.yml` runs its first job alone.
 
 The run's summary names the commit it checked and that commit's tree. Before the tag, the release
