@@ -16,14 +16,15 @@ from collections.abc import Callable, Sequence
 import numpy as np
 import numpy.typing as npt
 
-from andrey.core import GraphStructure
+from andrey.core import GraphStructure, backend
 from andrey.core.knowledge import Constraints, mpdag
-from andrey.core.orient import dag2cpdag, orient_out_of, to_structure
+from andrey.core.orient import dag2cpdag, orient_out_of, pdag2dag, to_structure
 from andrey.core.score import MIXED_SCORES, LocalScore, make_score
 from andrey.core.score_delta import DeltaBICScore, FullScoreDelta, make_delta
 from andrey.core.seeding import start_rng
-from andrey.core.structure import endpoint_marks
+from andrey.core.structure import ARROW, endpoint_marks, has_cycle
 from andrey.core.ties import tie_mask, tie_ranks
+from andrey.search._parallel_ges import run_ges
 from andrey.search.operators import check_parent_cap
 
 # Fixed absolute score tolerance for numerical ties.
@@ -785,10 +786,10 @@ def _search_state(
     constraints: Constraints | None,
     max_parents: int | None,
     cov: np.ndarray | None = None,
-) -> tuple[LocalScore, np.ndarray, list[GrowShrinkTree], np.ndarray | None]:
-    """A new search's score over the tie-ranked columns, its ranks, its trees, and its precedence.
+) -> tuple[LocalScore, np.ndarray, list[GrowShrinkTree], Constraints | None]:
+    """A new search's score over the tie-ranked columns, its ranks, its trees, and its knowledge.
 
-    The precedence (``before[a, b]``: ``a`` precedes ``b``) is ``None`` without ``constraints``.
+    The knowledge is ``constraints`` over the score's variables, ``None`` without them.
     A ``cov`` replaces the data's covariance in the linear-Gaussian BIC (:func:`ranked_score`).
     """
     score, ranks = ranked_score(
@@ -819,13 +820,14 @@ def _search_state(
                 max_parents=max_parents,
             )
         )
-    return score, ranks, gsts, ranked.precedence()
+    return score, ranks, gsts, ranked
 
 
 def permutation_search(
     data: np.ndarray,
     run_start: Callable[
-        [int, random.Random, list[GrowShrinkTree], np.ndarray | None], dict[int, list[int]]
+        [int, random.Random, list[GrowShrinkTree], np.ndarray | None, Constraints | None],
+        dict[int, list[int]],
     ],
     *,
     score_func: str,
@@ -843,15 +845,15 @@ def permutation_search(
     """Run ``n_starts`` permutation searches; return the best one's CPDAG and total score.
 
     Every start builds its own score, caches, and trees (:func:`_search_state`), and
-    ``run_start(start, rng, gsts, before)`` returns its parent sets over the score's variables,
-    with ``rng`` from :func:`~andrey.core.seeding.start_rng`. ``before`` holds the knowledge's
-    precedence and puts ``sources``, columns of ``data``, ahead of every other variable
-    (:func:`sources_ahead`). A start's total score is the sum of the full local scores of its
-    parent sets, lower is better, and a later start replaces the best one only when it scores
-    lower by more than ``SCORE_EPS``. The best parent sets' DAG, mapped back to the columns of
-    ``data``, is returned as its CPDAG, with the edges at ``sources`` directed out of them
-    (:func:`~andrey.core.orient.orient_out_of`) and narrowed by the knowledge. The other arguments
-    are those of :func:`boss`.
+    ``run_start(start, rng, gsts, before, known)`` returns its parent sets over the score's
+    variables, with ``rng`` from :func:`~andrey.core.seeding.start_rng`. ``before`` holds the
+    knowledge's precedence and puts ``sources``, columns of ``data``, ahead of every other variable
+    (:func:`sources_ahead`); ``known`` is the knowledge over the score's variables. A start's total
+    score is the sum of the full local scores of its parent sets, lower is better, and a later start
+    replaces the best one only when it scores lower by more than ``SCORE_EPS``. The best parent
+    sets' DAG, mapped back to the columns of ``data``, is returned as its CPDAG, with the edges at
+    ``sources`` directed out of them (:func:`~andrey.core.orient.orient_out_of`) and narrowed by the
+    knowledge. The other arguments are those of :func:`boss`.
     """
     X = np.asarray(data, dtype=np.float64)
     p = X.shape[1]
@@ -865,7 +867,7 @@ def permutation_search(
     for start in range(n_starts):
         # Each start builds its own score, caches, and trees, so a search of many starts holds
         # one start's state at a time.
-        score, ranks, gsts, before = _search_state(
+        score, ranks, gsts, known = _search_state(
             X,
             score_func,
             penalty_discount,
@@ -876,8 +878,9 @@ def permutation_search(
             max_parents,
             cov,
         )
+        before = None if known is None else known.precedence()
         before = sources_ahead(sorted(int(ranks[column]) for column in sources), p, before)
-        parents = run_start(start, start_rng(seed, start), gsts, before)
+        parents = run_start(start, start_rng(seed, start), gsts, before, known)
         total = 0.0
         for child in range(p):
             total += score.score(child, parents[child])
@@ -918,7 +921,11 @@ def _search_from(
             improved |= _better_mutation(v, order, gsts, positions, before)
         if not improved:
             break
+    return _project(order, gsts)
 
+
+def _project(order: Sequence[int], gsts: list[GrowShrinkTree]) -> dict[int, list[int]]:
+    """Each variable's grow-shrink parents among the variables before it in ``order``."""
     parents: dict[int, list[int]] = {}
     prefix: set[int] = set()
     for v in order:
@@ -927,6 +934,53 @@ def _search_from(
         parents[v] = pa
         prefix.add(v)
     return parents
+
+
+def _delete_edges(
+    order: Sequence[int],
+    parents: dict[int, list[int]],
+    gsts: list[GrowShrinkTree],
+    before: np.ndarray,
+    known: Constraints,
+) -> dict[int, list[int]]:
+    """BOSS's second phase: GES's deletions from the class of ``parents``, the DAG of ``order``.
+
+    The deletions keep the knowledge ``known`` and never direct an edge against the precedence
+    ``before`` (:func:`~andrey.search._parallel_ges.run_ges`). ``order``, rearranged as little as
+    possible to fit a DAG of the class they reach, then gives new parent sets (:func:`_project`),
+    returned when their total score is lower by more than ``SCORE_EPS``. Otherwise, or when no
+    order fits both that DAG and ``before``, ``parents`` is returned.
+    """
+    p = len(order)
+    score = gsts[0].score
+    dag = np.zeros((p, p), dtype=bool)
+    for child, chosen in parents.items():
+        dag[chosen, child] = True
+    kept = Constraints(known.forbidden | before.T, known.required, known.tier)
+    start = dag2cpdag(endpoint_marks(dag))
+    with backend.one_blas_thread():
+        found = run_ges(
+            start.copy(),
+            score,
+            p,
+            None,
+            workers=1,
+            ranks=list(range(p)),
+            constraints=kept,
+            cap=gsts[0].max_parents,
+            forward=False,
+        )
+    if np.array_equal(found, start):
+        return parents
+    later = (pdag2dag(mpdag(found, kept)) == ARROW).T | before
+    if has_cycle(later):
+        return parents
+    shorter = _project(precedence_sort(order, later), gsts)
+
+    def total(sets: dict[int, list[int]]) -> float:
+        return sum(score.score(child, sets[child]) for child in range(p))
+
+    return shorter if total(shorter) < total(parents) - SCORE_EPS else parents
 
 
 def boss(
@@ -984,8 +1038,9 @@ def boss(
         Background knowledge: each variable's parents exclude the forbidden ones and include the
         required ones, and every order the search visits keeps
         :meth:`~andrey.core.knowledge.Constraints.precedence`, starting from the tie-rank order
-        rearranged as little as possible. The CPDAG is then narrowed by the knowledge
-        (:func:`~andrey.core.knowledge.mpdag`).
+        rearranged as little as possible. When that precedence orders any variables, each search
+        ends with GES's deletions (:func:`_delete_edges`). The CPDAG is then narrowed by the
+        knowledge (:func:`~andrey.core.knowledge.mpdag`).
     sources : tuple of int
         Columns no other column may cause, such as an environment index: they lead every order, a
         precedence each move keeps (:func:`sources_ahead`), and their edges are then directed out
@@ -1015,14 +1070,22 @@ def boss(
     """
 
     def run_start(
-        start: int, rng: random.Random, gsts: list[GrowShrinkTree], before: np.ndarray | None
+        start: int,
+        rng: random.Random,
+        gsts: list[GrowShrinkTree],
+        before: np.ndarray | None,
+        known: Constraints | None,
     ) -> dict[int, list[int]]:
         order = list(range(len(gsts)))
         if start > 0:
             rng.shuffle(order)
         if before is not None:
             order = precedence_sort(order, before)
-        return _search_from(order, rng, gsts, before)
+        parents = _search_from(order, rng, gsts, before)
+        # Only knowledge that orders the variables keeps a sweep from moving each one freely.
+        if known is not None and before is not None and known.precedence().any():
+            parents = _delete_edges(order, parents, gsts, before, known)
+        return parents
 
     return permutation_search(
         data,

@@ -40,3 +40,25 @@ def test_boss_equal_scores_are_stable_under_input_rounding():
     expected[hub, hub] = 0
     np.testing.assert_array_equal(base.to_numpy(), expected)
     np.testing.assert_array_equal(moved.to_numpy(), expected)
+
+
+@pytest.mark.parametrize("seed", range(3))
+@pytest.mark.parametrize(
+    "knowledge",
+    [andrey.Knowledge(required=[(3, 2)]), andrey.Knowledge(tiers=[[3], [2]])],
+    ids=["required", "tiers"],
+)
+def test_boss_deletes_the_extra_edge_an_order_under_knowledge_keeps(knowledge, seed):
+    # Orthogonal noise columns give the sample exactly the covariance of 0 -> 1 -> 2 -> 3, so the
+    # best class is the chain's, whose one DAG with 3 before 2 is 3 -> 2 -> 1 -> 0. From the order
+    # 0, 1, 3, 2, whose DAG has the extra edge 1 -> 3, no move of one variable improves the score.
+    noise = np.random.default_rng(1).standard_normal((500, 4))
+    x = np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
+    for child in range(1, 4):
+        x[:, child] += 0.9 * x[:, child - 1]
+    found = andrey.boss(x, seed=seed, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == [
+        (1, 0, "directed"),
+        (2, 1, "directed"),
+        (3, 2, "directed"),
+    ]

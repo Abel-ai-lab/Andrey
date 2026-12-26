@@ -271,6 +271,12 @@ def boss(
     repeat until no move improves it. The final parent sets form a DAG, which is reduced to its
     CPDAG.
 
+    When the required edges or ``tiers`` of ``knowledge`` order variables, a variable moves only
+    between those it must follow and those it must precede, so a search can stop at an order whose
+    DAG has extra edges. Each search then ends with the paper's second phase, the deletions of
+    :func:`~andrey.ges` [1]_, which here keep the knowledge. The DAG they lead to replaces the
+    order's when it scores better.
+
     A move or parent change must improve the score by more than ``1e-6``, a fixed absolute tolerance
     shared with :func:`~andrey.grasp`. Scores within this tolerance of the best count as ties.
     The earliest order position wins; among candidate parents, the column with the lowest tie rank

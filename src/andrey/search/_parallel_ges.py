@@ -955,6 +955,7 @@ def run_ges(
     sources: tuple[int, ...] = (),
     one_edge: bool = False,
     all_pairs: bool = False,
+    forward: bool = True,
 ) -> np.ndarray:
     """Both GES phases; each pass uses the worker pool only above the gate of :func:`_min_work`.
 
@@ -988,6 +989,8 @@ def run_ges(
     the sources of :func:`cover_sources` on the graph at hand. With ``all_pairs``, a third forward
     and backward pass scans every pair on the graph the first two reached, which drops the one-edge
     assumption: an edge between variables that show no link on their own can still be added.
+
+    Without ``forward``, only the backward phase runs, from the graph ``adj``.
     """
     global largest_pass_work
     workers = 1 if sources else max(1, min(workers, n))
@@ -1041,7 +1044,7 @@ def run_ges(
             excluded.clear()
             # Estimated work per target; a move changes only those of the targets it touches.
             target_work = np.zeros(n, dtype=np.int64)
-            while True:  # forward phase
+            while forward:  # forward phase
                 work = 0
                 pending = None
                 if poolable:

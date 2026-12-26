@@ -345,7 +345,11 @@ def grasp(
     """
 
     def run_start(
-        start: int, rng: random.Random, gsts: list[GrowShrinkTree], before: np.ndarray | None
+        start: int,
+        rng: random.Random,
+        gsts: list[GrowShrinkTree],
+        before: np.ndarray | None,
+        known: Constraints | None,
     ) -> dict[int, list[int]]:
         return _search_from(len(gsts), rng, gsts, depth, before).parents
 
