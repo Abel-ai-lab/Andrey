@@ -134,7 +134,7 @@ names its pull request.
   which run these searches, and `andrey.bootstrap` over any of the four change with them. Both
   searches now add up score changes exactly, because rounding could keep a search from ending;
   without `knowledge`, the last digits of the reported score can change, and a graph only where two
-  scores are equal up to the tolerance. ([#TBD])
+  scores are equal up to the tolerance. ([#1581])
 - The docs say where `Knowledge(allowed=...)` misleads a search: limited to a list of pairs, `ges`
   and `gfci` can direct edges wrongly even when the list is right, and the getting-started guide no
   longer suggests it for GFCI. `ages` points to `ges` for background knowledge. ([#1576])
@@ -4059,3 +4059,4 @@ First alpha release.
 [#1576]: https://github.com/Abel-ai-lab/Andrey/pull/1576
 [#1578]: https://github.com/Abel-ai-lab/Andrey/pull/1578
 [#1579]: https://github.com/Abel-ai-lab/Andrey/pull/1579
+[#1581]: https://github.com/Abel-ai-lab/Andrey/pull/1581
