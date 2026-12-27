@@ -1095,6 +1095,9 @@ Hastie model, and in `hc` both scores did on conditional Gaussian data with many
   variable, or, for `rsmax2`, because they made fewer errors than every supported choice when the
   categorical variables have only categorical causes. They were compared with the empty graph, with
   the categories read as numbers, and with connecting every pair that a test finds dependent.
+- With `"cond_gauss"`, the reference was itself far from the truth, or did not finish, on part of
+  the data (Tetrad's score searches and their hybrids, and bnlearn's `rsmax2`), so there the
+  evidence is the comparison with the empty graph and with the categories read as numbers.
 - `gfci`, `boss_fci`, `grasp_fci`, and `rsmax2` were measured with the same model as test and score.
 
 ### Rank-based score
