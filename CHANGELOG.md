@@ -162,6 +162,10 @@ names its pull request.
 - `wgcm` and `pcm` with `regression="boosting"` round the targets they compute from other fits
   before boosted trees are fit to them, so fewer of their p-values differ between macOS and Linux.
   Their p-values change; those of the other regressions do not. ([#1579])
+- For contributors, `qa/method_change.py` fits a method before and after a change on the same
+  datasets and says whether its results are equal, better, or worse. `DEVELOPMENT.md` has the steps
+  for changing a method, a workflow checks the record that a pull request commits, and
+  `benchmarks/README.md` lists the machine each task needs. ([#1584])
 
 ### Deprecated
 
@@ -4060,3 +4064,4 @@ First alpha release.
 [#1578]: https://github.com/Abel-ai-lab/Andrey/pull/1578
 [#1579]: https://github.com/Abel-ai-lab/Andrey/pull/1579
 [#1581]: https://github.com/Abel-ai-lab/Andrey/pull/1581
+[#1584]: https://github.com/Abel-ai-lab/Andrey/pull/1584
