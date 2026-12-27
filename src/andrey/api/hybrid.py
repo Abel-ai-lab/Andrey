@@ -581,7 +581,11 @@ def rsmax2(
     ``maximize="hc"``, ``ebic_gamma=0.0``, and most true edges given as required, a few more false
     edges can stay. The
     `0.12.0 release card <https://andrey.abel.ai/docs/benchmarks/0.12.0.html#rsmax2>`__ has the
-    numbers for hill climbing.
+    numbers for hill climbing. Under a mixed-data score the maximize phase gives no categorical
+    column a continuous parent, as :func:`~andrey.hc` does. On simulated data where categorical
+    variables have continuous causes, it made more errors than :func:`~andrey.ges` with the same
+    score in every setting measured but one, ``"degen_gauss"`` on conditional Gaussian data of 100
+    variables, where it made fewer.
 
     References
     ----------

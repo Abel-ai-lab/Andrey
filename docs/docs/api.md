@@ -1066,6 +1066,12 @@ gives more false ones, and `"cond_gauss"` is more accurate on conditional Gaussi
 reference implementation of the `"cond_gauss"` test could be run there on data like its paper's
 ([0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)).
 
+`hc`, `tabu`, `mmhc`, and `rsmax2` give no categorical variable a continuous cause. When some have
+one, use `ges`: on simulated data of that kind, `hc` and `tabu` made many more errors than `ges`
+with the same score in every setting measured, and `rsmax2` more in all but one. In `hc` and `tabu`,
+`"degen_gauss"` also made more errors than the categories read as numbers on data from the Lee and
+Hastie model, and in `hc` both scores did on conditional Gaussian data with many rows.
+
 | Option | Picked by `None` in | Supported in | Experimental in |
 |---|---|---|---|
 | `indep_test="degen_gauss"` | `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` | Every other method that takes it | `mmhc` |

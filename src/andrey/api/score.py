@@ -2120,7 +2120,9 @@ def hc(
         Gaussian BIC for continuous data; ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the
         multinomial BIC, for categorical data coded by whole numbers; or ``"degen_gauss"`` and
         ``"cond_gauss"``, the degenerate and conditional Gaussian BICs for mixed data. On mixed data
-        ``"cond_gauss"`` favors accuracy and ``"degen_gauss"`` favors time. On categorical data
+        ``"degen_gauss"`` favors time. Where categorical variables have continuous causes,
+        ``"cond_gauss"`` made fewer errors than ``"degen_gauss"`` on simulated data or no difference
+        was shown, but :func:`~andrey.ges` suits such data better (see Notes). On categorical data
         ``"bdeu"`` favors accuracy, at about the time of ``"discrete_bic"``. ``"normal_scores"`` is
         ``"bic"`` on each column's normal scores, for continuous data that are Gaussian only after
         an unknown increasing transformation of each column, as :func:`~andrey.ges` describes, with
@@ -2284,7 +2286,11 @@ def hc(
     The search starts from the empty graph and stops when no single move improves the score, or
     after ``max_iter`` moves when set; with ``n_starts``, each climb stops so. Under a mixed-data
     score, no move gives a categorical column a continuous parent, so the DAG found is a
-    conditional linear Gaussian network.
+    conditional linear Gaussian network. On simulated data where categorical variables have
+    continuous causes, the search made far more errors than :func:`~andrey.ges` with the same score,
+    and in part of it more than with the categories read as numbers: with either score on
+    conditional Gaussian data with many rows, and with ``"degen_gauss"`` on data from the Lee and
+    Hastie model.
 
     Under a score-equivalent score, adding ``x -> y`` or ``y -> x`` from the empty graph gives the
     same score. Such ties recur during search, and choosing one move can change later moves and
@@ -2670,7 +2676,9 @@ def tabu(
     or worse. It also stops when every legal move leads into the list, or after ``max_iter`` moves
     when set; with ``n_starts``, each search stops so. Under a mixed-data score, no move gives a
     categorical column a continuous parent, so the DAG found is a conditional linear Gaussian
-    network.
+    network. On simulated data where categorical variables have continuous causes, the search made
+    far more errors than :func:`~andrey.ges` with the same score, and with ``"degen_gauss"`` on data
+    from the Lee and Hastie model more than with the categories read as numbers.
 
     Until it leaves its first local optimum, the search takes the same moves as :func:`andrey.hc`,
     so with the same ``max_iter`` and one start its score is never worse than hill climbing's. Ties

@@ -676,7 +676,8 @@ Gaussian, so it suits effects that are linear and add up across categories. The 
 variable's spread as well as its mean. [Tests and scores for mixed
 data](../api.md#tests-and-scores-for-mixed-data) says which one suits which data, where each is
 weak, and in which methods it is supported. With either score, `hc` and `tabu`, and so the score
-phase of `mmhc` and `rsmax2`, give no categorical column a continuous parent.
+phase of `mmhc` and `rsmax2`, give no categorical column a continuous parent: where your categorical
+variables have continuous causes, use `ges`.
 
 ### Marking the categorical columns
 
