@@ -217,17 +217,17 @@ def known_class(dag: GraphStructure, constraints: Constraints) -> GraphStructure
 def error(estimate: Any, dataset: qd.Dataset, target: qg.Target, given: Knowledge | None) -> int:
     """Return the errors of an estimate: without knowledge the gate's, and with the knowledge
     ``given`` the endpoint marks that differ from what the data and the knowledge determine."""
-    if given is None:
+    truth, d = dataset.truth, dataset.data.shape[1]
+    known = resolve(given, d, None, method="the comparison") if given else None
+    if known is None:  # no knowledge, or a drawn list that is empty
         return int(qg.errors(estimate, qg.scored_truth(dataset, target), target))
-    truth = dataset.truth
-    constraints = resolve(given, dataset.data.shape[1], None, method="the comparison")
     if target == "cpdag":
-        truth = known_class(truth, constraints)
-        estimate = known_class(estimate, constraints) if estimate.kind == "dag" else estimate
+        truth = known_class(truth, known)
+        estimate = known_class(estimate, known) if estimate.kind == "dag" else estimate
     elif target == "pag":
-        dag, observed = causal_digraph(truth), range(constraints.d)
-        ancestors = observed_ancestors(dag, observed)
-        truth = pag_projection(dag, observed, ancestors, constraints=constraints)
+        dag = causal_digraph(truth)
+        ancestors = observed_ancestors(dag, range(d))
+        truth = pag_projection(dag, range(d), ancestors, constraints=known)
     else:
         truth = qg.target_truth(truth, target)
     return int(metrics.shd(estimate, truth, endpoint_aware=True))

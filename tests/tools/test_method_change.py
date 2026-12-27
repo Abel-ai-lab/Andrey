@@ -184,6 +184,8 @@ def test_a_dag_that_breaks_the_knowledge_has_errors() -> None:
     record = qg.Dataset(np.zeros((3, 2)), truth)
     assert mc.error(reversed_edge, record, "cpdag", None) == 0
     assert mc.error(reversed_edge, record, "cpdag", Knowledge(required=[(0, 1)])) == 2
+    # The knowledge drawn from a graph without a directed edge sets nothing.
+    assert mc.error(reversed_edge, record, "cpdag", Knowledge(required=[])) == 0
 
 
 # ---- the steps ----
