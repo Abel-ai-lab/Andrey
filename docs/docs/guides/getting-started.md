@@ -657,13 +657,14 @@ start at 0, or, in a DataFrame, text, booleans, or a pandas `category`.
 
 `indep_test=None` and `score_func=None`, the defaults, pick from the column types you declare: a
 column is categorical when `categorical=[...]` names it, by label or 0-based position, or when it is
-a DataFrame's `category`, `bool`, or text column. When every column is categorical, the tests
-default to `gsq` and the scores to `bdeu`; when some are, both default to `cond_gauss`, the
-conditional Gaussian, except that the test of `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`
-defaults to `degen_gauss`, the degenerate Gaussian; otherwise to `fisherz` and `bic`. Values never
-decide: a column of counts or ratings stays numbers until you declare it. An `indep_test` or
-`score_func` you pass is always the one used. The result's `metadata["indep_test"]` and
-`metadata["score_func"]` name the test and the score the fit used, the one picked for `None`
+a DataFrame's `category`, `bool`, or text column. A pandas `object` column counts as text even when
+it holds numbers; convert it with `astype(float)` to read it as numbers. When every column is
+categorical, the tests default to `gsq` and the scores to `bdeu`; when some are, both default to
+`cond_gauss`, the conditional Gaussian, except that the test of `igsp`, `ut_igsp`, `pcmci`,
+`pcmciplus`, and `lpcmci` defaults to `degen_gauss`, the degenerate Gaussian; otherwise to `fisherz`
+and `bic`. Values never decide: a column of counts or ratings stays numbers until you declare it. An
+`indep_test` or `score_func` you pass is always the one used. The result's `metadata["indep_test"]`
+and `metadata["score_func"]` name the test and the score the fit used, the one picked for `None`
 included.
 
 ### Mixed data

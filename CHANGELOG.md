@@ -29,9 +29,9 @@ names its pull request.
   continuous and declared categorical columns, `indep_test=None` picks `"degen_gauss"`, no longer
   `"cond_gauss"`, so their results on such data can change. On simulated mixed data, `"cond_gauss"`
   made more errors in these methods than `"degen_gauss"` in most settings measured, also with many
-  times the rows, and in some more than reading the categories as numbers. It stays available there
-  by name, experimental, and gives the former results. Everywhere else the default on mixed data
-  stays `"cond_gauss"`.
+  times the rows, and in some more than reading the categories as numbers. The former test stays
+  available there by name, experimental. Everywhere else the default on mixed data stays
+  `"cond_gauss"`.
 - The override methods on `andrey.data` noise and functional classes are renamed for sampling:
   `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
   `Functional.draw_weights` and `Functional.draw_scale_weights` are now `Functional.sample_weights`
@@ -99,8 +99,8 @@ names its pull request.
   of `iamb`, `inter_iamb`, and `xges` on mixed data, warns once with `ExperimentalWarning`. The API
   reference has a section on both options: which data each suits, where it is weak, and its status in
   each method.
-- `indep_test="normal_scores"` is supported in `lpcmci`: on complete data it gives the graph and
-  p-values of `"fisherz"` on the normal scores of the lagged data.
+- `indep_test="normal_scores"` is supported in `lpcmci`: it applies Fisher's z to the normal scores
+  of the lagged columns.
 - For contributors, `DEVELOPMENT.md` says when a method or option with no reference implementation
   is supported, and the quality gate fits `pc`, `ges`, `hc`, `gfci`, and `igsp` on mixed data.
 - The getting-started guide compares the three ways to read three or more environments, and the

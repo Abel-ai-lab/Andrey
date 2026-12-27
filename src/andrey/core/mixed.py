@@ -132,9 +132,9 @@ class ConditionalGaussian:
 
     where ``S_c`` is the cell's maximum-likelihood covariance, about its mean, and ``R`` the
     covariance of all the rows: the cell's estimate shrunk toward ``R`` by one pseudo-row, as in
-    regularized discriminant analysis [2]_. A large cell keeps nearly its own estimate, and ``R``
-    keeps every estimate invertible, also in a cell with too few rows for its own, such as one with
-    ``d`` rows or fewer, so every set has a finite log-likelihood, and nested sets are fit alike.
+    regularized discriminant analysis [2]_. A large cell keeps nearly its own estimate. When ``R``
+    is invertible, so is every estimate, also in a cell with too few rows for its own, such as one
+    with ``d`` rows or fewer: the set has a finite log-likelihood, and nested sets are fit alike.
     The log-likelihood is
 
     ``sum_c [n_c log(n_c / n) - n_c / 2 (log det C_c + d log(2 pi) + tr(C_c^-1 S_c))]``

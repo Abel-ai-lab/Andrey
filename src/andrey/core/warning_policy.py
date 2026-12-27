@@ -42,9 +42,10 @@ class ExperimentalWarning(AndreyWarning):
     """A method, or an option of a method, that is not supported and may change without
     deprecation.
 
-    The first call of the method, or the first that runs the option, warns once its arguments have
-    passed their checks and before the fit, which checks the data. A call whose arguments are
-    rejected does not warn, and neither does a bootstrap whose fits fail.
+    The first call of the method, or the first that runs the option, warns just before the fit. A
+    call stopped earlier, for a setting outside its range or an argument its test or score does not
+    read, does not warn; one that the fit itself rejects, for its data for example, does. A
+    bootstrap whose fits fail does not warn.
     """
 
 

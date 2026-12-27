@@ -33,7 +33,7 @@ svg = andrey.viz.plot(out.structure)
 
 With `indep_test=None`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` now pick
 `"degen_gauss"`, not `"cond_gauss"`, when some of your columns are categorical and some continuous,
-so results on such data change. Name the test to get the former ones:
+so results on such data can change. Name the former test to keep it:
 
 ```python
 # 0.21

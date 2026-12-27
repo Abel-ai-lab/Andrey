@@ -269,7 +269,7 @@ class MethodSpec(Spec):
     knowledge_extra: tuple[KnowledgePart, ...] = ()
     knowledge_experimental: tuple[KnowledgePart, ...] = ()
     # The mixed-data tests and scores experimental in this method, each (parameter, choice): running
-    # one warns once. Its other choices have the method's own status.
+    # one warns once. Its other mixed-data choices have the method's own status.
     experimental_options: tuple[tuple[str, str], ...] = ()
     # Whether required_paths and forbidden_paths restrict the CPDAG the method returns, after the
     # fit, rather than reaching the method's search.
