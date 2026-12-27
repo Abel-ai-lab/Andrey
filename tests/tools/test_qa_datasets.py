@@ -191,3 +191,7 @@ def test_the_manifest_records_each_datasets_digest(tmp_path, monkeypatch) -> Non
         for dataset in identity.datasets("CALM")
         for position, ds in enumerate(identity.load(dataset, 2))
     }
+
+
+def test_no_seeds_build_no_dataset() -> None:
+    assert qd.pair_datasets("anm_pair", 50, seeds=range(0)) == ()
