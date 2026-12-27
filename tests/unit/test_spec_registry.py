@@ -566,9 +566,10 @@ def test_experimental_method_has_a_recovery_test(name):
 
 @pytest.mark.parametrize("name", sorted(REGISTRY))
 def test_facade_warns_first_exactly_when_experimental(name):
-    """An experimental facade warns before it reads its inputs; a supported one never warns.
+    """An experimental facade warns before it checks its data; a supported one does not warn that it
+    is experimental, though it can warn that an option it runs is.
 
-    Placeholder inputs fail validation, so a warning placed after validation never fires here.
+    Placeholder inputs fail the data check, so a warning placed after it never fires here.
     """
     fn = getattr(andrey, name)
     experimental = get_spec(name).status == "experimental"
@@ -590,6 +591,27 @@ def test_api_reference_lists_each_method_under_its_status():
 
     assert listed(supported) == SUPPORTED
     assert listed(experimental) == EXPERIMENTAL
+
+
+def test_the_mixed_options_experimental_in_a_supported_method():
+    """The nine exceptions, written out here so that no change of the registry, the docstrings, and
+    the API reference together can add or drop one unnoticed."""
+    cond_gauss_test = {("indep_test", "cond_gauss")}
+    assert {
+        name: set(spec.experimental_options)
+        for name, spec in REGISTRY.items()
+        if spec.experimental_options
+    } == {
+        "iamb": cond_gauss_test,
+        "inter_iamb": cond_gauss_test,
+        "igsp": cond_gauss_test,
+        "ut_igsp": cond_gauss_test,
+        "pcmci": cond_gauss_test,
+        "pcmciplus": cond_gauss_test,
+        "lpcmci": cond_gauss_test,
+        "xges": {("score_func", "cond_gauss")},
+        "hc": {("score_func", "degen_gauss")},
+    }
 
 
 MIXED_OPTIONS = [

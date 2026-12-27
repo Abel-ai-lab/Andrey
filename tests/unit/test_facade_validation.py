@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import re
 import warnings
+from collections import Counter
 from functools import partial
 
 import numpy as np
@@ -916,7 +917,7 @@ def test_a_mixed_setting_reads_the_typed_columns_and_warns_of_the_untyped_codes(
     expected = [andrey.DataTypeWarning]
     if setting == ("hc", "degen_gauss"):
         expected.append(andrey.ExperimentalWarning)
-    assert sorted(w.category.__name__ for w in caught) == [c.__name__ for c in expected]
+    assert Counter(w.category for w in caught) == Counter(expected)
     [message] = [str(w.message) for w in caught if w.category is andrey.DataTypeWarning]
     assert "columns 'count' hold at most 10" in message
     assert not any(f"'{declared}'" in message for declared in ("group", "flag", "label"))
