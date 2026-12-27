@@ -162,3 +162,16 @@ def test_grasp_starts_from_a_dag_of_the_class_that_fits_the_tiers():
     found = andrey.grasp(x, seed=77, knowledge=knowledge).structure
     edges = {(a, b) for a, b, _ in found.oriented_edges()}
     assert edges == {(0, 1), (1, 2), (1, 3), (4, 5), (5, 6)}
+
+
+@pytest.mark.parametrize("seed", range(1, 4))
+def test_grasp_moves_on_when_a_required_edge_blocks_every_tuck(seed):
+    # No tuck that keeps 3 before 0 improves the orders these searches reach, whose DAGs have extra
+    # edges; moving one variable does.
+    edges = [(3, 0), (3, 2), (0, 1), (0, 4), (0, 2), (1, 2), (4, 2)]
+    x = _exact_sample(dict.fromkeys(edges, 0.9), 5)
+    knowledge = andrey.Knowledge(required=[(3, 0)])
+    found = andrey.grasp(x, seed=seed, knowledge=knowledge).structure
+    assert {frozenset(edge[:2]) for edge in found.oriented_edges()} == {
+        frozenset(edge) for edge in edges
+    }

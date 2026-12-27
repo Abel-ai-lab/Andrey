@@ -41,7 +41,7 @@ from typing import Protocol
 import numpy as np
 
 from andrey.core import _bitset, _checkpoint, env
-from andrey.core.knowledge import Constraints, admits
+from andrey.core.knowledge import Constraints, admits, compatible_dag
 from andrey.core.orient import cpdag_of_pdag, orient_out_of
 from andrey.core.score import BICScore, LocalScore, ebic_step
 from andrey.core.score_delta import DeltaBICScore, FullScoreDelta
@@ -927,15 +927,22 @@ def _admitted(
     excluded: set[tuple[int, int, tuple[int, ...]]],
     key: tuple,
     rebuilt: bool = False,
+    precedence: np.ndarray | None = None,
 ) -> np.ndarray:
     """``after``, the CPDAG a move with ``key`` reaches from ``before``, when its class holds a DAG
-    that satisfies ``constraints``; otherwise ``before``.
+    that satisfies ``constraints`` and that some order with ``precedence`` allows
+    (:func:`~andrey.core.knowledge.compatible_dag`); otherwise ``before``.
 
     With ``rebuilt``, ``after`` is a graph :func:`out_of` returned, and its class is that of its
     CPDAG. An accepted move clears ``excluded``; a rejected one joins it, so the next scan of
     ``before`` selects the next best move.
     """
-    if admits(cpdag_of_pdag(after) if rebuilt else after, constraints):
+    cpdag = cpdag_of_pdag(after) if rebuilt else after
+    if (
+        admits(cpdag, constraints)
+        if precedence is None
+        else compatible_dag(cpdag, constraints, precedence) is not None
+    ):
         excluded.clear()
         return after
     excluded.add(key[1:])
@@ -956,6 +963,7 @@ def run_ges(
     one_edge: bool = False,
     all_pairs: bool = False,
     forward: bool = True,
+    precedence: np.ndarray | None = None,
 ) -> np.ndarray:
     """Both GES phases; each pass uses the worker pool only above the gate of :func:`_min_work`.
 
@@ -990,7 +998,9 @@ def run_ges(
     and backward pass scans every pair on the graph the first two reached, which drops the one-edge
     assumption: an edge between variables that show no link on their own can still be added.
 
-    Without ``forward``, only the backward phase runs, from the graph ``adj``.
+    Without ``forward``, only the backward phase runs, from the graph ``adj``. With ``precedence``
+    (``[a, b]``: ``a`` precedes ``b``), which needs ``constraints``, each deletion must also leave a
+    class with a DAG that both allow, as the class of ``adj`` must have.
     """
     global largest_pass_work
     workers = 1 if sources else max(1, min(workers, n))
@@ -1130,7 +1140,9 @@ def run_ges(
                     adj = delete(adj, x, y, H)
                 else:
                     moved = delete(adj.copy(), x, y, H)
-                    adj = _admitted(moved, adj, constraints, excluded, key, bool(sources))
+                    adj = _admitted(
+                        moved, adj, constraints, excluded, key, bool(sources), precedence
+                    )
                     if adj is not moved:
                         continue  # a rejected move changes nothing, so it records nothing
                 if (take := _checkpoint.TAKE.get()) is not None:

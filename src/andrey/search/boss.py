@@ -18,12 +18,12 @@ import numpy as np
 import numpy.typing as npt
 
 from andrey.core import GraphStructure, backend
-from andrey.core.knowledge import Constraints, admits, mpdag
-from andrey.core.orient import dag2cpdag, orient_out_of, pdag2dag, to_structure
+from andrey.core.knowledge import Constraints, compatible_dag, mpdag
+from andrey.core.orient import dag2cpdag, orient_out_of, to_structure
 from andrey.core.score import MIXED_SCORES, LocalScore, make_score
 from andrey.core.score_delta import DeltaBICScore, FullScoreDelta, make_delta
 from andrey.core.seeding import start_rng
-from andrey.core.structure import ARROW, endpoint_marks
+from andrey.core.structure import endpoint_marks
 from andrey.core.ties import tie_mask, tie_ranks
 from andrey.search._parallel_ges import backward_work_per_target, neighborhood_state, run_ges
 from andrey.search.operators import check_parent_cap
@@ -1008,30 +1008,33 @@ def _class_of(parents: dict[int, list[int]]) -> np.ndarray:
     return dag2cpdag(endpoint_marks(dag))
 
 
-def _compatible_dag(cpdag: np.ndarray, kept: Constraints, before: np.ndarray) -> np.ndarray | None:
-    """``[parent, child]`` of a DAG in ``cpdag``'s class that meets ``kept`` in an order ``before``
-    allows (:func:`~andrey.core.orient.pdag2dag`), or ``None`` when the class has none."""
-    try:
-        return (pdag2dag(mpdag(cpdag, kept), before) == ARROW).T
-    except ValueError:
-        return None
-
-
-def class_order(
-    order: list[int], parents: dict[int, list[int]], known: Constraints, before: np.ndarray
+def first_order(
+    order: list[int],
+    rng: random.Random,
+    gsts: list[GrowShrinkTree],
+    before: np.ndarray,
+    known: Constraints,
+    search: Callable[[list[GrowShrinkTree]], tuple[list[int], dict[int, list[int]]]],
 ) -> list[int]:
-    """``order`` rearranged to a DAG of the class of ``parents`` that meets ``known``.
+    """The order a search under ``known`` starts from: ``order``, or one a first search finds.
 
-    ``parents`` holds the DAG of ``order``. The DAG chosen also keeps ``before``, and ``order`` is
-    rearranged as little as possible to fit both. It is returned as it is when no DAG of the class
-    meets both (:func:`~andrey.core.knowledge.admits`, :func:`_compatible_dag`).
+    A DAG leaves out a forbidden parent, so when ``known`` forbids an edge that a visited order
+    allows (:func:`forbids_unordered`), an order's DAG can lack edges the data need, and no move may
+    improve it. ``search`` then runs on the trees without those edges (:func:`without_unordered`)
+    and returns its order and the parent sets of that order's DAG. That order is rearranged as
+    little as possible to fit a DAG of the class that meets ``known`` and ``before``. When the class
+    has none, ``order`` is returned and ``rng`` gets its state back, as if no search had run.
     """
-    cpdag = _class_of(parents)
-    kept = Constraints(known.forbidden | before.T, known.required, known.tier)
-    if not admits(cpdag, kept):
+    if not forbids_unordered(known):
         return order
-    dag = _compatible_dag(cpdag, kept, before)
-    return order if dag is None else precedence_sort(order, dag | before)
+    state = rng.getstate()
+    found, parents = search(without_unordered(gsts, before))
+    kept = Constraints(known.forbidden | before.T, known.required, known.tier)
+    dag = compatible_dag(_class_of(parents), kept, before)
+    if dag is None:
+        rng.setstate(state)
+        return order
+    return precedence_sort(found, dag | before)
 
 
 def _delete_edges(
@@ -1043,13 +1046,13 @@ def _delete_edges(
 ) -> dict[int, list[int]]:
     """BOSS's second phase: GES's deletions from the class of ``parents``, the DAG of ``order``.
 
-    The deletions keep the knowledge ``known`` and never direct an edge against the precedence
-    ``before`` (:func:`~andrey.search._parallel_ges.run_ges`). A DAG of the class they reach that
-    keeps both, and the parent sets of ``order`` rearranged as little as possible to fit it
+    Every deletion leaves a class that holds a DAG that meets the knowledge ``known`` and that an
+    order with ``before`` allows (:func:`~andrey.search._parallel_ges.run_ges`). Such a DAG of the
+    last class, and the parent sets of ``order`` rearranged as little as possible to fit it
     (:func:`_project`), are the candidates. The one with the lower total score is returned when it
-    scores lower than ``parents`` by more than ``SCORE_EPS``, and ``parents`` otherwise, or when no
-    such DAG exists. The number of deletions to score can double with each undirected neighbor of a
-    variable, so beyond an estimated ``_MAX_DELETIONS`` of them the phase is skipped.
+    scores lower than ``parents`` by more than ``SCORE_EPS``, and ``parents`` otherwise. The number
+    of deletions to score can double with each undirected neighbor of a variable, so beyond an
+    estimated ``_MAX_DELETIONS`` of them the phase is skipped.
     """
     p = len(order)
     score = gsts[0].score
@@ -1059,7 +1062,7 @@ def _delete_edges(
         return parents
     with backend.one_blas_thread():
         found = run_ges(
-            start.copy(),
+            start,
             score,
             p,
             None,
@@ -1068,11 +1071,10 @@ def _delete_edges(
             constraints=kept,
             cap=gsts[0].max_parents,
             forward=False,
+            precedence=before,
         )
-    if np.array_equal(found, start):
-        return parents
-    dag = _compatible_dag(found, kept, before)
-    if dag is None:
+    dag = compatible_dag(found, kept, before)
+    if dag is None or np.array_equal(found, start):
         return parents
     candidates = [parents, _project(precedence_sort(order, dag | before), gsts)]
     cap = gsts[0].max_parents
@@ -1181,9 +1183,13 @@ def boss(
             rng.shuffle(order)
         if before is not None:
             order = precedence_sort(order, before)
-        if known is not None and before is not None and forbids_unordered(known):
-            parents = _search_from(order, rng, without_unordered(gsts, before), before)
-            order = class_order(order, parents, known, before)
+        if known is not None and before is not None:
+
+            def sweeps(trees: list[GrowShrinkTree]) -> tuple[list[int], dict[int, list[int]]]:
+                moved = list(order)
+                return moved, _search_from(moved, rng, trees, before)
+
+            order = first_order(order, rng, gsts, before, known, sweeps)
         parents = _search_from(order, rng, gsts, before)
         # Only knowledge that orders the variables keeps a sweep from moving each one freely.
         if known is not None and before is not None and known.precedence().any():

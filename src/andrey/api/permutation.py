@@ -271,11 +271,20 @@ def boss(
     repeat until no move improves it. The final parent sets form a DAG, which is reduced to its
     CPDAG.
 
-    When the required edges or ``tiers`` of ``knowledge`` order variables, a variable moves only
-    between those it must follow and those it must precede, so a search can stop at an order whose
-    DAG has extra edges. Each search then ends with the paper's second phase, the deletions of
-    :func:`~andrey.ges` [1]_, which here keep the knowledge. The DAG they lead to replaces the
-    order's when it scores better.
+    **Background knowledge.** Every order the search visits keeps the required edges and the order
+    of the ``tiers``. A variable then moves only between those it must follow and those it must
+    precede, so a search can stop at an order whose DAG has extra edges. Under such knowledge each
+    search ends with the paper's second phase, the deletions of :func:`~andrey.ges` [1]_, which here
+    keep the knowledge. The DAG they lead to replaces the order's when it scores better. The paper
+    leaves this phase optional; BOSS skips it without such knowledge, and on a graph so dense that
+    scoring the deletions would take too long.
+
+    The DAG of an order leaves out a forbidden parent. When ``forbidden`` or ``allowed`` rules out
+    an edge that a visited order allows, that DAG can therefore lack edges the data need, and no
+    move may improve it. A first search without those edges then picks the order to start from. It
+    does not use the list of ``allowed`` pairs, so the list does not make the search faster. When no
+    DAG of the class it finds meets the knowledge, the search starts as it would without this step.
+    The paper does not cover knowledge [1]_.
 
     A move or parent change must improve the score by more than ``1e-6``, a fixed absolute tolerance
     shared with :func:`~andrey.grasp`. Scores within this tolerance of the best count as ties.
@@ -682,21 +691,14 @@ def grasp(
     the paper runs its lower tiers, GRaSP0 and GRaSP1, first, and GRaSP does not. The final parent
     sets form a DAG, which is reduced to its CPDAG.
 
-    **Background knowledge.** A forbidden parent is left out of an order's DAG, so the DAG of an
-    order that contradicts the knowledge can lack edges the data need, and no tuck on the remaining
-    edges may improve it. When ``knowledge`` forbids an edge without ordering its two ends, as
-    ``forbidden`` and ``allowed`` do and ``required`` and ``tiers`` do not, the search has two
-    phases. The first keeps the required edges and the order of the tiers and drops every forbidden
-    edge that this order does not imply, so the DAG of an order lacks no edge the data need. The
-    equivalence class of the DAG it finds is narrowed by the knowledge, and an order of a DAG in
-    that class starts the second phase, under the full knowledge; when no DAG of the class meets
-    the knowledge, the first phase's order starts it. In the second phase, the sweeps of
-    :func:`~andrey.boss` follow the tucks: each moves one variable at a time to its best position.
-    The tucks resume from the order the sweeps reach, until neither improves the score. Tiers that
-    order some variables and leave others out can also stop the tucks, since a tuck that puts a
-    later tier's variable ahead of an earlier tier's is not taken; with them, the sweeps follow the
-    tucks too. The paper does not cover knowledge [1]_. The result can still depend on the starting
-    order.
+    **Background knowledge.** A tuck needs an edge of the current DAG, and one that breaks a
+    required edge or the order of the ``tiers`` is not taken. A forbidden parent is left out of the
+    DAG. The tucks can therefore stop at an order that moving one variable would improve, so under
+    knowledge the sweeps of :func:`~andrey.boss` follow them: each sweep moves one variable at a
+    time to its best position. The tucks resume from the order the sweeps reach, until neither
+    improves the score. When ``forbidden`` or ``allowed`` rules out an edge that a visited order
+    allows, a first search picks the order to start from, as for :func:`~andrey.boss`. The paper
+    does not cover knowledge [1]_. The result can still depend on the starting order.
 
     Tucks and parent changes must improve the score by more than ``1e-6``, the fixed absolute
     tolerance used by :func:`~andrey.boss`, and candidate parents within it of the best count as
@@ -786,8 +788,7 @@ def grasp(
     **Limitations.** At ``penalty_discount=4.0`` and ``ebic_gamma=0.0``, on linear-Gaussian data it
     made fewer errors than the empty graph at every density and row count, into the hundreds of
     variables; sparse graphs of more variables were too slow. With fewer rows than columns the BIC
-    is unreliable. With ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the
-    pairs are the true ones, as :class:`~andrey.Knowledge` describes. The
+    is unreliable. The
     `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has
     every size.
 
@@ -1839,7 +1840,9 @@ def boss_fci(
     authors' code and fewer than the empty graph in every setting, though on dense graphs not by
     much. It runs a full :func:`~andrey.boss` search before any test, so it takes at least as long
     as BOSS, and with no possible-d-separation step it keeps the edge of a pair that only a set
-    outside both ends' remaining neighbors separates, which :func:`~andrey.gfci` removes. The
+    outside both ends' remaining neighbors separates, which :func:`~andrey.gfci` removes. With
+    ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the pairs are the true
+    ones, as :class:`~andrey.Knowledge` describes. The
     `0.15.0 release card <https://andrey.abel.ai/docs/benchmarks/0.15.0.html#boss-fci>`__ has the
     numbers.
 
