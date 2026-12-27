@@ -145,10 +145,18 @@ names its pull request.
   least 0.95. The reference implementations meet each part of this bar on at least 99% of random
   triples of datasets from the test's generator, and the authors' code and pcalg miss the per-seed
   bar of 0.7 x empty-graph SHD on 40-43% of those datasets. ([#1553])
-- The docs say where `Knowledge(allowed=...)` misleads a search: limited to a list of pairs, `ges`,
-  `gfci`, `grasp`, and `grasp_fci` can direct edges wrongly even when the list is right, and the
-  getting-started guide no longer suggests it for GFCI. `ages` points to `ges` for background
-  knowledge. ([#1576])
+- `boss` and `grasp` make fewer errors under `knowledge`: their searches could stop at an order that
+  the knowledge kept them from improving. When the knowledge orders variables, each `boss` search
+  now ends with the deletions of `ges`. `grasp` follows its tucks with the sweeps of `boss`. Under
+  `forbidden` or `allowed`, a first search that ignores those limits picks the order both start
+  from. A fit with knowledge takes longer, most of all with `allowed`. `boss_fci` and `grasp_fci`,
+  which run these searches, and `andrey.bootstrap` over any of the four change with them. Both
+  searches now add up score changes exactly, because rounding could keep a search from ending;
+  without `knowledge`, the last digits of the reported score can change, and a graph only where two
+  scores are equal up to the tolerance. ([#1581])
+- The docs say where `Knowledge(allowed=...)` misleads a search: limited to a list of pairs, `ges`
+  and `gfci` can direct edges wrongly even when the list is right, and the getting-started guide no
+  longer suggests it for GFCI. `ages` points to `ges` for background knowledge. ([#1576])
 - For contributors, the benchmark harness and the quality gate score LPCMCI against the true PAG
   from `andrey.data.latent.window_links`. The harness's own version looked further into the past
   until the graph stayed the same, which could miss a link between two series whose hidden common
@@ -4074,3 +4082,4 @@ First alpha release.
 [#1576]: https://github.com/Abel-ai-lab/Andrey/pull/1576
 [#1578]: https://github.com/Abel-ai-lab/Andrey/pull/1578
 [#1579]: https://github.com/Abel-ai-lab/Andrey/pull/1579
+[#1581]: https://github.com/Abel-ai-lab/Andrey/pull/1581

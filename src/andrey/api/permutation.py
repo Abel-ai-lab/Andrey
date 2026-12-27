@@ -271,6 +271,22 @@ def boss(
     repeat until no move improves it. The final parent sets form a DAG, which is reduced to its
     CPDAG.
 
+    **Background knowledge.** Every order the search visits keeps the required edges and the order
+    of the ``tiers``. A variable then moves only between those it must follow and those it must
+    precede, so a search can stop at an order whose DAG has extra edges. Under such knowledge each
+    search ends with the paper's second phase, the deletions of :func:`~andrey.ges` [1]_, which here
+    keep the knowledge. The DAG they lead to replaces the order's when it scores better. The paper
+    leaves this phase optional; BOSS skips it without such knowledge, and ends it at a graph so
+    dense that scoring the deletions would take too long.
+
+    The DAG of an order leaves out a forbidden parent. When ``forbidden`` or ``allowed`` rules out
+    an edge that a visited order allows, that DAG can therefore lack edges the data need, and no
+    move may improve it. A first search that may still use those edges then finds an equivalence
+    class, and the order of a DAG in that class that meets the knowledge starts the search; when no
+    DAG of the class does, the order the first search reached starts it. The first search does not
+    use the list of ``allowed`` pairs, so the list does not make the search faster. The paper does
+    not describe this first search [1]_.
+
     A move or parent change must improve the score by more than ``1e-6``, a fixed absolute tolerance
     shared with :func:`~andrey.grasp`. Scores within this tolerance of the best count as ties.
     The earliest order position wins; among candidate parents, the column with the lowest tie rank
@@ -676,6 +692,16 @@ def grasp(
     the paper runs its lower tiers, GRaSP0 and GRaSP1, first, and GRaSP does not. The final parent
     sets form a DAG, which is reduced to its CPDAG.
 
+    **Background knowledge.** A tuck needs an edge of the current DAG, and one that breaks a
+    required edge or the order of the ``tiers`` is not taken. A forbidden parent is left out of the
+    DAG. The tucks can therefore stop at an order that moving one variable would improve, so when
+    the knowledge forbids an edge or orders two variables, the sweeps of :func:`~andrey.boss` follow
+    them: each sweep moves one variable at a time to its best position. The tucks resume from the
+    order the sweeps reach, until neither improves the score. When ``forbidden`` or ``allowed``
+    rules out an edge that a visited order allows, a first search picks the order to start from, as
+    for :func:`~andrey.boss`. The paper describes neither step [1]_. The result can still depend on
+    the starting order.
+
     Tucks and parent changes must improve the score by more than ``1e-6``, the fixed absolute
     tolerance used by :func:`~andrey.boss`, and candidate parents within it of the best count as
     ties, as for :func:`~andrey.boss`. A tuck within this tolerance counts as leaving the score
@@ -764,11 +790,10 @@ def grasp(
     **Limitations.** At ``penalty_discount=4.0`` and ``ebic_gamma=0.0``, on linear-Gaussian data it
     made fewer errors than the empty graph at every density and row count, into the hundreds of
     variables; sparse graphs of more variables were too slow. With fewer rows than columns the BIC
-    is unreliable. With ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the
-    pairs are the true ones, as :class:`~andrey.Knowledge` describes. On mixed data whose
-    categorical variables have continuous causes, with ``"degen_gauss"``, one start can end at a
-    worse graph than several; ``n_starts`` lowers the errors and gives up time. The `0.10.0 release
-    card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has every size.
+    is unreliable. On mixed data whose categorical variables have continuous causes, with
+    ``"degen_gauss"``, one start can end at a worse graph than several; ``n_starts`` lowers the
+    errors and gives up time. The `0.10.0 release card
+    <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has every size.
 
     References
     ----------
@@ -2168,9 +2193,7 @@ def grasp_fci(
     authors' code and fewer than the empty graph in every setting, though on dense graphs not by
     much. It runs a full :func:`~andrey.grasp` search before any test, so it takes at least as long
     as GRaSP, and with no possible-d-separation step it keeps the edge of a pair that only a set
-    outside both ends' remaining neighbors separates, which :func:`~andrey.gfci` removes. With
-    ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the pairs are the true
-    ones, as :class:`~andrey.Knowledge` describes. The
+    outside both ends' remaining neighbors separates, which :func:`~andrey.gfci` removes. The
     `0.15.0 release card <https://andrey.abel.ai/docs/benchmarks/0.15.0.html#grasp-fci>`__ has the
     numbers.
 
