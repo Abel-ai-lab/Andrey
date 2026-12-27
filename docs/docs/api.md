@@ -1050,9 +1050,9 @@ likewise rebuilt for each query.
 Two models read continuous and categorical columns together, each as an `indep_test` and as a
 `score_func`:
 
-- `"degen_gauss"` suits effects that are linear and add up across categories. There it makes fewer
-  errors than `"cond_gauss"` in `ges`, `xges`, `lges`, `boss`, and `grasp`, and in the methods that
-  start from one of them.
+- `"degen_gauss"` suits data whose categorical variables have continuous causes and whose effects
+  are linear and add up across categories. There it makes fewer errors than `"cond_gauss"` in `ges`,
+  `xges`, `lges`, `boss`, and `grasp`, and in the methods that start from one of them.
 - `"cond_gauss"` suits data in which a category can change a variance and the effects of other
   variables as well as a mean. There it makes fewer errors than `"degen_gauss"` in `pc`, `fci`,
   `ges`, `xges`, and `lges`. It needs enough rows for every combination of the categories in one
@@ -1063,8 +1063,7 @@ As tests, both can report a false link between two categorical variables that sh
 cause, more often the more rows there are. In `pc` and `fci`, `"degen_gauss"` finds more of the true
 edges with a moderate number of rows and reports more false ones with any number; which makes fewer
 errors differs with the data. No reference implementation of the `"cond_gauss"` test could be run
-there on data like its paper's
-([0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)).
+there on data like its paper's ([0.20.0 release card](benchmarks/0.20.0.md)).
 
 `hc`, `tabu`, `mmhc`, and `rsmax2` give no categorical variable a continuous cause. When some have
 one, use `ges`: on simulated data of that kind these four made more errors than `ges` with the same
@@ -1081,9 +1080,9 @@ than with `"cond_gauss"`.
 
 - In `iamb`, `inter_iamb`, and `xges`, `None` picks the experimental option; pass `"degen_gauss"`
   for the supported one. `fges` is itself an experimental method.
-- In `iamb` and `inter_iamb`, `"cond_gauss"` made fewer errors than reading the categories as
-  numbers when the method returns a graph, but not always in the Markov blanket of one `target`,
-  which can take in many variables that do not belong.
+- In `iamb` and `inter_iamb`, graphs learned with `"cond_gauss"` had fewer errors than with the
+  categories read as numbers, but the Markov blanket of one `target` did not always: it can take in
+  many variables that do not belong.
 - In `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, `"cond_gauss"` made more errors than
   `"degen_gauss"` in most settings measured, many more rows included, and in some more than reading
   the categories as numbers.
@@ -1096,9 +1095,9 @@ than with `"cond_gauss"`.
   return what no other method does, a best-scoring DAG or the Markov blanket of one variable, or
   made fewer errors than the method they refine: `ges` for `xges` and `lges` on data that suits the
   option, and `hc` for the others when no categorical variable has a continuous cause.
-- With `"cond_gauss"`, the reference of the score searches, of the methods that start from one, and
-  of `rsmax2` made too many errors on part of the data, or did not finish. The evidence there is the
-  comparison with the empty graph and with the categories read as numbers.
+- With `"cond_gauss"`, the reference was itself far from the truth, or did not finish, on part of
+  the data for the score searches, the methods that start from one, and `rsmax2`. There the evidence
+  is the comparison with the empty graph and with the categories read as numbers.
 
 ### Rank-based score
 
