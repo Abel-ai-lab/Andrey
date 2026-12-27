@@ -477,7 +477,7 @@ def validate(record: Any) -> None:
         old, new, changed = cell["old_errors"], cell["new_errors"], cell["changed"]
         for side in (old, new):
             complete = isinstance(side, list) and len(side) == len(SEEDS)
-            need(complete and all(map(is_result, side)), f"not one result per seed in {name}")
+            need(complete and all(map(is_result, side)), f"no valid result for some seed in {name}")
         datasets, differ = len(SEEDS) - old.count(None), sum(a != b for a, b in zip(old, new))
         need(
             [e is None for e in old] == [e is None for e in new]

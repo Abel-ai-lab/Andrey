@@ -216,17 +216,18 @@ uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o qa/method
 uv run python -m qa.method_change --check origin/release/<x.y.z>    # the committed records; no fit
 ```
 
-Comparing BOSS took about 7 minutes on 16 cores of an AMD EPYC 7713. `--jobs` sets how many fits run
+Comparing BOSS took 6 to 8 minutes on 16 cores of an AMD EPYC 7713. `--jobs` sets how many fits run
 at a time.
 
 The datasets are the method's in the quality gate, 400 in each setting, from seeds the gate does not
 use, without the ASIA network and the Sachs data, which no seed generates. A method for one table of
 independent rows is fitted without background knowledge and with each kind of edge knowledge it
-takes, made from the true graph: 30% of the true edges `required`, 10% of the other ordered pairs
-`forbidden`, exactly the true pairs `allowed`, the true pairs and as many others `allowed`, three
-`tiers` that hold every variable, and three `tiers` that hold a random half of them. A method for
-linear-Gaussian data also has a setting with denser graphs and, where it takes them, settings with
-categorical columns, missing values, and `n_starts`. What the command does not cover:
+takes, made from the true graph over the observed variables: 30% of the true edges `required`, 10%
+of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true pairs and as many
+others `allowed`, three `tiers` that hold every variable, and three `tiers` that hold a random half
+of them. A method for linear-Gaussian data also has a setting with denser graphs and, where it takes
+them, settings with categorical columns, missing values, and `n_starts`. What the command does not
+cover:
 
 - For the time-series methods, the methods for several environments, groups, or datasets, CAM-UV,
   GIN, `cpcm_graph`, and the nonlinear tests of PC, it compares only what the gate's own call
@@ -236,11 +237,11 @@ categorical columns, missing values, and `n_starts`. What the command does not c
   default of one of them shows as `equal`.
 
 Without knowledge, the errors are the gate's. With knowledge, they are the endpoint marks that
-differ from what the data and the knowledge determine: for a CPDAG, the true one with every
-direction the knowledge implies; for a PAG, the one that exact tests give with the knowledge; for
-any other graph, the true one. So a guess about an endpoint that nothing determines is an error. The
-old commit's package chooses the arguments and scores both sides; the settings and the gate's code
-are the checked-out ones.
+differ from what the data and the knowledge determine: for a CPDAG, and for a DAG that the gate
+scores by its class (CALM), the true class with every direction the knowledge implies; for a PAG,
+the one that exact tests give with the knowledge; for any other graph, the true one. So a guess
+about an endpoint that nothing determines is an error. The old commit's package chooses the
+arguments and scores both sides; the settings and the gate's code are the checked-out ones.
 
 | Verdict | Meaning | Exit status |
 |---|---|---|
