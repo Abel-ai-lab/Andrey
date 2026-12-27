@@ -281,7 +281,7 @@ def _search_from(
     gsts: list[GrowShrinkTree],
     depth: int,
     before: np.ndarray | None,
-    known: Constraints | None,
+    known: Constraints | None = None,
 ) -> _Order:
     """Grow-shrink every variable of an ``rng``-shuffled order, then tuck until none improves.
 
