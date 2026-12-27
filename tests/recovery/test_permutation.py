@@ -64,15 +64,50 @@ def test_boss_deletes_the_extra_edge_an_order_under_knowledge_keeps(knowledge, s
     ]
 
 
+def _exact_sample(edges: dict[tuple[int, int], float], n_vars: int) -> np.ndarray:
+    # Orthogonal noise columns give the sample exactly the covariance of the linear model with unit
+    # noise and these edge weights, listed in a causal order.
+    noise = np.random.default_rng(1).standard_normal((500, n_vars))
+    x = np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
+    for (cause, effect), weight in edges.items():
+        x[:, effect] += weight * x[:, cause]
+    return x
+
+
 @pytest.mark.parametrize("seed", range(6))
 def test_grasp_recovers_a_chain_whose_reversed_edges_are_forbidden(seed):
-    # Orthogonal noise columns give the sample exactly the covariance of 0 -> 1 -> 2. In an order
-    # that puts an effect before its cause, the forbidden parent is left out, and no tuck along the
-    # remaining edges improves the score: (0, 1, 2) is the one order whose DAG has both edges.
-    noise = np.random.default_rng(1).standard_normal((500, 3))
-    x = np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
-    for child in (1, 2):
-        x[:, child] += 0.9 * x[:, child - 1]
+    # 0 -> 1 -> 2. In an order that puts an effect before its cause, the forbidden parent is left
+    # out, and no tuck along the remaining edges improves the score: (0, 1, 2) is the one order
+    # whose DAG has both edges.
+    x = _exact_sample({(0, 1): 0.9, (1, 2): 0.9}, 3)
     knowledge = andrey.Knowledge(forbidden=[(1, 0), (2, 1), (0, 2)])
     found = andrey.grasp(x, seed=seed, knowledge=knowledge).structure
     assert sorted(found.oriented_edges()) == [(0, 1, "directed"), (1, 2, "directed")]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_grasp_recovers_a_tree_whose_forbidden_edges_order_nothing(seed):
+    # 0 -> 1, 1 -> 2, 1 -> 3. No forbidden edge orders its two ends, so the search visits orders
+    # that contradict the knowledge, whose DAGs lack the forbidden parents; from some of them,
+    # neither the tucks nor moving one variable improves the score. A search without the forbidden
+    # edges finds the true class, and an order of its DAG that meets the knowledge starts the
+    # search under them.
+    x = _exact_sample({(0, 1): 0.9, (1, 2): 0.9, (1, 3): 0.9}, 4)
+    knowledge = andrey.Knowledge(forbidden=[(1, 0), (2, 1), (0, 2), (0, 3), (2, 3), (3, 0)])
+    found = andrey.grasp(x, seed=seed, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == [
+        (0, 1, "directed"),
+        (1, 2, "directed"),
+        (1, 3, "directed"),
+    ]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_grasp_recovers_a_collider_under_tiers_that_leave_variables_out(seed):
+    # 0 -> 3 <- 2, with 1 independent of the three; the tiers put 1 before 2 and leave 0 and 3
+    # out. In an order that puts 1 between 3 and 2, every tuck that brings 2 ahead of 3 also
+    # brings it ahead of 1, which the tiers forbid, so the tucks stop at a DAG with an extra edge;
+    # moving 3 to the end of the order removes it.
+    x = _exact_sample({(0, 3): 0.9, (2, 3): 0.9}, 4)
+    found = andrey.grasp(x, seed=seed, knowledge=andrey.Knowledge(tiers=[[1], [2]])).structure
+    assert sorted(found.oriented_edges()) == [(0, 3, "directed"), (2, 3, "directed")]

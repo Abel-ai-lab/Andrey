@@ -685,10 +685,18 @@ def grasp(
     **Background knowledge.** A forbidden parent is left out of an order's DAG, so the DAG of an
     order that contradicts the knowledge can lack edges the data need, and no tuck on the remaining
     edges may improve it. When ``knowledge`` forbids an edge without ordering its two ends, as
-    ``forbidden`` and ``allowed`` do and ``required`` and ``tiers`` do not, the sweeps of
+    ``forbidden`` and ``allowed`` do and ``required`` and ``tiers`` do not, the search has two
+    phases. The first keeps the required edges and the order of the tiers and drops every forbidden
+    edge that this order does not imply, so the DAG of an order lacks no edge the data need. The
+    equivalence class of the DAG it finds is narrowed by the knowledge, and an order of a DAG in
+    that class starts the second phase, under the full knowledge; when no DAG of the class meets
+    the knowledge, the first phase's order starts it. In the second phase, the sweeps of
     :func:`~andrey.boss` follow the tucks: each moves one variable at a time to its best position.
-    The tucks resume from the order the sweeps reach, until neither improves the score. The paper
-    does not cover knowledge [1]_. The result can still depend on the starting order.
+    The tucks resume from the order the sweeps reach, until neither improves the score. Tiers that
+    order some variables and leave others out can also stop the tucks, since a tuck that puts a
+    later tier's variable ahead of an earlier tier's is not taken; with them, the sweeps follow the
+    tucks too. The paper does not cover knowledge [1]_. The result can still depend on the starting
+    order.
 
     Tucks and parent changes must improve the score by more than ``1e-6``, the fixed absolute
     tolerance used by :func:`~andrey.boss`, and candidate parents within it of the best count as
