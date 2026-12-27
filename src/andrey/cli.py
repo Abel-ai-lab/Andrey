@@ -1624,11 +1624,6 @@ EXTRAS = {
         "(pygraphviz)"
     ),
 }
-SUPPORT = {
-    "linux": "supported",
-    "darwin": "runs, no guarantee yet",
-    "win32": "runs, no guarantee yet",
-}
 
 
 def _extra_packages() -> dict[str, list[str]]:
@@ -1681,7 +1676,6 @@ def system_report(available: dict[str, bool]) -> dict:
         )
     return {
         "platform": sys.platform,
-        "support": SUPPORT.get(sys.platform, "untested"),
         "python": platform.python_version(),
         "usable_cores": usable_cpus(),
         "extras": extras,
@@ -1730,7 +1724,7 @@ def render_config(report: dict) -> str:
         *[f"  {name}: {why}" for name, why in system["unavailable_backends"].items()],
         "Actual backend selection depends on the operation, input size, and runtime state.",
         "",
-        f"Platform: {system['platform']} ({system['support']}), Python {system['python']}, "
+        f"Platform: {system['platform']}, Python {system['python']}, "
         f"{system['usable_cores']} usable cores",
         "Extras:",
         *[

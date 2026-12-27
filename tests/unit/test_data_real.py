@@ -10,12 +10,14 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import hashlib
+import io
 import os
 import subprocess
 import sys
 import threading
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
 from pathlib import Path
 
 import numpy as np
@@ -353,6 +355,36 @@ def test_a_changed_cache_that_cannot_be_replaced_is_named(offline_datasets, monk
 def test_a_source_must_be_https(url):
     with pytest.raises(ValueError, match="https://"):
         real.fetch(url)
+
+
+def _answers(monkeypatch, codes: list[int]) -> tuple[list[str], list[float]]:
+    """Serve one status of ``codes`` per request; return the requests made and the waits taken."""
+    requests, waits = [], []
+
+    def urlopen(url, timeout):
+        requests.append(url)
+        code = codes[len(requests) - 1]
+        if code != 200:
+            raise urllib.error.HTTPError(url, code, "refused", Message(), None)
+        return io.BytesIO(b"data")
+
+    monkeypatch.setattr(real.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(real.time, "sleep", waits.append)
+    return requests, waits
+
+
+def test_a_busy_server_is_asked_again(monkeypatch):
+    requests, waits = _answers(monkeypatch, [503, 429, 200])
+    assert real.fetch("https://example.org/a.txt") == b"data"
+    assert len(requests) == 3 and waits == [1.0, 3.0]
+
+
+@pytest.mark.parametrize(("codes", "tries"), [([404], 1), ([503, 503, 503], 3)])
+def test_a_missing_file_or_a_server_that_stays_busy_is_an_error(monkeypatch, codes, tries):
+    requests, _ = _answers(monkeypatch, codes)
+    with pytest.raises(urllib.error.HTTPError):
+        real.fetch("https://example.org/a.txt")
+    assert len(requests) == tries
 
 
 def test_an_unknown_name_lists_the_datasets():
