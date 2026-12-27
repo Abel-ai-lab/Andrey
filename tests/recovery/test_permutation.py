@@ -42,28 +42,6 @@ def test_boss_equal_scores_are_stable_under_input_rounding():
     np.testing.assert_array_equal(moved.to_numpy(), expected)
 
 
-@pytest.mark.parametrize("seed", range(3))
-@pytest.mark.parametrize(
-    "knowledge",
-    [andrey.Knowledge(required=[(3, 2)]), andrey.Knowledge(tiers=[[3], [2]])],
-    ids=["required", "tiers"],
-)
-def test_boss_deletes_the_extra_edge_an_order_under_knowledge_keeps(knowledge, seed):
-    # Orthogonal noise columns give the sample exactly the covariance of 0 -> 1 -> 2 -> 3, so the
-    # best class is the chain's, whose one DAG with 3 before 2 is 3 -> 2 -> 1 -> 0. From the order
-    # 0, 1, 3, 2, whose DAG has the extra edge 1 -> 3, no move of one variable improves the score.
-    noise = np.random.default_rng(1).standard_normal((500, 4))
-    x = np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
-    for child in range(1, 4):
-        x[:, child] += 0.9 * x[:, child - 1]
-    found = andrey.boss(x, seed=seed, knowledge=knowledge).structure
-    assert sorted(found.oriented_edges()) == [
-        (1, 0, "directed"),
-        (2, 1, "directed"),
-        (3, 2, "directed"),
-    ]
-
-
 def _exact_sample(edges: dict[tuple[int, int], float], n_vars: int) -> np.ndarray:
     # Orthogonal noise columns give the sample exactly the covariance of the linear model with unit
     # noise and these edge weights, listed in a causal order.
@@ -72,6 +50,63 @@ def _exact_sample(edges: dict[tuple[int, int], float], n_vars: int) -> np.ndarra
     for (cause, effect), weight in edges.items():
         x[:, effect] += weight * x[:, cause]
     return x
+
+
+@pytest.mark.parametrize("seed", range(3))
+@pytest.mark.parametrize(
+    "knowledge",
+    [andrey.Knowledge(required=[(3, 2)]), andrey.Knowledge(tiers=[[3], [2]])],
+    ids=["required", "tiers"],
+)
+def test_boss_deletes_the_extra_edge_an_order_under_knowledge_keeps(knowledge, seed):
+    # The best class of 0 -> 1 -> 2 -> 3 is the chain's, whose one DAG with 3 before 2 is
+    # 3 -> 2 -> 1 -> 0. From the order 0, 1, 3, 2, whose DAG has the extra edge 1 -> 3, no move of
+    # one variable improves the score.
+    x = _exact_sample({(0, 1): 0.9, (1, 2): 0.9, (2, 3): 0.9}, 4)
+    found = andrey.boss(x, seed=seed, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == [
+        (1, 0, "directed"),
+        (2, 1, "directed"),
+        (3, 2, "directed"),
+    ]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_boss_recovers_a_cycle_whose_forbidden_edges_order_nothing(seed):
+    # 0 -> 1 -> 2 -> 3 and 0 -> 3. The forbidden edges do not order 0 against 1 and 3, so the
+    # search visits orders that contradict them, whose DAGs lack 0's parents; it can stop at one. A
+    # search without the forbidden edges finds the true class.
+    x = _exact_sample({(0, 1): 0.9, (1, 2): 0.9, (0, 3): 0.9, (2, 3): 0.9}, 4)
+    knowledge = andrey.Knowledge(forbidden=[(1, 0), (3, 0)])
+    found = andrey.boss(x, seed=seed, knowledge=knowledge).structure
+    assert {frozenset(edge[:2]) for edge in found.oriented_edges()} == {
+        frozenset(pair) for pair in [(0, 1), (1, 2), (2, 3), (0, 3)]
+    }
+
+
+def test_boss_returns_the_better_dag_its_deletions_reach():
+    # The deletions reach the DAG with the best score. The parents grown and shrunk in an order of
+    # that DAG score worse than those of the search's order, so the DAG itself has to be compared.
+    rng = np.random.default_rng(46)
+    noise = rng.normal(size=(100, 6))
+    x = noise @ np.triu(rng.normal(size=(6, 6))) + noise
+    knowledge = andrey.Knowledge(required=[(1, 4)])
+    found = andrey.boss(x, seed=0, max_parents=2, knowledge=knowledge).structure
+    best = andrey.exact_search(x, max_parents=2, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == sorted(best.oriented_edges())
+
+
+@pytest.mark.parametrize("method", [andrey.boss, andrey.grasp])
+def test_a_search_ends_when_rounding_separates_two_orders_of_one_dag(method):
+    # The knowledge leaves one DAG. The counts' scores are so large that adding them up in another
+    # order changes the total by more than the tolerance, so a search that compared such totals
+    # would move between two orders of this DAG without end.
+    x = np.random.default_rng(1).integers(100, size=(200, 5))
+    edges = [(cause, 4) for cause in range(4)]
+    knowledge = andrey.Knowledge(required=edges, allowed=edges)
+    for seed in range(3):
+        found = method(x, seed=seed, knowledge=knowledge, score_func="discrete_bic").structure
+        assert sorted(found.oriented_edges()) == [(*edge, "directed") for edge in edges]
 
 
 @pytest.mark.parametrize("seed", range(6))
@@ -111,3 +146,19 @@ def test_grasp_recovers_a_collider_under_tiers_that_leave_variables_out(seed):
     x = _exact_sample({(0, 3): 0.9, (2, 3): 0.9}, 4)
     found = andrey.grasp(x, seed=seed, knowledge=andrey.Knowledge(tiers=[[1], [2]])).structure
     assert sorted(found.oriented_edges()) == [(0, 3, "directed"), (2, 3, "directed")]
+
+
+def test_grasp_starts_from_a_dag_of_the_class_that_fits_the_tiers():
+    # Two components: 0 -> 1 -> {2, 3}, whose forbidden edges order nothing, and 4 -> 5 -> 6, with 4
+    # in an earlier tier than 6. The chain's class also holds 6 -> 5 -> 4, which no order with 4
+    # before 6 allows; the search has to start from a DAG of the class that one does.
+    noise = np.random.default_rng(1).normal(size=(500, 7))
+    x = np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
+    for cause, effect in [(0, 1), (1, 2), (1, 3), (4, 5), (5, 6)]:
+        x[:, effect] += 0.9 * x[:, cause]
+    knowledge = andrey.Knowledge(
+        tiers=[[4], [6]], forbidden=[(1, 0), (2, 1), (0, 2), (0, 3), (2, 3), (3, 0)]
+    )
+    found = andrey.grasp(x, seed=77, knowledge=knowledge).structure
+    edges = {(a, b) for a, b, _ in found.oriented_edges()}
+    assert edges == {(0, 1), (1, 2), (1, 3), (4, 5), (5, 6)}
