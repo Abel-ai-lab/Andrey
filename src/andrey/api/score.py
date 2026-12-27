@@ -119,13 +119,13 @@ def ges(
         altogether. With many rows the two give about the same graph on small networks.
         ``"degen_gauss"`` (degenerate Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian)
         [5]_ are BIC scores for mixed data, continuous and categorical columns. ``"degen_gauss"``
-        favors data whose categorical variables have continuous causes; ``"cond_gauss"`` favors data
-        whose categorical variables have only categorical ones. ``None`` picks from the declared
-        column types: ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are,
-        else ``"bic"``. A column is declared categorical by ``categorical`` or by a DataFrame's
-        ``category``, ``bool``, or text type, never by its values. See Notes.
-        ``metadata["score_func"]`` names the score the fit used: the one picked from the declared
-        column types when this is ``None``.
+        favors data whose categorical variables have continuous causes; ``"cond_gauss"`` favors
+        conditional Gaussian data, in which a category can change a variance and the effects of
+        other variables as well as a mean. ``None`` picks from the declared column types:
+        ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``.
+        A column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
+        ``bool``, or text type, never by its values. See Notes. ``metadata["score_func"]`` names the
+        score the fit used: the one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
         for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with

@@ -375,9 +375,10 @@ def pc(
     category with few rows takes mostly the covariance of all rows. Each compares the likelihoods of
     the models with and without the dependence, a chi-square statistic on the difference in their
     numbers of parameters. With no categorical column, both are the likelihood-ratio form of the
-    partial-correlation test, which agrees with ``"fisherz"`` as the rows grow. Each has one
-    weakness. ``"degen_gauss"`` reports false links between two categorical variables that share a
-    continuous cause. ``"cond_gauss"`` needs enough rows for every combination of the categories in
+    partial-correlation test, which agrees with ``"fisherz"`` as the rows grow. Both only
+    approximate how a category depends on a continuous cause, so either can report a false link
+    between two categorical variables that share one, on simulated data more often the more rows
+    there were. ``"cond_gauss"`` also needs enough rows for every combination of the categories in
     one query, those of the conditioning set included; with fewer, it misses links or reports false
     ones.
 

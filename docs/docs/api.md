@@ -1052,18 +1052,18 @@ Two models read continuous and categorical columns together, each as an `indep_t
 
 - `"degen_gauss"` suits data whose categorical variables have continuous causes or stand for latent
   Gaussian variables. There it makes fewer errors than `"cond_gauss"` in `ges`, the order searches
-  `boss` and `grasp`, and the methods that start from one of the three; in `pc`, `fci`, `cdnod`, and
-  `hc`, `"cond_gauss"` makes fewer there too. As a test, it reports false links between two
-  categorical variables that share a continuous cause.
+  `boss` and `grasp`, and the methods that start from one of the three.
 - `"cond_gauss"` suits data from the conditional Gaussian model, where a category can change a
-  variance as well as a mean. It needs enough rows for every combination of the categories in one
-  query: with fewer, the test misses links or reports false ones, and the score leaves out true
-  causes.
+  variance as well as a mean. There it makes fewer errors than `"degen_gauss"` in `pc`, `fci`, and
+  `ges`. It needs enough rows for every combination of the categories in one query: with fewer, the
+  test misses links or reports false ones, and the score leaves out true causes.
 
-When the categorical variables have only categorical causes, the two are close, and which one is
-ahead depends on the method. In `pc` and `fci`, `"degen_gauss"` finds more of the true edges and
-gives more false ones, and `"cond_gauss"` is more accurate on conditional Gaussian data; no
-reference implementation of the `"cond_gauss"` test could be run there on data like its paper's
+In `pc` and `fci`, `"degen_gauss"` finds more of the true edges with a moderate number of rows and
+reports more false ones with any number. When the categorical variables have continuous causes,
+which of the two makes fewer errors there differed between the simulations measured; in `cdnod`,
+`"cond_gauss"` makes fewer. As tests, both can report a false link between two categorical
+variables that share a continuous cause, and more rows make that more likely. No reference
+implementation of the `"cond_gauss"` test could be run in `pc` and `fci` on data like its paper's
 ([0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)).
 
 `hc`, `tabu`, `mmhc`, and `rsmax2` give no categorical variable a continuous cause. When some have

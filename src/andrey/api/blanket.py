@@ -955,9 +955,9 @@ def mmpc(
     graph with no consistent extension, which stands for no DAG; a ``knowledge`` claim then acts
     only on an edge, and the class the claims define can move further than the graph does. Forbidden
     paths bring the CPDAG closer to the true graph; these searches return a graph with no consistent
-    extension more often than :func:`~andrey.pc` on larger graphs. On mixed data, ``"degen_gauss"``
-    leaves false edges between categorical variables that share a continuous cause, and
-    ``"cond_gauss"`` misses true edges on larger, denser graphs. The `0.13.0 release card
+    extension more often than :func:`~andrey.pc` on larger graphs. On mixed data, either
+    mixed-data test can leave false edges between categorical variables that share a continuous
+    cause, and ``"cond_gauss"`` misses true edges on larger, denser graphs. The `0.13.0 release card
     <https://andrey.abel.ai/docs/benchmarks/0.13.0.html#mmpc>`__ has the numbers, and the `0.20.0
     release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html>`__ the comparison for
     forbidden paths.
