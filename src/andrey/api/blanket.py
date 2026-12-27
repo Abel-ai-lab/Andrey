@@ -197,12 +197,12 @@ def iamb(
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
         ``"cond_gauss"`` is experimental in this method: on simulated data whose categorical
-        variables have continuous causes, the blanket of one ``target`` took in many variables that
-        do not belong, and had more errors than with the categories read as numbers. ``None`` picks
-        from the declared column types, as for :func:`~andrey.pc`, so on mixed data it picks
-        ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test. ``metadata["indep_test"]``
-        names the test the fit used: the one picked from the declared column types when this is
-        ``None``.
+        variables stand for latent Gaussian variables, the blanket of one ``target`` took in many
+        variables that do not belong, and had more errors than with the categories read as numbers.
+        ``None`` picks from the declared column types, as for :func:`~andrey.pc`, so on mixed data
+        it picks ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test.
+        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
+        column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -488,12 +488,12 @@ def inter_iamb(
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
         ``"cond_gauss"`` is experimental in this method: on simulated data whose categorical
-        variables have continuous causes, the blanket of one ``target`` took in many variables that
-        do not belong, and had more errors than with the categories read as numbers. ``None`` picks
-        from the declared column types, as for :func:`~andrey.pc`, so on mixed data it picks
-        ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test. ``metadata["indep_test"]``
-        names the test the fit used: the one picked from the declared column types when this is
-        ``None``.
+        variables stand for latent Gaussian variables, the blanket of one ``target`` took in many
+        variables that do not belong, and had more errors than with the categories read as numbers.
+        ``None`` picks from the declared column types, as for :func:`~andrey.pc`, so on mixed data
+        it picks ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test.
+        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
+        column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning

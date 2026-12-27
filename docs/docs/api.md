@@ -1062,10 +1062,9 @@ Two models read continuous and categorical columns together, each as an `indep_t
 
 In our simulations, `ges`, `xges`, and `lges` made fewer errors in most settings with the score that
 suits the data. In `pc` and `fci`, `"cond_gauss"` made fewer errors in most settings with data that
-suits it; on other mixed data, `"degen_gauss"` made fewer on larger graphs and with few rows, and
-`"cond_gauss"` on smaller graphs with many rows ([0.20.0 release card](benchmarks/0.20.0.md) for the
-larger graphs). Both tests can report a false link between two categorical variables that share a
-continuous cause, even with many rows.
+suits it; on other mixed data, which of the two made fewer changed with the size of the graph, the
+number of rows, and `alpha` ([0.20.0 release card](benchmarks/0.20.0.md)). Both tests can report a
+false link between two categorical variables that share a continuous cause, even with many rows.
 
 `hc`, `tabu`, `mmhc`, and `rsmax2` search only graphs in which no categorical variable has a
 continuous cause. Where one may have such a cause, use `ges`: on simulated data of that kind these
@@ -1088,8 +1087,8 @@ therefore picks an experimental option. A call that runs an experimental option,
 score. What the simulations showed in single methods:
 
 - `iamb`, `inter_iamb`: with `"cond_gauss"`, the Markov blanket of one `target` took in many
-  variables that do not belong when categorical variables had continuous causes, and had more errors
-  than with the categories read as numbers.
+  variables that do not belong when the categorical variables stood for latent Gaussian variables,
+  and had more errors than with the categories read as numbers. Graphs of all variables had fewer.
 - `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci`: `"cond_gauss"` made more errors than
   `"degen_gauss"` in most settings, also with many times the rows, and in some more than reading the
   categories as numbers.
@@ -1104,9 +1103,9 @@ score. What the simulations showed in single methods:
   ones on denser graphs.
 
 We know of no other implementation of `exact_search`, `xges`, or `lges` with either option, nor of
-`iamb`, `inter_iamb`, `mmpc`, `tabu`, `mmhc`, or `rsmax2` with `"degen_gauss"`, and for `gies`,
-`igsp`, `ut_igsp`, `fci_jci`, `pcmci`, `pcmciplus`, and `lpcmci` other packages have the search but
-not the test or score.
+`iamb`, `inter_iamb`, `mmpc`, `hc`, `tabu`, `mmhc`, or `rsmax2` with `"degen_gauss"`, and for
+`gies`, `igsp`, `ut_igsp`, `fci_jci`, `pcmci`, `pcmciplus`, and `lpcmci` other packages have the
+search but not the test or score.
 
 ### Rank-based score
 
@@ -1301,7 +1300,7 @@ FastICA and LARS, raised again as a `SearchLimitWarning`.
 
 | Category | When |
 |---|---|
-| {py:class}`~andrey.ExperimentalWarning` | The first call of an experimental method, or of a method with a [mixed-data option](#tests-and-scores-for-mixed-data) that is experimental in it. |
+| {py:class}`~andrey.ExperimentalWarning` | The first call of an experimental method, and the first that runs a [mixed-data option](#tests-and-scores-for-mixed-data) experimental in its method. |
 | {py:class}`~andrey.PerformanceWarning` | A call that will run correctly but slowly: a PC conditioning pass of at least ten million CI tests, PNL on fewer worker threads than asked to stay within its memory, worker processes that start without the forkserver's local socket, or a search's worker-pool cutoff left at its default. |
 | {py:class}`~andrey.BackendFallbackWarning` | A requested backend is unavailable, so the call runs on another one. |
 | {py:class}`~andrey.SearchLimitWarning` | A fit stopped at its iteration cap, such as `max_iter`, rather than on its own stopping rule, or FastICA or LARS did not converge. |

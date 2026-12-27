@@ -106,7 +106,7 @@ names its pull request.
 - The getting-started guide compares the three ways to read three or more environments, and the
   docstrings of the methods that take an environment index follow it: `"degen_gauss"` for sites or
   experiments in no order, in place of the former advice, `"cond_gauss"`, which now stands for
-  changes in a variance or in the size of an effect. The defaults of these methods stay. ([#1574])
+  changes in a variance or in the size of an effect. This changes no default. ([#1574])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the

@@ -91,10 +91,10 @@ def pc(
         ``"cond_gauss"`` (conditional Gaussian) test mixed data, continuous and categorical columns,
         by a likelihood ratio. On simulated data from the conditional Gaussian model
         ``"cond_gauss"`` made fewer errors than ``"degen_gauss"`` in most settings. On other mixed
-        data ``"degen_gauss"`` made fewer on larger graphs and with few rows, ``"cond_gauss"`` on
-        smaller graphs with many rows. ``"degen_gauss"`` reported more false edges, and missed fewer
-        true ones unless the rows were many. ``"cond_gauss"`` made fewer errors than reading the
-        category codes as numbers wherever the two were compared. Seven more tests detect nonlinear
+        data, which of the two made fewer changed with the size of the graph, the number of rows,
+        and ``alpha``: ``"degen_gauss"`` reported more false edges, and missed fewer true ones
+        unless the rows were many. ``"cond_gauss"`` made fewer errors than reading the category
+        codes as numbers wherever the two were compared. Seven more tests detect nonlinear
         dependence in continuous data, at a far higher cost per test: ``"kci"`` is the kernel test;
         ``"rcot"`` its random-feature approximation; ``"cmiknn"`` a nearest-neighbor conditional
         mutual information test; ``"gpdc"`` Gaussian-process regression with a distance correlation
@@ -662,12 +662,12 @@ def fci(
         categorical data, coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) test mixed data, continuous and categorical columns.
         On simulated data from the conditional Gaussian model ``"cond_gauss"`` made fewer errors
-        than ``"degen_gauss"`` in most settings. On other mixed data ``"degen_gauss"`` made fewer on
-        larger graphs and with few rows, ``"cond_gauss"`` on smaller graphs with many rows.
-        ``"degen_gauss"`` reported more false edges, and missed fewer true ones unless the rows were
-        many. ``"cond_gauss"`` made fewer errors than reading the category codes as numbers wherever
-        the two were compared. Seven more tests detect nonlinear dependence in continuous data, at a
-        far higher cost per test: ``"kci"`` is the kernel test; ``"rcot"`` its random-feature
+        than ``"degen_gauss"`` in most settings. On other mixed data, which of the two made fewer
+        changed with the size of the graph, the number of rows, and ``alpha``: ``"degen_gauss"``
+        reported more false edges, and missed fewer true ones unless the rows were many.
+        ``"cond_gauss"`` made fewer errors than reading the category codes as numbers wherever the
+        two were compared. Seven more tests detect nonlinear dependence in continuous data, at a far
+        higher cost per test: ``"kci"`` is the kernel test; ``"rcot"`` its random-feature
         approximation; ``"cmiknn"`` a nearest-neighbor conditional mutual information test;
         ``"gpdc"`` Gaussian-process regression with a distance correlation test; and ``"gcm"``,
         ``"wgcm"``, and ``"pcm"`` the generalized, weighted generalized, and projected covariance
