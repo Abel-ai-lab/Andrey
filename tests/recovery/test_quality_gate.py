@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import gzip
 import importlib
 from pathlib import Path
@@ -90,6 +91,19 @@ def test_gate_rejects_a_broken_result(method: str) -> None:
             method, dataset, fit=lambda generated: shifted_truth(generated, target)
         )
         assert not result.passed, f"{method} on {dataset} accepted SHD {result.shd}"
+
+
+def test_a_fit_that_edits_its_dataset_does_not_change_the_empty_estimate(monkeypatch) -> None:
+    cell = qg.CHECKS["UT-IGSP targets"].datasets[0]
+    records = [copy.deepcopy(record) for record in qg.load_dataset(cell)]
+    empty = [qg.target_errors(qg.empty_estimate(r, "targets"), r.targets) for r in records]
+    monkeypatch.setattr(qg, "load_dataset", lambda _: records)
+
+    def fit(record: qd.Dataset) -> object:
+        record.data[:, record.truth.n_nodes + 1 :] = 0  # the settings after the first
+        return record.targets
+
+    assert qg.evaluate("UT-IGSP targets", cell, fit=fit).empty_shd == empty
 
 
 def test_tolerance_is_two_sided() -> None:
@@ -297,7 +311,7 @@ _ORDER_SEEDS = range(200)
 def test_mixed_environments_keep_every_row(n) -> None:
     """The three environments hold the ``n`` rows asked for, also where ``n`` does not split into a
     half and two quarters."""
-    (generated,) = qd.mixed_target_datasets(20, n, count=1)
+    (generated,) = qd.mixed_target_datasets(20, n, seeds=range(1))
     x, _ = qd.mixed_unstack(generated.data)
     _, env, targets = qd.known_target_unstack(x)
     assert np.bincount(env).tolist() == [n - 2 * (n // 4), n // 4, n // 4]

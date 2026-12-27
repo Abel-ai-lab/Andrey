@@ -332,13 +332,13 @@ def arc_indices(
     return np.array([index[a] for a, _ in arcs]), np.array([index[b] for _, b in arcs])
 
 
-def regime_datasets(regime: str, d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
-    seeds = SEEDS[:count]
+def regime_datasets(regime: str, d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
+    seeds = SEEDS if seeds is None else seeds
     samples = (data.sample_scm(**regime_kwargs(regime, d, n, s)) for s in seeds)
     return tuple(Dataset(ds.data, ds.graph, seed=s) for s, ds in zip(seeds, samples))
 
 
-def mixed_datasets(regime: str, d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def mixed_datasets(regime: str, d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """Mixed data in the form of :func:`mixed_stack`, on Erdos-Renyi graphs of mean degree 2 with
     half of the variables categorical.
 
@@ -351,7 +351,7 @@ def mixed_datasets(regime: str, d: int, n: int, count: int | None = None) -> tup
     """
     effects = MIXED_EFFECTS[regime]
     out = []
-    for seed in MIXED_SEEDS[:count]:
+    for seed in MIXED_SEEDS if seeds is None else seeds:
         rng = np.random.default_rng(seed)
         graph, draw = data.graphs.erdos_renyi(d, avg_degree=2.0).materialize(rng)
         order = draw.topo_order if regime == "cond_gauss_er" else rng.permutation(d)
@@ -412,14 +412,14 @@ def _group_regression(
     return mean[group] + (slopes[group] * causes).sum(axis=1) + noise
 
 
-def mixed_target_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def mixed_target_datasets(d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """Mixed data from ``andrey.data.sample_mixed`` in three environments: two settings with a
     quarter of the ``n`` rows each, rounded down, that each cut two given targets from their causes,
     and an observational one with the other rows. The data are :func:`known_target_stack`'s below
     the row of :func:`mixed_stack`, the truth the interventional essential graph."""
     out = []
     rows = [n - 2 * (n // 4), n // 4, n // 4]
-    for seed in MIXED_SEEDS[:count]:
+    for seed in MIXED_SEEDS if seeds is None else seeds:
         targets = np.random.default_rng(seed).permutation(d)[:4].reshape(2, 2).tolist()
         categorical = data.sample_mixed(d=d, n=1, seed=seed).provenance["config"]["categorical"]
         settings = [
@@ -444,17 +444,17 @@ def mixed_unstack(x: np.ndarray) -> tuple[np.ndarray, list[int]]:
     return x[1:], np.flatnonzero(x[0]).tolist()
 
 
-def pair_datasets(regime: str, n: int, count: int | None = None) -> tuple[Dataset, ...]:
-    seeds = SEEDS[:count]
+def pair_datasets(regime: str, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
+    seeds = SEEDS if seeds is None else seeds
     samples = (data.sample_scm(**pair_kwargs(regime, n, s)) for s in seeds)
     return tuple(Dataset(ds.data, ds.graph, seed=s) for s, ds in zip(seeds, samples))
 
 
-def intervention_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def intervention_datasets(d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """The data beside their 0/1 intervention matrix (:func:`stack`), with the interventional
     essential graph of the true DAG under the rows' targets."""
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         x, interventions, dag = gies_cpu.sample(
             d, seed, rows_per_variable=n // d, target_share=TARGET_SHARE
         )
@@ -467,12 +467,12 @@ def intervention_datasets(d: int, n: int, count: int | None = None) -> tuple[Dat
     return tuple(out)
 
 
-def noise_intervention_datasets(cell: str, count: int | None = None) -> tuple[Dataset, ...]:
+def noise_intervention_datasets(cell: str, seeds: range | None = None) -> tuple[Dataset, ...]:
     """The data with each row's environment as the last column, and the interventional essential
     graph of the true DAG under the true targets."""
     spec = gnies_cpu.BY_NAME[cell]
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         ds = gnies_cpu.draw(spec, seed)
         truth = gnies_cpu.essential_graph(ds.dag, singleton_cut(ds.true_targets, spec.d))
         x = np.column_stack([ds.X, ds.env])
@@ -498,12 +498,12 @@ def known_target_unstack(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[li
     return x[:, :p], env, targets
 
 
-def known_target_datasets(cell: str, count: int | None = None) -> tuple[Dataset, ...]:
+def known_target_datasets(cell: str, seeds: range | None = None) -> tuple[Dataset, ...]:
     """The stacked data (:func:`known_target_stack`) with the interventional essential graph of
     the true DAG under the targets."""
     spec = igsp_cpu.cell_named(cell)
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         x, env, truth = igsp_cpu.dataset(spec, seed)
         graph = igsp_cpu.essential(np.asarray(truth["dag"]), truth["effective"])
         out.append(
@@ -516,7 +516,7 @@ def known_target_datasets(cell: str, count: int | None = None) -> tuple[Dataset,
     return tuple(out)
 
 
-def model_datasets(regime: str, d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def model_datasets(regime: str, d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """One generated dataset per seed of a :mod:`andrey_bench.regime_models` regime, with its truth:
     CD-NOD's identifiable CPDAG, the groups' block-diagonal DAG, or the measurement DAG, latents
     last."""
@@ -527,7 +527,7 @@ def model_datasets(regime: str, d: int, n: int, count: int | None = None) -> tup
         types = np.full(d, OBSERVED, dtype=np.int8)
         types[d - latents :] = LATENT
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         # Mean degree 2, as the published keys; the measurement model takes no density.
         x, marks, kind, _ = regime_models.sample(
             model, d=d, n=n, seed=seed, density=2.0, noise=noise
@@ -539,13 +539,13 @@ def model_datasets(regime: str, d: int, n: int, count: int | None = None) -> tup
 
 
 def hidden_cause_datasets(
-    regime: str, d: int, n: int, count: int | None = None
+    regime: str, d: int, n: int, seeds: range | None = None
 ) -> tuple[Dataset, ...]:
     """The observed columns of one CAM-UV lane dataset per seed, with the true DAG over every node,
     the hidden ones last. A seed whose graph cannot hide its nodes is skipped and the next one
     taken, as the benchmark driver does."""
-    out = []
-    for key in camuv_cpu.regime_keys(regime, d, n, seeds=len(SEEDS[:count]), seed_start=SEEDS[0]):
+    seeds, out = SEEDS if seeds is None else seeds, []
+    for key in camuv_cpu.regime_keys(regime, d, n, seeds=len(seeds), seed_start=seeds.start):
         x, marks, kind, _ = bench_datasets.generate_one(key)
         types = bench_datasets.latent_node_types(len(marks), key.latents)
         out.append(
@@ -555,59 +555,62 @@ def hidden_cause_datasets(
 
 
 def order_datasets(
-    regime: str, d: int, density: str, count: int | None = None
+    regime: str, d: int, density: str, seeds: range | None = None
 ) -> tuple[Dataset, ...]:
     """One dataset per seed of a SCORE and NoGAM regime, with its true DAG, as the benchmark driver
     generates it."""
     out = []
-    for key in stein_cpu.regime_keys(regime, d, stein_cpu.DENSITIES[density], SEEDS[:count]):
+    for key in stein_cpu.regime_keys(
+        regime, d, stein_cpu.DENSITIES[density], SEEDS if seeds is None else seeds
+    ):
         x, marks, kind, _ = bench_datasets.generate_one(key)
         out.append(Dataset(x, GraphStructure.from_numpy(marks, kind=kind), seed=key.seed))
     return tuple(out)
 
 
 def weak_edge_datasets(
-    qs: float, qw: float, n: int, count: int | None = None
+    qs: float, qw: float, n: int, seeds: range | None = None
 ) -> tuple[Dataset, ...]:
     """One dataset per seed of the AGES lane's setting ``(qs, qw)`` with ``n`` rows, with its true
     DAG."""
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         x, dag = ages_cpu.sample(qs, qw, n, seed)
         out.append(Dataset(x, GraphStructure.from_numpy(dag, kind="dag"), seed=seed))
     return tuple(out)
 
 
-def linear_sem_datasets(scale: str, d: int, count: int | None = None) -> tuple[Dataset, ...]:
+def linear_sem_datasets(scale: str, d: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """One dataset per seed of the NOTEARS lane's Erdos-Renyi cell with Gaussian noise at ``scale``
     and ``d`` variables, with its true DAG."""
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         key = notears_cpu.cell_key("er2", d, "gaussian", scale, seed)
         x, marks, kind, _ = bench_datasets.generate_one(key)
         out.append(Dataset(x, GraphStructure.from_numpy(marks, kind=kind), seed=seed))
     return tuple(out)
 
 
-def index_pag_datasets(cell: str, count: int | None = None) -> tuple[Dataset, ...]:
+def index_pag_datasets(cell: str, seeds: range | None = None) -> tuple[Dataset, ...]:
     """The data with the environment as the last column, and FCI-JCI's PAG at the true
     distribution over the variables and the environment, under ``confounded_index=True``."""
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         ds = fci_jci_cpu.draw(fci_jci_cpu.CELLS[cell], seed)
         marks = fci_jci_cpu.truth(ds)["1"]
         out.append(Dataset(ds.full, GraphStructure.from_numpy(marks, kind="pag"), seed=seed))
     return tuple(out)
 
 
-def context_datasets(cell: str, count: int | None = None) -> tuple[Dataset, ...]:
+def context_datasets(cell: str, seeds: range | None = None) -> tuple[Dataset, ...]:
     """The datasets of a J-PCMCI+ cell, ``(datasets, steps, columns)``: the system variables, then
     the observed time contexts, then the observed space contexts, as many of each kind; and the
     window graph of the system variables over lags 0 to 2. A seed whose generated data break
     Assumption 3 is skipped and the next one taken, as the driver's claimed rows leave it out."""
     out: list[Dataset] = []
-    seed = 0
-    while len(out) < len(SEEDS[:count]):
+    seeds = SEEDS if seeds is None else seeds
+    seed = seeds.start
+    while len(out) < len(seeds):
         ds = jpcmciplus_cpu.draw(jpcmciplus_cpu.CELLS[cell], seed)
         if not ds.draw.breaks_assumption_3:
             out.append(Dataset(ds.draw.datasets, ds.truth, seed=seed))
@@ -621,7 +624,7 @@ def parents_of(graph: Any, node: int) -> set[int]:
     return {int(j) for j in np.flatnonzero((marks[:, node] == TAIL) & (marks[node] == ARROW))}
 
 
-def invariance_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def invariance_datasets(d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """One dataset per seed of linear-Gaussian data in environments, with its true DAG.
 
     The seed sets the graph, standardized as in :data:`REGIMES`, and the target, a variable with
@@ -630,7 +633,7 @@ def invariance_datasets(d: int, n: int, count: int | None = None) -> tuple[Datas
     the layout :func:`icp_fit` and the ``parents`` score read.
     """
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         scm = data.SCM(
             graph=data.graphs.erdos_renyi(d, avg_degree=2.0),
             functional=data.functional.linear(),
@@ -651,13 +654,13 @@ def invariance_datasets(d: int, n: int, count: int | None = None) -> tuple[Datas
     return tuple(out)
 
 
-def asia_datasets(noise: str, count: int | None = None) -> tuple[Dataset, ...]:
+def asia_datasets(noise: str, seeds: range | None = None) -> tuple[Dataset, ...]:
     scm = data.SCM(
         graph=data.graphs.FixedDAG(nodes=ASIA_NODES, arcs=ASIA_ARCS),
         functional=data.functional.linear(),
         noise=getattr(data.noise, noise)(),
     )
-    seeds = SEEDS[:count]
+    seeds = SEEDS if seeds is None else seeds
     samples = (scm.sample(n=ASIA_N, seed=s, scale="standardize") for s in seeds)
     return tuple(Dataset(ds.data, ds.graph, seed=s) for s, ds in zip(seeds, samples))
 
@@ -681,12 +684,12 @@ def unknown_target_unstack(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[
     return x[:, :p], env, given
 
 
-def unknown_target_datasets(cell: str, count: int | None = None) -> tuple[Dataset, ...]:
+def unknown_target_datasets(cell: str, seeds: range | None = None) -> tuple[Dataset, ...]:
     """The stacked data (:func:`unknown_target_stack`), the interventional essential graph of the
     true DAG under the true targets, and the true targets."""
     spec = ut_igsp_cpu.cell_named(cell)
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         x, env, truth = ut_igsp_cpu.dataset(spec, seed)
         graph = ut_igsp_cpu.essential(np.asarray(truth["dag"]), truth["true"])
         out.append(
@@ -736,11 +739,11 @@ GRANGER_LAG_DEGREE = 2.0
 GRANGER_SIZES: tuple[tuple[int, int], ...] = ((5, 1000), (5, 2000))
 
 
-def series_datasets(regime: str, d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def series_datasets(regime: str, d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """One series per seed of a paper regime, with its truth as the benchmark harness scores it."""
     model = SERIES_MODELS[regime]
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         if model in svar_models.MODELS:
             _, _, noise, scale = bench_datasets.REGIMES[regime]
             series, window = svar_models.sample(model, d, n, seed, noise, scale)
@@ -785,7 +788,7 @@ REGIME_SERIES_STEPS = 1000
 REGIME_TAU_MAX = rpcmci_agreement.TAU_MAX
 
 
-def regime_series_datasets(model: str, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def regime_series_datasets(model: str, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """One series of the harness's ``model`` per seed, with its regimes and their lagged links."""
     graphs = np.stack(
         [
@@ -794,20 +797,20 @@ def regime_series_datasets(model: str, n: int, count: int | None = None) -> tupl
         ]
     )
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         series, path = rpcmci_agreement.simulate(model, n, seed)
         out.append(Dataset(series, RegimeSeries(path, graphs), seed=seed))
     return tuple(out)
 
 
 def panel_datasets(
-    d: int, n: int, m: int, scale: float = 1.0, count: int | None = None
+    d: int, n: int, m: int, scale: float = 1.0, seeds: range | None = None
 ) -> tuple[Dataset, ...]:
     """One panel of ``m`` units at ``n`` time points per seed, shaped ``(n, m, d)``.
 
     ``scale`` multiplies every coefficient of the panel model.
     """
-    seeds = SEEDS[:count]
+    seeds = SEEDS if seeds is None else seeds
     samples = (lingam_models.sample_panel(PANEL_MODEL, d, n, m, s, scale=scale) for s in seeds)
     return tuple(
         Dataset(panel, CoefficientStack(stack, kind="panel"), seed=s)
@@ -815,10 +818,10 @@ def panel_datasets(
     )
 
 
-def granger_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
+def granger_datasets(d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
     """A z-scored VAR(2) series per seed with no same-step links, and its lagged edges."""
     out = []
-    for seed in SEEDS[:count]:
+    for seed in SEEDS if seeds is None else seeds:
         scm = data.SCM(
             graph=data.graphs.erdos_renyi(d, avg_degree=0.0),
             functional=data.functional.var(
@@ -833,12 +836,12 @@ def granger_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset,
     return tuple(out)
 
 
-def sachs_dataset(count: int | None = None) -> tuple[Dataset, ...]:
+def sachs_dataset(seeds: range | None = None) -> tuple[Dataset, ...]:
     """The Sachs observational rows and consensus network, downloaded once and cached."""
     sachs = data.load_dataset("sachs", as_frame=False)
     parents, children = arc_indices(SACHS_NODES, SACHS_ARCS)
     truth = data.graphs.dag_truth(parents, children, len(SACHS_NODES))
-    return (Dataset(sachs.data, truth),)[:count]
+    return (Dataset(sachs.data, truth),)[: len(SEEDS if seeds is None else seeds)]
 
 
 # ==================================================================================================
@@ -848,11 +851,12 @@ def sachs_dataset(count: int | None = None) -> tuple[Dataset, ...]:
 
 @dataclass(frozen=True)
 class Entry:
-    """A dataset's info and the function that builds its datasets from a configuration's
-    parameters and ``count``."""
+    """A dataset's info, the function that builds its datasets from a configuration's parameters and
+    ``seeds``, and the seeds of a full load."""
 
     info: DatasetInfo
     build: Callable[..., tuple[Dataset, ...]]
+    seeds: range = SEEDS
 
 
 def _entry(
@@ -863,12 +867,13 @@ def _entry(
     source: str,
     configs: dict[str, dict[str, Any]],
     build: Callable[..., tuple[Dataset, ...]],
+    seeds: range = SEEDS,
 ) -> Entry:
     """Return the entry of a generated dataset."""
     info = DatasetInfo(
         name, description, "generated", input, truth_kind, (source,), None, None, configs
     )
-    return Entry(info, build)
+    return Entry(info, build, seeds)
 
 
 def _sizes(pairs: tuple[tuple[int, int], ...]) -> dict[str, dict[str, Any]]:
@@ -1104,6 +1109,7 @@ DATASETS: dict[str, Entry] = {
             "qa/datasets.py",
             _sizes(MIXED_SIZES),
             functools.partial(mixed_datasets, regime),
+            MIXED_SEEDS,
         )
         for regime, text in _MIXED_TEXT.items()
     },
@@ -1117,6 +1123,7 @@ DATASETS: dict[str, Entry] = {
         "andrey.data.sample_mixed",
         _sizes(MIXED_SIZES),
         mixed_target_datasets,
+        MIXED_SEEDS,
     ),
     "asia": Entry(
         DatasetInfo(
@@ -1242,5 +1249,5 @@ def load_dataset(
 @functools.cache
 def _load(name: str, count: int | None, params: tuple[tuple[str, Any], ...]) -> tuple[Dataset, ...]:
     entry = DATASETS[name]
-    built = entry.build(**dict(params), count=count)
+    built = entry.build(**dict(params), seeds=entry.seeds[:count])
     return tuple(dataclasses.replace(ds, info=entry.info) for ds in built)

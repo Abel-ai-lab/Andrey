@@ -48,6 +48,23 @@ Packages:
 - [CausalNex](https://github.com/mckinsey/causalnex) - uses a separate environment; see below and
   [DYNOTEARS](comparisons/dynotears.md)
 
+## What machine you need
+
+Every task here runs on your own machine. GitHub only checks the record that the first one writes.
+
+| Task | Machine |
+|---|---|
+| Compare one method's accuracy before and after a change ([`qa/method_change.py`](../qa/README.md#changes-to-a-method)) | We ran it on 16 cores with 32 GB of memory; fewer cores work with `--jobs`, and take longer |
+| Speed numbers to publish | One machine with nothing else running and as many cores as the claim names |
+| GPU parity ([`tests/gpu`](../DEVELOPMENT.md#3-device-parity)) | A CUDA or MPS device |
+| Comparisons with [R](#the-r-lane) or Java packages | R or Java installed |
+
+The Python environment and the source files take about 1.5 GB of disk. We have not measured the git
+history, a comparison's temporary files, or the R and Java packages.
+
+Slurm is optional. If you do not have a machine like this, open your pull request anyway and say so
+in it: we arrange the compute for its benchmark.
+
 ## Setup
 
 Requires [`uv`](https://docs.astral.sh/uv/).

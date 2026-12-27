@@ -21,6 +21,7 @@ Every item here is useful, and the first ones take minutes:
 - **Add a reference to a comparison.** Our benchmarks compare each method with its authors' code
   or a standard package. If you know another implementation, tell us, or add its arm to the
   comparison ([`benchmarks/README.md`](https://github.com/Abel-ai-lab/Andrey/blob/main/benchmarks/README.md)).
+  That page also lists the machine each task needs, and we arrange the compute if you have none.
 - **Pick up an open issue.** The issues labeled
   [`good first issue`](https://github.com/Abel-ai-lab/Andrey/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)
   are small and say what done looks like;

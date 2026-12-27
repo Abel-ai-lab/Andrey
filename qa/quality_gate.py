@@ -652,6 +652,21 @@ def target_errors(found: list[list[int]], true: list[list[int]]) -> int:
     return sum(set_errors(set(f), set(t)) for f, t in zip(found, true, strict=True))
 
 
+def scored_truth(record: Dataset, target: Target) -> Any:
+    """Return what :func:`errors` compares an estimate of ``record`` with."""
+    return record.targets if target == "targets" else target_truth(record.truth, target)
+
+
+def errors(estimate: Any, truth: Any, target: Target) -> int:
+    """Return the errors of ``estimate`` against ``truth`` (:func:`scored_truth`), in the unit of
+    ``target``."""
+    if target == "targets":
+        return target_errors(estimate, truth)
+    if target in SERIES_TARGETS:
+        return series_error(estimate, truth, target)
+    return shd(estimate, truth, target)
+
+
 def empty_estimate(record: Dataset, target: Target) -> Any:
     """The empty graph of ``record`` in the form ``target`` scores; for ``targets``, the given
     targets alone."""
@@ -763,18 +778,10 @@ def evaluate(
     start = time.perf_counter()
     with andrey.config(backend="numpy", n_jobs=1), threadpool_limits(limits=1):
         for record in load_dataset(dataset):
-            empty = empty_estimate(record, spec.target)
-            if spec.target == "targets":
-                shds.append(target_errors(run(record), record.targets))
-                empties.append(target_errors(empty, record.targets))
-                continue
-            if spec.target in SERIES_TARGETS:
-                shds.append(series_error(run(record), record.truth, spec.target))
-                empties.append(series_error(empty, record.truth, spec.target))
-                continue
-            truth = target_truth(record.truth, spec.target)
-            shds.append(shd(run(record), truth, spec.target))
-            empties.append(shd(empty, truth, spec.target))
+            # Both are built before the fit, which may edit the data it gets.
+            truth, empty = scored_truth(record, spec.target), empty_estimate(record, spec.target)
+            shds.append(errors(run(record), truth, spec.target))
+            empties.append(errors(empty, truth, spec.target))
     ledger = recorded()
     cell = ledger["baselines"].get(method, {}).get(dataset, {})
     return CellResult(

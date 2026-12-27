@@ -10,6 +10,7 @@ comparisons with other packages and older Andrey builds live in `benchmarks/`.
 | `reference_parity.py` | Flag a published row where Andrey makes more errors than the reference package. |
 | `capture_baselines.py` | Record Andrey outputs in `tests/recovery/baselines/`; a recapture that changes a recorded value needs the `test-change-approved` label. |
 | `identity.py` | Hash every supported method's full output, to show a change returns the same bits. |
+| `method_change.py` | Compare one method's results on two commits: equal, fewer errors, or more. |
 | `release_identity.py` | Compare every identity fit and generated dataset with the previous release; `identity_base.py` names that release and the expected differences. |
 | `suite_outcomes.py` | Record each test's outcome, and check that a split run ran the whole suite. |
 | `profiler.py` | Time one method's fit and show where it spends its time. |
@@ -202,6 +203,81 @@ Any other difference fails, and the report lists each expected one that no fit s
 expected difference from the CHANGELOG, before a fit shows it, and never from a compare.
 
 `.github/workflows/release-gates.yml` runs all of it ([`DEVELOPMENT.md`](../DEVELOPMENT.md)).
+
+## Changes to a method
+
+`method_change.py` shows what a change to an existing method does to its results. It fits the method
+on the commit where the change leaves the release branch and on the one checked out, with the same
+arguments on the same datasets, scores both against the truth, and writes a record, which a pull
+request that changes results commits:
+
+```shell
+git fetch
+uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o qa/method_changes/BOSS.json
+uv run python -m qa.method_change --check origin/release/<x.y.z>    # the committed records; no fit
+```
+
+Comparing BOSS took 6 to 8 minutes on 16 cores of an AMD EPYC 7713. `--jobs` sets how many fits run
+at a time.
+
+The datasets are the method's in the quality gate, from 400 seeds in each setting that the gate does
+not use, without the ASIA network and the Sachs data, which no seed generates. A method for one
+table of independent rows is fitted without background knowledge and with each kind of edge
+knowledge it takes, made from the true graph over the observed variables: 30% of the true edges
+`required`, 10% of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true
+pairs and as many others `allowed`, three `tiers` that hold every variable, and three `tiers` that
+hold a random half of them. A method for linear-Gaussian data also has a setting with denser graphs
+and, where it takes them, settings with categorical columns, missing values, and `n_starts`. What
+the command does not cover:
+
+- For the time-series methods, the methods for several environments, groups, or datasets, CAM-UV,
+  GIN, `cpcm_graph`, the nonlinear tests of PC, and the mixed-data options, it compares only what the
+  gate scores of its own call (for a time-series graph, the links), with no knowledge and no option.
+- No setting has path or confounder claims.
+- The calls set some arguments themselves, such as `alpha`, and `restrict="pc"` for RSMAX2, so a new
+  default of one of them shows as `equal`.
+
+Without knowledge, the errors are the gate's. With knowledge, they are the endpoint marks that
+differ from what the data and the knowledge determine: for a CPDAG, and for a DAG that the gate
+scores by its class (CALM), the true class with every direction the knowledge implies; for a PAG,
+the one that exact tests give with the knowledge; for any other graph, the true one. So a guess
+about an endpoint that nothing determines is an error. The old commit's package chooses the
+arguments and scores both sides; the settings and the gate's code are the checked-out ones.
+
+| Verdict | Meaning | Exit status |
+|---|---|---|
+| `incomplete` | Some setting has no dataset that both builds fit. | 1 |
+| `equal` | Every output has the same digest (`digest` in `qa/identity.py`). | 0 |
+| `graphs equal` | Every graph has the same digest, and the report names the other parts that differ. | 1 |
+| `fewer errors` | Clearly fewer errors in at least one setting, and not `worse`. | 0 |
+| `no fewer errors` | No setting has clearly fewer errors, and none clearly more. | 1 |
+| `worse` | Clearly more errors in some setting or in the sum over the settings, or the new build fails on a dataset the old one fits. | 1 |
+
+Fewer or more is clear by an exact paired sign-flip test on a setting's datasets, whose 5% level is
+divided among the settings and the two directions; each seed's sum over the settings is tested for
+more errors at the same level. With the 18 settings of BOSS and GRaSP, a setting needs at least 10
+datasets whose errors differ before it can be called either way. The test assumes that, when a
+change has no effect on the errors, each difference is as likely to be a gain as a loss of the same
+size. A change that often gains one error and rarely loses many breaks this assumption and can pass,
+so always read the report's loss columns: the datasets with more errors, and the largest increase.
+
+The report also counts the fits of each side that raised an error, and the seeds for which the
+generator has no dataset. A fit that only the new build makes is no gain. A `TypeError` means that
+the build does not take an argument of the call; a missing package, too little memory, or a bug such
+as an `AttributeError` stops the command instead. Each process fits many datasets in turn, and we
+have not checked whether a fit can change a later one.
+
+The `method-change` workflow runs `--check` on each record that a pull request adds or changes, with
+the base branch's copy of the command. A record passes when it is complete and does not contradict
+itself, its errors give the verdict it states, that verdict is `equal` or `fewer errors`, its new
+commit is in the pull request's history and its old one is where that commit left the base, and no
+later commit of the pull request changes `src/andrey`. For a change that gives a method another kind
+of knowledge or data, only the job's answer counts: a check run from the change's own checkout
+expects the settings of the changed code. Merging the base branch keeps a record valid, and an edit
+made inside a merge commit is not seen. The reviewer checks what the job cannot: that the right
+methods have records (the job prints the method of each), that nothing outside `src/andrey` changes
+the results, such as another NumPy version, and, when in doubt about the errors, that a new run on
+the record's two commits gives them again.
 
 ## Suite outcomes
 
