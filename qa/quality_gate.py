@@ -596,6 +596,16 @@ def target_errors(found: list[list[int]], true: list[list[int]]) -> int:
     return sum(set_errors(set(f), set(t)) for f, t in zip(found, true, strict=True))
 
 
+def errors(estimate: Any, record: Dataset, target: Target) -> int:
+    """Return the errors of ``estimate`` against the truth of ``record``, in the unit of
+    ``target``."""
+    if target == "targets":
+        return target_errors(estimate, record.targets)
+    if target in SERIES_TARGETS:
+        return series_error(estimate, record.truth, target)
+    return shd(estimate, target_truth(record.truth, target), target)
+
+
 def empty_estimate(record: Dataset, target: Target) -> Any:
     """The empty graph of ``record`` in the form ``target`` scores; for ``targets``, the given
     targets alone."""
@@ -707,18 +717,8 @@ def evaluate(
     start = time.perf_counter()
     with andrey.config(backend="numpy", n_jobs=1), threadpool_limits(limits=1):
         for record in load_dataset(dataset):
-            empty = empty_estimate(record, spec.target)
-            if spec.target == "targets":
-                shds.append(target_errors(run(record), record.targets))
-                empties.append(target_errors(empty, record.targets))
-                continue
-            if spec.target in SERIES_TARGETS:
-                shds.append(series_error(run(record), record.truth, spec.target))
-                empties.append(series_error(empty, record.truth, spec.target))
-                continue
-            truth = target_truth(record.truth, spec.target)
-            shds.append(shd(run(record), truth, spec.target))
-            empties.append(shd(empty, truth, spec.target))
+            shds.append(errors(run(record), record, spec.target))
+            empties.append(errors(empty_estimate(record, spec.target), record, spec.target))
     ledger = recorded()
     cell = ledger["baselines"].get(method, {}).get(dataset, {})
     return CellResult(

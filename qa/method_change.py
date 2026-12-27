@@ -6,19 +6,23 @@ are the same for every change to that method:
     uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o record.json
     uv run python -m qa.method_change --check record.json --base origin/release/<x.y.z>
 
-``src/`` of both commits is exported from git, each side fits in processes of its own that import
-its package, and one process scores both, so a change to a metric cannot favor its own side. A fit
-is one worker and one BLAS thread on the numpy backend, as in the quality gate.
+``src/`` of both commits is exported from git, and each side fits in processes of its own that
+import its package. One process that imports the old build's package then scores both sides, so a
+change to a metric or an orientation rule cannot favor the build that makes it. A fit is one worker
+and one BLAS thread on the numpy backend, as in the quality gate.
 
-**Settings.** The datasets are the quality gate's generated regimes for the method, at the gate's
-sizes, from :data:`SEEDS`, which the gate does not use. Each size is fitted without background
-knowledge and with each kind of :data:`KNOWLEDGE` the method takes, made from the true graph. The
-larger size of a linear-Gaussian regime also has denser graphs, and the smaller one the method's
-other ways in, where it has them: categorical columns, missing values, and ``n_starts``.
+**Settings.** The datasets are the generated ones of the method's gate check, at the gate's sizes,
+from :data:`SEEDS`, which the gate does not use. Each is fitted without background knowledge and,
+where the method's own call takes it, with each kind of :data:`KNOWLEDGE`, made from the true graph.
+The larger size of the linear-Gaussian regime also has denser graphs, and the smaller one the
+method's other ways in, where it has them: categorical columns, missing values, and ``n_starts``.
+The other checks, such as those of time series and of data in environments, run the gate's own call.
 
-**Errors.** Without knowledge, a fit's error is the gate's SHD. With knowledge it is the
-endpoint-aware SHD to the true DAG, or to the true MAG with hidden variables, because knowledge
-directs edges that the CPDAG or PAG of the truth leaves open, and directing one rightly is no error.
+**Errors.** Without knowledge, a fit's error is the gate's (:func:`qa.quality_gate.errors`). With
+knowledge it is the endpoint-aware SHD to what the data and the knowledge determine: the MPDAG of
+the true graph under the knowledge for a method scored as a CPDAG, so an edge rightly left
+undirected is no error, the true DAG for one that identifies it, and the true MAG with hidden
+variables.
 
 **Rule.** When the hash of every output is equal (:func:`qa.identity.digest`), the verdict is
 ``equal`` and nothing is compared. When every graph is equal and other values differ, it is
@@ -27,8 +31,8 @@ each dataset, and an exact paired sign-flip test (:func:`sign_flip`) judges each
 :data:`LEVEL` divided by the number of settings, half of it per direction. The verdict is ``worse``
 when some setting has more errors, or a dataset the old build fits and the new one does not;
 ``fewer errors`` when some setting has fewer and none is worse; and ``no fewer errors`` otherwise.
-``equal`` and ``fewer errors`` pass. A fit that raises, or runs longer than :data:`FIT_SECONDS`, is
-recorded by the name of its error and is never scored.
+``equal`` and ``fewer errors`` pass. A fit that raises is recorded by the name of its error and is
+never scored.
 
 **Record.** The file holds both commits, the seeds, a digest of each setting's data and of its
 outputs on each side, every error, the machine, and the verdict. ``--check`` fits nothing. It
@@ -42,7 +46,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import contextlib
 import difflib
 import functools
 import io
@@ -50,15 +53,13 @@ import json
 import multiprocessing
 import os
 import pickle
-import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
-from collections.abc import Generator
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,7 @@ import andrey
 from andrey import GraphStructure, Knowledge, data, metrics
 from andrey.core import ARROW, NULL, TAIL
 from andrey.core.backend import usable_cpus
+from andrey.core.knowledge import mpdag, resolve
 from andrey.data import missingness
 from andrey.data.latent import marginal
 from andrey.spec import REGISTRY, MethodSpec, get_spec
@@ -81,16 +83,23 @@ ROOT = Path(__file__).resolve().parents[1]
 SEEDS = range(1000, 1400)
 #: The chance that a change with no effect on the errors is called better, or worse, in any setting.
 LEVEL = 0.05
-#: The longest a fit may run, where the platform has an alarm signal.
-FIT_SECONDS = 1800
+#: The gate's datasets that are not generated from a seed's own graph: a published network, and
+#: measured data.
+FIXED = ("asia", "sachs")
+#: The gate checks without settings, and why.
+REFUSED = {"J-PCMCI+": "its generator skips seeds, so a seed does not give one dataset"}
+#: The targets whose methods' own call takes the options and knowledge of :func:`settings`.
+GRAPH_TARGETS = ("cpdag", "dag", "pag", "projection")
 
-#: The kinds of background knowledge, each made from the true graph, with the part it sets.
+#: The kinds of background knowledge, each made from the true graph, with the part it sets. A kind's
+#: position seeds its draws, so a new one goes last.
 KNOWLEDGE = {
     "required": "required",
     "forbidden": "forbidden",
     "allowed": "allowed",
     "allowed-wide": "allowed",
     "tiers": "tiers",
+    "tiers-half": "tiers",
 }
 #: The share of the true edges that ``required`` lists, and of the other ordered pairs that
 #: ``forbidden`` lists.
@@ -113,56 +122,46 @@ PASSING = ("equal", "fewer errors")
 
 @dataclass(frozen=True)
 class Setting:
-    """One regime and size, and the way the method is used on it."""
+    """A dataset of the gate, by its id, and the way the method is used on it."""
 
-    regime: str
-    d: int
-    n: int
+    dataset: str
     use: str = "plain"
 
     @property
     def name(self) -> str:
-        return f"{self.regime}_d{self.d} {self.use}"
+        return f"{self.dataset} {self.use}"
 
 
-def spec_of(method: str) -> MethodSpec:
-    """Return the registry entry of a method named as in the gate."""
-    call = identity.FITS[method].call
+def spec_of(method: str) -> MethodSpec | None:
+    """Return the registry entry of a method that is fitted through its own public call, and
+    ``None`` for a check that runs the gate's call."""
+    call = identity.FITS[method].call if method in identity.FITS else None
     while isinstance(call, functools.partial):
         call = call.func
     name = getattr(call, "__name__", "")
-    if name not in REGISTRY:
-        raise ValueError(f"no settings for {method}: its harness call takes no options")
-    return get_spec(name)
+    own = name in REGISTRY and qg.CHECKS[method].target in GRAPH_TARGETS
+    return get_spec(name) if own else None
 
 
 def settings(method: str) -> tuple[Setting, ...]:
-    """Return the settings of ``method``, the same for every change to it.
-
-    Raises
-    ------
-    ValueError
-        If no dataset of the method's gate check comes from a regime of :data:`qa.datasets.REGIMES`,
-        or the harness fits the method through a call that takes no other arguments.
-    """
-    cells = []
-    for name, config in (qd.IDS[i] for i in qg.SUPPORTED[method].datasets):
-        if name in qd.REGIMES:
-            size = qd.DATASETS[name].info.configs[config]
-            cells.append((name, size["d"], size["n"]))
-    if not cells:
-        raise ValueError(f"no settings for {method}: its gate data is not of a plain regime")
+    """Return the settings of ``method``, the same for every change to it; raise ``ValueError`` for
+    a method of :data:`REFUSED`."""
+    if method in REFUSED:
+        raise ValueError(f"no settings for {method}: {REFUSED[method]}")
+    cells = [i for i in qg.CHECKS[method].datasets if qd.IDS[i][0] not in FIXED]
     spec = spec_of(method)
+    if spec is None:
+        return tuple(Setting(cell) for cell in cells)
     uses = ["plain", *(use for use, part in KNOWLEDGE.items() if part in spec.knowledge)]
-    out = [Setting(*cell, use) for cell in cells for use in uses]
-    if cells[0][0] == "linear_gauss_er":
-        out.append(Setting(*cells[-1], "dense"))
+    out = [Setting(cell, use) for cell in cells for use in uses]
+    if qd.IDS[cells[0]][0] == "linear_gauss_er":
+        out.append(Setting(cells[-1], "dense"))
         others = {
             "categorical": "categorical" in spec.data_kinds,
             "missing": "missing" in spec.data_kinds,
             "n_starts": any(p.name == "n_starts" for p in spec.params),
         }
-        out += [Setting(*cells[0], use) for use, offered in others.items() if offered]
+        out += [Setting(cells[0], use) for use, offered in others.items() if offered]
     return tuple(out)
 
 
@@ -171,10 +170,10 @@ def knowledge(use: str, truth: GraphStructure, seed: int) -> Knowledge:
 
     ``required`` lists :data:`REQUIRED_SHARE` of the directed edges, ``forbidden``
     :data:`FORBIDDEN_SHARE` of the ordered pairs without one, ``allowed`` exactly the adjacent
-    pairs, ``allowed-wide`` those and as many others, and ``tiers`` :data:`N_TIERS` groups of a
-    causal order.
+    pairs, ``allowed-wide`` those and as many others, ``tiers`` :data:`N_TIERS` groups of a causal
+    order, and ``tiers-half`` those groups of a random half of the variables.
     """
-    rng = np.random.default_rng([seed, list(KNOWLEDGE).index(use)])
+    rng, part = np.random.default_rng([seed, list(KNOWLEDGE).index(use)]), KNOWLEDGE[use]
     marks = truth.to_numpy()
     directed = (marks == TAIL) & (marks.T == ARROW)
 
@@ -182,12 +181,15 @@ def knowledge(use: str, truth: GraphStructure, seed: int) -> Knowledge:
         kept = rng.permutation(len(pairs))[:count]
         return [(int(a), int(b)) for a, b in pairs[np.sort(kept)]]
 
-    if use == "tiers":
+    if part == "tiers":
         order: list[int] = []
         while len(order) < len(marks):  # the nodes whose causes are all placed, by column
             left = np.setdiff1d(np.arange(len(marks)), order)
             order += left[~directed[np.ix_(left, left)].any(axis=0)].tolist()
-        return Knowledge(tiers=[part.tolist() for part in np.array_split(order, N_TIERS)])
+        if use == "tiers-half":
+            kept = rng.permutation(len(order))[: len(order) // 2]
+            order = [node for node in order if node in kept]
+        return Knowledge(tiers=[tier.tolist() for tier in np.array_split(order, N_TIERS)])
     if use == "required":
         edges = np.argwhere(directed)
         return Knowledge(required=some(edges, max(1, round(REQUIRED_SHARE * len(edges)))))
@@ -210,36 +212,49 @@ def finest(truth: GraphStructure, target: qg.Target) -> GraphStructure:
 def problem(method: str, setting: Setting, seed: int) -> tuple[qd.Dataset, dict[str, Any]]:
     """Return the dataset of ``setting`` at ``seed`` and the arguments of the method's call."""
     arguments = dict(ARGUMENTS.get(method, {}))
+    regime, config = qd.IDS[setting.dataset]
+    size = qd.DATASETS[regime].info.configs[config]
     if setting.use == "categorical":
-        sample = data.sample_discrete(d=setting.d, n=setting.n, seed=seed)
-        arguments["categorical"] = list(range(setting.d))
+        sample = data.sample_discrete(d=size["d"], n=size["n"], seed=seed)
+        dataset = qd.Dataset(np.asarray(sample.data), sample.graph, seed=seed)
+        arguments["categorical"] = list(range(size["d"]))
+    elif setting.use == "dense":
+        kwargs = qd.regime_kwargs(regime, size["d"], size["n"], seed)
+        sample = data.sample_scm(**{**kwargs, "density": DENSE})
+        dataset = qd.Dataset(sample.data, sample.graph, seed=seed)
     else:
-        sizes = qd.regime_kwargs(setting.regime, setting.d, setting.n, seed)
-        if setting.use == "dense":
-            sizes["density"] = DENSE
-        sample = data.sample_scm(**sizes)
-    x = np.asarray(sample.data)
+        (dataset,) = qd.DATASETS[regime].build(**size, seeds=range(seed, seed + 1))
+        if dataset.seed != seed:
+            raise RuntimeError(f"{setting.dataset} has no dataset at seed {seed}")
     if setting.use == "missing":
-        x = np.where(
-            missingness.generate(x, missingness.mcar(MISSING_RATE), seed=seed).mask, np.nan, x
-        )
-        offered = {p.name: p.choices or () for p in spec_of(method).params}["missing"]
-        arguments["missing"] = offered[0]
+        x = np.asarray(dataset.data)
+        mask = missingness.generate(x, missingness.mcar(MISSING_RATE), seed=seed).mask
+        dataset = replace(dataset, data=np.where(mask, np.nan, x))
+        (option,) = (p for p in spec_of(method).params if p.name == "missing")
+        arguments["missing"] = option.choices[0]
     if setting.use == "n_starts":
         arguments["n_starts"] = N_STARTS
     if setting.use in KNOWLEDGE:
-        truth = finest(sample.graph, qg.SUPPORTED[method].target)
+        truth = finest(dataset.truth, qg.CHECKS[method].target)
         arguments["knowledge"] = knowledge(setting.use, truth, seed)
-    return qd.Dataset(x, sample.graph, seed=seed), arguments
+    return dataset, arguments
 
 
-def error(marks: np.ndarray, kind: Any, truth: GraphStructure, method: str, use: str) -> int:
-    """Return the errors of a fitted graph, by the measure of its setting."""
-    target = qg.SUPPORTED[method].target
-    estimate = GraphStructure.from_numpy(marks, kind=kind)
-    if use in KNOWLEDGE:
-        return int(metrics.shd(estimate, finest(truth, target), endpoint_aware=True))
-    return int(qg.shd(estimate, qg.target_truth(truth, target), target))
+def determined(truth: GraphStructure, target: qg.Target, given: Knowledge) -> GraphStructure:
+    """Return what the data and the knowledge ``given`` determine of ``truth``."""
+    if target != "cpdag":
+        return finest(truth, target)
+    constraints = resolve(given, truth.n_nodes, None, method="the comparison")
+    marks = mpdag(metrics.to_cpdag(truth).to_numpy(), constraints)
+    return GraphStructure.from_numpy(marks, kind="cpdag")
+
+
+def error(estimate: Any, dataset: qd.Dataset, target: qg.Target, given: Knowledge | None) -> int:
+    """Return the errors of an estimate, fitted with the knowledge ``given`` or without any."""
+    if given is None:
+        return int(qg.errors(estimate, dataset, target))
+    truth = determined(dataset.truth, target, given)
+    return int(metrics.shd(estimate, truth, endpoint_aware=True))
 
 
 # ==================================================================================================
@@ -247,48 +262,27 @@ def error(marks: np.ndarray, kind: Any, truth: GraphStructure, method: str, use:
 # ==================================================================================================
 
 
-@contextlib.contextmanager
-def _limit(seconds: int) -> Generator[None]:
-    """Raise ``TimeoutError`` after ``seconds``, where the platform has an alarm signal."""
-    if not hasattr(signal, "SIGALRM"):
-        yield
-        return
-
-    def stop(signum: int, frame: Any) -> None:
-        raise TimeoutError
-
-    old = signal.signal(signal.SIGALRM, stop)
-    signal.alarm(seconds)
-    try:
-        yield
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, old)
-
-
 def fit(method: str, setting: Setting, seed: int) -> dict[str, Any]:
-    """Fit one dataset; return its digest, and the output's graph, hash, and parts, or the name of
-    the error the fit raised."""
+    """Fit one dataset; return its digest, and the estimate, its hash, and its parts, or the name
+    of the error the fit raised."""
     dataset, arguments = problem(method, setting, seed)
     out: dict[str, Any] = {"data": identity.dataset_digest(dataset)}
+    call = identity.FITS[method].call if spec_of(method) else qg.CHECKS[method].fit
     try:
-        with (
-            andrey.config(backend="numpy", n_jobs=1),
-            threadpool_limits(limits=1),
-            _limit(FIT_SECONDS),
-        ):
-            result = identity.FITS[method].call(dataset.data, **arguments)
+        with andrey.config(backend="numpy", n_jobs=1), threadpool_limits(limits=1):
+            result = call(dataset.data, **arguments)
     except Exception as failure:  # the record names it, and the rule counts it
         name = type(failure).__name__
         return {**out, "failed": name, "hash": name, "graph_hash": name, "parts": {}}
-    graph = result.structure
+    whole = identity.digest(result)
+    # A gate call through a benchmark adapter returns what the gate scores, not a method's output.
+    is_output = hasattr(result, "structure")
     return {
         **out,
-        "marks": graph.to_numpy(),
-        "kind": graph.kind,
-        "hash": identity.digest(result),
-        "graph_hash": identity.graph_digest(result),
-        "parts": identity.parts(result),
+        "estimate": getattr(result, "structure", result),
+        "hash": whole,
+        "graph_hash": identity.graph_digest(result) if is_output else whole,
+        "parts": identity.parts(result) if is_output else {"estimate": whole},
     }
 
 
@@ -301,27 +295,13 @@ def fit_all(method: str, jobs: int) -> dict[tuple[str, int], dict[str, Any]]:
         return {(s.name, seed): f.result() for (s, seed), f in zip(tasks, futures)}
 
 
-def fit_side(method: str, jobs: int, out: Path) -> None:
-    """Write the fits of the imported package, with its directory and the machine, to ``out``."""
+def fit_side(method: str, jobs: int, folder: Path) -> None:
+    """Write the machine, the seconds, and the fits of the imported package to ``folder``."""
     start = time.perf_counter()
     rows = fit_all(method, jobs)
-    header = {
-        "package": str(Path(andrey.__file__).resolve().parent),
-        "seconds": round(time.perf_counter() - start),
-        "machine": release_identity.machine(identity.header({}, 0, 0, 1)),
-        "peak_memory_mb": _peak_memory_mb(),
-    }
-    out.write_bytes(pickle.dumps((header, rows)))
-
-
-def _peak_memory_mb() -> int | None:
-    """Return the largest memory of one fitting process, or ``None`` where it is not reported."""
-    try:
-        import resource
-    except ImportError:
-        return None
-    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    return round(peak / (1024**2 if sys.platform == "darwin" else 1024))
+    seconds = round(time.perf_counter() - start)
+    machine = release_identity.machine(identity.header({}, 0, 0, 1))
+    (folder / "fits.pickle").write_bytes(pickle.dumps((machine, seconds, rows)))
 
 
 # ==================================================================================================
@@ -337,52 +317,52 @@ def commit(name: str) -> str:
     return git("rev-parse", "--verify", f"{name}^{{commit}}").decode().strip()
 
 
-def run_side(method: str, name: str, jobs: int, folder: Path) -> tuple[dict, dict]:
-    """Export ``src/`` of the commit ``name`` to ``folder`` and fit it there."""
-    with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", name, "src"))) as archive:
-        archive.extractall(folder, filter="data")
-    out = folder / "fits.pickle"
-    command = [sys.executable, "-m", "qa.method_change", method]
-    command += ["--fit-side", str(out), "--jobs", str(jobs)]
-    env = {**os.environ, "PYTHONPATH": str(folder / "src")}
-    subprocess.run(command, cwd=ROOT, env=env, check=True)
-    header, rows = pickle.loads(out.read_bytes())
-    if header["package"] != str((folder / "src" / "andrey").resolve()):
-        raise RuntimeError(f"the fits of {name} imported {header['package']}")
-    return header, rows
+def run_step(step: str, method: str, package: Path, folder: Path, jobs: int) -> None:
+    """Run ``step``, ``fit`` or ``score``, in a process that imports the package under
+    ``package``."""
+    command = [sys.executable, "-m", "qa.method_change", method, "--jobs", str(jobs)]
+    env = {**os.environ, "PYTHONPATH": str(package)}
+    subprocess.run([*command, f"--{step}", str(folder)], cwd=ROOT, env=env, check=True)
 
 
 def compare(method: str, old: str, new: str, jobs: int) -> dict[str, Any]:
-    """Fit both commits and return the record."""
+    """Fit both commits, score them with the old one's package, and return the record."""
     harness = release_identity.clean_commit(ROOT)
     old, new = commit(old), commit(new)
-    headers, rows = {}, {}
     with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary)
         for side, name in (("old", old), ("new", new)):
             print(f"fitting {method} at {name} ({side})", flush=True)
-            folder = Path(temporary) / side
-            folder.mkdir()
-            headers[side], rows[side] = run_side(method, name, jobs, folder)
-    if headers["old"]["machine"] != headers["new"]["machine"]:
-        raise RuntimeError("the two sides ran on different machines or packages")
+            exported = io.BytesIO(git("archive", "--format=tar", name, "src"))
+            with tarfile.open(fileobj=exported) as archive:
+                archive.extractall(folder / side, filter="data")
+            run_step("fit", method, folder / side / "src", folder / side, jobs)
+        run_step("score", method, folder / "old" / "src", folder, jobs)
+        scored = json.loads((folder / "scored.json").read_text())
     record = {
         "method": method,
         "old": old,
         "new": new,
         "harness": harness,
         "seeds": [SEEDS.start, SEEDS.stop],
-        "machine": {
-            **headers["old"]["machine"],
-            "jobs": jobs,
-            "seconds": [headers[side]["seconds"] for side in ("old", "new")],
-            "peak_memory_mb": [headers[side]["peak_memory_mb"] for side in ("old", "new")],
-        },
-        "settings": {
-            setting.name: judge_fits(method, setting, rows["old"], rows["new"])
-            for setting in settings(method)
-        },
+        **scored,
     }
     return {**record, "verdict": verdict(record)[0]}
+
+
+def score_sides(method: str, jobs: int, folder: Path) -> None:
+    """Write the machine and each setting's part of the record to ``folder``, from the fits of both
+    sides there."""
+    machines, seconds, rows = zip(
+        *(pickle.loads((folder / side / "fits.pickle").read_bytes()) for side in ("old", "new"))
+    )
+    if machines[0] != machines[1]:
+        raise RuntimeError("the two sides ran on different machines or packages")
+    scored = {
+        "machine": {**machines[0], "jobs": jobs, "seconds": seconds},
+        "settings": {s.name: judge_fits(method, s, *rows) for s in settings(method)},
+    }
+    (folder / "scored.json").write_text(json.dumps(scored))
 
 
 def judge_fits(method: str, setting: Setting, old: dict, new: dict) -> dict[str, Any]:
@@ -394,9 +374,10 @@ def judge_fits(method: str, setting: Setting, old: dict, new: dict) -> dict[str,
         If the two builds, or this process, generate different data for a seed.
     """
     pairs = [(old[setting.name, seed], new[setting.name, seed]) for seed in SEEDS]
+    target = qg.CHECKS[method].target
     scored: tuple[list, list] = [], []
     for seed, pair in zip(SEEDS, pairs):
-        dataset, _ = problem(method, setting, seed)
+        dataset, arguments = problem(method, setting, seed)
         digest = identity.dataset_digest(dataset)
         if {row["data"] for row in pair} != {digest}:
             raise RuntimeError(f"the data of {setting.name} at seed {seed} differ between builds")
@@ -404,7 +385,7 @@ def judge_fits(method: str, setting: Setting, old: dict, new: dict) -> dict[str,
             errors.append(
                 row["failed"]
                 if "failed" in row
-                else error(row["marks"], row["kind"], dataset.truth, method, setting.use)
+                else error(row["estimate"], dataset, target, arguments.get("knowledge"))
             )
     changed = {
         part
@@ -415,7 +396,6 @@ def judge_fits(method: str, setting: Setting, old: dict, new: dict) -> dict[str,
     return {
         "data": identity.digest([row["data"] for row, _ in pairs]),
         "outputs": [identity.digest([pair[side]["hash"] for pair in pairs]) for side in (0, 1)],
-        "outputs_changed": sum(a["hash"] != b["hash"] for a, b in pairs),
         "graphs_changed": sum(a["graph_hash"] != b["graph_hash"] for a, b in pairs),
         "parts_changed": sorted(changed),
         "old_errors": scored[0],
@@ -525,8 +505,11 @@ def check(record: dict[str, Any], base: str, head: str) -> list[str]:
         if {len(cell["old_errors"]), len(cell["new_errors"])} != {len(SEEDS)}:
             problems.append(f"{name} does not have one error per seed and build")
     fork = git("merge-base", base, head).decode().strip()
-    if code_change(record["old"], record["new"]) != code_change(fork, head):
-        problems.append("the code changed after the run: run the command again")
+    try:
+        if code_change(record["old"], record["new"]) != code_change(fork, head):
+            problems.append("the code changed after the run: run the command again")
+    except subprocess.CalledProcessError:
+        problems.append("a commit of the record is gone from the history: run the command again")
     if found not in PASSING:
         problems.append(f"the verdict is {found!r}")
     return problems
@@ -542,7 +525,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", type=Path, metavar="RECORD", help="check a record; fits nothing")
     ap.add_argument("--base", help="with --check, the branch the change goes into")
     ap.add_argument("--head", default="HEAD", help="with --check, the change (default: HEAD)")
-    ap.add_argument("--fit-side", type=Path, help=argparse.SUPPRESS)
+    ap.add_argument("--fit", type=Path, help=argparse.SUPPRESS)
+    ap.add_argument("--score", type=Path, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.check:
         if not args.base:
@@ -552,10 +536,13 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join([*verdict(record)[1], *(f"FAILED: {line}" for line in problems)]))
         print("failed" if problems else "passed")
         return 1 if problems else 0
-    if args.method not in qg.SUPPORTED:
-        ap.error(f"name one method of {list(qg.SUPPORTED)}")
-    if args.fit_side:
-        fit_side(args.method, args.jobs, args.fit_side)
+    if args.method not in qg.CHECKS or args.method in REFUSED:
+        ap.error(f"name one method of {[name for name in qg.CHECKS if name not in REFUSED]}")
+    if folder := args.fit or args.score:
+        # An editable install of another tree must not stand in for the exported package.
+        if not Path(andrey.__file__).is_relative_to(os.environ["PYTHONPATH"]):
+            raise RuntimeError(f"imported {andrey.__file__}")
+        (fit_side if args.fit else score_sides)(args.method, args.jobs, folder)
         return 0
     if not args.old or not args.out:
         ap.error("a comparison needs --old and -o")

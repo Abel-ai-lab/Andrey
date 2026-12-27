@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import itertools
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -12,6 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from andrey import metrics
 from andrey.core.knowledge import resolve, violates
 from qa import method_change as mc
 from qa import quality_gate as qg
@@ -24,7 +26,6 @@ def cell(old: list, new: list, graphs: bool = True) -> dict[str, Any]:
     return {
         "data": "data",
         "outputs": ["old", "new"],
-        "outputs_changed": 1,
         "graphs_changed": int(graphs),
         "parts_changed": ["graph" if graphs else "score"],
         "old_errors": old,
@@ -61,8 +62,8 @@ def test_sign_flip_matches_every_choice_of_signs() -> None:
         ([FEWER, MORE], "worse"),
         # The old build fits every dataset and the new one loses one: a lost fit is never an error
         # count, and no gain elsewhere makes up for it.
-        ([FEWER, cell([3] * COUNT, ["TimeoutError"] + [3] * (COUNT - 1))], "worse"),
-        ([FEWER, cell(["TimeoutError"] + [3] * (COUNT - 1), [3] * COUNT)], "fewer errors"),
+        ([FEWER, cell([3] * COUNT, ["MemoryError"] + [3] * (COUNT - 1))], "worse"),
+        ([FEWER, cell(["MemoryError"] + [3] * (COUNT - 1), [3] * COUNT)], "fewer errors"),
     ],
 )
 def test_the_rule(cells: list[dict], expected: str) -> None:
@@ -70,19 +71,20 @@ def test_the_rule(cells: list[dict], expected: str) -> None:
     assert mc.verdict(record)[0] == expected
 
 
-def test_every_kind_of_knowledge_a_method_takes_is_fitted_at_every_size() -> None:
-    covered = 0
-    for method in qg.SUPPORTED:
-        try:
-            settings = mc.settings(method)
-        except ValueError:
+def test_every_check_of_the_gate_has_settings_or_a_reason() -> None:
+    for method in qg.CHECKS:
+        if method in mc.REFUSED:
+            with pytest.raises(ValueError, match="no settings"):
+                mc.settings(method)
             continue
-        covered += 1
-        parts = {part for part in mc.KNOWLEDGE.values() if part in mc.spec_of(method).knowledge}
-        for size in {(s.regime, s.d) for s in settings}:
-            uses = {s.use for s in settings if (s.regime, s.d) == size}
+        settings = mc.settings(method)
+        spec = mc.spec_of(method)
+        parts = {part for part in mc.KNOWLEDGE.values() if spec and part in spec.knowledge}
+        assert settings, method
+        for dataset in {s.dataset for s in settings}:
+            uses = {s.use for s in settings if s.dataset == dataset}
+            assert "plain" in uses, method
             assert parts == {mc.KNOWLEDGE[use] for use in uses & set(mc.KNOWLEDGE)}, method
-    assert covered, "no method has settings"
 
 
 @pytest.mark.parametrize("method", ["BOSS", "FCI"])
@@ -92,9 +94,42 @@ def test_the_true_graph_meets_the_knowledge(method: str, use: str) -> None:
     dataset, arguments = mc.problem(method, setting, 0)
     marks = mc.finest(dataset.truth, qg.SUPPORTED[method].target).to_numpy()
     knowledge = arguments["knowledge"]
-    constraints = resolve(knowledge, len(marks), None, method=mc.spec_of(method).name)
+    constraints = resolve(knowledge, len(marks), None, method="the test")
     assert knowledge != type(knowledge)()
     assert not violates(marks, constraints)
+    listed = sum(len(tier) for tier in knowledge.tiers)
+    assert listed == {"tiers": len(marks), "tiers-half": len(marks) // 2}.get(use, 0)
+
+
+@pytest.mark.parametrize("use", mc.KNOWLEDGE)
+def test_an_edge_the_knowledge_leaves_open_is_no_error(use: str) -> None:
+    setting = next(s for s in mc.settings("BOSS") if s.use == use)
+    added = 0
+    for seed in range(5):
+        dataset, arguments = mc.problem("BOSS", setting, seed)
+        given = arguments["knowledge"]
+        target = mc.determined(dataset.truth, "cpdag", given)
+        assert mc.error(target, dataset, "cpdag", given) == 0
+        assert qg.directed(target) <= qg.directed(dataset.truth)
+        # The class without the knowledge misses exactly the directions the knowledge gives.
+        plain = metrics.to_cpdag(dataset.truth)
+        missed = len(qg.directed(target) - qg.directed(plain))
+        assert mc.error(plain, dataset, "cpdag", given) == missed
+        added += missed
+    assert (added == 0) == use.startswith("allowed"), "allowed pairs direct nothing"
+
+
+@pytest.mark.parametrize(
+    "method", ["GES", "FCI", "GIES", "ICP", "AGES", "PCMCI", "Granger", "UT-IGSP targets"]
+)
+def test_a_dataset_and_its_errors_are_the_gates(method: str) -> None:
+    setting, check = mc.settings(method)[0], qg.CHECKS[method]
+    (record,) = qg.load_dataset(setting.dataset, count=1)
+    dataset, _ = mc.problem(method, setting, record.seed)
+    found = mc.fit(method, setting, record.seed)
+    assert found["data"] == mc.identity.dataset_digest(record)
+    expected = qg.errors(check.fit(record.data), record, check.target)
+    assert mc.error(found["estimate"], dataset, check.target, None) == expected
 
 
 def test_the_same_build_gives_equal_outputs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -111,8 +146,8 @@ def test_a_failed_fit_is_recorded_by_name(monkeypatch: pytest.MonkeyPatch) -> No
     def fails(x: np.ndarray, **arguments: Any) -> None:
         raise MemoryError
 
-    monkeypatch.setitem(mc.identity.FITS, "BOSS", mc.identity.Fit(fails))
-    assert mc.fit("BOSS", mc.Setting("linear_gauss_er", 5, 50), 0)["failed"] == "MemoryError"
+    monkeypatch.setitem(qg.CHECKS, "GIES", replace(qg.CHECKS["GIES"], fit=fails))
+    assert mc.fit("GIES", mc.settings("GIES")[0], 0)["failed"] == "MemoryError"
 
 
 @pytest.fixture
@@ -168,6 +203,9 @@ def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> Non
     assert len(mc.check(altered, old, new)) == 2, "the verdict differs, and it does not pass"
     shorter = {**record, "settings": {names[0]: settings[names[0]]}}
     assert any("settings or seeds" in line for line in mc.check(shorter, old, new))
+
+    rebased = {**record, "new": "0" * 40}
+    assert any("gone from the history" in line for line in mc.check(rebased, old, new))
 
     repository.git("checkout", "-q", "-b", "release", old)
     release = commit(b="x = 2\n")
