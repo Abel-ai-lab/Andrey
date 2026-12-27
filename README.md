@@ -182,9 +182,6 @@ Install Andrey's agent skill: make sure the andrey-core package is installed, ru
   [changelog](https://andrey.abel.ai/docs/changelog.html).
 - [Roadmap](https://andrey.abel.ai/docs/roadmap.html): the planned work, stage by stage.
 
-Linux is supported; macOS and Windows install and run on the CPU, with no guarantee yet
-([Testing](https://andrey.abel.ai/docs/ci.html)). Apple GPUs are not supported in the alpha.
-
 ## Citing, license, contributing
 
 If you use Andrey in your work, please cite it, or use the

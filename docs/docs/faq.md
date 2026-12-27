@@ -42,15 +42,9 @@ GitHub, and building from source.
 
 ### Which operating systems does it support?
 
-| | Linux | macOS | Windows |
-|---|:---:|:---:|:---:|
-| Installs and runs on the CPU | ✓ | ✓ | ✓ |
-| Full test suite | ✓ | ✗ | ✗ |
-| GPU speedups (CUDA) | ✓ | ✗ | ✗ |
-
-Linux is supported; macOS and Windows install and run on the CPU, with no guarantee yet
-([Testing](ci.md)). On demand, CI checks the install, the command line, and small fits on macOS and
-Windows on the CPU, and the unit tests on macOS; the rest of the test suite there is planned.
+Linux, macOS, and Windows. [Testing](ci.md) lists the machines the tests run on. The GPU speedups
+need Linux and an NVIDIA GPU (CUDA). The last digits of a result, and rarely a graph, can differ
+between systems.
 
 The defaults of the speed cutoffs, such as how large a pass must be to use the worker processes, are
 measured on Linux servers. On another machine, run `andrey calibrate` once and set the values it

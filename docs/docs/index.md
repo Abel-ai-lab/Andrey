@@ -31,8 +31,7 @@ pip install andrey-core
 
 The first call downloads 853 cells' measurements of 11 proteins, and PC learns a graph over them;
 [Getting started](guides/getting-started.md#learn-a-graph) reads the result. Andrey needs Python
-3.11 or later. Linux is supported; macOS and Windows install and run on the CPU, with no guarantee
-yet ([Testing](ci.md)).
+3.11 or later.
 
 ::::{grid} 1 2 3 3
 :gutter: 3

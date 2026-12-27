@@ -163,6 +163,12 @@ names its pull request.
   identity fit against the previous release, the generated datasets, the public names, and a scan
   for secrets. `cross-platform.yml` with `suite: full` runs the suite and the identity fits on macOS
   and Windows. `qa.identity --part K/N` splits a method's fits by generated dataset. ([#1578])
+- macOS and Windows are supported, beside Linux. The last digits of a result, and rarely a graph,
+  can differ between systems. `andrey config` no longer reports a level of support for the system:
+  its JSON output has no `support` key. ([#1579])
+- `wgcm` and `pcm` with `regression="boosting"` round the targets they compute from other fits
+  before boosted trees are fit to them, so fewer of their p-values differ between macOS and Linux.
+  Their p-values change; those of the other regressions do not. ([#1579])
 
 ### Deprecated
 
@@ -209,6 +215,8 @@ names its pull request.
 - `rcd` gives the same bits for C- and Fortran-ordered `X`, so selecting columns as `X[:, order]` no
   longer changes weights in the last digits on rare data. Results for non-C-contiguous `X` can
   differ from before in the last digits. ([#1562])
+- A dataset download is tried again, after 1 and 3 seconds, when the server is busy or briefly
+  failing (HTTP 429, 500, 502, 503, or 504). ([#1579])
 
 ## [0.21.0] - 2026-12-03
 
@@ -4057,3 +4065,4 @@ First alpha release.
 [#1574]: https://github.com/Abel-ai-lab/Andrey/pull/1574
 [#1576]: https://github.com/Abel-ai-lab/Andrey/pull/1576
 [#1578]: https://github.com/Abel-ai-lab/Andrey/pull/1578
+[#1579]: https://github.com/Abel-ai-lab/Andrey/pull/1579

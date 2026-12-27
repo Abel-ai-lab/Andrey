@@ -28,6 +28,7 @@ import numbers
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 import uuid
 import zipfile
@@ -828,9 +829,21 @@ def cache_dir(data_home: str | os.PathLike[str] | None = None) -> Path:
 
 
 def fetch(url: str) -> bytes:
-    """Return the bytes at ``url``, an ``https://`` address."""
+    """Return the bytes at ``url``, an ``https://`` address.
+
+    An answer that the server is busy or briefly failing, such as 503, is retried after 1 and 3
+    seconds; any other error is raised at once.
+    """
     if not url.startswith("https://"):
         raise ValueError(f"a dataset source must be an https:// URL, got {url!r}")
+    for wait in (1.0, 3.0):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as err:
+            if err.code not in (429, 500, 502, 503, 504):
+                raise
+            time.sleep(wait)
     with urllib.request.urlopen(url, timeout=60) as response:
         return response.read()
 

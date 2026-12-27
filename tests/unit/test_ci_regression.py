@@ -664,3 +664,51 @@ def test_variance_shift_brings_the_mean_ratio_to_one():
 def test_invalid_settings_raise(cls, options, match):
     with pytest.raises(ValueError, match=match):
         cls(_chain(20), **options)
+
+
+@pytest.mark.parametrize(("cls", "options"), [(cr.WGCM, {}), (cr.PCM, {"n_splits": 1})])
+def test_the_last_bits_of_the_fits_do_not_reach_the_boosted_trees(cls, options, monkeypatch):
+    """Every boosting reads the same target when the fitted values before it move by one unit in
+    the last place, as they do between systems."""
+    fit, rng = cls._fit_boosting, np.random.default_rng(0)
+
+    def run(nudge):
+        targets = []
+
+        def spy(features, target, folds):
+            targets.append(target.copy())
+            predict = fit(features, target, folds)
+            return lambda rows: nudge(predict(rows))
+
+        monkeypatch.setattr(cls, "_fit_boosting", staticmethod(spy))
+        return cls(_nonlinear(), regression="boosting", seed=0, **options)(0, 1, [2]), targets
+
+    plain, targets = run(lambda fitted: fitted)
+    moved, moved_targets = run(
+        lambda fitted: np.nextafter(fitted, rng.choice([-np.inf, np.inf], len(fitted)))
+    )
+    assert len(targets) == len(moved_targets) == 5
+    for target, moved_target in zip(targets, moved_targets, strict=True):
+        np.testing.assert_array_equal(moved_target, target)
+    assert moved == pytest.approx(plain, abs=1e-12)
+
+
+def test_a_mean_is_not_rounded():
+    """Without conditioning variables PCM's fits are means, whose residuals of a constant are 0."""
+    test = cr.PCM(_chain(20), regression="boosting", seed=0)
+    target = np.full(6, 0.75 + 2.0**-32)
+    assert not test._residual(target, np.empty((6, 0)), computed=True).any()
+
+
+@pytest.mark.parametrize("target", [np.zeros(5), np.full(5, 3.0), np.array([0.5, -0.25, 0.0])])
+def test_rounding_keeps_a_target_it_can_represent(target):
+    np.testing.assert_array_equal(cr._rounded(target), target)
+
+
+@pytest.mark.parametrize("scale", [2.0**-300, 1e-13, 1.0, 1e200])
+def test_a_computed_target_loses_its_last_bits_at_any_size(scale):
+    """Values one unit in the last place apart round alike, and small ones do not round to 0."""
+    target = np.random.default_rng(0).normal(size=200) * scale
+    rounded = cr._rounded(target)
+    np.testing.assert_array_equal(cr._rounded(np.nextafter(target, np.inf)), rounded)
+    np.testing.assert_allclose(rounded, target, rtol=0, atol=1e-8 * scale)
