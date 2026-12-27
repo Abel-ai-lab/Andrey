@@ -15,9 +15,11 @@ import pytest
 from threadpoolctl import threadpool_limits
 
 from andrey.core import _bitset
-from andrey.core.knowledge import Constraints
+from andrey.core.knowledge import Constraints, compatible_dag
+from andrey.core.orient import dag2cpdag
 from andrey.core.score import BICScore
 from andrey.core.score_delta import DeltaBICScore
+from andrey.core.structure import endpoint_marks
 from andrey.search import _parallel as par
 from andrey.search import _parallel_ges as pg
 from andrey.search import operators as ops
@@ -1042,3 +1044,62 @@ def test_kept_reach_sets_match_a_fresh_traversal(seed):
     for key, seen in reach.items():
         if not seen & changed:
             assert key in kept, (seed, key)
+
+
+def _backward_from(edges, x, **kwargs):
+    """The class the deletions reach from the DAG of ``edges``, and the class they start from."""
+    p = x.shape[1]
+    dag = np.zeros((p, p), dtype=bool)
+    for cause, effect in edges:
+        dag[cause, effect] = True
+    start = dag2cpdag(endpoint_marks(dag))
+    found = pg.run_ges(
+        start.copy(),
+        BICScore(x),
+        p,
+        None,
+        workers=1,
+        ranks=list(range(p)),
+        forward=False,
+        **kwargs,
+    )
+    return found, start
+
+
+def _orthogonal_noise(p: int) -> np.ndarray:
+    noise = np.random.default_rng(1).normal(size=(500, p))
+    return np.linalg.qr(noise - noise.mean(axis=0))[0] * np.sqrt(500)
+
+
+def test_the_backward_phase_ends_at_a_graph_with_too_many_deletions_to_score():
+    # Deleting 0 -> 2 leaves 1 to 5 an undirected clique, which has more deletions to score than the
+    # first graph, whose edges out of 1 and 2 are directed. The deletion of 6 - 7 gains less, so it
+    # comes second.
+    clique = [(a, b) for a in range(1, 6) for b in range(a + 1, 6)]
+    x = _orthogonal_noise(8)
+    x[:, 7] += 0.05 * x[:, 6]
+    for cause, effect in clique:
+        x[:, effect] += 0.9 * x[:, cause]
+    edges = [*clique, (0, 2), (6, 7)]
+    found, start = _backward_from(edges, x)
+    assert not found[0, 2] and not found[2, 0] and not found[6, 7]
+    first = sum(pg.backward_work_per_target(8, pg.neighborhood_state(start)))
+    found, _ = _backward_from(edges, x, max_work=first)
+    assert not found[0, 2] and not found[2, 0] and found[6, 7]
+    found, _ = _backward_from(edges, x, max_work=first - 1)
+    np.testing.assert_array_equal(found, start)
+
+
+def test_each_deletion_leaves_a_class_with_a_dag_the_order_allows():
+    # 0 -> 1 <- 2 with 0 -> 2. Deleting 0 - 2 makes 1 a collider, which no DAG has with 1 before 2.
+    x = _orthogonal_noise(4)
+    x[:, 1] += x[:, 0] + x[:, 2]
+    before = np.zeros((4, 4), dtype=bool)
+    before[1, 3] = before[3, 2] = before[1, 2] = True
+    none = np.zeros_like(before)
+    known = Constraints(none, none, np.full(4, -1))
+    edges = [(0, 1), (0, 2), (1, 2)]
+    free, start = _backward_from(edges, x, constraints=known)
+    assert compatible_dag(free, known, before) is None
+    kept, _ = _backward_from(edges, x, constraints=known, precedence=before)
+    np.testing.assert_array_equal(kept, start)

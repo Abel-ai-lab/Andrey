@@ -229,8 +229,10 @@ class Knowledge:
     With ``allowed``, GES can direct edges against the true DAG on any number of rows, even when the
     pairs are exactly the true ones: its path to the right graph can add an edge that a later step
     removes, and the pairs rule that edge out [9]_. The same can happen in ``gfci``, which starts
-    from GES, and in ``grasp`` and ``grasp_fci``. Give ``allowed`` to ``pc`` or ``fci`` instead:
-    they only remove edges, so they never need one outside the true pairs.
+    from GES. Give ``allowed`` to ``pc`` or ``fci`` instead: they only remove edges, so they never
+    need one outside the true pairs. ``boss`` and ``grasp`` first search without the pairs; on
+    simulated data with the true pairs they directed edges wrongly in fewer graphs than without
+    knowledge, and ``boss_fci`` and ``grasp_fci`` in about as many.
 
     A method whose result is a CPDAG directs every edge the knowledge decides and then applies
     Meek's rules R1-R4 [1]_, R4 being needed only with background knowledge. For a CPDAG and
@@ -1051,3 +1053,19 @@ def admits(cpdag: np.ndarray, constraints: Constraints) -> bool:
         return bool(np.array_equal(cpdag_of_pdag(oriented), cpdag))
     except ValueError:
         return False
+
+
+def compatible_dag(
+    cpdag: np.ndarray, constraints: Constraints, before: np.ndarray
+) -> np.ndarray | None:
+    """``[parent, child]`` of a DAG in the class ``cpdag`` that satisfies the constraints and that
+    some order with ``a`` ahead of ``b`` at every ``before[a, b]`` allows, or ``None`` when the
+    class has none."""
+    from .orient import pdag2dag
+
+    if not admits(cpdag, constraints):
+        return None
+    try:
+        return (pdag2dag(mpdag(cpdag, constraints), before) == ARROW).T
+    except ValueError:
+        return None

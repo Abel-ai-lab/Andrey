@@ -2,6 +2,9 @@
 
 A depth-bounded search of tucks (:func:`_dfs`) relaxes a variable order; each variable's parents
 come from its persistent grow-shrink tree, BOSS's :class:`~andrey.search.boss.GrowShrinkTree`.
+When background knowledge forbids an edge or orders two variables, BOSS's sweeps follow the tucks;
+when it forbids an edge without ordering its ends, a first search that may use that edge picks the
+starting order (:func:`_search_from`).
 Scores are negated local scores, so the search maximizes. The search runs on the columns sorted by
 tie rank (:func:`~andrey.search.boss.ranked_score`), so a variable's index is its tie rank. The
 algorithm and its reference are described on :func:`andrey.grasp`.
@@ -18,9 +21,12 @@ from andrey.core.knowledge import Constraints
 from andrey.search.boss import (
     SCORE_EPS,
     GrowShrinkTree,
+    exact_sum,
+    first_order,
     permutation_search,
     precedence_sort,
 )
+from andrey.search.boss import _search_from as sweep_from
 
 
 def _settled(tree: GrowShrinkTree, prefix: set[int], parents: list[int]) -> float:
@@ -100,6 +106,11 @@ class _Order:
     def len(self) -> int:
         return len(self.order)
 
+    def reorder(self, order: list[int]) -> None:
+        """Replace the permutation; the parent sets and scores stay those of the old one."""
+        self.order = order
+        self._positions_dirty = True
+
     def _rebuild_positions(self) -> None:
         self._positions = {y: i for i, y in enumerate(self.order)}
         self._positions_dirty = False
@@ -133,21 +144,20 @@ def _tuck(i: int, j: int, order: _Order) -> None:
 def _update(i: int, j: int, order: _Order, gsts: list[GrowShrinkTree]) -> tuple[int, float]:
     """Re-score the span ``[j, i]`` after a tuck; return the edge-count and total-score deltas."""
     edge_bump = 0
-    old_score = 0.0
-    new_score = 0.0
+    changes: list[float] = []  # summed exactly, so two orders of one DAG differ by 0
     prefix = set(order.order[:j])
     for k in range(j, i + 1):
         z = order.get(k)
         z_parents = order.get_parents(z)
         edge_bump -= len(z_parents)
-        old_score += order.get_local_score(z)
+        changes.append(-order.get_local_score(z))
         z_parents.clear()
         local_score = _settled(gsts[z], prefix, z_parents)
         order.set_local_score(z, local_score)
         edge_bump += len(z_parents)
-        new_score += local_score
+        changes.append(local_score)
         prefix.add(z)
-    return edge_bump, new_score - old_score
+    return edge_bump, exact_sum(changes)
 
 
 def _is_covered(x: int, y_parent_set: set[int], order: _Order) -> bool:
@@ -193,14 +203,16 @@ def _dfs(
     gsts: list[GrowShrinkTree],
     rng: random.Random,
     before: np.ndarray | None = None,
+    gained: float = 0.0,
 ) -> bool:
     """Search tucks for a score-improving chain; return ``True`` when one is applied.
 
     ``chain`` holds the DAGs of the chain of tucks that led to this order, its own DAG included.
     Visits variables and their parents in shuffled order: any edge at the first level, covered
-    edges below. A tuck that raises the total negated score by more than ``SCORE_EPS`` is kept
-    (returns ``True``); one that changes it by an amount in ``(-SCORE_EPS, SCORE_EPS]``, to a DAG
-    not yet in the chain, is recursed through (bounded by ``depth``) before it is rolled back.
+    edges below. ``gained`` is what the chain so far changed the total negated score by. A tuck
+    after which the chain raises it by more than ``SCORE_EPS`` is kept (returns ``True``), so every
+    chain taken improves the score; another one that does not lower it by ``SCORE_EPS`` or more, to
+    a DAG not yet in the chain, is recursed through (bounded by ``depth``) before it is rolled back.
     A tuck that puts ``b`` before ``a`` where ``before[a, b]`` is rolled back unscored. Returns
     ``False`` when no chain improves the score.
     """
@@ -224,18 +236,43 @@ def _dfs(
                     _restore(order, j, cache)
                     continue
             edge_bump, score_bump = _update(i, j, order, gsts)
-            if score_bump > SCORE_EPS:
+            if gained + score_bump > SCORE_EPS:
                 order.bump_edges(edge_bump)
                 return True
             if depth > 0 and score_bump > -SCORE_EPS:
                 key = _dag_key(order)
                 if key not in chain:
                     chain.add(key)
-                    if _dfs(depth - 1, chain, order, gsts, rng, before):
+                    if _dfs(depth - 1, chain, order, gsts, rng, before, gained + score_bump):
                         return True
                     chain.remove(key)
             _restore(order, j, cache)
     return False
+
+
+def _grow_shrink(order: _Order, gsts: list[GrowShrinkTree]) -> None:
+    """Set every variable's parents and local score from the variables before it in ``order``."""
+    order.edges = 0
+    prefix: set[int] = set()
+    for y in order.order:
+        y_parents = order.get_parents(y)
+        y_parents.clear()
+        order.set_local_score(y, _settled(gsts[y], prefix, y_parents))
+        order.bump_edges(len(y_parents))
+        prefix.add(y)
+
+
+def _tuck_all(
+    order: _Order,
+    gsts: list[GrowShrinkTree],
+    depth: int,
+    rng: random.Random,
+    before: np.ndarray | None,
+) -> None:
+    """Grow-shrink every variable of ``order``, then tuck until no chain improves the score."""
+    _grow_shrink(order, gsts)
+    while _dfs(depth - 1, {_dag_key(order)}, order, gsts, rng, before):
+        pass
 
 
 def _search_from(
@@ -244,21 +281,36 @@ def _search_from(
     gsts: list[GrowShrinkTree],
     depth: int,
     before: np.ndarray | None,
+    known: Constraints | None = None,
 ) -> _Order:
-    """Grow-shrink every variable of an ``rng``-shuffled order, then tuck until none improves."""
-    order = _Order(n_features, rng, gsts, before)
-    prefix: set[int] = set()
-    for i in range(n_features):
-        y = order.get(i)
-        y_parents = order.get_parents(y)
-        local_score = _settled(gsts[y], prefix, y_parents)
-        order.set_local_score(y, local_score)
-        order.bump_edges(len(y_parents))
-        prefix.add(y)
+    """Grow-shrink every variable of an ``rng``-shuffled order, then tuck until none improves.
 
-    while _dfs(depth - 1, {_dag_key(order)}, order, gsts, rng, before):
-        pass
-    return order
+    A tuck needs an edge of the current DAG, and a tuck that breaks ``before`` is not taken. Without
+    knowledge that DAG has an edge for every dependence the order leaves. Under ``known``, the DAG
+    leaves out a forbidden parent, and ``before`` can block every tuck out of a worse order, so the
+    tucks can stop where moving one variable improves the score. Knowledge that forbids an edge or
+    orders two variables therefore adds BOSS's sweeps (:func:`~andrey.search.boss._search_from`):
+    they move one variable at a time to its best position, and the tucks resume from the order they
+    reach, until neither improves the score. The search then starts from the order of
+    :func:`~andrey.search.boss.first_order`, whose first search is the tucks.
+    """
+    order = _Order(n_features, rng, gsts, before)
+    if known is None or before is None or not (known.forbidden | known.precedence()).any():
+        _tuck_all(order, gsts, depth, rng, before)
+        return order
+
+    def tucks(trees: list[GrowShrinkTree]) -> tuple[list[int], dict[int, list[int]]]:
+        _tuck_all(order, trees, depth, rng, before)
+        return order.order, order.parents
+
+    order.reorder(first_order(list(order.order), gsts, before, known, tucks))
+    while True:
+        _tuck_all(order, gsts, depth, rng, before)
+        moved = list(order.order)
+        sweep_from(moved, rng, gsts, before)
+        if moved == order.order:
+            return order
+        order.reorder(moved)
 
 
 def grasp(
@@ -323,8 +375,10 @@ def grasp(
         Background knowledge: each variable's parents exclude the forbidden ones and include the
         required ones, and every order the search visits keeps
         :meth:`~andrey.core.knowledge.Constraints.precedence`: the seeded starting order is
-        rearranged as little as possible to keep it, and a tuck that breaks it is not taken. The
-        CPDAG is then narrowed by the knowledge (:func:`~andrey.core.knowledge.mpdag`).
+        rearranged to keep it, and a tuck that breaks it is not taken. BOSS's sweeps then follow the
+        tucks, and under a forbidden edge that a visited order allows, a first search that may use
+        it picks the starting order (:func:`_search_from`). The CPDAG is then narrowed by the
+        knowledge (:func:`~andrey.core.knowledge.mpdag`).
     sources : tuple of int
         Columns no other column may cause, such as an environment index: they lead the starting
         order, a tuck that puts a column before them is not taken
@@ -345,9 +399,13 @@ def grasp(
     """
 
     def run_start(
-        start: int, rng: random.Random, gsts: list[GrowShrinkTree], before: np.ndarray | None
+        start: int,
+        rng: random.Random,
+        gsts: list[GrowShrinkTree],
+        before: np.ndarray | None,
+        known: Constraints | None,
     ) -> dict[int, list[int]]:
-        return _search_from(len(gsts), rng, gsts, depth, before).parents
+        return _search_from(len(gsts), rng, gsts, depth, before, known).parents
 
     return permutation_search(
         data,

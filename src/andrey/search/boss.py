@@ -10,25 +10,30 @@ variable's index is its tie rank. The algorithm and its reference are described 
 
 from __future__ import annotations
 
+import math
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 import numpy as np
 import numpy.typing as npt
 
-from andrey.core import GraphStructure
-from andrey.core.knowledge import Constraints, mpdag
+from andrey.core import GraphStructure, backend
+from andrey.core.knowledge import Constraints, compatible_dag, mpdag
 from andrey.core.orient import dag2cpdag, orient_out_of, to_structure
 from andrey.core.score import MIXED_SCORES, LocalScore, make_score
 from andrey.core.score_delta import DeltaBICScore, FullScoreDelta, make_delta
 from andrey.core.seeding import start_rng
 from andrey.core.structure import endpoint_marks
 from andrey.core.ties import tie_mask, tie_ranks
+from andrey.search._parallel_ges import run_ges
 from andrey.search.operators import check_parent_cap
 
 # Fixed absolute score tolerance for numerical ties.
 SCORE_EPS = 1e-6
 _EPS = float(np.finfo(np.float64).eps)
+# The most deletions BOSS's second phase scores in a pass, by the estimate of the GES phase: about
+# a second of work.
+_MAX_DELETIONS = 1 << 16
 
 
 def ranked_score(
@@ -719,6 +724,40 @@ def _unsettled(
     return list(unsettled.values())
 
 
+def exact_sum(terms: Iterable[float]) -> float:
+    """The sum of ``terms``, rounded once: large scores that cancel leave a small change intact.
+
+    ``NaN``, which no comparison accepts, when infinite scores of both signs meet.
+    """
+    try:
+        return math.fsum(terms)
+    except ValueError:
+        return math.nan
+
+
+def _exact_gains(
+    i: int, v_leaves: list[_Leaf], without: list[_Leaf | None], with_v: list[_Leaf | None]
+) -> list[float]:
+    """Each position's score in :func:`_sweep` minus the current one, summed exactly.
+
+    :func:`_sweep`'s running sums can differ in their last digits between two orders of one DAG,
+    which at large scores is more than ``SCORE_EPS``. Here such orders differ by exactly ``0``, and
+    a move gains the change of one fixed total, so no sequence of improving moves returns to an
+    order it left.
+    """
+    p = len(without)
+    gains = [0.0] * (p + 1)
+    for step, last in ((1, p), (-1, 0)):  # the positions after ``i``, then those before it
+        changes: list[float] = []
+        for j in range(i + step, last + step, step):
+            passed = j - 1 if step == 1 else j  # the variable the move to ``j`` jumps last
+            a, b = without[passed], with_v[passed]
+            if a is not None and b is not None and a is not b:
+                changes += (a.score, -b.score) if step == 1 else (b.score, -a.score)
+            gains[j] = exact_sum([*changes, v_leaves[j].score, -v_leaves[i].score])
+    return gains
+
+
 def _better_mutation(
     v: int,
     order: list[int],
@@ -736,7 +775,8 @@ def _better_mutation(
     eligible. When the leaves' score bounds leave a comparison open (:func:`_unsettled`), those
     leaves' bounds are tightened (:meth:`_Leaf.tighten`), then, if that is not enough, the leaves
     are scored in full, and the positions scored again, so the move is the one full local scores
-    choose.
+    choose. When only the rounding of the sums leaves a comparison open, exact sums decide it
+    (:func:`_exact_gains`).
     """
     i = positions[v]
     p = len(order)
@@ -748,10 +788,12 @@ def _better_mutation(
         scores, v_leaves, without, with_v, bound_sum, abs_sum = _sweep(v, i, order, gsts)
         if before is not None:
             scores = [s if lo <= j <= hi else -np.inf for j, s in enumerate(scores)]
-        if bound_sum == 0.0 or _decided(scores, i, bound_sum + 2 * (p + 2) * _EPS * abs_sum):
+        if _decided(scores, i, bound_sum + 2 * (p + 2) * _EPS * abs_sum):
             break
-        unsettled = _unsettled(scores, i, v_leaves, without, with_v)
+        unsettled = _unsettled(scores, i, v_leaves, without, with_v) if bound_sum > 0.0 else []
         if not unsettled:
+            gains = _exact_gains(i, v_leaves, without, with_v)
+            scores = [g if lo <= j <= hi else -np.inf for j, g in enumerate(gains)]
             break
         if any(leaf.move is not None for leaf in unsettled):
             for leaf in unsettled:
@@ -785,10 +827,10 @@ def _search_state(
     constraints: Constraints | None,
     max_parents: int | None,
     cov: np.ndarray | None = None,
-) -> tuple[LocalScore, np.ndarray, list[GrowShrinkTree], np.ndarray | None]:
-    """A new search's score over the tie-ranked columns, its ranks, its trees, and its precedence.
+) -> tuple[LocalScore, np.ndarray, list[GrowShrinkTree], Constraints | None]:
+    """A new search's score over the tie-ranked columns, its ranks, its trees, and its knowledge.
 
-    The precedence (``before[a, b]``: ``a`` precedes ``b``) is ``None`` without ``constraints``.
+    The knowledge is ``constraints`` over the score's variables, ``None`` without them.
     A ``cov`` replaces the data's covariance in the linear-Gaussian BIC (:func:`ranked_score`).
     """
     score, ranks = ranked_score(
@@ -819,13 +861,14 @@ def _search_state(
                 max_parents=max_parents,
             )
         )
-    return score, ranks, gsts, ranked.precedence()
+    return score, ranks, gsts, ranked
 
 
 def permutation_search(
     data: np.ndarray,
     run_start: Callable[
-        [int, random.Random, list[GrowShrinkTree], np.ndarray | None], dict[int, list[int]]
+        [int, random.Random, list[GrowShrinkTree], np.ndarray | None, Constraints | None],
+        dict[int, list[int]],
     ],
     *,
     score_func: str,
@@ -843,15 +886,15 @@ def permutation_search(
     """Run ``n_starts`` permutation searches; return the best one's CPDAG and total score.
 
     Every start builds its own score, caches, and trees (:func:`_search_state`), and
-    ``run_start(start, rng, gsts, before)`` returns its parent sets over the score's variables,
-    with ``rng`` from :func:`~andrey.core.seeding.start_rng`. ``before`` holds the knowledge's
-    precedence and puts ``sources``, columns of ``data``, ahead of every other variable
-    (:func:`sources_ahead`). A start's total score is the sum of the full local scores of its
-    parent sets, lower is better, and a later start replaces the best one only when it scores
-    lower by more than ``SCORE_EPS``. The best parent sets' DAG, mapped back to the columns of
-    ``data``, is returned as its CPDAG, with the edges at ``sources`` directed out of them
-    (:func:`~andrey.core.orient.orient_out_of`) and narrowed by the knowledge. The other arguments
-    are those of :func:`boss`.
+    ``run_start(start, rng, gsts, before, known)`` returns its parent sets over the score's
+    variables, with ``rng`` from :func:`~andrey.core.seeding.start_rng`. ``before`` holds the
+    knowledge's precedence and puts ``sources``, columns of ``data``, ahead of every other variable
+    (:func:`sources_ahead`); ``known`` is the knowledge over the score's variables. A start's total
+    score is the sum of the full local scores of its parent sets, lower is better, and a later start
+    replaces the best one only when it scores lower by more than ``SCORE_EPS``. The best parent
+    sets' DAG, mapped back to the columns of ``data``, is returned as its CPDAG, with the edges at
+    ``sources`` directed out of them (:func:`~andrey.core.orient.orient_out_of`) and narrowed by the
+    knowledge. The other arguments are those of :func:`boss`.
     """
     X = np.asarray(data, dtype=np.float64)
     p = X.shape[1]
@@ -861,11 +904,11 @@ def permutation_search(
     check_parent_cap(
         None if constraints is None else constraints.required, max_parents, in_class=False
     )
-    best: tuple[dict[int, list[int]], float] | None = None
+    best: tuple[dict[int, list[int]], list[float]] | None = None
     for start in range(n_starts):
         # Each start builds its own score, caches, and trees, so a search of many starts holds
         # one start's state at a time.
-        score, ranks, gsts, before = _search_state(
+        score, ranks, gsts, known = _search_state(
             X,
             score_func,
             penalty_discount,
@@ -876,16 +919,15 @@ def permutation_search(
             max_parents,
             cov,
         )
+        before = None if known is None else known.precedence()
         before = sources_ahead(sorted(int(ranks[column]) for column in sources), p, before)
-        parents = run_start(start, start_rng(seed, start), gsts, before)
-        total = 0.0
-        for child in range(p):
-            total += score.score(child, parents[child])
-        if best is None or total < best[1] - SCORE_EPS:
-            best = (parents, total)
+        parents = run_start(start, start_rng(seed, start), gsts, before, known)
+        scores = [score.score(child, parents[child]) for child in range(p)]
+        if best is None or exact_sum([*scores, *(-old for old in best[1])]) < -SCORE_EPS:
+            best = (parents, scores)
         del score, gsts
     assert best is not None  # n_starts >= 1
-    parents, total = best
+    parents, scores = best
 
     dag = np.zeros((p, p), dtype=bool)
     for child in range(p):
@@ -896,7 +938,7 @@ def permutation_search(
         cpdag = orient_out_of(cpdag, sources)
     if constraints is not None:
         cpdag = mpdag(cpdag, constraints)
-    return to_structure(cpdag, kind="cpdag"), float(total)
+    return to_structure(cpdag, kind="cpdag"), float(sum(scores))
 
 
 def _search_from(
@@ -918,7 +960,11 @@ def _search_from(
             improved |= _better_mutation(v, order, gsts, positions, before)
         if not improved:
             break
+    return _project(order, gsts)
 
+
+def _project(order: Sequence[int], gsts: list[GrowShrinkTree]) -> dict[int, list[int]]:
+    """Each variable's grow-shrink parents among the variables before it in ``order``."""
     parents: dict[int, list[int]] = {}
     prefix: set[int] = set()
     for v in order:
@@ -927,6 +973,124 @@ def _search_from(
         parents[v] = pa
         prefix.add(v)
     return parents
+
+
+def forbids_unordered(known: Constraints) -> bool:
+    """Whether ``known`` forbids an edge without its precedence ordering the edge's two ends.
+
+    An order that contradicts such an edge is still visited, and its DAG leaves the edge out. A
+    forbidden edge the precedence implies is never missing: no visited order allows it.
+    """
+    return bool((known.forbidden & ~known.precedence().T).any())
+
+
+def without_unordered(gsts: list[GrowShrinkTree], before: np.ndarray) -> list[GrowShrinkTree]:
+    """The trees of ``gsts`` with only the parents ``before`` rules out left out.
+
+    ``before[a, b]`` (``a`` precedes ``b``) forbids the edge ``b -> a``. Each new tree keeps its
+    variable's required parents and shares the score, the deltas, and the parent cap of ``gsts``.
+    """
+    p = len(gsts)
+    trees: list[GrowShrinkTree] = []
+    for v, tree in enumerate(gsts):
+        required = set(tree.required)
+        candidates = [u for u in range(p) if u != v and not before[v, u] and u not in required]
+        trees.append(
+            GrowShrinkTree(
+                v,
+                tree.score,
+                tree.delta,
+                p,
+                candidates=candidates,
+                required=tree.required,
+                max_parents=tree.max_parents,
+            )
+        )
+    return trees
+
+
+def _class_of(parents: dict[int, list[int]]) -> np.ndarray:
+    """The CPDAG of the DAG with these parent sets."""
+    dag = np.zeros((len(parents), len(parents)), dtype=bool)
+    for child, chosen in parents.items():
+        dag[chosen, child] = True
+    return dag2cpdag(endpoint_marks(dag))
+
+
+def first_order(
+    order: list[int],
+    gsts: list[GrowShrinkTree],
+    before: np.ndarray,
+    known: Constraints,
+    search: Callable[[list[GrowShrinkTree]], tuple[list[int], dict[int, list[int]]]],
+) -> list[int]:
+    """The order a search under ``known`` starts from: ``order``, or one a first search finds.
+
+    A DAG leaves out a forbidden parent, so when ``known`` forbids an edge that a visited order
+    allows (:func:`forbids_unordered`), an order's DAG can lack edges the data need, and no move may
+    improve it. ``search`` then runs on trees that may use those edges (:func:`without_unordered`)
+    and returns its order and the parent sets of that order's DAG. That order is rearranged to fit a
+    DAG of the class that meets ``known`` and ``before``. When the class has none, the order stays
+    as it is: with true knowledge it still starts a more accurate search than ``order`` on simulated
+    data.
+    """
+    if not forbids_unordered(known):
+        return order
+    found, parents = search(without_unordered(gsts, before))
+    kept = Constraints(known.forbidden | before.T, known.required, known.tier)
+    dag = compatible_dag(_class_of(parents), kept, before)
+    return found if dag is None else precedence_sort(found, dag | before)
+
+
+def _delete_edges(
+    order: list[int],
+    parents: dict[int, list[int]],
+    gsts: list[GrowShrinkTree],
+    before: np.ndarray,
+    known: Constraints,
+) -> dict[int, list[int]]:
+    """BOSS's second phase: GES's deletions from the class of ``parents``, the DAG of ``order``.
+
+    Every deletion leaves a class that holds a DAG that meets the knowledge ``known`` and that an
+    order with ``before`` allows (:func:`~andrey.search._parallel_ges.run_ges`). Such a DAG of the
+    last class, and the parent sets of ``order`` rearranged to fit it (:func:`_project`), are the
+    candidates. The one with the lower total score is returned when it scores lower than ``parents``
+    by more than ``SCORE_EPS``, and ``parents`` otherwise. The number of deletions to score can
+    double with each undirected neighbor of a variable, so the phase ends at a class with an
+    estimated number above ``_MAX_DELETIONS``.
+    """
+    p = len(order)
+    score = gsts[0].score
+    kept = Constraints(known.forbidden | before.T, known.required, known.tier)
+    start = _class_of(parents)
+    with backend.one_blas_thread():
+        found = run_ges(
+            start,
+            score,
+            p,
+            None,
+            workers=1,
+            ranks=list(range(p)),
+            constraints=kept,
+            cap=gsts[0].max_parents,
+            forward=False,
+            precedence=before,
+            max_work=_MAX_DELETIONS,
+        )
+    dag = None if np.array_equal(found, start) else compatible_dag(found, kept, before)
+    if dag is None:
+        return parents
+    candidates = [_project(precedence_sort(order, dag | before), gsts)]
+    cap = gsts[0].max_parents
+    if cap is None or dag.sum(axis=0).max() <= cap:
+        candidates.append({child: np.flatnonzero(dag[:, child]).tolist() for child in range(p)})
+    current = [-score.score(child, parents[child]) for child in range(p)]
+    best, lowest = parents, -SCORE_EPS
+    for sets in candidates:
+        change = exact_sum([*current, *(score.score(child, sets[child]) for child in range(p))])
+        if change < lowest:
+            best, lowest = sets, change
+    return best
 
 
 def boss(
@@ -984,8 +1148,9 @@ def boss(
         Background knowledge: each variable's parents exclude the forbidden ones and include the
         required ones, and every order the search visits keeps
         :meth:`~andrey.core.knowledge.Constraints.precedence`, starting from the tie-rank order
-        rearranged as little as possible. The CPDAG is then narrowed by the knowledge
-        (:func:`~andrey.core.knowledge.mpdag`).
+        rearranged as little as possible. When that precedence orders any variables, each search
+        ends with GES's deletions (:func:`_delete_edges`). The CPDAG is then narrowed by the
+        knowledge (:func:`~andrey.core.knowledge.mpdag`).
     sources : tuple of int
         Columns no other column may cause, such as an environment index: they lead every order, a
         precedence each move keeps (:func:`sources_ahead`), and their edges are then directed out
@@ -1015,14 +1180,29 @@ def boss(
     """
 
     def run_start(
-        start: int, rng: random.Random, gsts: list[GrowShrinkTree], before: np.ndarray | None
+        start: int,
+        rng: random.Random,
+        gsts: list[GrowShrinkTree],
+        before: np.ndarray | None,
+        known: Constraints | None,
     ) -> dict[int, list[int]]:
         order = list(range(len(gsts)))
         if start > 0:
             rng.shuffle(order)
         if before is not None:
             order = precedence_sort(order, before)
-        return _search_from(order, rng, gsts, before)
+        if known is not None and before is not None:
+
+            def sweeps(trees: list[GrowShrinkTree]) -> tuple[list[int], dict[int, list[int]]]:
+                moved = list(order)
+                return moved, _search_from(moved, rng, trees, before)
+
+            order = first_order(order, gsts, before, known, sweeps)
+        parents = _search_from(order, rng, gsts, before)
+        # Only knowledge that orders the variables keeps a sweep from moving each one freely.
+        if known is not None and before is not None and known.precedence().any():
+            parents = _delete_edges(order, parents, gsts, before, known)
+        return parents
 
     return permutation_search(
         data,
