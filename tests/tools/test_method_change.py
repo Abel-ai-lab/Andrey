@@ -8,6 +8,7 @@ import os
 import pickle
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ import numpy as np
 import pytest
 import yaml
 
+import andrey
 from andrey import GraphStructure, Knowledge
 from andrey.constraint.fci import fci
 from andrey.core import ARROW, CIRCLE, TAIL, ci
@@ -253,6 +255,18 @@ def test_a_seed_without_a_dataset_is_no_fit_of_either_side(method, dataset, seed
     assert mc.score(method, *planned, found, found)[1:] == ([None, None], [])
 
 
+def test_a_build_fits_what_the_old_one_planned(tmp_path: Path, monkeypatch) -> None:
+    """The options of the new build's own method, which may have more, are not asked for."""
+    planned = [mc.plan("BOSS", mc.settings("BOSS")[0], seed) for seed in (1000, 1001)]
+    planned[1][3]["n_starts"] = 2
+    (tmp_path / "plan.pickle").write_bytes(pickle.dumps(planned))
+    monkeypatch.setattr(mc, "ProcessPoolExecutor", lambda jobs, **_: ThreadPoolExecutor(jobs))
+    monkeypatch.setenv("PYTHONPATH", str(Path(andrey.__file__).parents[1]))
+    mc.step("new", "BOSS", str(tmp_path), "1")
+    fitted = pickle.loads((tmp_path / "new.pickle").read_bytes())
+    assert [parts for _, parts in fitted] == [mc.fit("BOSS", *row)[1] for row in planned]
+
+
 def test_both_sides_run_with_the_same_seeds(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, str] = {}
     monkeypatch.setattr(mc.subprocess, "run", lambda *args, env, **kwargs: seen.update(env))
@@ -346,7 +360,7 @@ def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> Non
         ({"cell": {**SAME, "data": "x"}}, "other fields"),
         ({"cell": cell(ERRORS[1:], ERRORS[1:])}, "no valid result"),
         ({"cell": cell(ERRORS, after((-6, 30)))}, "no valid result"),
-        ({"cell": cell(ERRORS, after((2500, 30)))}, "no valid result"),
+        ({"cell": cell(ERRORS, after((60 * 59, 30)))}, "no valid result"),
         ({"cell": cell([True] * COUNT, [False] * COUNT)}, "no valid result"),
         ({"cell": cell([0.5] * COUNT, ERRORS)}, "no valid result"),
         ({"cell": cell(ERRORS, ["\n::error::"] * COUNT)}, "no valid result"),

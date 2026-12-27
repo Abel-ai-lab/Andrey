@@ -55,7 +55,7 @@ SEEDS = range(1000, 1400)
 #: Divided by the number of settings and by the two directions, the level of each test.
 LEVEL = 0.05
 #: The most errors a record may state: every endpoint mark of the settings' largest graph.
-MAX_ERRORS = 50 * 49
+MAX_ERRORS = 60 * 59
 #: The gate's datasets whose graph no seed generates: a published network, and measured data.
 FIXED = ("asia", "sachs")
 #: The targets whose methods' own call takes the options and knowledge of :func:`settings`.
@@ -393,7 +393,7 @@ def sign_flip(differences: list[int]) -> tuple[float, float]:
     to be a gain as a loss of the same size, so the sum of the positive ones is distributed as a sum
     over random signs. The p-values are the chances of a sum this small, and this large; both are 1
     when every pair is equal. A change that often gains one error and rarely loses many breaks the
-    assumption: its p-value for fewer can be small although its mean error does not fall.
+    assumption and can pass, so the reader must look at the report's loss columns.
     """
     chances = np.ones(1)
     for size in (abs(d) for d in differences if d):
