@@ -6,6 +6,7 @@ import copy
 import itertools
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -115,8 +116,9 @@ def test_a_failed_fit_is_recorded_by_name(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 @pytest.fixture
-def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """A git repository in place of this one; the fixture's value commits a module's text."""
+def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A git repository in place of this one; the fixture's value commits the text of modules, and
+    its ``git`` attribute runs git there."""
 
     def git(*args: str) -> str:
         who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
@@ -135,12 +137,13 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
     git("init", "-q")
     monkeypatch.setattr(mc, "ROOT", tmp_path)
-    return commit
+    return SimpleNamespace(commit=commit, git=git)
 
 
-def test_the_check_ties_a_record_to_the_code(repository: Any) -> None:
-    old = repository(a="def f():\n    return 1\n", b="x = 1\n")
-    new = repository(a="def f():\n    return 2\n")
+def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> None:
+    commit = repository.commit
+    old = commit(a="def f():\n    return 1\n", b="x = 1\n")
+    new = commit(a="def f():\n    return 2\n")
     size = len(mc.SEEDS)
     names = [setting.name for setting in mc.settings("BOSS")]
     settings = {name: {**SAME, "outputs": ["one", "one"]} for name in names}
@@ -155,13 +158,19 @@ def test_the_check_ties_a_record_to_the_code(repository: Any) -> None:
     }
     assert mc.check(record, old, new) == []
 
-    documented = repository(a='def f():\n    """Say two."""\n    return 2  # two\n')
+    documented = commit(a='def f():\n    """Say two."""\n    return 2  # two\n')
     assert mc.check(record, old, documented) == []
 
-    edited = repository(a="def f():\n    return 3\n")
+    edited = commit(a="def f():\n    return 3\n")
     assert any("run the command again" in line for line in mc.check(record, old, edited))
 
     altered = {**record, "settings": {**settings, names[1]: cell([1] * size, [3] * size)}}
     assert len(mc.check(altered, old, new)) == 2, "the verdict differs, and it does not pass"
     shorter = {**record, "settings": {names[0]: settings[names[0]]}}
     assert any("settings or seeds" in line for line in mc.check(shorter, old, new))
+
+    repository.git("checkout", "-q", "-b", "release", old)
+    release = commit(b="x = 2\n")
+    repository.git("checkout", "-q", "-b", "pull-request", new)
+    repository.git("merge", "-q", "--no-edit", release)
+    assert mc.check(record, release, "HEAD") == [], "the merge changed another module"

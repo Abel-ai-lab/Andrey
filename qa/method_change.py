@@ -502,7 +502,8 @@ def code_change(old: str, new: str) -> list[str]:
     """Return what differs between the package's code at two commits: each changed module's diff,
     without comments, docstrings, and line numbers.
 
-    Merging the release branch into a pull request, or editing a docstring, leaves it as it was.
+    Editing a docstring leaves it as it was, and so does merging the release branch into a pull
+    request, unless the merge edits lines next to the change.
     """
     names = git("diff", "--name-only", "--no-renames", old, new, "--", "src/andrey").decode()
     out = []

@@ -57,7 +57,7 @@ Every task here runs on your own machine; none runs on GitHub.
 | Compare one method's accuracy before and after a change ([`qa/method_change.py`](../qa/README.md#changes-to-a-method)) | 16 cores, 32 GB of memory, and 50 GB of disk |
 | Speed numbers to publish | One machine with nothing else running and as many cores as the claim names |
 | GPU parity ([`tests/gpu`](../DEVELOPMENT.md#3-device-parity)) | A CUDA or MPS device |
-| Comparisons with [R](#the-r-lane) or Java packages | The language installed; the comparison's page names the version |
+| Comparisons with [R](#the-r-lane) or Java packages | R or Java installed |
 
 Slurm is optional. If you do not have a machine like this, open your pull request anyway and say so
 in it: we arrange the compute for its benchmark.

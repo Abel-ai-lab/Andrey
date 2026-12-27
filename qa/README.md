@@ -235,17 +235,23 @@ whose gate data comes from `REGIMES` in `qa/datasets.py` and refuses any other.
 A setting has clearly fewer or more errors by an exact paired sign-flip test on its datasets, whose
 5% level is divided among the settings and the two directions. In a simulation of 2,000 changes to
 16 settings, whose differences are those between two search seeds of BOSS and GRaSP, a change with
-no effect on the errors got `fewer errors` 2.1% of the time and `worse` 2.1%. A change that adds one
-error per dataset in one setting passed 0.4% of the time, and one that removes one passed 73%.
-Comparing BOSS took 369 s and GRaSP 384 s on 16 cores of an AMD EPYC 7713, with at most 7 GB of
-memory in use.
+no effect on the errors got `fewer errors` 2.1% of the time and `worse` 2.1%. A change that adds two
+errors to half of one setting's datasets passed 0.4% of the time, and one that removes two from half
+of them passed 73%. Comparing BOSS took 369 s and GRaSP 384 s on 16 cores of an AMD EPYC 7713, with
+at most 7 GB of memory in use.
+
+With 16 settings, a setting needs at least 10 datasets whose errors differ before it can be called
+either way, so the rule misses a rare loss, however large: 20 more errors on 2% of one setting's
+datasets, with nothing else changed, were called `worse` in 26% of 2,000 simulated changes. The
+report prints how many datasets have more errors in each setting; read that column too.
 
 `--check` fits nothing, so it is cheap enough for a pull request. It computes the verdict again from
 the record's errors, requires the settings and seeds to be this version's, and requires the code
-change between the record's two commits to be the pull request's own. Merging the release branch or
-editing a docstring keeps a record valid; any other edit to `src/andrey` needs a new run. The check
-cannot tell errors that were made up from errors that were measured, nor see the runs whose record
-was not committed: running the command again on the record's two commits is the remedy.
+change between the record's two commits to be the pull request's own. Editing a docstring keeps a
+record valid, and so does merging the release branch, unless the merge edits lines next to the
+change; any other edit to `src/andrey` needs a new run. The check cannot tell errors that were made
+up from errors that were measured, nor see the runs whose record was not committed: running the
+command again on the record's two commits is the remedy.
 
 ## Suite outcomes
 
