@@ -384,17 +384,19 @@ def _rule4(
 # ---- PDAG to DAG --------------------------------------------------------------------------------
 
 
-def pdag2dag(pdag: np.ndarray) -> np.ndarray:
+def pdag2dag(pdag: np.ndarray, before: np.ndarray | None = None) -> np.ndarray:
     """Return a consistent DAG extension of a PDAG (Dor & Tarsi), raising if none exists.
 
     Keeps every directed edge of the PDAG, then repeatedly removes the lowest-numbered node ``x``
     that has no outgoing directed edge and whose undirected neighbors are each adjacent to all
     neighbors of ``x`` (so orienting the remaining undirected edges into ``x`` adds no collider).
-    Raises ``ValueError`` when no such node exists: the PDAG admits no consistent extension, a DAG
-    with its skeleton, its v-structures, and its directed edges. When the undirected edges
-    among the nodes left hold a chordless cycle of four or more nodes, the message names it: every
-    orientation of such a cycle adds a v-structure or closes a directed cycle. Otherwise it names
-    the nodes left.
+    With ``before`` (``before[a, b]``: ``a`` precedes ``b``), a node is removed only once every node
+    it precedes is, so some order of the nodes keeps both the DAG and ``before``. Raises
+    ``ValueError`` when no such node exists: the PDAG admits no consistent extension, a DAG with its
+    skeleton, its v-structures, and its directed edges, or none that ``before`` allows. Without
+    ``before``, when the undirected edges among the nodes left hold a chordless cycle of four or
+    more nodes, the message names it: every orientation of such a cycle adds a v-structure or closes
+    a directed cycle. Otherwise it names the nodes left.
     """
     src = _validate_adjacency(pdag)
     n = src.shape[0]
@@ -404,9 +406,12 @@ def pdag2dag(pdag: np.ndarray) -> np.ndarray:
     out[directed] = TAIL
     out.T[directed] = ARROW
 
-    children = [set(row) for row in row_lists(directed)]
+    children = [set(row) for row in row_lists(directed if before is None else directed | before)]
     undirected = [set(row) for row in row_lists((src == TAIL) & (src.T == TAIL))]
     adjacent = [set(row) for row in row_lists(src != NULL)]
+    recheck = (
+        adjacent if before is None else [set(row) for row in row_lists((src != NULL) | before.T)]
+    )
     active = set(range(n))
 
     def removable(x: int) -> bool:
@@ -416,7 +421,8 @@ def pdag2dag(pdag: np.ndarray) -> np.ndarray:
         return all(around - {nb} <= adjacent[nb] for nb in undirected[x] & active)
 
     # Removing a node only shrinks its neighbors' conditions, so a removable node stays removable
-    # and only the neighbors of a removed node are rechecked.
+    # and only the neighbors of a removed node, and the nodes ``before`` puts ahead of it, are
+    # rechecked.
     ready = [x for x in range(n) if removable(x)]
     queued = set(ready)
     while ready:
@@ -424,10 +430,14 @@ def pdag2dag(pdag: np.ndarray) -> np.ndarray:
         active.discard(x)
         for nb in undirected[x] & active:
             _orient(out, nb, x)
-        for v in (adjacent[x] & active) - queued:
+        for v in (recheck[x] & active) - queued:
             if removable(v):
                 heapq.heappush(ready, v)
                 queued.add(v)
+    if active and before is not None:
+        raise ValueError(
+            "PDAG admits no consistent DAG extension that keeps the given order of its nodes"
+        )
     if active:
         left = sorted(active)
         cycle = _chordless_cycle([undirected[x] & active for x in range(n)], left)

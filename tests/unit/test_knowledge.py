@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import itertools
 import json
 import warnings
 
@@ -22,13 +23,15 @@ from andrey.core.knowledge import (
     EDGE_PARTS,
     KNOWLEDGE_PARTS,
     PATH_PARTS,
+    Constraints,
     KnowledgeError,
     admits,
+    compatible_dag,
     resolve,
     resolve_lagged,
 )
 from andrey.core.orient import cpdag_of_pdag, dag2cpdag, from_structure, meek, to_structure
-from andrey.core.structure import CIRCLE
+from andrey.core.structure import CIRCLE, endpoint_marks
 from andrey.search.gies import admits as gies_admits
 from andrey.spec import REGISTRY
 from andrey.spec.concepts import BLANKET_STRUCTURES
@@ -573,6 +576,45 @@ def test_admits_rejects_a_class_without_a_required_adjacency():
     empty = np.zeros((2, 2), dtype=np.int8)
     assert not admits(empty, constraints)
     assert not gies_admits(empty, constraints, no_cut)
+
+
+def _acyclic(reach: np.ndarray) -> bool:
+    return not np.linalg.matrix_power(np.eye(len(reach)) + reach, len(reach)).diagonal().max() > 1
+
+
+def test_compatible_dag_finds_a_dag_exactly_when_the_class_has_one():
+    # Random four-node classes, edge constraints, and orders, against every orientation of the
+    # class's edges.
+    rng = np.random.default_rng(0)
+    outcomes = {True: 0, False: 0}
+    for _ in range(300):
+        dag = np.triu(rng.random((4, 4)) < 0.6, 1)[np.ix_(*[rng.permutation(4)] * 2)]
+        cpdag = dag2cpdag(endpoint_marks(dag))
+        required, forbidden, before = (rng.random((3, 4, 4)) < [[[0.05]], [[0.15]], [[0.15]]]) & (
+            ~np.eye(4, dtype=bool)
+        )
+        forbidden = (forbidden & ~required) | required.T
+        known = Constraints(forbidden, required, np.full(4, -1))
+        pairs = np.argwhere(np.triu(dag | dag.T))
+        fits = False
+        for flips in itertools.product([False, True], repeat=len(pairs)):
+            other = np.zeros((4, 4), dtype=bool)
+            for (a, b), flip in zip(pairs, flips):
+                other[(b, a) if flip else (a, b)] = True
+            fits |= (
+                _acyclic(other | before)
+                and not (other & forbidden).any()
+                and not (required & ~other).any()
+                and np.array_equal(dag2cpdag(endpoint_marks(other)), cpdag)
+            )
+        found = compatible_dag(cpdag, known, before)
+        assert (found is not None) == fits
+        outcomes[fits] += 1
+        if found is not None:
+            assert _acyclic(found | before)
+            assert not (found & forbidden).any() and not (required & ~found).any()
+            np.testing.assert_array_equal(dag2cpdag(endpoint_marks(found)), cpdag)
+    assert min(outcomes.values()) > 50
 
 
 def test_cli_reads_knowledge_from_a_file_and_inline(tmp_path, capsys, data):
