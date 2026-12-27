@@ -3,10 +3,11 @@
     uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o record.json
     uv run python -m qa.method_change --check origin/release/<x.y.z>
 
-The first command fits one method on the commit ``--old`` and on the checked-out one, on the same
-datasets, and records the errors. The second checks each record in ``qa/method_changes/`` that the
-checked-out commit adds to the branch or changes, and fits nothing. ``qa/README.md`` (Changes to a
-method) has the settings, the errors, the rule, and what a record cannot show.
+The first command fits one method on the commit where the checked-out branch leaves ``--old`` and on
+the checked-out one, on the same datasets, and records the errors. The second checks each record in
+``qa/method_changes/`` that the checked-out commit adds to the branch or changes, and fits nothing.
+``qa/README.md`` (Changes to a method) has the settings, the errors, the rule, and what a record
+cannot show.
 
 Each step of :func:`compare` runs in processes that import the package of one commit. The old one
 chooses the settings and arguments and scores both sides, so a change to a metric or an orientation
@@ -16,6 +17,7 @@ rule cannot favor the build that makes it.
 from __future__ import annotations
 
 import argparse
+import builtins
 import functools
 import inspect
 import json
@@ -339,8 +341,9 @@ def run_step(name: str, method: str, package: Path, folder: Path, jobs: int) -> 
     """Run :func:`step` in a process that imports the package under ``package``."""
     code = "import sys; from qa.method_change import step; step(*sys.argv[1:])"
     command = [sys.executable, "-c", code, name, method, str(folder), str(jobs)]
-    pinned = {"PYTHONPATH": str(package), "PYTHONHASHSEED": "0", "ANDREY_SEED": "0"}
-    subprocess.run(command, cwd=ROOT, env={**os.environ, **pinned}, check=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ANDREY_")}
+    env |= {"PYTHONPATH": str(package), "PYTHONHASHSEED": "0", "ANDREY_SEED": "0"}
+    subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 
 def git(*args: str) -> bytes:
@@ -352,9 +355,9 @@ def git(*args: str) -> bytes:
 
 
 def compare(method: str, old: str, jobs: int) -> dict[str, Any]:
-    """Fit the commit ``old`` and the checked-out one, and return the record."""
-    old = git("rev-parse", "--verify", f"{old}^{{commit}}").decode().strip()
-    commits = {"old": old, "new": release_identity.clean_commit(ROOT)}
+    """Fit the checked-out commit and the one where it leaves ``old``, and return the record."""
+    new = release_identity.clean_commit(ROOT)
+    commits = {"old": git("merge-base", old, new).decode().strip(), "new": new}
     start, folder = time.perf_counter(), Path(tempfile.mkdtemp(prefix="method-change-"))
     try:
         for side, name in commits.items():
@@ -460,8 +463,10 @@ def validate(record: Any) -> None:
             raise ValueError(what)
 
     def is_result(e: Any) -> bool:
-        if isinstance(e, str):
-            return re.fullmatch(r"\w+", e) is not None
+        if isinstance(e, str):  # a failed fit; the errors in NOT_THE_METHODS stop the command
+            kind = getattr(builtins, e, object)
+            stops = isinstance(kind, type) and issubclass(kind, NOT_THE_METHODS)
+            return e.isidentifier() and (e == "TypeError" or not stops)
         return e is None or (type(e) is int and 0 <= e <= MAX_ERRORS)
 
     need(isinstance(record, dict) and record.keys() == RECORD_FIELDS, "other fields")
@@ -470,6 +475,7 @@ def validate(record: Any) -> None:
     for name in (record["old"], record["new"]):
         need(isinstance(name, str) and re.fullmatch("[0-9a-f]{40}", name), "no full commit name")
     need(record["seeds"] == [SEEDS.start, SEEDS.stop], "other seeds")
+    need(isinstance(record["machine"], dict), "no machine")
     names = {setting.name for setting in settings(method)}
     need(isinstance(cells, dict) and cells.keys() == names, "other settings than the command's")
     for name, cell in cells.items():
@@ -478,11 +484,12 @@ def validate(record: Any) -> None:
         for side in (old, new):
             complete = isinstance(side, list) and len(side) == len(SEEDS)
             need(complete and all(map(is_result, side)), f"no valid result for some seed in {name}")
-        datasets, differ = len(SEEDS) - old.count(None), sum(a != b for a, b in zip(old, new))
+        same = sum(a == b and not isinstance(a, int) for a, b in zip(old, new))  # no dataset, or
+        could, differ = len(SEEDS) - same, sum(a != b for a, b in zip(old, new))  # the same error
         need(
             [e is None for e in old] == [e is None for e in new]
             and isinstance(changed, dict)
-            and all(type(count) is int and 0 < count <= datasets for count in changed.values())
+            and all(type(count) is int and 0 < count <= could for count in changed.values())
             and max([0, *changed.values()]) == changed.get("output", 0)
             and differ <= changed.get("estimate", 0),
             f"errors and changes that contradict one another in {name}",
@@ -506,11 +513,11 @@ def check(text: bytes, base: str, head: str) -> tuple[list[str], list[str]]:
         problems.append(f"the errors give the verdict {found!r}, not {record['verdict']!r}")
     if found not in PASSING:
         problems.append(f"the verdict is {found!r}")
-    if not in_history(record["old"], base):
-        problems.append("the old commit is not in the history of the base")
     if not in_history(record["new"], head):
         problems.append("the new commit is not in the history of the change")
     else:
+        if record["old"] != git("merge-base", record["new"], base).decode().strip():
+            problems.append("the old commit is not the one where the change left the base")
         since = (head, "--not", record["new"], base, "--", "src/andrey")
         later = git("log", "--no-merges", "--full-history", "--format=%h", *since).decode().split()
         if later:
@@ -521,7 +528,7 @@ def check(text: bytes, base: str, head: str) -> tuple[list[str], list[str]]:
 def check_all(base: str, head: str) -> int:
     """Check each record that ``head`` adds or changes since it left ``base``, and return 1 when one
     does not pass."""
-    span = ("--diff-filter=d", f"{base}...{head}", "--", ":(glob)qa/method_changes/*.json")
+    span = ("--diff-filter=d", f"{base}...{head}", "--", ":(glob)qa/method_changes/**/*.json")
     names = [os.fsdecode(n) for n in git("diff", "-z", "--name-only", *span).split(b"\0") if n]
     print(f"{len(names)} records added or changed")
     failed = False

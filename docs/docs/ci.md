@@ -61,7 +61,7 @@ does to the errors, which its author makes on their own machine (`qa/README.md`,
 method). The `method-change` workflow checks each record that the pull request adds or changes, with
 the base branch's copy of the command. It fits nothing, skips drafts and pull requests into `main`,
 and is not a required check: a maintainer decides about a record that does not pass. A pull request
-that re-records outputs without a record gets a notice.
+that re-records outputs and changes nothing in `qa/method_changes/` gets a notice.
 
 Each release's pull request into `main` also runs a quality gate that fits every supported method
 ({{ n_supported }}) and the supported nonlinear tests to data with known graphs, and many of them to

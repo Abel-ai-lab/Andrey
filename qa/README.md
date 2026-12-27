@@ -207,8 +207,9 @@ expected difference from the CHANGELOG, before a fit shows it, and never from a 
 ## Changes to a method
 
 `method_change.py` shows what a change to an existing method does to its results. It fits the method
-on an old commit and on the one checked out, with the same arguments on the same datasets, scores
-both against the truth, and writes a record that the pull request commits:
+on the commit where the change leaves the release branch and on the one checked out, with the same
+arguments on the same datasets, scores both against the truth, and writes a record, which a pull
+request that changes results commits:
 
 ```shell
 git fetch
@@ -219,19 +220,19 @@ uv run python -m qa.method_change --check origin/release/<x.y.z>    # the commit
 Comparing BOSS took 6 to 8 minutes on 16 cores of an AMD EPYC 7713. `--jobs` sets how many fits run
 at a time.
 
-The datasets are the method's in the quality gate, 400 in each setting, from seeds the gate does not
-use, without the ASIA network and the Sachs data, which no seed generates. A method for one table of
-independent rows is fitted without background knowledge and with each kind of edge knowledge it
-takes, made from the true graph over the observed variables: 30% of the true edges `required`, 10%
-of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true pairs and as many
-others `allowed`, three `tiers` that hold every variable, and three `tiers` that hold a random half
-of them. A method for linear-Gaussian data also has a setting with denser graphs and, where it takes
-them, settings with categorical columns, missing values, and `n_starts`. What the command does not
-cover:
+The datasets are the method's in the quality gate, from 400 seeds in each setting that the gate does
+not use, without the ASIA network and the Sachs data, which no seed generates. A method for one
+table of independent rows is fitted without background knowledge and with each kind of edge
+knowledge it takes, made from the true graph over the observed variables: 30% of the true edges
+`required`, 10% of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true
+pairs and as many others `allowed`, three `tiers` that hold every variable, and three `tiers` that
+hold a random half of them. A method for linear-Gaussian data also has a setting with denser graphs
+and, where it takes them, settings with categorical columns, missing values, and `n_starts`. What
+the command does not cover:
 
 - For the time-series methods, the methods for several environments, groups, or datasets, CAM-UV,
-  GIN, `cpcm_graph`, and the nonlinear tests of PC, it compares only what the gate's own call
-  returns, with no knowledge and no option.
+  GIN, `cpcm_graph`, and the nonlinear tests of PC, it compares only what the gate scores of its own
+  call (for a time-series graph, the links), with no knowledge and no option.
 - No setting has path or confounder claims.
 - The calls set some arguments themselves, such as `alpha`, and `restrict="pc"` for RSMAX2, so a new
   default of one of them shows as `equal`.
@@ -268,13 +269,15 @@ have not checked whether a fit can change a later one.
 
 The `method-change` workflow runs `--check` on each record that a pull request adds or changes, with
 the base branch's copy of the command. A record passes when it is complete and does not contradict
-itself, its errors give the verdict it states, that verdict is `equal` or `fewer errors`, its old
-commit is in the base's history and its new one in the pull request's, and no later commit of the
-pull request changes `src/andrey`. Merging the base branch keeps a record valid, and an edit made
-inside a merge commit is not seen. The reviewer checks what the job cannot: that the right methods
-have records (the job prints the method of each), that nothing outside `src/andrey` changes the
-results, such as another NumPy version, and, when in doubt about the errors, that a new run on the
-record's two commits gives them again.
+itself, its errors give the verdict it states, that verdict is `equal` or `fewer errors`, its new
+commit is in the pull request's history and its old one is where that commit left the base, and no
+later commit of the pull request changes `src/andrey`. For a change that gives a method another kind
+of knowledge or data, only the job's answer counts: a check run from the change's own checkout
+expects the settings of the changed code. Merging the base branch keeps a record valid, and an edit
+made inside a merge commit is not seen. The reviewer checks what the job cannot: that the right
+methods have records (the job prints the method of each), that nothing outside `src/andrey` changes
+the results, such as another NumPy version, and, when in doubt about the errors, that a new run on
+the record's two commits gives them again.
 
 ## Suite outcomes
 

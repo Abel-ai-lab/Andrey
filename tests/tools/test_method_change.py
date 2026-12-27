@@ -267,12 +267,14 @@ def test_a_build_fits_what_the_old_one_planned(tmp_path: Path, monkeypatch) -> N
     assert [parts for _, parts in fitted] == [mc.fit("BOSS", *row)[1] for row in planned]
 
 
-def test_both_sides_run_with_the_same_seeds(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_both_sides_run_with_the_same_seeds_and_no_setting_of_the_shell(monkeypatch) -> None:
     seen: dict[str, str] = {}
     monkeypatch.setattr(mc.subprocess, "run", lambda *args, env, **kwargs: seen.update(env))
-    monkeypatch.setenv("ANDREY_SEED", "1")
+    for name, value in (("SEED", "1"), ("TIE_BREAK", "position"), ("DEVICE", "torch")):
+        monkeypatch.setenv(f"ANDREY_{name}", value)
     mc.run_step("old", "BOSS", Path("package"), Path("folder"), 1)
-    assert (seen["ANDREY_SEED"], seen["PYTHONHASHSEED"]) == ("0", "0")
+    assert {name: seen[name] for name in seen if name.startswith("ANDREY_")} == {"ANDREY_SEED": "0"}
+    assert seen["PYTHONHASHSEED"] == "0"
     assert seen["PYTHONPATH"] == "package"
 
 
@@ -347,6 +349,22 @@ def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> Non
         mc.main(["--check", "no-such-branch"])
 
 
+def test_the_old_commit_is_where_the_change_leaves_the_base(repository: SimpleNamespace) -> None:
+    """A record credits a change with nothing the base did, and hides nothing it takes back."""
+    commit, git = repository.commit, repository.git
+    first = commit({"a": "x = 1\n"})
+    git("checkout", "-q", "-b", "behind")
+    behind = commit({"b": "y = 1\n"})
+    git("checkout", "-q", "release")
+    tip = commit({"a": "x = 2\n"})
+    git("checkout", "-q", "-b", "reverts")
+    reverts = commit({"a": "x = 1\n"})
+    assert problems(record_of(tip, reverts), "release", "reverts") == ""
+    assert "old commit" in problems(record_of(first, reverts), "release", "reverts")
+    assert problems(record_of(first, behind), "release", "behind") == ""
+    assert "old commit" in problems(record_of(tip, behind), "release", "behind")
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
@@ -364,7 +382,12 @@ def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> Non
         ({"cell": cell([True] * COUNT, [False] * COUNT)}, "no valid result"),
         ({"cell": cell([0.5] * COUNT, ERRORS)}, "no valid result"),
         ({"cell": cell(ERRORS, ["\n::error::"] * COUNT)}, "no valid result"),
-        ({"cell": {**cell(ERRORS, ["MemoryError"] * COUNT), "changed": {}}}, "contradict"),
+        ({"cell": cell(ERRORS, ["7"] * COUNT)}, "no valid result"),
+        ({"cell": cell(["MemoryError"] * COUNT, ERRORS)}, "no valid result"),
+        ({"cell": cell(["ModuleNotFoundError"] * COUNT, ERRORS)}, "no valid result"),
+        ({"machine": None}, "no machine"),
+        ({"cell": {**cell(ERRORS, ["ValueError"] * COUNT), "changed": {}}}, "contradict"),
+        ({"cell": cell(["ValueError"] * COUNT, ["ValueError"] * COUNT, output=1)}, "contradict"),
         ({"cell": cell(ERRORS, after((-1, 400)), output=1, estimate=1)}, "contradict"),
         ({"cell": cell(ERRORS, ERRORS, estimate=400)}, "contradict"),
         ({"cell": cell(ERRORS, ERRORS, output=401)}, "contradict"),
@@ -408,6 +431,9 @@ def test_the_command_writes_a_record_that_passes_its_check(
     repository.commit({"a": "x = 'old'\n"})
     repository.git("checkout", "-q", "-b", "change")
     repository.commit({"a": "x = 'new'\n"})
+    repository.git("checkout", "-q", "release")
+    repository.commit({"a": "x = 'newer than the change'\n"})
+    repository.git("checkout", "-q", "change")
     records = repository.root / "qa" / "method_changes"
     assert mc.main(["BOSS", "--old", "release", "-o", str(records / "BOSS.json")]) == 0
     assert not folder.exists()
@@ -421,7 +447,7 @@ def test_the_command_writes_a_record_that_passes_its_check(
     assert mc.main(["--check", "release"]) == 0
     report = capsys.readouterr().out
     assert "2 records added or changed" in report and report.count("\nBOSS, ") == 2
-    repository.commit({"qa/method_changes/UT-IGSP targets.json": "{"})
+    repository.commit({"qa/method_changes/more/UT-IGSP targets.json": "{"})
     assert mc.main(["--check", "release"]) == 1
 
     for name, kept in (("old", False), ("score", True)):

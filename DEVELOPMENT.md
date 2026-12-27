@@ -230,8 +230,8 @@ git fetch
 uv run python -m qa.method_change <NAME> --old origin/release/<x.y.z> -o qa/method_changes/<NAME>.json
 ```
 
-A change to code that several methods share runs once for each of them. The verdict decides what
-follows:
+A name with a space goes in quotes, and `CALM` needs the `torch` extra. A change to code that
+several methods share runs once for each of them. The verdict decides what follows:
 
 - **`equal`** (a speed change, a refactor): no record and no accuracy comparison are needed. The
   compare of `qa/identity.py` adds the column orders, the worker counts, and the larger dataset
