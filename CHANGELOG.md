@@ -136,9 +136,8 @@ names its pull request.
   without `knowledge`, only a choice between scores that are equal up to the tolerance can change.
   ([#TBD])
 - The docs say where `Knowledge(allowed=...)` misleads a search: limited to a list of pairs, `ges`
-  and `gfci`, and less often `boss_fci` and `grasp_fci`, can direct edges wrongly even when the list
-  is right, and the getting-started guide no longer suggests it for GFCI. `ages` points to `ges` for
-  background knowledge. ([#1576])
+  and `gfci` can direct edges wrongly even when the list is right, and the getting-started guide no
+  longer suggests it for GFCI. `ages` points to `ges` for background knowledge. ([#1576])
 - For contributors, the benchmark harness and the quality gate score LPCMCI against the true PAG
   from `andrey.data.latent.window_links`. The harness's own version looked further into the past
   until the graph stayed the same, which could miss a link between two series whose hidden common

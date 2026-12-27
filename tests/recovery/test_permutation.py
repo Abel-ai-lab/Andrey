@@ -106,6 +106,19 @@ def test_a_first_search_whose_class_breaks_the_knowledge_still_starts_the_search
     assert sorted(found.oriented_edges()) == sorted(best.oriented_edges())
 
 
+def test_boss_deletes_no_edge_whose_class_the_order_rules_out():
+    # The deletion that gains the most leaves a class no DAG of which any order allowed by the
+    # knowledge has. Without it, the other deletions reach the best DAG.
+    rng = np.random.default_rng(30003222)
+    d = int(rng.integers(4, 7))
+    noise = rng.normal(size=(200, d))
+    x = noise @ np.triu(rng.normal(size=(d, d)), 1) + noise
+    knowledge = andrey.Knowledge(required=[(0, 3)], tiers=[[0], [5]])
+    found = andrey.boss(x, seed=0, knowledge=knowledge).structure
+    best = andrey.exact_search(x, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == sorted(best.oriented_edges())
+
+
 def test_boss_returns_the_better_dag_its_deletions_reach():
     # The deletions reach the DAG with the best score. The parents grown and shrunk in an order of
     # that DAG score worse than those of the search's order, so the DAG itself has to be compared.
