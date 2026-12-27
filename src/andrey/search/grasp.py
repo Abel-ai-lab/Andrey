@@ -2,9 +2,9 @@
 
 A depth-bounded search of tucks (:func:`_dfs`) relaxes a variable order; each variable's parents
 come from its persistent grow-shrink tree, BOSS's :class:`~andrey.search.boss.GrowShrinkTree`.
-When background knowledge forbids an edge without ordering its ends, a first search without that
-edge picks the starting order, and BOSS's sweeps follow the tucks; under tiers that leave
-variables out, the sweeps follow the tucks too (:func:`_search_from`).
+Under background knowledge BOSS's sweeps follow the tucks, and when it forbids an edge without
+ordering its ends, a first search that may use that edge picks the starting order
+(:func:`_search_from`).
 Scores are negated local scores, so the search maximizes. The search runs on the columns sorted by
 tie rank (:func:`~andrey.search.boss.ranked_score`), so a variable's index is its tie rank. The
 algorithm and its reference are described on :func:`andrey.grasp`.
@@ -12,7 +12,6 @@ algorithm and its reference are described on :func:`andrey.grasp`.
 
 from __future__ import annotations
 
-import math
 import random
 
 import numpy as np
@@ -22,6 +21,7 @@ from andrey.core.knowledge import Constraints
 from andrey.search.boss import (
     SCORE_EPS,
     GrowShrinkTree,
+    exact_sum,
     first_order,
     permutation_search,
     precedence_sort,
@@ -157,7 +157,7 @@ def _update(i: int, j: int, order: _Order, gsts: list[GrowShrinkTree]) -> tuple[
         edge_bump += len(z_parents)
         changes.append(local_score)
         prefix.add(z)
-    return edge_bump, math.fsum(changes)
+    return edge_bump, exact_sum(changes)
 
 
 def _is_covered(x: int, y_parent_set: set[int], order: _Order) -> bool:
@@ -375,10 +375,10 @@ def grasp(
         Background knowledge: each variable's parents exclude the forbidden ones and include the
         required ones, and every order the search visits keeps
         :meth:`~andrey.core.knowledge.Constraints.precedence`: the seeded starting order is
-        rearranged as little as possible to keep it, and a tuck that breaks it is not taken. BOSS's
-        sweeps then follow the tucks, and under a forbidden edge that a visited order allows, a
-        first search without it picks the starting order (:func:`_search_from`). The CPDAG is then
-        narrowed by the knowledge (:func:`~andrey.core.knowledge.mpdag`).
+        rearranged to keep it, and a tuck that breaks it is not taken. BOSS's sweeps then follow the
+        tucks, and under a forbidden edge that a visited order allows, a first search that may use
+        it picks the starting order (:func:`_search_from`). The CPDAG is then narrowed by the
+        knowledge (:func:`~andrey.core.knowledge.mpdag`).
     sources : tuple of int
         Columns no other column may cause, such as an environment index: they lead the starting
         order, a tuck that puts a column before them is not taken

@@ -10,8 +10,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+import andrey
 import andrey.data as data
+from andrey import Knowledge
 from andrey.search import grasp as grasp_mod
+from andrey.search.boss import exact_sum
 
 
 def _sample() -> np.ndarray:
@@ -117,3 +120,31 @@ def test_a_tie_extends_the_chain_to_each_new_dag_and_never_to_one_in_it(
     grasp_mod.grasp(_sample(), penalty_discount=1.0, seed=0)
 
     assert extended[0] > 5
+
+
+def test_a_tucks_gain_is_exact_beside_a_large_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The change :func:`_update` returns is that of the local scores, summed exactly.
+
+    The last column has nine required parents of 80 categories, which puts its score above 1e19: a
+    running sum over the span of a tuck that holds it loses the change of the others.
+    """
+    rng = np.random.default_rng(28)
+    x = np.c_[np.sign(rng.normal(size=(200, 5)).cumsum(axis=1)), rng.integers(80, size=(200, 10))]
+    knowledge = Knowledge(required=[(cause, 14) for cause in range(5, 14)])
+    update, gains = grasp_mod._update, []
+
+    def checked(i, j, order, gsts):
+        before = [-score for score in order.local_scores.values()]
+        edges, gain = update(i, j, order, gsts)
+        assert gain == exact_sum([*before, *order.local_scores.values()])
+        gains.append(gain)
+        return edges, gain
+
+    monkeypatch.setattr(grasp_mod, "_update", checked)
+    andrey.grasp(x, seed=0, knowledge=knowledge, score_func="discrete_bic")
+    assert any(gains)
+
+
+def test_an_exact_sum_keeps_a_small_change_and_never_raises() -> None:
+    assert exact_sum([1e20, 1.0, -1e20]) == 1.0
+    assert np.isnan(exact_sum([np.inf, -np.inf]))

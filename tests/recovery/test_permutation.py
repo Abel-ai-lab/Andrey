@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 import andrey
+from andrey.core.orient import pdag2dag
+from andrey.core.score import make_score
+from andrey.core.structure import ARROW, TAIL
 from andrey.core.ties import tie_ranks
+from andrey.search import grasp as grasp_search
+from andrey.search.boss import SCORE_EPS, exact_sum
 from tests.recovery.helpers import datagen
 
 _BASELINE_LAMBDA = 2.0
@@ -82,6 +87,23 @@ def test_boss_recovers_a_cycle_whose_forbidden_edges_order_nothing(seed):
     assert {frozenset(edge[:2]) for edge in found.oriented_edges()} == {
         frozenset(pair) for pair in [(0, 1), (1, 2), (2, 3), (0, 3)]
     }
+
+
+@pytest.mark.parametrize(("method", "seed"), [(andrey.boss, 6), (andrey.grasp, 87)])
+def test_a_first_search_whose_class_breaks_the_knowledge_still_starts_the_search(method, seed):
+    # The class the first search finds joins the pair the knowledge keeps apart, so none of its DAGs
+    # meets the knowledge. The search reaches the best DAG from that search's order, and stops at a
+    # worse one from its own starting order.
+    rng = np.random.default_rng(seed)
+    d = int(rng.integers(4, 7))
+    noise = rng.normal(size=(200, d))
+    x = noise @ np.triu(rng.normal(size=(d, d)), 1) + noise
+    pairs = [(a, b) for a in range(d) for b in range(d) if a != b]
+    a, b = pairs[rng.choice(len(pairs), 1, replace=False)[0]]
+    knowledge = andrey.Knowledge(forbidden=[(a, b), (b, a)])
+    found = method(x, seed=0, knowledge=knowledge).structure
+    best = andrey.exact_search(x, knowledge=knowledge).structure
+    assert sorted(found.oriented_edges()) == sorted(best.oriented_edges())
 
 
 def test_boss_returns_the_better_dag_its_deletions_reach():
@@ -175,3 +197,64 @@ def test_grasp_moves_on_when_a_required_edge_blocks_every_tuck(seed):
     assert {frozenset(edge[:2]) for edge in found.oriented_edges()} == {
         frozenset(edge) for edge in edges
     }
+
+
+@pytest.mark.parametrize("method", [andrey.boss, andrey.grasp])
+@pytest.mark.parametrize("seed", range(3))
+def test_a_large_score_elsewhere_hides_no_improvement(method, seed):
+    # A binary chain 0 -> 1 -> 2 -> 3 whose best DAG with 3 before 2 is 3 -> 2 -> 1 -> 0. The last
+    # of the ten columns beside it has the other nine as required parents, which puts its score
+    # above 1e19, where neighboring floats lie 2048 or more apart.
+    rng = np.random.default_rng(3)
+    x = rng.integers(2, size=(500, 4))
+    for j in range(1, 4):
+        x[:, j] = x[:, j - 1] ^ (rng.random(500) < 0.15)
+    data = np.c_[x, rng.integers(100, size=(500, 10))]
+    knowledge = andrey.Knowledge(required=[(3, 2), *((cause, 13) for cause in range(4, 13))])
+    found = method(data, seed=seed, knowledge=knowledge, score_func="discrete_bic").structure
+    chain = [edge for edge in found.oriented_edges() if max(edge[:2]) < 4]
+    assert sorted(chain) == [(1, 0, "directed"), (2, 1, "directed"), (3, 2, "directed")]
+
+
+def test_a_later_start_that_scores_better_is_kept_beside_a_large_score():
+    # The first start ends in a worse graph over the first six variables than the next one. The
+    # columns beside them score the same in both, the last one above 1e19.
+    rng = np.random.default_rng(4)
+    noise = rng.normal(size=(250, 6))
+    x = np.sign(noise @ np.triu(rng.normal(size=(6, 6))) + noise)
+    data = np.c_[x, rng.integers(80, size=(250, 10))]
+    knowledge = andrey.Knowledge(required=[(cause, 15) for cause in range(6, 15)])
+
+    def total(n_starts):
+        fit = andrey.grasp(
+            data, seed=0, n_starts=n_starts, knowledge=knowledge, score_func="discrete_bic"
+        )
+        marks = pdag2dag(fit.structure.to_numpy())
+        dag = (marks == TAIL) & (marks.T == ARROW)
+        score = make_score("discrete_bic", data)
+        return sum(score.score(j, np.flatnonzero(dag[:, j]).tolist()) for j in range(6))
+
+    assert total(3) < total(1) - 1
+
+
+def test_grasp_accepts_no_chain_that_gains_less_than_the_tolerance(monkeypatch):
+    # Two nearly equal columns give many tucks that change the score by about the tolerance.
+    x = np.random.default_rng(988).normal(size=(200, 4))
+    x[:, 1] = x[:, 0] + 0.00015 * x[:, 1]
+    x[:, 2] += 0.7 * x[:, 1]
+    x[:, 3] += 0.7 * x[:, 2] + x[:, 0]
+    search = grasp_search._dfs
+    gains = []
+
+    def dfs(depth, chain, order, *args):
+        first = len(chain) == 1
+        before = [-score for score in order.local_scores.values()]
+        improved = search(depth, chain, order, *args)
+        if first and improved:
+            gains.append(exact_sum([*before, *order.local_scores.values()]))
+        return improved
+
+    monkeypatch.setattr(grasp_search, "_dfs", dfs)
+    for seed in range(10):
+        andrey.grasp(x, seed=seed)
+    assert gains and min(gains) > SCORE_EPS

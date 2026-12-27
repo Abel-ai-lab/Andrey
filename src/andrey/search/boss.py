@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 import numpy as np
 import numpy.typing as npt
@@ -25,7 +25,7 @@ from andrey.core.score_delta import DeltaBICScore, FullScoreDelta, make_delta
 from andrey.core.seeding import start_rng
 from andrey.core.structure import endpoint_marks
 from andrey.core.ties import tie_mask, tie_ranks
-from andrey.search._parallel_ges import backward_work_per_target, neighborhood_state, run_ges
+from andrey.search._parallel_ges import run_ges
 from andrey.search.operators import check_parent_cap
 
 # Fixed absolute score tolerance for numerical ties.
@@ -724,6 +724,17 @@ def _unsettled(
     return list(unsettled.values())
 
 
+def exact_sum(terms: Iterable[float]) -> float:
+    """The sum of ``terms``, rounded once: large scores that cancel leave a small change intact.
+
+    ``NaN``, which no comparison accepts, when infinite scores of both signs meet.
+    """
+    try:
+        return math.fsum(terms)
+    except ValueError:
+        return math.nan
+
+
 def _exact_gains(
     i: int, v_leaves: list[_Leaf], without: list[_Leaf | None], with_v: list[_Leaf | None]
 ) -> list[float]:
@@ -743,7 +754,7 @@ def _exact_gains(
             a, b = without[passed], with_v[passed]
             if a is not None and b is not None and a is not b:
                 changes += (a.score, -b.score) if step == 1 else (b.score, -a.score)
-            gains[j] = math.fsum([*changes, v_leaves[j].score, -v_leaves[i].score])
+            gains[j] = exact_sum([*changes, v_leaves[j].score, -v_leaves[i].score])
     return gains
 
 
@@ -893,7 +904,7 @@ def permutation_search(
     check_parent_cap(
         None if constraints is None else constraints.required, max_parents, in_class=False
     )
-    best: tuple[dict[int, list[int]], float] | None = None
+    best: tuple[dict[int, list[int]], list[float]] | None = None
     for start in range(n_starts):
         # Each start builds its own score, caches, and trees, so a search of many starts holds
         # one start's state at a time.
@@ -911,14 +922,12 @@ def permutation_search(
         before = None if known is None else known.precedence()
         before = sources_ahead(sorted(int(ranks[column]) for column in sources), p, before)
         parents = run_start(start, start_rng(seed, start), gsts, before, known)
-        total = 0.0
-        for child in range(p):
-            total += score.score(child, parents[child])
-        if best is None or total < best[1] - SCORE_EPS:
-            best = (parents, total)
+        scores = [score.score(child, parents[child]) for child in range(p)]
+        if best is None or exact_sum([*scores, *(-old for old in best[1])]) < -SCORE_EPS:
+            best = (parents, scores)
         del score, gsts
     assert best is not None  # n_starts >= 1
-    parents, total = best
+    parents, scores = best
 
     dag = np.zeros((p, p), dtype=bool)
     for child in range(p):
@@ -929,7 +938,7 @@ def permutation_search(
         cpdag = orient_out_of(cpdag, sources)
     if constraints is not None:
         cpdag = mpdag(cpdag, constraints)
-    return to_structure(cpdag, kind="cpdag"), float(total)
+    return to_structure(cpdag, kind="cpdag"), float(sum(scores))
 
 
 def _search_from(
@@ -1019,11 +1028,11 @@ def first_order(
 
     A DAG leaves out a forbidden parent, so when ``known`` forbids an edge that a visited order
     allows (:func:`forbids_unordered`), an order's DAG can lack edges the data need, and no move may
-    improve it. ``search`` then runs on the trees without those edges (:func:`without_unordered`)
-    and returns its order and the parent sets of that order's DAG. That order is rearranged as
-    little as possible to fit a DAG of the class that meets ``known`` and ``before``. When the class
-    has none, the order stays as it is: with true knowledge it still starts a more accurate search
-    than ``order`` on simulated data.
+    improve it. ``search`` then runs on trees that may use those edges (:func:`without_unordered`)
+    and returns its order and the parent sets of that order's DAG. That order is rearranged to fit a
+    DAG of the class that meets ``known`` and ``before``. When the class has none, the order stays
+    as it is: with true knowledge it still starts a more accurate search than ``order`` on simulated
+    data.
     """
     if not forbids_unordered(known):
         return order
@@ -1044,18 +1053,16 @@ def _delete_edges(
 
     Every deletion leaves a class that holds a DAG that meets the knowledge ``known`` and that an
     order with ``before`` allows (:func:`~andrey.search._parallel_ges.run_ges`). Such a DAG of the
-    last class, and the parent sets of ``order`` rearranged as little as possible to fit it
-    (:func:`_project`), are the candidates. The one with the lower total score is returned when it
-    scores lower than ``parents`` by more than ``SCORE_EPS``, and ``parents`` otherwise. The number
-    of deletions to score can double with each undirected neighbor of a variable, so beyond an
-    estimated ``_MAX_DELETIONS`` of them the phase is skipped.
+    last class, and the parent sets of ``order`` rearranged to fit it (:func:`_project`), are the
+    candidates. The one with the lower total score is returned when it scores lower than ``parents``
+    by more than ``SCORE_EPS``, and ``parents`` otherwise. The number of deletions to score can
+    double with each undirected neighbor of a variable, so the phase ends at a class with an
+    estimated number above ``_MAX_DELETIONS``.
     """
     p = len(order)
     score = gsts[0].score
     kept = Constraints(known.forbidden | before.T, known.required, known.tier)
     start = _class_of(parents)
-    if sum(backward_work_per_target(p, neighborhood_state(start))) > _MAX_DELETIONS:
-        return parents
     with backend.one_blas_thread():
         found = run_ges(
             start,
@@ -1068,17 +1075,22 @@ def _delete_edges(
             cap=gsts[0].max_parents,
             forward=False,
             precedence=before,
+            max_work=_MAX_DELETIONS,
         )
-    dag = compatible_dag(found, kept, before)
-    if dag is None or np.array_equal(found, start):
+    dag = None if np.array_equal(found, start) else compatible_dag(found, kept, before)
+    if dag is None:
         return parents
-    candidates = [parents, _project(precedence_sort(order, dag | before), gsts)]
+    candidates = [_project(precedence_sort(order, dag | before), gsts)]
     cap = gsts[0].max_parents
     if cap is None or dag.sum(axis=0).max() <= cap:
         candidates.append({child: np.flatnonzero(dag[:, child]).tolist() for child in range(p)})
-    totals = [sum(score.score(child, sets[child]) for child in range(p)) for sets in candidates]
-    best = int(np.argmin(totals))
-    return candidates[best] if totals[best] < totals[0] - SCORE_EPS else parents
+    current = [-score.score(child, parents[child]) for child in range(p)]
+    best, lowest = parents, -SCORE_EPS
+    for sets in candidates:
+        change = exact_sum([*current, *(score.score(child, sets[child]) for child in range(p))])
+        if change < lowest:
+            best, lowest = sets, change
+    return best
 
 
 def boss(

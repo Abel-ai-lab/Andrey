@@ -129,10 +129,12 @@ names its pull request.
 - `boss` and `grasp` make fewer errors under `knowledge`: their searches could stop at an order that
   the knowledge kept them from improving. When the knowledge orders variables, each `boss` search
   now ends with the deletions of `ges`. `grasp` follows its tucks with the sweeps of `boss`. Under
-  `forbidden` or `allowed`, a first search without the edges they rule out picks the order both
-  start from. A fit with knowledge takes longer, most of all with `allowed`. `boss_fci` and
-  `grasp_fci`, which run these searches, and `andrey.bootstrap` over any of the four change with
-  them; fits without `knowledge` do not change. ([#TBD])
+  `forbidden` or `allowed`, a first search that ignores those limits picks the order both start
+  from. A fit with knowledge takes longer, most of all with `allowed`. `boss_fci` and `grasp_fci`,
+  which run these searches, and `andrey.bootstrap` over any of the four change with them. Both
+  searches now add up score changes exactly, because rounding could keep a search from ending;
+  without `knowledge`, only a choice between scores that are equal up to the tolerance can change.
+  ([#TBD])
 - The docs say where `Knowledge(allowed=...)` misleads a search: limited to a list of pairs, `ges`
   and `gfci`, and less often `boss_fci` and `grasp_fci`, can direct edges wrongly even when the list
   is right, and the getting-started guide no longer suggests it for GFCI. `ages` points to `ges` for

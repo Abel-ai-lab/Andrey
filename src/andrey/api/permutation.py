@@ -276,16 +276,16 @@ def boss(
     precede, so a search can stop at an order whose DAG has extra edges. Under such knowledge each
     search ends with the paper's second phase, the deletions of :func:`~andrey.ges` [1]_, which here
     keep the knowledge. The DAG they lead to replaces the order's when it scores better. The paper
-    leaves this phase optional; BOSS skips it without such knowledge, and on a graph so dense that
-    scoring the deletions would take too long.
+    leaves this phase optional; BOSS skips it without such knowledge, and ends it at a graph so
+    dense that scoring the deletions would take too long.
 
     The DAG of an order leaves out a forbidden parent. When ``forbidden`` or ``allowed`` rules out
     an edge that a visited order allows, that DAG can therefore lack edges the data need, and no
-    move may improve it. A first search without those edges then finds an equivalence class, and the
-    order of a DAG in that class that meets the knowledge starts the search; when no DAG of the
-    class does, the order the first search reached starts it. The first search does not use the list
-    of ``allowed`` pairs, so the list does not make the search faster. The paper does not cover
-    knowledge [1]_.
+    move may improve it. A first search that may still use those edges then finds an equivalence
+    class, and the order of a DAG in that class that meets the knowledge starts the search; when no
+    DAG of the class does, the order the first search reached starts it. The first search does not
+    use the list of ``allowed`` pairs, so the list does not make the search faster. The paper does
+    not describe this first search [1]_.
 
     A move or parent change must improve the score by more than ``1e-6``, a fixed absolute tolerance
     shared with :func:`~andrey.grasp`. Scores within this tolerance of the best count as ties.
@@ -699,7 +699,7 @@ def grasp(
     time to its best position. The tucks resume from the order the sweeps reach, until neither
     improves the score. When ``forbidden`` or ``allowed`` rules out an edge that a visited order
     allows, a first search picks the order to start from, as for :func:`~andrey.boss`. The paper
-    does not cover knowledge [1]_. The result can still depend on the starting order.
+    describes neither step [1]_. The result can still depend on the starting order.
 
     Tucks and parent changes must improve the score by more than ``1e-6``, the fixed absolute
     tolerance used by :func:`~andrey.boss`, and candidate parents within it of the best count as

@@ -964,6 +964,7 @@ def run_ges(
     all_pairs: bool = False,
     forward: bool = True,
     precedence: np.ndarray | None = None,
+    max_work: int | None = None,
 ) -> np.ndarray:
     """Both GES phases; each pass uses the worker pool only above the gate of :func:`_min_work`.
 
@@ -1000,7 +1001,8 @@ def run_ges(
 
     Without ``forward``, only the backward phase runs, from the graph ``adj``. With ``precedence``
     (``[a, b]``: ``a`` precedes ``b``), which needs ``constraints``, each deletion must also leave a
-    class with a DAG that both allow, as the class of ``adj`` must have.
+    class with a DAG that both allow, as the class of ``adj`` must have. The backward phase ends at
+    a graph whose deletions to score, by :func:`backward_work_per_target`, exceed ``max_work``.
     """
     global largest_pass_work
     workers = 1 if sources else max(1, min(workers, n))
@@ -1109,7 +1111,10 @@ def run_ges(
             excluded.clear()  # forward and backward moves share the key shape
             while True:  # backward phase
                 state = neighborhood_state(adj)
-                work = sum(backward_work_per_target(n, state)) if poolable else 0
+                counted = poolable or max_work is not None
+                work = sum(backward_work_per_target(n, state)) if counted else 0
+                if max_work is not None and work > max_work:
+                    break
                 largest = max(largest, work)
                 if warn and work >= calibrate.WARN_FRACTION * w_min:
                     calibrate.warn_default_cutoff("ges", w_min)
