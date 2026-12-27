@@ -57,7 +57,7 @@ spec:
 - the evidence the paper reports, and the task Andrey cannot do today without the method.
 
 A method joins Andrey as experimental and becomes supported once it is compared with its authors'
-implementation in that setting, or, when there is no other implementation, once it is shown to be
+implementation in that setting, or, when it has no reference implementation, once it is shown to be
 worth having ([`DEVELOPMENT.md`](https://github.com/Abel-ai-lab/Andrey/blob/main/DEVELOPMENT.md#test-a-method)).
 
 ## Make a change, step by step

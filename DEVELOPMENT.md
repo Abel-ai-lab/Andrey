@@ -408,13 +408,13 @@ a `tie-break` entry to the allowlist with the row's result on the reversed colum
 Andrey is correct by the method's paper or the reference has a defect, add a cited entry to the
 allowlist. The fit records stay outside the repository.
 
-A method or option with no other implementation to compare with is supported when it is worth
-having: it does something no supported method does, or it makes fewer errors than the supported
-choices in a setting its docs name. On data that fits its assumptions it also (1) makes fewer errors
-than the empty graph; (2) makes fewer errors than a simpler method on the same data; (3) on mixed
-data, makes fewer errors than reading categories as numbers; (4) reproduces the results its paper
-reports, if any; (5) counts failed fits and uses Andrey's fast code. Its docs say there was nothing
-to compare with.
+A method or option with no reference implementation is supported when it is worth having: it does
+something no supported method does, or it makes fewer errors than the supported choices in a setting
+its docs name. On data that fits its assumptions it also (1) makes fewer errors than the empty
+graph, than a simpler method, and, on mixed data, than reading categories as numbers; (2) reproduces
+its paper's results, if any; (3) counts failed fits and uses Andrey's fast code. Fewer errors means
+beyond the uncertainty, on fresh data, with data and comparisons fixed before the fits. Its docs say
+it has no reference implementation.
 
 ### 6. Mark it supported
 
