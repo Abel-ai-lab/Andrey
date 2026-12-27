@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import copy
 import itertools
+import json
 import os
+import pickle
 import subprocess
 import sys
 from dataclasses import replace
@@ -16,31 +17,43 @@ import numpy as np
 import pytest
 import yaml
 
-from andrey import metrics
-from andrey.core.knowledge import resolve, violates
+from andrey import GraphStructure, Knowledge
+from andrey.constraint.fci import fci
+from andrey.core import ARROW, CIRCLE, TAIL, ci
+from andrey.core.knowledge import mpdag, resolve, violates
+from andrey.data.latent import DSepOracle, causal_digraph, marginal
 from qa import method_change as mc
 from qa import quality_gate as qg
 
+# ---- the rule ----
+
 COUNT = len(mc.SEEDS)
+ERRORS = [5] * COUNT
 
 
-def cell(old: list, new: list, graphs: bool = True) -> dict[str, Any]:
-    """A setting of a record whose outputs differ, and whose graphs differ with ``graphs``."""
-    return {
-        "data": "data",
-        "outputs": ["old", "new"],
-        "graphs_changed": int(graphs),
-        "parts_changed": ["graph" if graphs else "score"],
-        "old_errors": old,
-        "new_errors": new,
-    }
+def after(*steps: tuple[int, int]) -> list[int]:
+    """The errors of a build that makes ``by`` more than :data:`ERRORS` on the next ``count`` seeds,
+    for each step ``(by, count)``."""
+    added = [by for by, count in steps for _ in range(count)]
+    return [a + b for a, b in itertools.zip_longest(ERRORS, added, fillvalue=0)]
 
 
-SAME = cell([3] * COUNT, [3] * COUNT, graphs=False)
-FEWER = cell([3] * COUNT, [1] * 30 + [3] * (COUNT - 30))
-MORE = cell([3] * COUNT, [5] * 30 + [3] * (COUNT - 30))
-#: As many datasets better as worse, by as much.
-CHANCE = cell([3] * COUNT, [1] * 10 + [5] * 10 + [3] * (COUNT - 20))
+def cell(old: list, new: list, **changed: int) -> dict[str, Any]:
+    """A setting of a record, whose estimates differ where its errors do."""
+    differ = sum(a != b for a, b in zip(old, new))
+    changed = changed or ({"output": differ, "estimate": differ} if differ else {})
+    return {"changed": changed, "old_errors": old, "new_errors": new}
+
+
+SAME = cell(ERRORS, ERRORS)
+SCORES = cell(ERRORS, ERRORS, output=9, ordering=9)
+FEWER = cell(ERRORS, after((-1, 30)))
+FAILED = ["ValueError"] * COUNT
+#: More errors on 35 datasets and fewer on 15, not clear in any one of the settings.
+SPREAD = [
+    cell(ERRORS, np.roll(after((1, 35), (-1, 15)), 26 * k).tolist(), output=50, estimate=50)
+    for k in range(15)
+]
 
 
 def test_sign_flip_matches_every_choice_of_signs() -> None:
@@ -58,163 +71,349 @@ def test_sign_flip_matches_every_choice_of_signs() -> None:
 @pytest.mark.parametrize(
     ("cells", "expected"),
     [
-        ([{**SAME, "outputs": ["one", "one"]}] * 2, "equal"),
-        ([SAME, SAME], "graphs equal"),
+        ([SAME, SAME], "equal"),
+        ([SAME, SCORES], "graphs equal"),
         ([SAME, FEWER], "fewer errors"),
-        ([SAME, CHANCE], "no fewer errors"),
-        ([FEWER, MORE], "worse"),
-        # The old build fits every dataset and the new one loses one: a lost fit is never an error
-        # count, and no gain elsewhere makes up for it.
-        ([FEWER, cell([3] * COUNT, ["MemoryError"] + [3] * (COUNT - 1))], "worse"),
-        ([FEWER, cell(["MemoryError"] + [3] * (COUNT - 1), [3] * COUNT)], "fewer errors"),
+        ([SAME, cell(ERRORS, after((-2, 10), (2, 10)))], "no fewer errors"),
+        ([FEWER, cell(ERRORS, after((2, 30)))], "worse"),
+        ([FEWER, *SPREAD], "worse"),
+        ([SAME, *SPREAD], "worse"),
+        # A fit that only the old build makes is lost, and no gain elsewhere makes up for it. One
+        # that only the new build makes is no gain.
+        ([FEWER, cell(ERRORS, ["ValueError", *ERRORS[1:]])], "worse"),
+        ([FEWER, cell(["ValueError", *ERRORS[1:]], ERRORS)], "fewer errors"),
+        ([SAME, cell(["ValueError"] * 30 + ERRORS[30:], ERRORS)], "no fewer errors"),
+        # A setting without a dataset that both builds fit shows nothing.
+        ([cell(FAILED, FAILED)] * 3, "incomplete"),
+        ([FEWER, cell(FAILED, FAILED)], "incomplete"),
+        ([FEWER, cell(ERRORS, FAILED)], "incomplete"),
+        ([SAME, cell([None] * COUNT, [None] * COUNT)], "incomplete"),
     ],
 )
 def test_the_rule(cells: list[dict], expected: str) -> None:
-    record = {"settings": {str(k): c for k, c in enumerate(cells)}}
+    record = {"method": "BOSS", "settings": {str(k): c for k, c in enumerate(cells)}}
     assert mc.verdict(record)[0] == expected
 
 
-def test_every_check_of_the_gate_has_settings_or_a_reason() -> None:
+def test_the_report_shows_what_the_rule_can_miss() -> None:
+    old, new = [None, "ValueError", *ERRORS[2:]], [None, 5, *after((0, 2), (20, 5))[2:]]
+    record = {"method": "BOSS", "settings": {"a": FEWER, "b": cell(old, new)}}
+    found, (_, line, total) = mc.verdict(record)
+    assert found == "fewer errors", "five losses of 20 errors are too few to be called"
+    assert "more on   5 of 398, by  20 at most" in line
+    assert "failed 1 -> 0 ValueError  no dataset for 1 seeds" in line
+    assert "more on   5 of 400, by  19 at most" in total
+
+
+def test_an_estimate_that_is_no_graph_is_not_called_one() -> None:
+    lines = mc.verdict({"method": "VARMA-LiNGAM", "settings": {"a": FEWER}})[1]
+    assert "30 outputs changed" in lines[0] and "graph" not in "".join(lines)
+
+
+# ---- the settings and the errors ----
+
+
+def test_every_check_of_the_gate_has_settings() -> None:
     for method in qg.CHECKS:
-        if method in mc.REFUSED:
-            with pytest.raises(ValueError, match="no settings"):
-                mc.settings(method)
-            continue
-        settings = mc.settings(method)
-        spec = mc.spec_of(method)
-        parts = {part for part in mc.KNOWLEDGE.values() if spec and part in spec.knowledge}
+        settings, spec = mc.settings(method), mc.spec_of(method)
+        parts = {use.split("-")[0] for use in mc.KNOWLEDGE} & {*(spec.knowledge if spec else ())}
         assert settings, method
         for dataset in {s.dataset for s in settings}:
             uses = {s.use for s in settings if s.dataset == dataset}
             assert "plain" in uses, method
-            assert parts == {mc.KNOWLEDGE[use] for use in uses & set(mc.KNOWLEDGE)}, method
+            assert parts == {use.split("-")[0] for use in uses & {*mc.KNOWLEDGE}}, method
 
 
-@pytest.mark.parametrize("method", ["BOSS", "FCI"])
-@pytest.mark.parametrize("use", mc.KNOWLEDGE)
-def test_the_true_graph_meets_the_knowledge(method: str, use: str) -> None:
-    setting = next(s for s in mc.settings(method) if s.use == use)
-    dataset, arguments = mc.problem(method, setting, 0)
-    marks = mc.finest(dataset.truth, qg.SUPPORTED[method].target).to_numpy()
-    knowledge = arguments["knowledge"]
-    constraints = resolve(knowledge, len(marks), None, method="the test")
-    assert knowledge != type(knowledge)()
-    assert not violates(marks, constraints)
-    listed = sum(len(tier) for tier in knowledge.tiers)
-    assert listed == {"tiers": len(marks), "tiers-half": len(marks) // 2}.get(use, 0)
+#: The dataset and target of every method that takes knowledge, once.
+WITH_KNOWLEDGE = sorted(
+    {
+        (setting.dataset, qg.CHECKS[method].target)
+        for method in qg.CHECKS
+        for setting in mc.settings(method)
+        if setting.use in mc.KNOWLEDGE
+    }
+)
 
 
-@pytest.mark.parametrize("use", mc.KNOWLEDGE)
-def test_an_edge_the_knowledge_leaves_open_is_no_error(use: str) -> None:
-    setting = next(s for s in mc.settings("BOSS") if s.use == use)
-    added = 0
-    for seed in range(5):
-        dataset, arguments = mc.problem("BOSS", setting, seed)
-        given = arguments["knowledge"]
-        target = mc.determined(dataset.truth, "cpdag", given)
-        assert mc.error(target, dataset, "cpdag", given) == 0
-        assert qg.directed(target) <= qg.directed(dataset.truth)
-        # The class without the knowledge misses exactly the directions the knowledge gives.
-        plain = metrics.to_cpdag(dataset.truth)
-        missed = len(qg.directed(target) - qg.directed(plain))
-        assert mc.error(plain, dataset, "cpdag", given) == missed
-        added += missed
-    assert (added == 0) == use.startswith("allowed"), "allowed pairs direct nothing"
+def exact_pag(monkeypatch, dataset: Any, knowledge: Knowledge) -> GraphStructure:
+    """FCI's answer under ``knowledge`` when every test tells the truth."""
+    x, dag = dataset.data, causal_digraph(dataset.truth)
+    column = {values.tobytes(): k for k, values in enumerate(x.T)}
+    monkeypatch.setitem(
+        ci._CI_REGISTRY,
+        "exact",
+        lambda columns: DSepOracle(dag, nodes=[column[values.tobytes()] for values in columns.T]),
+    )
+    constraints = resolve(knowledge, x.shape[1], None, method="the test")
+    return fci(x, indep_test="exact", constraints=constraints)
+
+
+@pytest.mark.parametrize(("dataset", "target"), WITH_KNOWLEDGE)
+def test_what_the_data_and_the_knowledge_determine_has_no_errors(
+    dataset: str, target: qg.Target, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    method = next(m for m, c in qg.CHECKS.items() if c.target == target and dataset in c.datasets)
+    for use in mc.KNOWLEDGE:
+        planned = mc.Setting(dataset, use)
+        record = mc.sample(planned, 1000)
+        knowledge = Knowledge(**mc.arguments(method, planned, record)["knowledge"])
+        constraints = resolve(knowledge, record.data.shape[1], None, method="the test")
+        truth = marginal(record.truth) if target == "pag" else qg.target_truth(record.truth, target)
+        if target == "pag":
+            best = exact_pag(monkeypatch, record, knowledge)
+        elif target == "cpdag":
+            best = GraphStructure.from_numpy(mpdag(truth.to_numpy(), constraints), kind="cpdag")
+            assert mc.error(record.truth, record, target, knowledge) == 0, "CALM returns a DAG"
+        else:
+            best = truth
+        assert mc.error(best, record, target, knowledge) == 0, use
+        assert not violates(best.to_numpy(), constraints), use
+        # A lucky guess about a mark that nothing determines is no gain.
+        marks, rng = best.to_numpy().copy(), np.random.default_rng(0)
+        circles = marks == CIRCLE
+        marks[circles] = rng.choice([ARROW, TAIL], size=circles.sum())
+        guess = GraphStructure.from_numpy(marks, kind=best.kind)
+        assert mc.error(guess, record, target, knowledge) == circles.sum(), use
+
+
+def test_a_dag_that_breaks_the_knowledge_has_errors() -> None:
+    truth, reversed_edge = (
+        GraphStructure.from_numpy(np.array(marks), kind="dag")
+        for marks in ([[0, TAIL], [ARROW, 0]], [[0, ARROW], [TAIL, 0]])
+    )
+    record = qg.Dataset(np.zeros((3, 2)), truth)
+    assert mc.error(reversed_edge, record, "cpdag", None) == 0
+    assert mc.error(reversed_edge, record, "cpdag", Knowledge(required=[(0, 1)])) == 2
+
+
+# ---- the steps ----
 
 
 @pytest.mark.parametrize(
-    "method", ["GES", "FCI", "GIES", "ICP", "AGES", "PCMCI", "Granger", "UT-IGSP targets"]
+    "method",
+    ["GES", "FCI", "GIES", "ICP", "AGES", "GIN", "PCMCI", "PCMCIplus", "Granger", "RPCMCI"]
+    + ["J-PCMCI+", "UT-IGSP targets"],
 )
 def test_a_dataset_and_its_errors_are_the_gates(method: str) -> None:
     setting, check = mc.settings(method)[0], qg.CHECKS[method]
     (record,) = qg.load_dataset(setting.dataset, count=1)
-    dataset, _ = mc.problem(method, setting, record.seed)
-    found = mc.fit(method, setting, record.seed)
-    assert found["data"] == mc.identity.dataset_digest(record)
-    expected = qg.errors(check.fit(record.data), record, check.target)
-    assert mc.error(found["estimate"], dataset, check.target, None) == expected
+    planned = mc.plan(method, setting, record.seed)
+    assert planned[2] == mc.identity.dataset_digest(record)
+    found = mc.fit(method, *planned)
+    assert b"andrey.core" not in pickle.dumps([planned, found]), "a class of the package crosses"
+    truth = qg.scored_truth(record, check.target)
+    expected = qg.errors(check.fit(record.data), truth, check.target)
+    assert mc.score(method, *planned, found, found) == (setting.name, [expected] * 2, [])
 
 
-def test_the_same_build_gives_equal_outputs(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mc, "SEEDS", range(2))
-    setting = next(s for s in mc.settings("BOSS") if s.use == "allowed")
-    rows = {(setting.name, seed): mc.fit("BOSS", setting, seed) for seed in mc.SEEDS}
-    found = mc.judge_fits("BOSS", setting, rows, copy.deepcopy(rows))
-    assert found["old_errors"] == found["new_errors"]
-    assert all(isinstance(e, int) for e in found["old_errors"])
-    assert mc.verdict({"settings": {setting.name: found}})[0] == "equal"
+def test_a_fit_answers_or_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    setting = next(s for s in mc.settings("BOSS") if s.use == "required")
+    planned = mc.plan("BOSS", setting, 1000)
+    found = mc.fit("BOSS", *planned)
+    assert found[1].keys() > {"output", "graph", "ordering"}
+    other = (found[0], {**found[1], "output": "other", "ordering": "other"})
+    assert mc.score("BOSS", *planned, found, other)[2] == ["output", "ordering"]
+    # LGES takes no knowledge, as a build that no longer takes it would not.
+    lost = mc.fit("LGES", *planned)
+    assert lost == ("TypeError", {})
+    _, (old, new), parts = mc.score("BOSS", *planned, found, lost)
+    assert isinstance(old, int) and new == "TypeError" and {"output", "estimate"} <= {*parts}
+    with pytest.raises(RuntimeError, match="generate different data"):
+        mc.fit("BOSS", setting, 1001, *planned[2:])
+
+    def raises(error: type[Exception]) -> None:
+        def call(x: np.ndarray) -> None:
+            raise error
+
+        monkeypatch.setitem(qg.CHECKS, "GIES", replace(qg.CHECKS["GIES"], fit=call))
+
+    planned = mc.plan("GIES", mc.settings("GIES")[0], 1000)
+    raises(np.linalg.LinAlgError)
+    assert mc.fit("GIES", *planned) == ("LinAlgError", {})
+    for error in (ImportError, MemoryError, TypeError, AttributeError, NameError):
+        raises(error)
+        with pytest.raises(error):
+            mc.fit("GIES", *planned)
 
 
-def test_a_failed_fit_is_recorded_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fails(x: np.ndarray, **arguments: Any) -> None:
-        raise MemoryError
+@pytest.mark.parametrize(
+    ("method", "dataset", "seed"),
+    [
+        ("RCD", "latent_lingam_er_d10", 1169),
+        ("BottomUpParceLiNGAM", "latent_lingam_er_d15", 1047),
+        ("J-PCMCI+", "jpcmciplus_half_m10_t100", 1003),
+    ],
+)
+def test_a_seed_without_a_dataset_is_no_fit_of_either_side(method, dataset, seed) -> None:
+    planned = mc.plan(method, mc.Setting(dataset), seed)
+    assert planned[2] is None
+    found = mc.fit(method, *planned)
+    assert mc.score(method, *planned, found, found)[1:] == ([None, None], [])
 
-    monkeypatch.setitem(qg.CHECKS, "GIES", replace(qg.CHECKS["GIES"], fit=fails))
-    assert mc.fit("GIES", mc.settings("GIES")[0], 0)["failed"] == "MemoryError"
+
+def test_both_sides_run_with_the_same_seeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, str] = {}
+    monkeypatch.setattr(mc.subprocess, "run", lambda *args, env, **kwargs: seen.update(env))
+    monkeypatch.setenv("ANDREY_SEED", "1")
+    mc.run_step("old", "BOSS", Path("package"), Path("folder"), 1)
+    assert (seen["ANDREY_SEED"], seen["PYTHONHASHSEED"]) == ("0", "0")
+    assert seen["PYTHONPATH"] == "package"
+
+
+# ---- the record ----
 
 
 @pytest.fixture
 def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    """A git repository in place of this one; the fixture's value commits the text of modules, and
-    its ``git`` attribute runs git there."""
+    """A git repository in place of this one: ``commit`` writes files, by default modules of the
+    package, and commits them, and ``git`` runs git there."""
+    root = tmp_path / "repository"
+    root.mkdir()
 
     def git(*args: str) -> str:
-        who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+        who = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
         return subprocess.run(
-            ["git", *who, *args], cwd=tmp_path, check=True, capture_output=True, text=True
+            ["git", *who, *args], cwd=root, check=True, capture_output=True, text=True
         ).stdout.strip()
 
-    def commit(**modules: str) -> str:
-        for name, text in modules.items():
-            path = tmp_path / "src" / "andrey" / f"{name}.py"
+    def commit(files: dict[str, str]) -> str:
+        for name, text in files.items():
+            path = root / (name if "/" in name else f"src/andrey/{name}.py")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
         git("add", "-A")
-        git("commit", "-q", "--allow-empty", "-m", "a commit")
+        git("commit", "-q", "-m", "a commit")
         return git("rev-parse", "HEAD")
 
-    git("init", "-q")
-    monkeypatch.setattr(mc, "ROOT", tmp_path)
-    return SimpleNamespace(commit=commit, git=git)
+    git("init", "-q", "-b", "release")
+    monkeypatch.setattr(mc, "ROOT", root)
+    return SimpleNamespace(commit=commit, git=git, root=root)
+
+
+def record_of(old: str, new: str, **more: Any) -> dict[str, Any]:
+    """A record of BOSS with fewer errors in its first setting."""
+    names = [setting.name for setting in mc.settings("BOSS")]
+    cells = {name: SAME for name in names} | {names[0]: FEWER}
+    commits = {"old": old, "new": new, "seeds": [mc.SEEDS.start, mc.SEEDS.stop]}
+    record = {"method": "BOSS", **commits, "machine": {}, "settings": cells}
+    return {**record, "verdict": "fewer errors", **more}
+
+
+def problems(record: Any, base: str, head: str) -> str:
+    return "\n".join(mc.check(json.dumps(record).encode(), base, head)[1])
 
 
 def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> None:
-    commit = repository.commit
-    old = commit(a="def f():\n    return 1\n", b="x = 1\n")
-    new = commit(a="def f():\n    return 2\n")
-    size = len(mc.SEEDS)
+    commit, git = repository.commit, repository.git
+    old = commit({"a": "x = 1\n", "b": "y = 1\n", "café": "z = 1\n"})
+    git("checkout", "-q", "-b", "change")
+    new = commit({"a": "x = 2\n"})
+    record = record_of(old, new)
+    assert problems(record, "release", "change") == ""
+    assert "old commit" in problems(record_of(new, new), "release", "change")
+    for other in ("0" * 40, git("rev-parse", "HEAD^{tree}")):
+        assert "new commit" in problems(record_of(old, other), "release", "change")
+
+    commit({"docs/page.md": "text\n"})
+    git("checkout", "-q", "release")
+    commit({"b": "y = 2\n"})
+    git("checkout", "-q", "change")
+    git("merge", "-q", "--no-edit", "release")
+    assert problems(record, "release", "change") == "", "the release's own commit is not a change"
+
+    edits = [commit({"café": "z = 2\n"}), commit({"café": "z = 1\n"})]
+    found = problems(record, "release", "change")
+    assert all(git("rev-parse", "--short", edit) in found for edit in edits)
+    git("checkout", "-q", "-b", "same-text", old)
+    twin = commit({"a": "x = 2\n", "docs/page.md": "other\n"})
+    assert "new commit" in problems(record_of(old, twin), "release", "change")
+    with pytest.raises(SystemExit, match="no-such-branch"):
+        mc.main(["--check", "no-such-branch"])
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"verdict": "equal"}, "give the verdict 'fewer errors'"),
+        ({"old": "--output=written"}, "no full commit name"),
+        ({"method": ["BOSS"]}, "no check of the gate"),
+        ({"method": "PC"}, "other settings"),
+        ({"seeds": [0, 400]}, "other seeds"),
+        ({"harness": "x"}, "other fields"),
+        ({"settings": {"linear_gauss_er_d20 plain": SAME}}, "other settings"),
+        ({"cell": {**SAME, "data": "x"}}, "other fields"),
+        ({"cell": cell(ERRORS[1:], ERRORS[1:])}, "not one result per seed"),
+        ({"cell": cell(ERRORS, after((-6, 30)))}, "not one result per seed"),
+        ({"cell": cell(ERRORS, after((2500, 30)))}, "not one result per seed"),
+        ({"cell": cell([True] * COUNT, [False] * COUNT)}, "not one result per seed"),
+        ({"cell": cell([0.5] * COUNT, ERRORS)}, "not one result per seed"),
+        ({"cell": cell(ERRORS, ["\n::error::"] * COUNT)}, "not one result per seed"),
+        ({"cell": {**cell(ERRORS, ["MemoryError"] * COUNT), "changed": {}}}, "contradict"),
+        ({"cell": cell(ERRORS, after((-1, 400)), output=1, estimate=1)}, "contradict"),
+        ({"cell": cell(ERRORS, ERRORS, estimate=400)}, "contradict"),
+        ({"cell": cell(ERRORS, ERRORS, output=401)}, "contradict"),
+        ({"cell": cell([None, *ERRORS[1:]], ERRORS)}, "contradict"),
+        ({"cell": {**SAME, "changed": []}}, "contradict"),
+        ({"cell": cell(ERRORS, after((1, 30)))}, "the verdict is 'worse'"),
+    ],
+)
+def test_a_record_the_command_cannot_have_written_is_refused(
+    change: dict, reason: str, repository: SimpleNamespace
+) -> None:
+    old = repository.commit({"a": "x = 1\n"})
+    record = record_of(old, old)
+    assert problems(record, old, old) == ""
+    record["settings"] = dict(reversed(record["settings"].items()))
+    assert problems(record, old, old) == "", "the order of the settings says nothing"
+    if altered := change.pop("cell", None):
+        record["settings"][mc.settings("BOSS")[1].name] = altered
+    assert reason in problems({**record, **change}, old, old)
+    assert not (repository.root / "written").exists()
+
+
+def test_the_command_writes_a_record_that_passes_its_check(
+    repository: SimpleNamespace, tmp_path: Path, monkeypatch, capsys
+) -> None:
+    folder = tmp_path / "steps"
+    monkeypatch.setattr(mc.tempfile, "mkdtemp", lambda prefix: folder.mkdir() or str(folder))
     names = [setting.name for setting in mc.settings("BOSS")]
-    settings = {name: {**SAME, "outputs": ["one", "one"]} for name in names}
-    settings[names[0]] = cell([3] * size, [1] * size)
-    record = {
-        "method": "BOSS",
-        "old": old,
-        "new": new,
-        "seeds": [mc.SEEDS.start, mc.SEEDS.stop],
-        "settings": settings,
-        "verdict": "fewer errors",
-    }
-    assert mc.check(record, old, new) == []
+    rows = [(name, [3, 3], []) for name in names for _ in mc.SEEDS]
+    rows[:30] = [(names[0], [3, 1], ["output", "estimate"])] * 30
+    stop = []
 
-    documented = commit(a='def f():\n    """Say two."""\n    return 2  # two\n')
-    assert mc.check(record, old, documented) == []
+    def run_step(name: str, method: str, package: Path, folder: Path, jobs: int) -> None:
+        side = "new" if name == "new" else "old"
+        assert (package / "andrey" / "a.py").read_text() == f"x = '{side}'\n"
+        if name in stop:
+            raise subprocess.CalledProcessError(1, name)
+        (folder / f"{name}.pickle").write_bytes(pickle.dumps(rows))
 
-    edited = commit(a="def f():\n    return 3\n")
-    assert any("run the command again" in line for line in mc.check(record, old, edited))
+    monkeypatch.setattr(mc, "run_step", run_step)
+    repository.commit({"a": "x = 'old'\n"})
+    repository.git("checkout", "-q", "-b", "change")
+    repository.commit({"a": "x = 'new'\n"})
+    records = repository.root / "qa" / "method_changes"
+    assert mc.main(["BOSS", "--old", "release", "-o", str(records / "BOSS.json")]) == 0
+    assert not folder.exists()
+    assert json.loads((records / "BOSS.json").read_text())["verdict"] == "fewer errors"
 
-    altered = {**record, "settings": {**settings, names[1]: cell([1] * size, [3] * size)}}
-    assert len(mc.check(altered, old, new)) == 2, "the verdict differs, and it does not pass"
-    shorter = {**record, "settings": {names[0]: settings[names[0]]}}
-    assert any("settings or seeds" in line for line in mc.check(shorter, old, new))
+    # Every record of the change is found, whatever its name, and nothing else is read as one.
+    (records / "README.md").write_text("no record\n")
+    (records / 'it\'s "é" .json').write_bytes((records / "BOSS.json").read_bytes())
+    repository.commit({})
+    capsys.readouterr()
+    assert mc.main(["--check", "release"]) == 0
+    report = capsys.readouterr().out
+    assert "2 records added or changed" in report and report.count("\nBOSS, ") == 2
+    repository.commit({"qa/method_changes/UT-IGSP targets.json": "{"})
+    assert mc.main(["--check", "release"]) == 1
 
-    rebased = {**record, "new": "0" * 40}
-    assert any("gone from the history" in line for line in mc.check(rebased, old, new))
-
-    repository.git("checkout", "-q", "-b", "release", old)
-    release = commit(b="x = 2\n")
-    repository.git("checkout", "-q", "-b", "pull-request", new)
-    repository.git("merge", "-q", "--no-edit", release)
-    assert mc.check(record, release, "HEAD") == [], "the merge changed another module"
+    for name, kept in (("old", False), ("score", True)):
+        stop[:] = [name]
+        with pytest.raises(subprocess.CalledProcessError):
+            mc.main(["BOSS", "--old", "release", "-o", str(tmp_path / "x.json")])
+        assert folder.exists() == kept
+        assert (str(folder) in capsys.readouterr().err) == kept
 
 
 # ---- the pull request's check ----
@@ -226,53 +425,50 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "meth
 @pytest.mark.parametrize(
     ("changed", "checked", "notice"),
     [
-        (["qa/method_changes/BOSS.json", "qa/method_changes/GES.json"], 2, False),
-        (["qa/method_changes/BOSS.json", "tests/recovery/baselines/ges.json"], 1, False),
-        (["tests/recovery/baselines/ges.json"], 0, True),
-        (["qa/quality_baselines.json"], 0, True),
-        (["src/andrey/a.py"], 0, False),
+        (["qa/method_changes/BOSS.json", "tests/recovery/baselines/ges.json"], True, False),
+        (["tests/recovery/baselines/ges.json"], False, True),
+        (["qa/quality_baselines.json"], False, True),
+        (["src/andrey/a.py"], False, False),
     ],
 )
-def test_the_job_checks_each_record_or_asks_for_one(
-    repository: SimpleNamespace, tmp_path: Path, changed: list[str], checked: int, notice: bool
+def test_the_job_runs_the_bases_command_or_asks_for_a_record(
+    repository: SimpleNamespace, tmp_path: Path, changed: list[str], checked: bool, notice: bool
 ) -> None:
-    git = repository.git
-    repository.commit(a="x = 1\n")
-    git("checkout", "-q", "-b", "pull-request")
-    for name in changed:
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / name).write_text("{}\n")
-    head = repository.commit()
-    git("checkout", "-q", "-")
-    base = repository.commit(b="x = 2\n")
-    git("merge", "-q", "--no-ff", "--no-edit", "pull-request")
+    git, root = repository.git, repository.root
+    repository.commit({"qa/method_change.py": "the base's\n"})
+    git("checkout", "-q", "-b", "change")
+    head = repository.commit(dict.fromkeys([*changed, "qa/method_change.py"], "the change's\n"))
+    git("checkout", "-q", "release")
+    base = repository.commit({"b": "x = 2\n"})
+    git("merge", "-q", "--no-ff", "--no-edit", "change")
 
-    # ``uv`` writes down its arguments, with the two commits resolved, and fails as a check would.
-    tools = tmp_path / "tools"
-    tools.mkdir()
-    uv = tools / "uv"
-    uv.write_text(
-        f'#!/bin/bash\necho "$(git rev-parse "$7" "$9")" "${{@: -1}}" >> {tools}/calls\nexit 1\n'
-    )
+    # ``uv`` writes down its arguments, and fails as a check would.
+    uv = tmp_path / "uv"
+    uv.write_text(f'#!/bin/bash\necho "$@" >> {tmp_path}/calls\nexit 1\n')
     uv.chmod(0o755)
-    env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}
-    env |= {"RUNNER_TEMP": str(tools), "GITHUB_OUTPUT": str(tools / "output")}
+    output = tmp_path / "output"
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
 
-    def run(script: str) -> subprocess.CompletedProcess[str]:
-        command = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script]
-        return subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True)
+    def run(step: dict, **more: str) -> subprocess.CompletedProcess[str]:
+        command = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]]
+        both = {**env, "GITHUB_OUTPUT": str(output), **more}
+        return subprocess.run(command, cwd=root, env=both, capture_output=True, text=True)
 
     steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["check-records"]["steps"]
-    find, check = (s["run"] for s in steps if s.get("name", "").startswith(("Records", "Each")))
+    assert steps[0]["with"] == {"fetch-depth": 0, "persist-credentials": False}
+    find = next(step for step in steps if step.get("id") == "records")
     found = run(find)
     assert found.returncode == 0, found.stderr
     assert ("::notice::" in found.stdout) == notice
-    assert (tools / "output").exists() == bool(checked)
+    assert all(step["if"] == "steps.records.outputs.head" for step in steps[2:])
+    assert output.exists() == checked
     if checked:
-        assert run(check).returncode != 0, "a record that fails fails the step"
-        calls = (tools / "calls").read_text().split()
-        records = [name for name in changed if name.startswith("qa/method_changes/")]
-        assert calls == [word for name in records for word in (base, head, name)]
+        assert output.read_text() == f"head={head}\n"
+        assert git("rev-parse", "HEAD") == base
+        assert (root / "qa/method_change.py").read_text() == "the base's\n"
+        assert steps[-1]["env"] == {"PR_HEAD": "${{ steps.records.outputs.head }}"}
+        assert run(steps[-1], PR_HEAD=head).returncode != 0, "a record that fails fails the step"
+        assert (tmp_path / "calls").read_text().endswith(f" --check HEAD --head {head}\n")
 
 
 def test_the_check_is_not_run_on_the_release_pull_request() -> None:

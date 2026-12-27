@@ -220,39 +220,37 @@ defines it, the existing implementations, and the setting the paper claims.
 
 ### Change an existing method
 
-`qa/method_change.py` fits the method on the release branch and on the change, on the same fixed
-datasets, with and without background knowledge, and names what the change does to the results
-([`qa/README.md`](qa/README.md#changes-to-a-method)). It runs on the author's machine, after the
-last edit to the code, on a committed tree that has the release branch merged in:
+`qa/method_change.py` fits the method on the release branch and on the change, on the same datasets,
+and gives a verdict on the results; [`qa/README.md`](qa/README.md#changes-to-a-method) has the rule
+and what it can miss. The command runs on the author's machine, after the last edit to the code, on
+a committed tree that has the release branch merged in:
 
 ```shell
+git fetch
 uv run python -m qa.method_change <NAME> --old origin/release/<x.y.z> -o qa/method_changes/<NAME>.json
 ```
 
-A change to code that several methods share runs once for each of them. What follows depends on the
-kind of change:
+A change to code that several methods share runs once for each of them. The verdict decides what
+follows:
 
-- **The results are equal** (a speed change, a refactor). The verdict is `equal`, and no accuracy
-  comparison is needed. The compare of `qa/identity.py` adds the column orders, the worker counts,
-  and the larger dataset ([Speed up a method](#speed-up-a-method)). When the verdict is
-  `graphs equal`, the pull request says why the values the record names differ.
-- **The results change** (a fix, another search step). The verdict must be `fewer errors`: fewer
-  errors than the old build in at least one setting, and clearly more in none. The pull request
-  commits the record, and its description gives the verdict. A test in `tests/recovery/` fails on
-  the old build and passes on the new one, and a recorded output that changed is recaptured
-  ([Recorded outputs](#2-recorded-outputs)). A change with the verdict `worse` or
-  `no fewer errors` can still be right, such as a fix that follows the method's paper: the pull
-  request then gives the record and the reason, and a maintainer decides.
+- **`equal`** (a speed change, a refactor): no record and no accuracy comparison are needed. The
+  compare of `qa/identity.py` adds the column orders, the worker counts, and the larger dataset
+  ([Speed up a method](#speed-up-a-method)).
+- **`fewer errors`** (a fix, another search step): the pull request commits the record and states
+  the verdict. A test in `tests/recovery/` fails on the old build and passes on the new one, and a
+  recorded output that changed is recaptured ([Recorded outputs](#2-recorded-outputs)).
+- **`graphs equal`, `no fewer errors`, or `worse`**: the pull request commits the record, whose
+  check fails, and gives the reason for the change, such as a fix that follows the method's paper.
+  A maintainer decides.
+- **`incomplete`**: the report names the errors to look into first.
 
-  When a change to the results is revised, the command also runs with the change's previous commit
-  as `--old`, because a revision that gives back part of the gain can still pass against the release
-  branch. This second record is not committed.
-- **A new option, or a new default.** An option the call does not pass changes nothing, so the
-  verdict is `equal`; a benchmark campaign compares the option with the default in the setting it is
-  for ([Benchmark campaign](#5-benchmark-campaign)). A new default changes the results of every
-  call that relies on the old one, so it meets the rule for changed results.
-  [Change a parameter or default](#change-a-parameter-or-default) lists the files either one
-  touches.
+When a change is revised, a run with its previous commit as `--old` and another output file shows
+whether the revision gives back part of the gain.
+
+A new option also needs a benchmark campaign, which compares it with the default in the setting it
+is for ([Benchmark campaign](#5-benchmark-campaign)). So does a new default of an argument that the
+command sets itself, such as `alpha`, because the verdict is then `equal` whatever the default does.
+[Change a parameter or default](#change-a-parameter-or-default) lists the files either one touches.
 
 ### Speed up a method
 

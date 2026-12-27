@@ -50,11 +50,11 @@ Packages:
 
 ## What machine you need
 
-Every task here runs on your own machine; none runs on GitHub.
+Every task here runs on your own machine. GitHub only checks the record that the first one writes.
 
 | Task | Machine |
 |---|---|
-| Compare one method's accuracy before and after a change ([`qa/method_change.py`](../qa/README.md#changes-to-a-method)) | 16 cores and 32 GB of memory, the machine we ran it on |
+| Compare one method's accuracy before and after a change ([`qa/method_change.py`](../qa/README.md#changes-to-a-method)) | We ran it on 16 cores with 32 GB of memory; fewer cores work with `--jobs`, and take longer |
 | Speed numbers to publish | One machine with nothing else running and as many cores as the claim names |
 | GPU parity ([`tests/gpu`](../DEVELOPMENT.md#3-device-parity)) | A CUDA or MPS device |
 | Comparisons with [R](#the-r-lane) or Java packages | R or Java installed |

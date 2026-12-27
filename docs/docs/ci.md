@@ -56,13 +56,12 @@ that was deleted, or an existing test pointed at a new baseline file. A pass is 
 sufficient, so it does not replace review. To see the flags before you push, run `uv run python
 scripts/check_test_changes.py --base origin/<release branch>`.
 
-A pull request that changes the results of an existing method holds a record of what the change does
-to the errors, which its author makes on their own machine with `qa/method_change.py`. The
-`method-change` workflow checks each record that the pull request adds or changes: the recorded
-errors give the verdict the record states, that verdict passes, the settings are the current ones,
-and the code is the code that was compared. It fits nothing and is not a required check: a
-maintainer decides about a record that does not pass. A pull request that re-records outputs and has
-no record gets a notice, not a failure.
+A pull request that changes the results of an existing method commits a record of what the change
+does to the errors, which its author makes on their own machine (`qa/README.md`, Changes to a
+method). The `method-change` workflow checks each record that the pull request adds or changes, with
+the base branch's copy of the command. It fits nothing, skips drafts and pull requests into `main`,
+and is not a required check: a maintainer decides about a record that does not pass. A pull request
+that re-records outputs without a record gets a notice.
 
 Each release's pull request into `main` also runs a quality gate that fits every supported method
 ({{ n_supported }}) and the supported nonlinear tests to data with known graphs, and many of them to

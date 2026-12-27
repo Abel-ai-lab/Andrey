@@ -38,24 +38,25 @@ jobs:
         with:
           # A record names commits of the pull request and of its base.
           fetch-depth: 0
-      - name: Records the pull request adds or changes
+          persist-credentials: false
+      - name: Check out the base when the pull request changes a record
         id: records
-        # HEAD is the merge of the pull request, HEAD^2, into its base, HEAD^1.
+        # HEAD is the merge of the pull request, HEAD^2, into its base, HEAD^1. The steps below run
+        # the base's command in the base's environment and only read the pull request's commits.
         run: |
-          git diff --name-only --diff-filter=d HEAD^1 HEAD -- qa/method_changes > "$RUNNER_TEMP/records"
-          if [ -s "$RUNNER_TEMP/records" ]; then
-            echo "found=true" >> "$GITHUB_OUTPUT"
+          if ! git diff --quiet HEAD^1 HEAD -- qa/method_changes; then
+            echo "head=$(git rev-parse HEAD^2)" >> "$GITHUB_OUTPUT"
+            git checkout --quiet --detach HEAD^1
           elif ! git diff --quiet HEAD^1 HEAD -- tests/recovery/baselines qa/quality_baselines.json; then
             echo "::notice::This pull request changes recorded outputs and has no record of what the change does to the errors. If it changes a method's results, run qa/method_change.py (DEVELOPMENT.md, Change an existing method)."
           fi
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        if: steps.records.outputs.found == 'true'
+        if: steps.records.outputs.head
       - name: Install the locked environment
-        if: steps.records.outputs.found == 'true'
+        if: steps.records.outputs.head
         run: uv sync --locked --group dev --python 3.12
-      - name: Each record passes and is of this code
-        if: steps.records.outputs.found == 'true'
-        # Every record is checked; the step fails when one does not pass.
-        run: >-
-          xargs -n 1 uv run --no-sync python -m qa.method_change --base HEAD^1 --head HEAD^2 --check
-          < "$RUNNER_TEMP/records"
+      - name: Each record passes and is of this pull request
+        if: steps.records.outputs.head
+        env:
+          PR_HEAD: ${{ steps.records.outputs.head }}
+        run: uv run --no-sync python -m qa.method_change --check HEAD --head "$PR_HEAD"

@@ -207,72 +207,73 @@ expected difference from the CHANGELOG, before a fit shows it, and never from a 
 ## Changes to a method
 
 `method_change.py` shows what a change to an existing method does to its results. It fits the method
-on two commits, on datasets and options that are the same for every change to that method, scores
+on an old commit and on the one checked out, with the same arguments on the same datasets, scores
 both against the truth, and writes a record that the pull request commits:
 
 ```shell
+git fetch
 uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o qa/method_changes/BOSS.json
-uv run python -m qa.method_change --check qa/method_changes/BOSS.json --base origin/release/<x.y.z>
+uv run python -m qa.method_change --check origin/release/<x.y.z>    # the committed records; no fit
 ```
 
-The datasets are the generated ones of the method's quality-gate check, at the gate's sizes, 400 in
-each setting, from seeds the gate does not use. Each size is fitted without background knowledge and
-with each kind of edge knowledge the method takes, made from the true graph: 30% of the true edges
-`required`, 10% of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true
-pairs and as many others `allowed`, three `tiers` that hold every variable, and three `tiers` that
-hold a random half of them. Path and confounder claims are not in the list. A method for
-linear-Gaussian data also has a denser regime and, where it takes them, categorical columns, missing
-values, and `n_starts`.
+Comparing BOSS took about 7 minutes on 16 cores of an AMD EPYC 7713. `--jobs` sets how many fits run
+at a time.
 
-The errors are the gate's. With knowledge, they are the endpoint marks that differ from what the
-data and the knowledge determine: for a method scored as a CPDAG, the true graph's CPDAG with every
-direction the knowledge implies (its MPDAG), so an edge rightly left undirected is no error; for a
-method that identifies the DAG, the true DAG; with hidden variables, the true MAG. The scores and
-these targets come from the old commit's package, for both sides.
+The datasets are the method's in the quality gate, 400 in each setting, from seeds the gate does not
+use, without the ASIA network and the Sachs data, which no seed generates. A method for one table of
+independent rows is fitted without background knowledge and with each kind of edge knowledge it
+takes, made from the true graph: 30% of the true edges `required`, 10% of the other ordered pairs
+`forbidden`, exactly the true pairs `allowed`, the true pairs and as many others `allowed`, three
+`tiers` that hold every variable, and three `tiers` that hold a random half of them. A method for
+linear-Gaussian data also has a setting with denser graphs and, where it takes them, settings with
+categorical columns, missing values, and `n_starts`. What the command does not cover:
 
-The command covers every check of the gate but one, the nonlinear tests of PC included (`KCI`):
-
-- `J-PCMCI+` is refused: its generator skips some seeds, so a seed does not give one dataset.
-- The time-series methods, the methods for several environments, groups, or datasets, CAM-UV, GIN,
-  `cpcm_graph`, and the nonlinear tests run the gate's own call: no knowledge and no option is
-  tried, and where that call returns only a graph or its coefficients, `equal` speaks for those
-  alone.
-- The calls set `alpha` and a few other arguments themselves, as `qa/identity.py` does, so a new
+- For the time-series methods, the methods for several environments, groups, or datasets, CAM-UV,
+  GIN, `cpcm_graph`, and the nonlinear tests of PC, it compares only what the gate's own call
+  returns, with no knowledge and no option.
+- No setting has path or confounder claims.
+- The calls set some arguments themselves, such as `alpha`, and `restrict="pc"` for RSMAX2, so a new
   default of one of them shows as `equal`.
+
+Without knowledge, the errors are the gate's. With knowledge, they are the endpoint marks that
+differ from what the data and the knowledge determine: for a CPDAG, the true one with every
+direction the knowledge implies; for a PAG, the one that exact tests give with the knowledge; for
+any other graph, the true one. So a guess about an endpoint that nothing determines is an error. The
+old commit's package chooses the arguments and scores both sides; the settings and the gate's code
+are the checked-out ones.
 
 | Verdict | Meaning | Exit status |
 |---|---|---|
-| `equal` | Every output is equal, bit for bit; nothing is compared. | 0 |
-| `graphs equal` | Every graph is equal, and the record names the other values that differ. | 1 |
-| `fewer errors` | Fewer errors in at least one setting, and clearly more in none. | 0 |
+| `incomplete` | Some setting has no dataset that both builds fit. | 1 |
+| `equal` | Every output has the same digest (`digest` in `qa/identity.py`). | 0 |
+| `graphs equal` | Every graph has the same digest, and the report names the other parts that differ. | 1 |
+| `fewer errors` | Clearly fewer errors in at least one setting, and not `worse`. | 0 |
 | `no fewer errors` | No setting has clearly fewer errors, and none clearly more. | 1 |
-| `worse` | Some setting has clearly more errors, or the new build fails on a dataset the old one fits. | 1 |
+| `worse` | Clearly more errors in some setting or in the sum over the settings, or the new build fails on a dataset the old one fits. | 1 |
 
-A setting has clearly fewer or more errors by an exact paired sign-flip test on its datasets, whose
-5% level is divided among the settings and the two directions. In a simulation of 2,000 changes to
-16 settings, whose differences are those between two search seeds of BOSS and GRaSP, a change with
-no effect on the errors got `fewer errors` 2.1% of the time and `worse` 2.1%. A change that adds two
-errors to half of one setting's datasets passed 0.4% of the time, and one that removes two from half
-of them passed 73%.
+Fewer or more is clear by an exact paired sign-flip test on a setting's datasets, whose 5% level is
+divided among the settings and the two directions; each seed's sum over the settings is tested for
+more errors at the same level. With the 18 settings of BOSS and GRaSP, a setting needs at least 10
+datasets whose errors differ before it can be called either way. The test assumes that, when a
+change has no effect on the errors, each difference is as likely to be a gain as a loss of the same
+size. A change that often gains one error and rarely loses many breaks this assumption and can pass,
+so always read the report's loss columns: the datasets with more errors, and the largest increase.
 
-Comparing BOSS took 392 s and GRaSP 497 s on 16 cores of an AMD EPYC 7713, with at most 7 GB of
-memory in use. Estimated from four fits in each setting, 47 of the 63 checks take less than 15
-minutes there, and the slowest, BottomUpParceLiNGAM, about 7 hours.
+The report also counts the fits of each side that raised an error, and the seeds for which the
+generator has no dataset. A fit that only the new build makes is no gain. A `TypeError` means that
+the build does not take an argument of the call; a missing package, too little memory, or a bug such
+as an `AttributeError` stops the command instead. Each process fits many datasets in turn, and we
+have not checked whether a fit can change a later one.
 
-With 16 or 18 settings, a setting needs at least 10 datasets whose errors differ before it can be
-called either way, so the rule misses a rare loss, however large: 20 more errors on 2% of one
-setting's datasets, with nothing else changed, were called `worse` in 26% of 2,000 simulated
-changes. The report prints how many datasets have more errors in each setting; read that column too.
-
-`--check` fits nothing. The `method-change` workflow runs it on each record a pull request adds or
-changes, except in a pull request into `main`; the check is not a required one, and a pull request
-that re-records outputs without a record gets a notice. It computes the verdict again from the
-record's errors, requires the settings and seeds to be this version's, and requires the code change
-between the record's two commits to be the pull request's own. Editing a docstring keeps a record
-valid, and so does merging the release branch, unless the merge edits lines next to the change; any
-other edit to `src/andrey` needs a new run. The check cannot tell errors that were made up from
-errors that were measured, nor see the runs whose record was not committed: running the command
-again on the record's two commits is the remedy.
+The `method-change` workflow runs `--check` on each record that a pull request adds or changes, with
+the base branch's copy of the command. A record passes when it is complete and does not contradict
+itself, its errors give the verdict it states, that verdict is `equal` or `fewer errors`, its old
+commit is in the base's history and its new one in the pull request's, and no later commit of the
+pull request changes `src/andrey`. Merging the base branch keeps a record valid, and an edit made
+inside a merge commit is not seen. The reviewer checks what the job cannot: that the right methods
+have records (the job prints the method of each), that nothing outside `src/andrey` changes the
+results, such as another NumPy version, and, when in doubt about the errors, that a new run on the
+record's two commits gives them again.
 
 ## Suite outcomes
 
