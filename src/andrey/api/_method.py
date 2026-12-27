@@ -4,11 +4,11 @@
 :class:`~andrey.spec.models.ParamSpec`, resolves
 the seed, warns that an experimental method is experimental, checks the parts of its background
 knowledge against the ones the method honors, picks a test or a score the call leaves to the
-method, restricts a CPDAG result by the knowledge's causal paths, and names the method, the seed,
-the test and score the fit used, the score's penalties, and the configuration's tie-break rule in
-the result's metadata. The data check that follows, in :func:`andrey.api._adapt.data_matrix`,
-warns when the data are larger than the method's measured boundary. A facade keeps only its
-method's own logic.
+method, warns when the test or score it runs is experimental in the method, restricts a CPDAG
+result by the knowledge's causal paths, and names the method, the seed, the test and score the fit
+used, the score's penalties, and the configuration's tie-break rule in the result's metadata. The
+data check that follows, in :func:`andrey.api._adapt.data_matrix`, warns when the data are larger
+than the method's measured boundary. A facade keeps only its method's own logic.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 
-from andrey.api._adapt import default_score, default_test, label_of
+from andrey.api._adapt import data_kind, default_score, default_test, label_of
 from andrey.core import environments
 from andrey.core.backend import config
 from andrey.core.ci import (
@@ -90,8 +90,9 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
     ``required_paths`` and ``forbidden_paths`` are resolved and set apart from the knowledge the
     facade gets (:func:`path_constraints`); a ``None`` ``indep_test`` or ``score_func`` is picked
     from the declared column types, and the facade gets the pick and the columns it reads
-    (:func:`chosen_settings`); passing ``ebic_gamma`` or ``equivalent_sample_size`` with a score
-    that ignores it raises ``ValueError`` (:func:`check_penalties`), as does passing
+    (:func:`chosen_settings`), and a test or a score that is experimental in the method warns
+    (:func:`warn_experimental_options`); passing ``ebic_gamma`` or ``equivalent_sample_size`` with a
+    score that ignores it raises ``ValueError`` (:func:`check_penalties`), as does passing
     ``degrees_of_freedom`` with a test that ignores it (:func:`check_degrees_of_freedom`). After it:
     a CPDAG result keeps the DAGs it stands for that meet ``required_paths`` and ``forbidden_paths``
     (:func:`restrict_paths`), a PAG or a DAG is checked against them (:func:`meet_paths`), and a
@@ -133,6 +134,7 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
             if spec.status == "experimental":
                 warn_experimental(name)
             chosen = chosen_settings(spec, bound.arguments)
+            warn_experimental_options(spec, chosen)
             check_penalties(spec, bound.arguments, chosen.get("score_func"))
             check_degrees_of_freedom(spec, bound.arguments, chosen.get("indep_test"))
             with reading_flags(bound.arguments.get("possibly_separable") == "ambiguous"):
@@ -163,6 +165,31 @@ def warn_experimental(name: str) -> None:
         "may change without deprecation.",
         ExperimentalWarning,
     )
+
+
+def warn_experimental_options(spec: MethodSpec, chosen: dict[str, str]) -> None:
+    """Warn on the first call that runs a test or a score experimental in ``spec``'s method.
+
+    ``chosen`` holds the settings the fit uses (:func:`chosen_settings`), so an option warns alike
+    when the call names it and when ``None`` picks it. The message names the method's supported
+    options for the same kind of data.
+    """
+    for param in spec.params:
+        choice = chosen.get(param.name, "")
+        if (param.name, choice) not in spec.experimental_options:
+            continue
+        supported = [
+            f"{param.name}={other!r}"
+            for other in param.choices or ()
+            if data_kind(other) == data_kind(choice)
+            and (param.name, other) not in spec.experimental_options
+        ]
+        warn_once(
+            f"andrey.{spec.name}: {param.name}={choice!r} is experimental in this method: it is "
+            "not supported, and it may change without deprecation. Supported for the same kind of "
+            f"data: {' and '.join(supported)}.",
+            ExperimentalWarning,
+        )
 
 
 def unhonored_part(method: str, part: str, setting: str = "") -> str:

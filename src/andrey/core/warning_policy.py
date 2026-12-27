@@ -39,7 +39,8 @@ class AndreyWarning(UserWarning):
 
 
 class ExperimentalWarning(AndreyWarning):
-    """A method without a published benchmark, whose API may change without deprecation."""
+    """A method, or an option of a method, that is not supported and may change without
+    deprecation."""
 
 
 class PerformanceWarning(AndreyWarning):

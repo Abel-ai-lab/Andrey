@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import importlib
 import inspect
+import itertools
 import pathlib
 import re
 import warnings
@@ -827,6 +828,99 @@ def test_the_default_test_on_mixed_columns(method):
     degenerate = {"igsp", "ut_igsp", "pcmci", "pcmciplus", "lpcmci"}
     name = "degen_gauss" if method in degenerate else "cond_gauss"
     assert used_settings(method, typed_frame("mixed"))["indep_test"] == (name, {name})
+
+
+#: The class of each mixed-data test and score, by the argument that names it.
+MIXED_CLASSES = {
+    "indep_test": {"degen_gauss": ci.DGTest, "cond_gauss": ci.CGTest},
+    "score_func": {"degen_gauss": score_module.DGScore, "cond_gauss": score_module.CGScore},
+}
+#: The methods that take a mixed-data test, a mixed-data score, or both.
+MIXED_METHODS = [m for m in REGISTRY if "mixed" in REGISTRY[m].data_kinds]
+
+
+def mixed_choices(method: str) -> dict[str, list[str]]:
+    """The mixed-data choices of the method's test and score, by argument name."""
+    params = {p.name: p.choices or () for p in REGISTRY[method].params if p.name in MIXED_CLASSES}
+    return {key: [c for c in MIXED_CLASSES[key] if c in params[key]] for key in params}
+
+
+def constructed(method: str, **settings: str) -> dict[str, set[str]]:
+    """The mixed-data tests and scores a fit on mixed columns constructs, by argument name, read
+    from the class of each object rather than from the metadata or the name passed on."""
+    built: dict[str, set[str]] = {key: set() for key in MIXED_CLASSES}
+    with pytest.MonkeyPatch.context() as mp:
+        for key, classes in MIXED_CLASSES.items():
+            for name, cls in classes.items():
+
+                def init(self, *args, _init=cls.__init__, _seen=built[key], _name=name, **options):
+                    _seen.add(_name)
+                    _init(self, *args, **options)
+
+                mp.setattr(cls, "__init__", init)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            facade(method)(
+                *args_for(method, [typed_frame("mixed")] * 3),
+                **{**SHORT.get(method, {}), **settings},
+            )
+    return {key: names for key, names in built.items() if names}
+
+
+@pytest.mark.parametrize(
+    ("method", "settings"),
+    [
+        pytest.param(m, dict(zip(choices, picked)), id=f"{m}-{'-'.join(picked)}")
+        for m in MIXED_METHODS
+        if (choices := mixed_choices(m))
+        for picked in itertools.product(*choices.values())
+    ],
+)
+def test_a_fit_constructs_exactly_the_mixed_test_and_score_it_names(method, settings):
+    """Every pair of a test and a score, the crossed ones included."""
+    assert constructed(method, **settings) == {key: {name} for key, name in settings.items()}
+
+
+def experimental_messages(method: str, kind: str, **settings: str) -> list[str]:
+    """The experimental warnings of two equal fits on columns of one kind."""
+    warning_policy._warned.clear()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for _ in range(2):
+            facade(method)(
+                *args_for(method, [typed_frame(kind)] * 3), **{**SHORT.get(method, {}), **settings}
+            )
+    return [str(w.message) for w in caught if w.category is andrey.ExperimentalWarning]
+
+
+SUPPORTED_MIXED = [m for m in MIXED_METHODS if REGISTRY[m].status == "supported"]
+
+
+@pytest.mark.parametrize("method", SUPPORTED_MIXED)
+def test_a_mixed_option_warns_once_exactly_when_it_is_experimental(method):
+    """Named or picked by ``None``, with one message that names the supported option."""
+    spec = REGISTRY[method]
+    picked = used_settings(method, typed_frame("mixed"))
+    for param, choices in mixed_choices(method).items():
+        for choice in choices:
+            messages = experimental_messages(method, "mixed", **{param: choice})
+            if (param, choice) not in spec.experimental_options:
+                assert messages == []
+                continue
+            (message,) = messages
+            assert message.startswith(f"andrey.{method}: {param}={choice!r} is experimental")
+            (supported,) = [c for c in choices if c != choice]
+            assert f"{param}={supported!r}" in message
+            if picked[param][0] == choice:
+                assert experimental_messages(method, "mixed") == [message]
+    if not any((p, name) in spec.experimental_options for p, (name, _) in picked.items()):
+        assert experimental_messages(method, "mixed") == []
+
+
+@pytest.mark.parametrize("kind", ["continuous", "categorical"])
+@pytest.mark.parametrize("method", SUPPORTED_MIXED)
+def test_a_default_fit_without_mixed_columns_does_not_warn_of_an_option(method, kind):
+    assert experimental_messages(method, kind) == []
 
 
 def test_every_method_that_takes_a_test_or_a_score_records_the_one_it_used():
