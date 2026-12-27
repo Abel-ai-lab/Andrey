@@ -39,7 +39,14 @@ class AndreyWarning(UserWarning):
 
 
 class ExperimentalWarning(AndreyWarning):
-    """A method without a published benchmark, whose API may change without deprecation."""
+    """A method, or an option of a method, that is not supported and may change without
+    deprecation.
+
+    The first call of the method, or the first that runs the option, warns just before the fit. A
+    call stopped earlier, for a setting outside its range or an argument its test or score does not
+    read, does not warn; one that the fit itself rejects, for its data for example, does. A
+    bootstrap whose fits fail does not warn.
+    """
 
 
 class PerformanceWarning(AndreyWarning):
@@ -146,6 +153,19 @@ def logged_later(key: str) -> Generator[None]:
         if fresh:
             with _lock:
                 _logged.discard(key)
+
+
+@contextlib.contextmanager
+def warned_later(category: type[AndreyWarning]) -> Generator[None]:
+    """Forget, on leaving the block, each warning of ``category`` first seen inside it, so a caller
+    that records the block's warnings can raise them with :func:`warn_once` itself."""
+    with _lock:
+        before = _warned.copy()
+    try:
+        yield
+    finally:
+        with _lock:
+            _warned.difference_update([k for k in _warned - before if k[0] is category])
 
 
 class _Held(logging.Handler):

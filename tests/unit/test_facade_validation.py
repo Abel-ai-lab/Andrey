@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import re
 import warnings
+from collections import Counter
 from functools import partial
 
 import numpy as np
@@ -803,6 +804,7 @@ MIXED = {
     ),
     ("ges", "cond_gauss"): lambda x, **kw: andrey.ges(x, score_func="cond_gauss", **kw),
     ("hc", "degen_gauss"): lambda x, **kw: andrey.hc(x, score_func="degen_gauss", **kw),
+    ("hc", "cond_gauss"): lambda x, **kw: andrey.hc(x, score_func="cond_gauss", **kw),
     ("boss", "cond_gauss"): lambda x, **kw: andrey.boss(x, score_func="cond_gauss", **kw),
     ("grasp", "degen_gauss"): lambda x, **kw: andrey.grasp(x, score_func="degen_gauss", **kw),
     ("exact_search", "cond_gauss"): lambda x, **kw: andrey.exact_search(
@@ -906,12 +908,17 @@ def test_a_dataframe_type_declares_a_column_so_a_mixed_setting_does_not_warn(set
 @pytest.mark.parametrize("setting", list(MIXED), ids="-".join)
 def test_a_mixed_setting_reads_the_typed_columns_and_warns_of_the_untyped_codes(setting):
     """Next to the declared columns, a column of whole numbers without a type is continuous, and
-    the category-code warning names it alone."""
+    the category-code warning names it alone. The setting experimental in its method warns of that
+    too, and nothing else warns."""
     frame = _typed_frame().assign(count=_mixed_data()[:, 0])
     warning_policy._warned.clear()
     with pytest.warns(andrey.DataTypeWarning) as caught:
         out = MIXED[setting](frame)
-    [message] = [str(w.message) for w in caught]
+    expected = [andrey.DataTypeWarning]
+    if setting == ("hc", "degen_gauss"):
+        expected.append(andrey.ExperimentalWarning)
+    assert Counter(w.category for w in caught) == Counter(expected)
+    [message] = [str(w.message) for w in caught if w.category is andrey.DataTypeWarning]
     assert "columns 'count' hold at most 10" in message
     assert not any(f"'{declared}'" in message for declared in ("group", "flag", "label"))
     assert out.metadata["categorical"] == ["group", "flag", "label"]
@@ -1388,15 +1395,15 @@ def test_gies_rejects_an_unusable_targets_matrix(targets, message):
 
 @pytest.mark.parametrize("fit", [andrey.pc, andrey.fci, andrey.mmhc, andrey.gfci])
 def test_a_null_test_picks_from_the_declared_column_types(fit):
-    """Declared types pick gsq or cond_gauss; undeclared codes keep fisherz, with one warning."""
+    """Declared types pick gsq, or, when some columns have none, degen_gauss in mmhc and cond_gauss
+    in the others; undeclared codes keep fisherz, with one warning."""
     frame, mixed = _categorical_frame(), _mixed_frame()
     columns = ["group", "flag"]
     score = {"score_func": "bdeu"} if fit in (andrey.mmhc, andrey.gfci) else {}
-    mixed_score = {"score_func": "cond_gauss"} if score else {}
+    option = "degen_gauss" if fit is andrey.mmhc else "cond_gauss"
+    mixed_score = {"score_func": option} if score else {}
     assert _same_fit(fit(frame), fit(frame, indep_test="gsq", **score))
-    assert _same_fit(
-        fit(mixed), fit(mixed, indep_test="cond_gauss", categorical=columns, **mixed_score)
-    )
+    assert _same_fit(fit(mixed), fit(mixed, indep_test=option, categorical=columns, **mixed_score))
     with pytest.warns(andrey.DataTypeWarning, match="may be category codes"):
         coded = fit(_categorical_data())
     assert _same_fit(coded, fit(_categorical_data(), indep_test="fisherz"))

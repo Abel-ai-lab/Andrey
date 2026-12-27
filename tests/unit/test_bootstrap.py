@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import multiprocessing as mp
 import warnings
 
 import numpy as np
@@ -877,6 +878,74 @@ def test_each_warning_of_the_fits_is_raised_once():
             with_workers(workers, "ges", codes, n_resamples=4, seed=0)
         kinds = [w for w in caught if issubclass(w.category, andrey.DataTypeWarning)]
         assert len(kinds) == 1, workers
+
+
+def experimental_fits(kind):
+    """A direct fit, a bootstrap in this process, one on two workers, and the two bootstraps on
+    data every fit rejects: of an experimental method, or of an experimental option that the
+    default of a supported method picks."""
+    method = {"method": "fges", "option": "xges"}[kind]
+    x = np.random.default_rng(4).normal(size=(120, 4))
+    x[:, 0] = np.arange(120) % 3
+    constant = x.copy()
+    constant[:, 3] = 1.0
+    settings = {"categorical": [0]}
+
+    def resampled(workers, data):
+        return lambda: with_workers(workers, method, data, n_resamples=2, seed=0, **settings)
+
+    return {
+        "direct": lambda: getattr(andrey, method)(x, **settings),
+        "serial": resampled(1, x),
+        "workers": resampled(2, x),
+        "serial, failing": resampled(1, constant),
+        "workers, failing": resampled(2, constant),
+    }
+
+
+def experimental_warnings(call):
+    """How many times ``call`` warns that something is experimental."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        call()
+    return sum(w.category is andrey.ExperimentalWarning for w in caught)
+
+
+@pytest.fixture
+def fresh_workers(monkeypatch):
+    """Workers started by spawn know none of the warnings this process has raised."""
+    monkeypatch.setattr(resample, "pick_context", lambda: mp.get_context("spawn"))
+
+
+@pytest.mark.parametrize("kind", ["method", "option"])
+@pytest.mark.parametrize(
+    "order",
+    [("direct", "serial", "workers"), ("serial", "workers", "direct"), ("workers", "direct")],
+    ids=lambda order: order[0],
+)
+def test_direct_calls_and_bootstraps_share_one_experimental_warning(kind, order, fresh_workers):
+    calls = experimental_fits(kind)
+    assert [experimental_warnings(calls[name]) for name in order] == [1] + [0] * (len(order) - 1)
+
+
+@pytest.mark.parametrize("kind", ["method", "option"])
+def test_an_error_filter_fails_every_experimental_call_until_it_is_lifted(kind):
+    calls = experimental_fits(kind)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", andrey.ExperimentalWarning)
+        for name in ("serial", "serial", "direct", "workers", "serial"):
+            with pytest.raises(andrey.ExperimentalWarning):
+                calls[name]()
+    assert [experimental_warnings(calls[name]) for name in ("serial", "direct")] == [1, 0]
+
+
+@pytest.mark.parametrize("kind", ["method", "option"])
+def test_a_bootstrap_whose_fits_fail_leaves_the_experimental_warning_to_the_next_call(kind):
+    calls = experimental_fits(kind)
+    for name in ("serial, failing", "workers, failing"):
+        with pytest.raises(ValueError, match="constant"):
+            calls[name]()
+    assert [experimental_warnings(calls[name]) for name in ("direct", "serial")] == [1, 0]
 
 
 def test_each_record_the_fits_log_is_logged_once_in_the_calling_process(caplog):

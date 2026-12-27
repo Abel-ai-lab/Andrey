@@ -30,8 +30,8 @@ Every method has the same shape:
   `out.metadata`. `rpcmci` returns a {py:class}`~andrey.RegimeOutput` instead: the regime of each
   time step in `out.regimes`, run details in `out.metadata`, and one such result per regime in
   `out.outputs[k]`.
-- **Supported or experimental.** A [supported](#supported-methods) method is benchmarked against
-  other packages and checked against known graphs before each release; an
+- **Supported or experimental.** A [supported](#supported-methods) method is benchmarked, against
+  another package where one has it, and checked against known graphs before each release; an
   [experimental](#experimental-methods) one is not yet. `andrey list` prints each method's status.
 - **Tests and scores.** A method that tests conditional independence takes `indep_test`, and one
   that scores graphs takes `score_func`. Left as `None`, each is picked from the column types, as
@@ -75,33 +75,35 @@ causal order of `ica_lingam`, for example, reads the magnitudes of its unmixing 
 The categorical settings, `indep_test="chisq"` or `"gsq"` and `score_func="bdeu"` or
 `"discrete_bic"`, read text, boolean, and `category` columns as categories and need whole numbers in
 a column of numbers, each distinct value of a column one category. Every method that takes
-`indep_test` or `score_func` defaults it to `None`, which picks from the column types you declare,
-with `categorical` or a DataFrame's `category`, `bool`, or text columns: `"gsq"` and `"bdeu"` when
-every column is categorical, `"cond_gauss"` when some are, and otherwise `"fisherz"` and the
-linear-Gaussian BIC, `"bic"`; the result's `metadata["indep_test"]` and `metadata["score_func"]`
-name the test and the score the fit used. Values never decide: a column of a few whole numbers reads
-as numbers, with a `DataTypeWarning` that it may hold category codes, from every method that reads
-columns as numbers, as [Data types](guides/getting-started.md#data-types) describes. The mixed-data
-settings, `indep_test="degen_gauss"` or `"cond_gauss"` and `score_func="degen_gauss"` or
-`"cond_gauss"`, read the categorical columns that `categorical` lists, or a DataFrame's `category`,
-`bool`, and text columns, and never a column by its values; a categorical column of numbers needs
-whole numbers. A test or score for continuous data, such as `"fisherz"` or `"bic"`, raises a
-`ValueError` on a column declared categorical, by `categorical` or by its type. Methods that score
-with BIC also reject a column that repeats another up to scale and shift or, given more rows than
-columns, is a linear function of other columns. Copies of one variable cannot be told apart, so one
-`ValueError` names every group of copies, such as `x2` and `x7` repeating `x1`, and asks you to keep
-one column per group and read its edges as the group's; no option drops or merges the copies for
-you. Every method that takes `indep_test`, with a partial-correlation test, `"fisherz"` or
-`"student_t"`, rejects copies the same way before any test runs, and so do `icp` and `dynotears`.
-`pcmci`, `pcmciplus`, and `lpcmci` with those tests also reject a series that repeats another up to
-`2 * tau_max` steps back and name its lagged value, such as `'a' at lag 1 repeats 'd'`. `cam`,
-`resit`, `score_matching`, `nogam`, `das`, and `camuv` reject copies the same way, and a column of
-fewer than 3 distinct values, such as a binary one, on which no smooth term can be fit; `resit`,
-`score_matching`, `nogam`, and `camuv` also need at least twice as many rows as columns (`das`
-twice as many as `max_parents + 1`), and `camuv` rejects a column that is a linear function of
-other columns, such as a total, as the BIC methods do.
-Other data raises a `ValueError` that names the argument and, for a bad cell, its row and column. A
-single column gives a one-node graph.
+`indep_test` or `score_func`, except `skewd_mv` and `rpcmci`, defaults it to `None`, which picks
+`"fisherz"` in `jpcmciplus`, and in the others picks from the column types you declare, with
+`categorical` or a DataFrame's `category`, `bool`, or text columns, which include every pandas
+`object` column, even one that holds numbers: `"gsq"` and `"bdeu"` when every column is categorical,
+`"cond_gauss"` when some are (`"degen_gauss"` in
+[nine methods](#tests-and-scores-for-mixed-data)), and otherwise `"fisherz"` and the linear-Gaussian
+BIC, `"bic"`; the result's `metadata["indep_test"]` and `metadata["score_func"]` name the test and
+the score the fit used. Values never decide: a column of a few whole numbers reads as numbers, with
+a `DataTypeWarning` that it may hold category codes, from every method that reads columns as
+numbers, as [Data types](guides/getting-started.md#data-types) describes. The mixed-data settings,
+`indep_test="degen_gauss"` or `"cond_gauss"` and `score_func="degen_gauss"` or `"cond_gauss"`, read
+the categorical columns that `categorical` lists, or a DataFrame's `category`, `bool`, and text
+columns, and never a column by its values; a categorical column of numbers needs whole numbers. A
+test or score for continuous data, such as `"fisherz"` or `"bic"`, raises a `ValueError` on a column
+declared categorical, by `categorical` or by its type. Methods that score with BIC also reject a
+column that repeats another up to scale and shift or, given more rows than columns, is a linear
+function of other columns. Copies of one variable cannot be told apart, so one `ValueError` names
+every group of copies, such as `x2` and `x7` repeating `x1`, and asks you to keep one column per
+group and read its edges as the group's; no option drops or merges the copies for you. Every method
+that takes `indep_test`, with a partial-correlation test, `"fisherz"` or `"student_t"`, rejects
+copies the same way before any test runs, and so do `icp` and `dynotears`. `pcmci`, `pcmciplus`, and
+`lpcmci` with those tests also reject a series that repeats another up to `2 * tau_max` steps back
+and name its lagged value, such as `'a' at lag 1 repeats 'd'`. `cam`, `resit`, `score_matching`,
+`nogam`, `das`, and `camuv` reject copies the same way, and a column of fewer than 3 distinct
+values, such as a binary one, on which no smooth term can be fit; `resit`, `score_matching`,
+`nogam`, and `camuv` also need at least twice as many rows as columns (`das` twice as many as
+`max_parents + 1`), and `camuv` rejects a column that is a linear function of other columns, such as
+a total, as the BIC methods do. Other data raises a `ValueError` that names the argument and, for a
+bad cell, its row and column. A single column gives a one-node graph.
 
 % concept: missing
 `pc`, `fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`, `pcmci`, `pcmciplus`, and `lpcmci`
@@ -175,19 +177,19 @@ complete data or without `missing="em"` it changes nothing.
 % concept: indep_test
 `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`,
 `mmhc`, `rsmax2`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` take the same `indep_test`
-choices: `"fisherz"`, `"student_t"`, and `"normal_scores"` for continuous data, `"chisq"` and
-`"gsq"` for categorical data, `"degen_gauss"` and `"cond_gauss"` for mixed data, and the nonlinear
-tests `"kci"`, `"rcot"`, `"cmiknn"`, `"gpdc"`, `"gcm"`, `"wgcm"`, and `"pcm"`
-([Conditional-independence tests](#conditional-independence-tests)). `None`, the default, picks from
-the declared column types, `"fisherz"` for continuous data. `jpcmciplus` takes the continuous and
-nonlinear tests, as its dummies enter a test as numeric columns. `skewd_mv` takes them without
-`"normal_scores"`, as its likelihood stage reads the values, and its default is `"kci"`. `rpcmci`
-takes `"student_t"`, its default, and `"fisherz"`, as its regime step fits linear models. `pcmci`,
-`pcmciplus`, `jpcmciplus`, `lpcmci`, and `rpcmci` run each test on the lagged values of the series,
-and order the candidate conditions by the test's statistic, as tigramite does: the partial
-correlation, the chi-square statistic, the likelihood ratio, CMIknn's conditional mutual information
-estimate, or GPDC's distance correlation. A registered test reporting only p-values is ordered by
-p-value, smallest first.
+choices: `"fisherz"`, `"student_t"`, and `"normal_scores"` (not in `cdnod`, `fci_jci`, `igsp`, and
+`ut_igsp`) for continuous data, `"chisq"` and `"gsq"` for categorical data, `"degen_gauss"` and
+`"cond_gauss"` for mixed data, and the nonlinear tests `"kci"`, `"rcot"`, `"cmiknn"`, `"gpdc"`,
+`"gcm"`, `"wgcm"`, and `"pcm"` ([Conditional-independence tests](#conditional-independence-tests)).
+`None`, the default, picks from the declared column types, `"fisherz"` for continuous data.
+`jpcmciplus` takes `"fisherz"`, its default, `"student_t"`, and the nonlinear tests, as its dummies
+enter a test as numeric columns. `skewd_mv` takes the same tests, as its likelihood stage reads the
+values, and its default is `"kci"`. `rpcmci` takes `"student_t"`, its default, and `"fisherz"`, as
+its regime step fits linear models. `pcmci`, `pcmciplus`, `jpcmciplus`, `lpcmci`, and `rpcmci` run
+each test on the lagged values of the series, and order the candidate conditions by the test's
+statistic, as tigramite does: the partial correlation, the chi-square statistic, the likelihood
+ratio, CMIknn's conditional mutual information estimate, or GPDC's distance correlation. A
+registered test reporting only p-values is ordered by p-value, smallest first.
 
 % concept: degrees_of_freedom
 `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`,
@@ -852,7 +854,8 @@ with PCMCI on the whole series.
 A new method ships as experimental: it passes recovery tests but is not supported, because it has
 no published benchmark yet or did not pass one (its **Limitations** say which), its API may change
 without deprecation, and it warns with {py:class}`~andrey.ExperimentalWarning` on its first call
-in a process.
+in a process. A supported method can have a
+[mixed-data option](#tests-and-scores-for-mixed-data) that is experimental, which warns the same way.
 
 ```{eval-rst}
 .. currentmodule:: andrey
@@ -874,8 +877,9 @@ published.
 
 A method becomes supported once it has:
 
-- a benchmark campaign compared with another package, in a published summary and with a section
-  in its release's [release card](benchmarks.md);
+- a benchmark campaign compared with another package, or, where it has no reference implementation,
+  with the method it refines or a simpler one, in a published summary and with a section in its
+  release's [release card](benchmarks.md);
 - recovery baselines in `tests/recovery/baselines/`;
 - a place in the release quality gate, `qa/quality_gate.py`;
 - an example notebook.
@@ -890,10 +894,10 @@ A method becomes supported once it has:
 |---|---|---|
 | `"fisherz"` | Partial correlation with Fisher's z-transform: linear effects, Gaussian noise | Supported |
 | `"student_t"` | Partial correlation with a Student-t p-value, exact for Gaussian data at any size | Supported |
-| `"normal_scores"` | Fisher's z-transform of the partial correlation of each column's normal scores: monotone effects, any marginals | Supported; experimental in `lpcmci` |
+| `"normal_scores"` | Fisher's z-transform of the partial correlation of each column's normal scores: monotone effects, any marginals | Supported |
 | `"chisq"`, `"gsq"` | Pearson's chi-square and G-square on category codes | Supported |
-| `"degen_gauss"` | Degenerate Gaussian likelihood ratio on mixed data: each categorical column as indicators of latent Gaussian variables | Supported in `pc` and `fci`; experimental in the other methods |
-| `"cond_gauss"` | Conditional Gaussian likelihood ratio on mixed data: each joint category its own Gaussian | Supported in `pc` and `fci`, with one gap; experimental in the other methods |
+| `"degen_gauss"` | Degenerate Gaussian likelihood ratio on mixed data: each categorical column as indicator columns, treated as Gaussian | Supported in most methods; see [mixed data](#tests-and-scores-for-mixed-data) |
+| `"cond_gauss"` | Conditional Gaussian likelihood ratio on mixed data: each joint category its own Gaussian | Supported in most methods; see [mixed data](#tests-and-scores-for-mixed-data) |
 | `"kci"` | Kernel conditional-independence test, with a gamma approximation of its null | Supported |
 | `"rcot"` | Random-feature approximation of the kernel test; time linear in the rows | Supported |
 | `"cmiknn"` | Nearest-neighbor conditional mutual information, with a local permutation null | Supported |
@@ -905,20 +909,7 @@ A method becomes supported once it has:
 `"student_t"` favors exact p-values when the rows barely exceed the conditioning set; otherwise it
 gives the graphs of `"fisherz"`. `"normal_scores"` favors columns that are monotone transformations
 of Gaussian variables and data with heavy-tailed noise; it gives up some adjacencies on Gaussian
-data with few rows. In `lpcmci` it is experimental: its graph did not always equal the graph of
-`"fisherz"` on the normal scores of the data.
-
-On mixed data, `"degen_gauss"` favors data whose categorical variables stand for latent Gaussian
-variables, where it finds more of the true edges and orients more of them than `"cond_gauss"`; it
-gives up more false edges and false arrowheads, and accuracy on conditional Gaussian data and on
-data whose categorical variables have only categorical parents. `"cond_gauss"` favors data from the
-conditional Gaussian model and data whose categorical variables have only categorical parents, and
-on every kind of mixed data measured it is more accurate than reading the category codes as numbers
-with `"fisherz"`; it gives up some true edges and orientations to `"degen_gauss"` on data whose
-categorical variables stand for latent Gaussian variables. The one gap of `"cond_gauss"`: no
-reference implementation of its test could be run on data like its paper's, so there it was compared
-with the empty graph and with `"fisherz"` on the category codes, not with a reference. The [0.20.0
-release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html) has the comparisons.
+data with few rows.
 
 `normal_scores` ranks each column over every row its test reads, and its model is one distribution.
 Ranked over the rows of several environments, a column mixes their distributions, and its scores
@@ -937,18 +928,18 @@ Inside the search, KCI uses every BLAS thread from 2,000 rows and the other test
 thread, a p-value repeats for a fixed thread count and can differ in the last digits between thread
 counts. By name, a test runs with its default settings.
 
-Of the four nonlinear tests, `"kci"` favors finding the true edges, with more correct orientations,
-a lower distance than `"gpdc"` on non-monotone dependence, and time over `"cmiknn"` and `"gpdc"`; it
-gives up some extra edges and false arrowheads to `"rcot"` and `"cmiknn"` there. `"rcot"` favors
-fewer extra edges and false arrowheads than `"kci"` on non-monotone dependence; it gives up missed
-edges there, and to `"gpdc"` on additive dependence. `"cmiknn"` favors fewer extra edges and false
-arrowheads on larger non-monotone graphs; it gives up missed edges and correct orientations on every
-kind measured, and the most time. `"gpdc"` favors finding more of the true edges than `"cmiknn"`
-and, on larger graphs, than `"rcot"` on additive dependence; it gives up accuracy on non-monotone
-dependence, where its graphs have more extra and missed edges than `"kci"`'s, and time to `"kci"`.
-{py:func}`~andrey.core.ci.make_indep_test` passes keyword settings to the test it builds; to run
-other settings in a search, register a variant with {py:func}`~andrey.core.ci.register_indep_test`
-and select it by its new name:
+Compared with `"rcot"`, `"cmiknn"`, and `"gpdc"`, `"kci"` favors finding the true edges, with more
+correct orientations, a lower distance than `"gpdc"` on non-monotone dependence, and time over
+`"cmiknn"` and `"gpdc"`; it gives up some extra edges and false arrowheads to `"rcot"` and
+`"cmiknn"` there. `"rcot"` favors fewer extra edges and false arrowheads than `"kci"` on
+non-monotone dependence; it gives up missed edges there, and to `"gpdc"` on additive dependence.
+`"cmiknn"` favors fewer extra edges and false arrowheads on larger non-monotone graphs; it gives up
+missed edges and correct orientations on every kind measured, and the most time. `"gpdc"` favors
+finding more of the true edges than `"cmiknn"` and, on larger graphs, than `"rcot"` on additive
+dependence; it gives up accuracy on non-monotone dependence, where its graphs have more extra and
+missed edges than `"kci"`'s, and time to `"kci"`. {py:func}`~andrey.core.ci.make_indep_test` passes
+keyword settings to the test it builds; to run other settings in a search, register a variant with
+{py:func}`~andrey.core.ci.register_indep_test` and select it by its new name:
 
 ```python
 from functools import partial
@@ -1055,6 +1046,67 @@ likewise rebuilt for each query.
 
 .. currentmodule:: andrey
 ```
+
+### Tests and scores for mixed data
+
+Two models read continuous and categorical columns together, each as an `indep_test` and as a
+`score_func`:
+
+- `"degen_gauss"` reads each categorical column as indicator columns. It suits effects that are
+  linear and add up across categories, and categorical variables that have continuous causes.
+- `"cond_gauss"` fits a Gaussian to each combination of categories. It suits data in which a
+  category can change a variance or the effect of another variable as well as a mean. It needs
+  enough rows for every combination in one query: with fewer, the test can miss links or report
+  false ones, and the score can leave out true causes. When some combinations cannot occur, the test
+  can also miss true links, even with many rows for each one that does, because its degrees of
+  freedom count every possible combination.
+
+Both tests can report a false link between two categorical variables that share a continuous cause,
+even with many rows.
+
+`hc`, `tabu`, `mmhc`, and `rsmax2` search only graphs in which no categorical variable has a
+continuous cause. Where one may have such a cause, use `ges`: on simulated data of that kind these
+four made more errors than `ges` with the same score in most settings, and `hc` and `tabu` with
+`"degen_gauss"` in some more than the empty graph.
+
+On mixed data `None` picks `"degen_gauss"` in `iamb`, `inter_iamb`, `mmhc`, `rsmax2`, `igsp`,
+`ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, and `"cond_gauss"` in the other methods of the table
+below. In `xges` this default is experimental; for the supported option, pass
+`score_func="degen_gauss"`. A call that runs an experimental option in a supported method, named or
+picked by `None`, warns once with {py:class}`~andrey.ExperimentalWarning`. The methods that take
+both a test and a score were measured with the same option as both. `None` picks each on its own, so
+to change the option, name both:
+`andrey.mmhc(df, indep_test="cond_gauss", score_func="cond_gauss")`.
+
+| Option | Supported in | Experimental in |
+|---|---|---|
+| `indep_test="degen_gauss"` | `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `iamb`, `inter_iamb`, `mmpc`, `mmhc`, `rsmax2`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` | No method |
+| `indep_test="cond_gauss"` | `pc`, `fci`, `gfci`, `boss_fci`, `grasp_fci`, `cdnod`, `fci_jci`, `mmpc`, `mmhc`, `rsmax2` | `iamb`, `inter_iamb`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` |
+| `score_func="degen_gauss"` | `ges`, `xges`, `lges`, `boss`, `grasp`, `exact_search`, `tabu`, `gies`, `gfci`, `boss_fci`, `grasp_fci`, `mmhc`, `rsmax2` | `hc`, `fges` (an experimental method) |
+| `score_func="cond_gauss"` | `ges`, `lges`, `boss`, `grasp`, `exact_search`, `hc`, `tabu`, `gies`, `gfci`, `boss_fci`, `grasp_fci`, `mmhc`, `rsmax2` | `xges`, `fges` (an experimental method) |
+
+Choose the option that suits your data. For single methods, simulated data showed more:
+
+- `pc`, `fci`: `"cond_gauss"` made fewer errors in most settings with data from its own model; on
+  other mixed data each made fewer in some ([0.20.0 release card](benchmarks/0.20.0.md)).
+- `iamb`, `inter_iamb`: for the Markov blanket of one `target`, `"degen_gauss"` made fewer errors in
+  most settings, and `"cond_gauss"` fewer on some data from its own model; on other data
+  `"cond_gauss"` can take in many variables that do not belong. For the graph of all variables, each
+  made fewer errors in some settings.
+- `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci`: `"cond_gauss"` made more errors than
+  `"degen_gauss"` in most settings, also with many times the rows.
+- `xges`: `"cond_gauss"` stays the default because, on the larger graphs, `"degen_gauss"` on data
+  that suits `"cond_gauss"` cost more errors than the reverse.
+- `hc`: `"degen_gauss"` made more errors than `"cond_gauss"` in most settings, and clearly fewer in
+  none.
+- `tabu`, `mmhc`, `rsmax2`: on data without continuous causes of categorical variables,
+  `"degen_gauss"` made fewer errors where the effects add up across categories, and `"cond_gauss"`
+  where a category changes slopes and variances. With `mmhc` and `rsmax2`, `"degen_gauss"` made
+  fewer in most settings measured.
+- `mmpc`: `"degen_gauss"` added more false links, and `"cond_gauss"` missed more true ones on denser
+  graphs.
+
+Some of these options have no other implementation that we know of to compare with.
 
 ### Rank-based score
 
@@ -1249,7 +1301,7 @@ FastICA and LARS, raised again as a `SearchLimitWarning`.
 
 | Category | When |
 |---|---|
-| {py:class}`~andrey.ExperimentalWarning` | The first call of an experimental method. |
+| {py:class}`~andrey.ExperimentalWarning` | The first call of an experimental method, and, in a supported method, the first that runs a [mixed-data option](#tests-and-scores-for-mixed-data) experimental there. |
 | {py:class}`~andrey.PerformanceWarning` | A call that will run correctly but slowly: a PC conditioning pass of at least ten million CI tests, PNL on fewer worker threads than asked to stay within its memory, worker processes that start without the forkserver's local socket, or a search's worker-pool cutoff left at its default. |
 | {py:class}`~andrey.BackendFallbackWarning` | A requested backend is unavailable, so the call runs on another one. |
 | {py:class}`~andrey.SearchLimitWarning` | A fit stopped at its iteration cap, such as `max_iter`, rather than on its own stopping rule, or FastICA or LARS did not converge. |

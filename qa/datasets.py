@@ -121,7 +121,21 @@ BENCHMARK_REGIME: dict[str, str] = {"anm_er_n1000": "anm_er"}
 #: doubles with each variable, and CALM, whose optimizer step's cost grows with the cube of the
 #: variable count, so it runs on the smaller one and ASIA only.
 SMALL_SIZES: tuple[tuple[int, int], ...] = ((10, 500), (15, 750))
+#: The size of the mixed-data cells: variables and rows.
+MIXED_SIZES: tuple[tuple[int, int], ...] = ((20, 2000),)
+#: The categories of each categorical variable of :func:`mixed_datasets`. Reading the codes of three
+#: categories in no order as numbers loses part of their effect; two would lose nothing.
+CATEGORIES = 3
+#: The range of the effect sizes of each regime of :func:`mixed_datasets`.
+MIXED_EFFECTS: dict[str, tuple[float, float]] = {
+    "logit_mixed_er": (0.5, 1.5),
+    "cond_gauss_er": (0.3, 1.0),
+}
 SEEDS = range(10)
+#: The seeds of the mixed-data cells. Over ten datasets the median SHD of ``PC DG`` and ``HC CG``
+#: changes by more than the tolerance when ties are broken in another order; over twenty no mixed
+#: row's does.
+MIXED_SEEDS = range(20)
 ASIA_N = 1000
 
 #: ASIA (Lauritzen and Spiegelhalter, 1988): 8 variables and 8 arcs, the same as
@@ -322,6 +336,112 @@ def regime_datasets(regime: str, d: int, n: int, seeds: range | None = None) -> 
     seeds = SEEDS if seeds is None else seeds
     samples = (data.sample_scm(**regime_kwargs(regime, d, n, s)) for s in seeds)
     return tuple(Dataset(ds.data, ds.graph, seed=s) for s, ds in zip(seeds, samples))
+
+
+def mixed_datasets(regime: str, d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
+    """Mixed data in the form of :func:`mixed_stack`, on Erdos-Renyi graphs of mean degree 2 with
+    half of the variables categorical.
+
+    In ``logit_mixed_er`` any variable can be categorical, whatever its causes: its category is
+    sampled from a multinomial logit model of its parents' values, and a continuous variable adds up
+    its parents' effects, so a category moves its mean only. In ``cond_gauss_er`` the first half of
+    the causal order is categorical, by the same logit model, and each combination of a continuous
+    variable's categorical parents has its own mean, slopes, and noise scale. The effects have the
+    sizes of :data:`MIXED_EFFECTS`.
+    """
+    effects = MIXED_EFFECTS[regime]
+    out = []
+    for seed in MIXED_SEEDS if seeds is None else seeds:
+        rng = np.random.default_rng(seed)
+        graph, draw = data.graphs.erdos_renyi(d, avg_degree=2.0).materialize(rng)
+        order = draw.topo_order if regime == "cond_gauss_er" else rng.permutation(d)
+        categorical = np.isin(np.arange(d), order[: d // 2])
+        x = np.zeros((n, d))
+        for j in draw.topo_order:
+            parents = draw.parents[draw.children == j]
+            if categorical[j]:
+                logits = _added_effects(rng, x, parents, categorical, effects, CATEGORIES)
+                x[:, j] = (logits + rng.gumbel(size=logits.shape)).argmax(axis=1)
+            elif regime == "logit_mixed_er":
+                x[:, j] = _added_effects(rng, x, parents, categorical, effects, 1)[:, 0]
+                x[:, j] += rng.standard_normal(n)
+            else:
+                x[:, j] = _group_regression(rng, x, parents, categorical, effects)
+        out.append(Dataset(mixed_stack(x, np.flatnonzero(categorical).tolist()), graph, seed=seed))
+    return tuple(out)
+
+
+def _added_effects(
+    rng: np.random.Generator,
+    x: np.ndarray,
+    parents: np.ndarray,
+    categorical: np.ndarray,
+    effects: tuple[float, float],
+    k: int,
+) -> np.ndarray:
+    """The sum of the parents' effects on each row's ``k`` values: per category of a categorical
+    parent, ``k`` values, and per unit of a continuous one. Of each parent's effects the largest has
+    a size uniform on ``effects``."""
+    total = np.zeros((len(x), k))
+    for p in parents:
+        effect = rng.standard_normal((CATEGORIES, k) if categorical[p] else (1, k))
+        effect -= effect.mean() if effect.size > 1 else 0
+        effect *= rng.uniform(*effects) / np.abs(effect).max()
+        total += effect[x[:, p].astype(int)] if categorical[p] else x[:, [p]] * effect
+    return total
+
+
+def _group_regression(
+    rng: np.random.Generator,
+    x: np.ndarray,
+    parents: np.ndarray,
+    categorical: np.ndarray,
+    effects: tuple[float, float],
+) -> np.ndarray:
+    """A variable whose mean, slopes, and noise scale each combination of its categorical parents'
+    categories sets anew: a mean uniform on ``[-1, 1]``, slopes of a size uniform on ``effects``
+    with a random sign, and a noise scale uniform on ``[0.5, 2]``."""
+    causes = x[:, parents[~categorical[parents]]]
+    codes = x[:, parents[categorical[parents]]].astype(int)
+    group = codes @ CATEGORIES ** np.arange(codes.shape[1])
+    groups = CATEGORIES ** codes.shape[1]
+    slopes = rng.uniform(*effects, (groups, causes.shape[1]))
+    slopes *= rng.choice([-1, 1], slopes.shape)
+    mean, scale = rng.uniform(-1, 1, groups), rng.uniform(0.5, 2, groups)
+    noise = scale[group] * rng.standard_normal(len(x))
+    return mean[group] + (slopes[group] * causes).sum(axis=1) + noise
+
+
+def mixed_target_datasets(d: int, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
+    """Mixed data from ``andrey.data.sample_mixed`` in three environments: two settings with a
+    quarter of the ``n`` rows each, rounded down, that each cut two given targets from their causes,
+    and an observational one with the other rows. The data are :func:`known_target_stack`'s below
+    the row of :func:`mixed_stack`, the truth the interventional essential graph."""
+    out = []
+    rows = [n - 2 * (n // 4), n // 4, n // 4]
+    for seed in MIXED_SEEDS if seeds is None else seeds:
+        targets = np.random.default_rng(seed).permutation(d)[:4].reshape(2, 2).tolist()
+        categorical = data.sample_mixed(d=d, n=1, seed=seed).provenance["config"]["categorical"]
+        settings = [
+            {t: hard() if t in categorical else hard(1.5, sd=1.0) for t in setting}
+            for setting in targets
+        ]
+        ds = data.sample_mixed(d=d, n=rows, seed=seed, envs=[{}, *settings])
+        x = known_target_stack(ds.data, np.repeat(range(3), rows), targets)
+        essential = igsp_cpu.essential(ds.graph.to_numpy(), targets)
+        truth = GraphStructure.from_numpy(essential, kind="cpdag")
+        out.append(Dataset(mixed_stack(x, categorical), truth, seed=seed))
+    return tuple(out)
+
+
+def mixed_stack(x: np.ndarray, categorical: list[int]) -> np.ndarray:
+    """A 0/1 row marking the ``categorical`` columns, above the data."""
+    return np.vstack([np.isin(np.arange(x.shape[1]), categorical), x])
+
+
+def mixed_unstack(x: np.ndarray) -> tuple[np.ndarray, list[int]]:
+    """The data and the categorical columns of :func:`mixed_stack`."""
+    return x[1:], np.flatnonzero(x[0]).tolist()
 
 
 def pair_datasets(regime: str, n: int, seeds: range | None = None) -> tuple[Dataset, ...]:
@@ -731,11 +851,12 @@ def sachs_dataset(seeds: range | None = None) -> tuple[Dataset, ...]:
 
 @dataclass(frozen=True)
 class Entry:
-    """A dataset's info and the function that builds its datasets from a configuration's
-    parameters and ``seeds``."""
+    """A dataset's info, the function that builds its datasets from a configuration's parameters and
+    ``seeds``, and the seeds of a full load."""
 
     info: DatasetInfo
     build: Callable[..., tuple[Dataset, ...]]
+    seeds: range = SEEDS
 
 
 def _entry(
@@ -746,12 +867,13 @@ def _entry(
     source: str,
     configs: dict[str, dict[str, Any]],
     build: Callable[..., tuple[Dataset, ...]],
+    seeds: range = SEEDS,
 ) -> Entry:
     """Return the entry of a generated dataset."""
     info = DatasetInfo(
         name, description, "generated", input, truth_kind, (source,), None, None, configs
     )
-    return Entry(info, build)
+    return Entry(info, build, seeds)
 
 
 def _sizes(pairs: tuple[tuple[int, int], ...]) -> dict[str, dict[str, Any]]:
@@ -776,6 +898,11 @@ _REGIME_TEXT = {
     "anm_er": "Additive-noise data with Gaussian noise on Erdos-Renyi graphs",
     "nonmonotone_er": "Data with nonmonotone links and Gaussian noise on Erdos-Renyi graphs",
     "anm_er_n1000": "The additive-noise regime of CAM's and RESIT's benchmark at its 1,000 rows",
+}
+_MIXED_TEXT = {
+    "logit_mixed_er": "Mixed data whose categorical variables have continuous causes",
+    "cond_gauss_er": "Conditional Gaussian data, each combination of categories with its own mean, "
+    "slopes, and noise scale",
 }
 _PAIR_TEXT = {
     "anm_pair": "additive noise with Gaussian noise",
@@ -972,6 +1099,32 @@ DATASETS: dict[str, Entry] = {
         _by_id("jpcmciplus", CONTEXT_CELLS, lambda c: {"cell": c}),
         context_datasets,
     ),
+    **{
+        regime: _entry(
+            regime,
+            f"{text}, on Erdos-Renyi graphs of mean degree 2, half of the variables categorical "
+            "with 3 categories, below a row that marks them.",
+            "iid",
+            "dag",
+            "qa/datasets.py",
+            _sizes(MIXED_SIZES),
+            functools.partial(mixed_datasets, regime),
+            MIXED_SEEDS,
+        )
+        for regime, text in _MIXED_TEXT.items()
+    },
+    "known_targets_mixed_er": _entry(
+        "known_targets_mixed_er",
+        "Conditional linear Gaussian data in an observational environment and two settings that "
+        "each cut two given targets from their causes, half of the variables categorical with 2 or "
+        "3 categories, below a row that marks them.",
+        "environments",
+        "cpdag",
+        "andrey.data.sample_mixed",
+        _sizes(MIXED_SIZES),
+        mixed_target_datasets,
+        MIXED_SEEDS,
+    ),
     "asia": Entry(
         DatasetInfo(
             "asia",
@@ -1096,5 +1249,5 @@ def load_dataset(
 @functools.cache
 def _load(name: str, count: int | None, params: tuple[tuple[str, Any], ...]) -> tuple[Dataset, ...]:
     entry = DATASETS[name]
-    built = entry.build(**dict(params), seeds=SEEDS[:count])
+    built = entry.build(**dict(params), seeds=entry.seeds[:count])
     return tuple(dataclasses.replace(ds, info=entry.info) for ds in built)

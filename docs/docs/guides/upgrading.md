@@ -29,6 +29,28 @@ svg = andrey.viz.draw(out.structure)
 svg = andrey.viz.plot(out.structure)
 ```
 
+### The default on mixed data in nine methods
+
+When some of your columns are categorical and some continuous, `indep_test=None` now picks
+`"degen_gauss"`, not `"cond_gauss"`, in `iamb`, `inter_iamb`, `mmhc`, `rsmax2`, `igsp`, `ut_igsp`,
+`pcmci`, `pcmciplus`, and `lpcmci`, and so does `score_func=None` in `mmhc` and `rsmax2`. Results on
+such data can change. Name the former option to keep it, in `mmhc` and `rsmax2` as both the test and
+the score:
+
+```python
+# 0.21
+out = andrey.pcmci(df)  # cond_gauss when some columns are categorical
+out = andrey.mmhc(df)
+# 0.22
+out = andrey.pcmci(df)  # degen_gauss when some columns are categorical
+out = andrey.pcmci(df, indep_test="cond_gauss")
+out = andrey.mmhc(df, indep_test="cond_gauss", score_func="cond_gauss")
+```
+
+In `mmhc` and `rsmax2`, `"cond_gauss"` is supported; in the others it is experimental, so a call
+that names it warns once.
+[Tests and scores for mixed data](../api.md#tests-and-scores-for-mixed-data) says why.
+
 ### Two unused names
 
 `andrey.core.orient.orient_colliders` and `andrey.data.missingness.MECHANISMS` still work in 0.22

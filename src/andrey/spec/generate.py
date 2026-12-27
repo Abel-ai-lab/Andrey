@@ -485,6 +485,7 @@ EDGE_MEANINGS = {
 
 def _data_types_section() -> str:
     """The agent guide's paragraph on column types, from the registry's mixed-data settings."""
+    from andrey.api._method import DEGEN_GAUSS_METHODS
     from andrey.core.ci import DISCRETE_INDEP_TESTS, MIXED_INDEP_TESTS
     from andrey.core.score import DISCRETE_SCORES, MIXED_SCORES
 
@@ -497,8 +498,9 @@ def _data_types_section() -> str:
     return (
         "`indep_test=null` and `score_func=null` pick from the declared column types, a column "
         "`categorical=[...]` names or a DataFrame's `category`, `bool`, or text column: `gsq` and "
-        "`bdeu` when every column is categorical, `cond_gauss` when some are, else `fisherz` and "
-        "the linear-Gaussian BIC `bic`; values never decide. For categorical columns "
+        "`bdeu` when every column is categorical, `cond_gauss` when some are (`degen_gauss` in "
+        f"{', '.join(f'`{n}`' for n in REGISTRY if n in DEGEN_GAUSS_METHODS)}), else "
+        "`fisherz` and the linear-Gaussian BIC `bic`; values never decide. For categorical columns "
         f"coded by whole numbers, choose `indep_test` {code(DISCRETE_INDEP_TESTS)} or `score_func` "
         f"{code(DISCRETE_SCORES)}. For mixed data, choose `indep_test` {code(MIXED_INDEP_TESTS)} "
         f"or `score_func` {code(MIXED_SCORES)} (on {', '.join(f'`{n}`' for n in typed)}), "

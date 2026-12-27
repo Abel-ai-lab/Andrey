@@ -36,8 +36,6 @@ _CPCM_FAMILIES = (
 _DATA_MATRIX = InputSpec(name="data", kind="matrix")
 _ALPHA = concept_param("alpha")
 _INDEP_TEST = concept_param("indep_test")
-#: indep_test of lpcmci, where normal_scores is experimental.
-_LPCMCI_INDEP_TEST = concept_param("indep_test")
 #: indep_test of a method whose tests always read several environments: no normal_scores.
 _POOLED_INDEP_TEST = concept_param("indep_test", choices=UNRANKED_TESTS)
 _DEGREES_OF_FREEDOM = concept_param("degrees_of_freedom")
@@ -1485,7 +1483,7 @@ _add(
             concept_param("tau_max"),
             concept_param("alpha"),
             ParamSpec(name="n_preliminary_iterations", minimum=0, type="int", default=1),
-            _LPCMCI_INDEP_TEST,
+            _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
@@ -1936,6 +1934,25 @@ for _name in CONCEPTS["knowledge"].conforming:
             "restricts_paths": _name in _PATH_METHODS,
         }
     )
+
+#: The mixed-data tests and scores that are experimental in a supported method. In at least one
+#: setting measured, each made more errors than the method's other option, than the method this one
+#: refines, or than reading the categories as numbers. docs/docs/api.md lists them under mixed data.
+_CG_TEST, _CG_SCORE = ("indep_test", "cond_gauss"), ("score_func", "cond_gauss")
+_DG_SCORE = ("score_func", "degen_gauss")
+_EXPERIMENTAL_OPTIONS: dict[str, tuple[tuple[str, str], ...]] = {
+    "iamb": (_CG_TEST,),
+    "inter_iamb": (_CG_TEST,),
+    "igsp": (_CG_TEST,),
+    "ut_igsp": (_CG_TEST,),
+    "pcmci": (_CG_TEST,),
+    "pcmciplus": (_CG_TEST,),
+    "lpcmci": (_CG_TEST,),
+    "xges": (_CG_SCORE,),
+    "hc": (_DG_SCORE,),
+}
+for _name, _options in _EXPERIMENTAL_OPTIONS.items():
+    REGISTRY[_name] = REGISTRY[_name].model_copy(update={"experimental_options": _options})
 
 #: The parent cap of the score searches that take it as the concept's template; ges has its own doc.
 _MAX_PARENTS = concept_param("max_parents")

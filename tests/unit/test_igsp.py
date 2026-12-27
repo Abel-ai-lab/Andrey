@@ -550,6 +550,25 @@ def test_a_seed_repeats_and_one_start_does_not_depend_on_it(method, monkeypatch)
 
 
 @pytest.mark.parametrize("method", METHODS)
+def test_the_default_on_mixed_data_is_the_fit_of_degen_gauss_named(method):
+    """``a -> b -> c`` with ``a`` a category, and a setting that sets ``b`` from outside."""
+    rng = np.random.default_rng(1)
+    n = 500
+    env = np.repeat(["observed", "set b"], n)
+    targets = {"observed": [], "set b": ["b"] if method == "igsp" else None}
+    a = rng.integers(0, 3, 2 * n)
+    b = np.where(env == "set b", 2.0, a) + rng.standard_normal(2 * n)
+    c = b + rng.standard_normal(2 * n)
+    fit = getattr(andrey, method)
+    out = fit(pd.DataFrame({"a": pd.Categorical(a), "b": b, "c": c}), env, targets=targets)
+    codes = pd.DataFrame({"a": a, "b": b, "c": c})
+    named = fit(codes, env, targets=targets, indep_test="degen_gauss", categorical=["a"])
+    assert out.metadata["indep_test"] == "degen_gauss"
+    assert out.metadata["categorical"] == named.metadata["categorical"] == ["a"]
+    assert marks(out) == marks(named)
+
+
+@pytest.mark.parametrize("method", METHODS)
 def test_the_indicator_form_with_a_categorical_test_reads_categories_whatever_their_codes(method):
     """Categories ``a -> b -> c`` and a setting that sets ``b`` from outside, a target IGSP is
     given and UT-IGSP learns."""

@@ -21,8 +21,10 @@ import pytest
 import andrey
 from andrey import metrics
 from andrey.api import __all__ as API_ALL
+from andrey.core.ci import MIXED_INDEP_TESTS
 from andrey.core.ci_missing import EM_METHODS, EM_SUPPORTED
 from andrey.spec import DATA_KINDS, ENV_VARS, PRECEDENCE, REGISTRY, get_spec
+from andrey.spec.docstrings import parameters
 from andrey.spec.generate import to_json_schema
 from andrey.spec.models import Status
 
@@ -564,9 +566,10 @@ def test_experimental_method_has_a_recovery_test(name):
 
 @pytest.mark.parametrize("name", sorted(REGISTRY))
 def test_facade_warns_first_exactly_when_experimental(name):
-    """An experimental facade warns before it reads its inputs; a supported one never warns.
+    """An experimental facade warns before it checks its data; a supported one does not warn that it
+    is experimental, though it can warn that an option it runs is.
 
-    Placeholder inputs fail validation, so a warning placed after validation never fires here.
+    Placeholder inputs fail the data check, so a warning placed after it never fires here.
     """
     fn = getattr(andrey, name)
     experimental = get_spec(name).status == "experimental"
@@ -588,3 +591,66 @@ def test_api_reference_lists_each_method_under_its_status():
 
     assert listed(supported) == SUPPORTED
     assert listed(experimental) == EXPERIMENTAL
+
+
+def test_the_mixed_options_experimental_in_a_supported_method():
+    """The nine exceptions, written out here so that no change of the registry, the docstrings, and
+    the API reference together can add or drop one unnoticed."""
+    cond_gauss_test = {("indep_test", "cond_gauss")}
+    assert {
+        name: set(spec.experimental_options)
+        for name, spec in REGISTRY.items()
+        if spec.experimental_options
+    } == {
+        "iamb": cond_gauss_test,
+        "inter_iamb": cond_gauss_test,
+        "igsp": cond_gauss_test,
+        "ut_igsp": cond_gauss_test,
+        "pcmci": cond_gauss_test,
+        "pcmciplus": cond_gauss_test,
+        "lpcmci": cond_gauss_test,
+        "xges": {("score_func", "cond_gauss")},
+        "hc": {("score_func", "degen_gauss")},
+    }
+
+
+MIXED_OPTIONS = [
+    (param, option) for param in ("indep_test", "score_func") for option in MIXED_INDEP_TESTS
+]
+
+
+@pytest.mark.parametrize(("param", "option"), MIXED_OPTIONS)
+def test_api_reference_gives_each_mixed_option_the_status_of_the_spec(param, option):
+    """The table of the section on mixed data names, for each option, exactly the methods that take
+    it, under the status the registry gives it there."""
+    page = (ROOT / "docs" / "docs" / "api.md").read_text()
+    section = page.split("### Tests and scores for mixed data\n", 1)[1].split("\n### ", 1)[0]
+    (row,) = re.findall(rf"^\| `{param}=\"{option}\"` \| (.*) \| (.*) \|$", section, re.MULTILINE)
+    takes = [
+        s for s in REGISTRY.values() for p in s.params if p.name == param and option in p.choices
+    ]
+    experimental = {
+        s.name
+        for s in takes
+        if s.status == "experimental" or (param, option) in s.experimental_options
+    }
+    listed = [set(re.findall(r"`(\w+)`", cell)) for cell in row]
+    assert listed == [{s.name for s in takes} - experimental, experimental]
+
+
+@pytest.mark.parametrize("name", SUPPORTED)
+def test_docstring_marks_exactly_the_experimental_options(name):
+    """The entry of a test or a score says "experimental in this method" of an option exactly when
+    the spec lists it, and every listed option is a choice of the method."""
+    spec = get_spec(name)
+    texts = parameters(inspect.getdoc(getattr(andrey, name)) or "")
+    marked = {
+        (param, option)
+        for param in ("indep_test", "score_func")
+        for option in re.findall(
+            r'``"(\w+)"`` is experimental in this method', texts.get(param, "")
+        )
+    }
+    assert marked == set(spec.experimental_options)
+    choices = {(p.name, choice) for p in spec.params for choice in p.choices or ()}
+    assert marked <= choices
