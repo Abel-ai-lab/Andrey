@@ -2,13 +2,13 @@
 
 :func:`method_spec` wraps a facade so that each call checks every argument against its
 :class:`~andrey.spec.models.ParamSpec`, resolves
-the seed, warns that an experimental method is experimental, checks the parts of its background
-knowledge against the ones the method honors, picks a test or a score the call leaves to the
-method, warns when the test or score it runs is experimental in the method, restricts a CPDAG
-result by the knowledge's causal paths, and names the method, the seed, the test and score the fit
-used, the score's penalties, and the configuration's tie-break rule in the result's metadata. The
-data check that follows, in :func:`andrey.api._adapt.data_matrix`, warns when the data are larger
-than the method's measured boundary. A facade keeps only its method's own logic.
+the seed, checks the parts of its background knowledge against the ones the method honors, picks a
+test or a score the call leaves to the method, checks the arguments that only some of them read,
+warns when the method, or the test or score it runs in the method, is experimental, restricts a
+CPDAG result by the knowledge's causal paths, and names the method, the seed, the test and score the
+fit used, the score's penalties, and the configuration's tie-break rule in the result's metadata.
+The data check that follows, in :func:`andrey.api._adapt.data_matrix`, warns when the data are
+larger than the method's measured boundary. A facade keeps only its method's own logic.
 """
 
 from __future__ import annotations
@@ -84,16 +84,17 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
     a method that takes ``env``, data given as each environment's rows apart
     become one table and ``env`` (:func:`pool_environments`); a row-aligned argument that names a
     column of the data is taken out of it (:func:`take_columns`); a seeded method's seed is resolved
-    (:func:`~andrey.core.seeding.resolve_seed`) and passed on as an int; an experimental method
-    warns :class:`~andrey.ExperimentalWarning` (:func:`warn_experimental`); a ``knowledge`` part the
+    (:func:`~andrey.core.seeding.resolve_seed`) and passed on as an int; a ``knowledge`` part the
     method does not honor raises ``NotImplementedError``, one it honors experimentally warns, and
     ``required_paths`` and ``forbidden_paths`` are resolved and set apart from the knowledge the
     facade gets (:func:`path_constraints`); a ``None`` ``indep_test`` or ``score_func`` is picked
     from the declared column types, and the facade gets the pick and the columns it reads
-    (:func:`chosen_settings`), and a test or a score that is experimental in the method warns
-    (:func:`warn_experimental_options`); passing ``ebic_gamma`` or ``equivalent_sample_size`` with a
-    score that ignores it raises ``ValueError`` (:func:`check_penalties`), as does passing
-    ``degrees_of_freedom`` with a test that ignores it (:func:`check_degrees_of_freedom`). After it:
+    (:func:`chosen_settings`); passing ``ebic_gamma`` or ``equivalent_sample_size`` with a score
+    that ignores it raises ``ValueError`` (:func:`check_penalties`), as does passing
+    ``degrees_of_freedom`` with a test that ignores it (:func:`check_degrees_of_freedom`); and a
+    call that passed these checks warns :class:`~andrey.ExperimentalWarning` of an experimental
+    method (:func:`warn_experimental`) and of a test or a score experimental in the method
+    (:func:`warn_experimental_options`). After it:
     a CPDAG result keeps the DAGs it stands for that meet ``required_paths`` and ``forbidden_paths``
     (:func:`restrict_paths`), a PAG or a DAG is checked against them (:func:`meet_paths`), and a
     claim the result does not meet is dropped with a warning (:func:`drop_unmet`); each result's
@@ -131,12 +132,12 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
                 seed = bound.arguments["seed"] = resolve_seed(bound.arguments.get("seed"))
                 if uses_random_numbers(spec, bound.arguments):
                     stamp["seed"] = seed
-            if spec.status == "experimental":
-                warn_experimental(name)
             chosen = chosen_settings(spec, bound.arguments)
-            warn_experimental_options(spec, chosen)
             check_penalties(spec, bound.arguments, chosen.get("score_func"))
             check_degrees_of_freedom(spec, bound.arguments, chosen.get("indep_test"))
+            if spec.status == "experimental":
+                warn_experimental(name)
+            warn_experimental_options(spec, chosen)
             with reading_flags(bound.arguments.get("possibly_separable") == "ambiguous"):
                 out = facade(*bound.args, **bound.kwargs)
             if paths is not None:
@@ -159,7 +160,11 @@ def method_spec(name: str) -> Callable[[Facade], Facade]:
 
 
 def warn_experimental(name: str) -> None:
-    """Warn on the first call of experimental method ``name`` in this process."""
+    """Warn on the first call of experimental method ``name`` in this process.
+
+    :func:`method_spec` calls it once the arguments have passed their checks, so a rejected call
+    does not use the warning up; one whose data the fit then rejects does.
+    """
     warn_once(
         f"andrey.{name} is experimental: it is not supported (see its Limitations), and its API "
         "may change without deprecation.",
@@ -170,9 +175,10 @@ def warn_experimental(name: str) -> None:
 def warn_experimental_options(spec: MethodSpec, chosen: dict[str, str]) -> None:
     """Warn on the first call that runs a test or a score experimental in ``spec``'s method.
 
-    ``chosen`` holds the settings the fit uses (:func:`chosen_settings`), so an option warns alike
-    when the call names it and when ``None`` picks it. The message names the method's supported
-    options for the same kind of data.
+    Like :func:`warn_experimental`, it follows the checks of the arguments. ``chosen`` holds the
+    settings the fit uses (:func:`chosen_settings`), so an option warns alike when the call names it
+    and when ``None`` picks it. The message names the method's supported options for the same kind
+    of data.
     """
     for param in spec.params:
         choice = chosen.get(param.name, "")

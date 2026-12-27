@@ -923,6 +923,37 @@ def test_a_default_fit_without_mixed_columns_does_not_warn_of_an_option(method, 
     assert experimental_messages(method, kind) == []
 
 
+@pytest.mark.parametrize(
+    ("method", "settings", "rejected"),
+    [
+        ("iamb", {}, {"degrees_of_freedom": "nonempty"}),
+        ("xges", {}, {"equivalent_sample_size": 3}),
+        ("hc", {"score_func": "degen_gauss"}, {"ebic_gamma": 0}),
+        ("fges", {}, {"ebic_gamma": 0}),
+    ],
+)
+def test_a_rejected_call_leaves_the_experimental_warning_to_the_first_one_that_runs(
+    method, settings, rejected
+):
+    """An argument the chosen test or score does not read raises, from a direct call and from a
+    bootstrap, before the option or the method warns, also under an error filter."""
+    (name,) = rejected
+    data = typed_frame("mixed")
+    calls = [facade(method), functools.partial(andrey.bootstrap, method, n_resamples=2)]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for action in ("always", "error"):
+            warnings.simplefilter(action, andrey.ExperimentalWarning)
+            for call in calls:
+                with pytest.raises(ValueError, match=name):
+                    call(data, **settings, **rejected)
+        warnings.simplefilter("always")
+        assert not [w for w in caught if w.category is andrey.ExperimentalWarning]
+        for _ in range(2):
+            facade(method)(data, **settings)
+    assert len([w for w in caught if w.category is andrey.ExperimentalWarning]) == 1
+
+
 def test_every_method_that_takes_a_test_or_a_score_records_the_one_it_used():
     takes = {m for m in REGISTRY if wanted_settings(m)}
     assert set(CONCEPTS["chosen_settings"].suitable) == takes

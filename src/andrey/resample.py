@@ -49,10 +49,12 @@ from andrey.core.structure import (
 from andrey.core.ties import tie_ranks
 from andrey.core.warning_policy import (
     AndreyWarning,
+    ExperimentalWarning,
     held_records,
     logged_later,
     mark_logged,
     warn_once,
+    warned_later,
 )
 from andrey.search._parallel import WORKER_DEATH_HINT, ProcessPool, pick_context, pin_blas
 
@@ -956,11 +958,13 @@ def fit_resamples(job: Job, n_resamples: int, workers: int) -> list[Fitted]:
     try:
         if workers <= 1:
             # As on workers, the fits log no notice of a default handling of missing values:
-            # bootstrap logs it once, from every fit's metadata.
+            # bootstrap logs it once, from every fit's metadata. Nor do they use up an experimental
+            # warning, which bootstrap raises.
             with (
                 _backend.one_blas_thread(),
                 _backend.config(n_jobs=1),
                 logged_later(MISSING_DEFAULT_NOTICE),
+                warned_later(ExperimentalWarning),
             ):
                 for b in range(n_resamples):
                     results.append(_run_one(job, b))
@@ -1120,9 +1124,11 @@ def bootstrap(
     Warns
     -----
     AndreyWarning
-        Each distinct warning the fits raised, once; and, with ``strict=False``, when the vote has
-        no valid graph of the method's kind, so the averaged graph is the valid resample graph
-        nearest the others, or, when no resample is valid, the resample graph nearest the others.
+        Each distinct warning the fits raised, once; an :class:`~andrey.ExperimentalWarning` once
+        per process, whether a direct call or a bootstrap comes first; and, with ``strict=False``,
+        when the vote has no valid graph of the method's kind, so the averaged graph is the valid
+        resample graph nearest the others, or, when no resample is valid, the resample graph nearest
+        the others.
         Distinct log records, at least all warning-level ones, are logged once through their
         original logger and location as fits return in resample order, regardless of worker use; a
         failed fit's records precede its error. During a fit in this process, records from
@@ -1304,7 +1310,10 @@ def bootstrap(
     results = fit_resamples(job, n_resamples, workers)
     ranks = _column_ranks(job) if spec.output.graph_kind == "dag" else None
     for category, message in dict.fromkeys(w for _, caught, _ in results for w in caught):
-        warnings.warn(message, category, stacklevel=2)
+        if issubclass(category, ExperimentalWarning):
+            warn_once(message, category)
+        else:
+            warnings.warn(message, category, stacklevel=2)
     fits = [out for out, *_ in results]
     groups = list(zip(*fits)) if spec.output.multi else [fits]
     if method_kwargs.get("missing") is None and any(
