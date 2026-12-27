@@ -28,9 +28,9 @@ names its pull request.
 - `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` change a default: on data with both
   continuous and declared categorical columns, `indep_test=None` picks `"degen_gauss"`, no longer
   `"cond_gauss"`, so their results on such data change. On simulated mixed data, `"cond_gauss"` made
-  more errors in these methods than reading the categories as numbers. It stays available there by
-  name, experimental, and gives the former results. Everywhere else the default on mixed data stays
-  `"cond_gauss"`.
+  more errors in these methods than `"degen_gauss"` at every number of rows tried, and with few rows
+  more than reading the categories as numbers. It stays available there by name, experimental, and
+  gives the former results. Everywhere else the default on mixed data stays `"cond_gauss"`.
 - The override methods on `andrey.data` noise and functional classes are renamed for sampling:
   `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
   `Functional.draw_weights` and `Functional.draw_scale_weights` are now `Functional.sample_weights`

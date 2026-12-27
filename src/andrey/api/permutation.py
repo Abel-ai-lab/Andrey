@@ -765,10 +765,10 @@ def grasp(
     made fewer errors than the empty graph at every density and row count, into the hundreds of
     variables; sparse graphs of more variables were too slow. With fewer rows than columns the BIC
     is unreliable. With ``allowed`` pairs in ``knowledge`` it can direct edges wrongly even when the
-    pairs are the true ones, as :class:`~andrey.Knowledge` describes. On mixed data with
-    ``"degen_gauss"``, one start can end at a worse graph than several; ``n_starts`` lowers the
-    errors and gives up time. The `0.10.0 release card
-    <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has every size.
+    pairs are the true ones, as :class:`~andrey.Knowledge` describes. On mixed data whose
+    categorical variables have continuous causes, with ``"degen_gauss"``, one start can end at a
+    worse graph than several; ``n_starts`` lowers the errors and gives up time. The `0.10.0 release
+    card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__ has every size.
 
     References
     ----------

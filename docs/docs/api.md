@@ -1084,7 +1084,8 @@ Hastie model, and in `hc` both scores did on conditional Gaussian data with many
   there. Many more rows did not change the choice: `"degen_gauss"` stayed ahead in all five. In
   `igsp`, `ut_igsp`, and `pcmci`, `"cond_gauss"` then misses fewer links and reports more false
   ones, mainly because its queries still leave few rows for each combination of the categories; in
-  `pcmciplus` and `lpcmci` it draws level with the categories read as numbers.
+  `pcmciplus` and `lpcmci` it made fewer errors than with few rows, but was not shown to make fewer
+  than the categories read as numbers.
 - In `xges`, `lges`, and `mmhc`, and in `hc` and `tabu` with `"degen_gauss"`, a mixed-data option
   makes fewer errors than reading the categories as numbers, but in no setting measured fewer than
   every supported choice, and there is no reference implementation to compare with.
