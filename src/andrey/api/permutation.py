@@ -694,12 +694,13 @@ def grasp(
 
     **Background knowledge.** A tuck needs an edge of the current DAG, and one that breaks a
     required edge or the order of the ``tiers`` is not taken. A forbidden parent is left out of the
-    DAG. The tucks can therefore stop at an order that moving one variable would improve, so under
-    knowledge the sweeps of :func:`~andrey.boss` follow them: each sweep moves one variable at a
-    time to its best position. The tucks resume from the order the sweeps reach, until neither
-    improves the score. When ``forbidden`` or ``allowed`` rules out an edge that a visited order
-    allows, a first search picks the order to start from, as for :func:`~andrey.boss`. The paper
-    describes neither step [1]_. The result can still depend on the starting order.
+    DAG. The tucks can therefore stop at an order that moving one variable would improve, so when
+    the knowledge forbids an edge or orders two variables, the sweeps of :func:`~andrey.boss` follow
+    them: each sweep moves one variable at a time to its best position. The tucks resume from the
+    order the sweeps reach, until neither improves the score. When ``forbidden`` or ``allowed``
+    rules out an edge that a visited order allows, a first search picks the order to start from, as
+    for :func:`~andrey.boss`. The paper describes neither step [1]_. The result can still depend on
+    the starting order.
 
     Tucks and parent changes must improve the score by more than ``1e-6``, the fixed absolute
     tolerance used by :func:`~andrey.boss`, and candidate parents within it of the best count as

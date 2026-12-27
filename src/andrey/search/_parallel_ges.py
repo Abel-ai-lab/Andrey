@@ -1005,6 +1005,8 @@ def run_ges(
     a graph whose deletions to score, by :func:`backward_work_per_target`, exceed ``max_work``.
     """
     global largest_pass_work
+    if precedence is not None and constraints is None:
+        raise ValueError("precedence needs constraints")
     workers = 1 if sources else max(1, min(workers, n))
     w_min = _min_work(n)
     poolable = isinstance(score, BICScore) and workers > 1  # pooled workers run Schur on BIC only

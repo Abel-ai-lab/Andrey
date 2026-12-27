@@ -8,6 +8,7 @@ from andrey.core.orient import pdag2dag
 from andrey.core.score import make_score
 from andrey.core.structure import ARROW, TAIL
 from andrey.core.ties import tie_ranks
+from andrey.search import boss as boss_search
 from andrey.search import grasp as grasp_search
 from andrey.search.boss import SCORE_EPS, exact_sum
 from tests.recovery.helpers import datagen
@@ -104,6 +105,15 @@ def test_a_first_search_whose_class_breaks_the_knowledge_still_starts_the_search
     found = method(x, seed=0, knowledge=knowledge).structure
     best = andrey.exact_search(x, knowledge=knowledge).structure
     assert sorted(found.oriented_edges()) == sorted(best.oriented_edges())
+
+
+def test_boss_keeps_the_extra_edge_when_the_deletions_are_too_many(monkeypatch):
+    # The chain whose extra edge the deletions remove: without them, seed 0 keeps that edge.
+    x = _exact_sample({(0, 1): 0.9, (1, 2): 0.9, (2, 3): 0.9}, 4)
+    knowledge = andrey.Knowledge(required=[(3, 2)])
+    monkeypatch.setattr(boss_search, "_MAX_DELETIONS", 0)
+    found = andrey.boss(x, seed=0, knowledge=knowledge).structure
+    assert len(found.oriented_edges()) == 4
 
 
 def test_boss_deletes_no_edge_whose_class_the_order_rules_out():

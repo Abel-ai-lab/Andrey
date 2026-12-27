@@ -2,9 +2,9 @@
 
 A depth-bounded search of tucks (:func:`_dfs`) relaxes a variable order; each variable's parents
 come from its persistent grow-shrink tree, BOSS's :class:`~andrey.search.boss.GrowShrinkTree`.
-Under background knowledge BOSS's sweeps follow the tucks, and when it forbids an edge without
-ordering its ends, a first search that may use that edge picks the starting order
-(:func:`_search_from`).
+When background knowledge forbids an edge or orders two variables, BOSS's sweeps follow the tucks;
+when it forbids an edge without ordering its ends, a first search that may use that edge picks the
+starting order (:func:`_search_from`).
 Scores are negated local scores, so the search maximizes. The search runs on the columns sorted by
 tie rank (:func:`~andrey.search.boss.ranked_score`), so a variable's index is its tie rank. The
 algorithm and its reference are described on :func:`andrey.grasp`.
