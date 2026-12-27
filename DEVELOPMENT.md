@@ -218,6 +218,38 @@ defines it, the existing implementations, and the setting the paper claims.
    the schema, and the skill pick up the method on their own.
 4. Test it as [Test a method](#test-a-method) describes.
 
+### Change an existing method
+
+`qa/method_change.py` fits the method on the release branch and on the change, on the same fixed
+datasets, with each kind of background knowledge the method takes, and names what the change does to
+the results ([`qa/README.md`](qa/README.md#changes-to-a-method)). It runs on the author's machine,
+after the last edit to the code, on a committed tree:
+
+```shell
+uv run python -m qa.method_change <NAME> --old origin/release/<x.y.z> -o qa/method_changes/<NAME>.json
+```
+
+A change to code that several methods share runs once for each of them. What follows depends on the
+kind of change:
+
+- **The results are equal** (a speed change, a refactor). The verdict is `equal`, and no accuracy
+  comparison is needed. The compare of `qa/identity.py` adds the column orders, the worker counts,
+  and the larger dataset ([Speed up a method](#speed-up-a-method)). When the verdict is
+  `graphs equal`, the pull request says why the values the record names differ.
+- **The results change** (a fix, another search step). The verdict must be `fewer errors`: fewer
+  errors than the old build in at least one setting, and clearly more in none. The pull request
+  commits the record, and its description gives the verdict. A test in `tests/recovery/` fails on
+  the old build and passes on the new one, and a recorded output that changed is recaptured
+  ([Recorded outputs](#2-recorded-outputs)). A change with the verdict `worse` or
+  `no fewer errors` can still be right, such as a fix that follows the method's paper: the pull
+  request then gives the record and the reason, and a maintainer decides.
+- **A new option, or a new default.** An option the call does not pass changes nothing, so the
+  verdict is `equal`; a benchmark campaign compares the option with the default in the setting it is
+  for ([Benchmark campaign](#5-benchmark-campaign)). A new default changes the results of every
+  call that relies on the old one, so it meets the rule for changed results.
+  [Change a parameter or default](#change-a-parameter-or-default) lists the files either one
+  touches.
+
 ### Speed up a method
 
 Dispatch numeric kernels through `andrey.core.backend` (`docs/docs/configuration.md` gives the

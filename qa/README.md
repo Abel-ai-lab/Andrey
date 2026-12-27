@@ -10,6 +10,7 @@ comparisons with other packages and older Andrey builds live in `benchmarks/`.
 | `reference_parity.py` | Flag a published row where Andrey makes more errors than the reference package. |
 | `capture_baselines.py` | Record Andrey outputs in `tests/recovery/baselines/`; a recapture that changes a recorded value needs the `test-change-approved` label. |
 | `identity.py` | Hash every supported method's full output, to show a change returns the same bits. |
+| `method_change.py` | Compare one method's results on two commits: equal, fewer errors, or more. |
 | `release_identity.py` | Compare every identity fit and generated dataset with the previous release; `identity_base.py` names that release and the expected differences. |
 | `suite_outcomes.py` | Record each test's outcome, and check that a split run ran the whole suite. |
 | `profiler.py` | Time one method's fit and show where it spends its time. |
@@ -202,6 +203,46 @@ Any other difference fails, and the report lists each expected one that no fit s
 expected difference from the CHANGELOG, before a fit shows it, and never from a compare.
 
 `.github/workflows/release-gates.yml` runs all of it ([`DEVELOPMENT.md`](../DEVELOPMENT.md)).
+
+## Changes to a method
+
+`method_change.py` shows what a change to an existing method does to its results. It fits the method
+on two commits, on datasets and options that are the same for every change to that method, scores
+both against the truth, and writes a record that the pull request commits:
+
+```shell
+uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o qa/method_changes/BOSS.json
+uv run python -m qa.method_change --check qa/method_changes/BOSS.json --base origin/release/<x.y.z>
+```
+
+The settings are the generated regimes of the method's quality-gate check at both sizes, with 400
+datasets each from seeds the gate does not use. Each size is fitted without background knowledge and
+with every kind the method takes, made from the true graph: 30% of the true edges `required`, 10% of
+the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true pairs and as many
+others `allowed`, and three `tiers`. A method for linear-Gaussian data also has a denser regime and,
+where it takes them, categorical columns, missing values, and `n_starts`. The command covers the
+methods whose gate data comes from `sample_scm` and names any other as not covered.
+
+| Verdict | Meaning | Exit status |
+|---|---|---|
+| `equal` | Every output is equal, bit for bit; nothing is compared. | 0 |
+| `graphs equal` | Every graph is equal, and the record names the other values that differ. | 1 |
+| `fewer errors` | Fewer errors in at least one setting, and clearly more in none. | 0 |
+| `no fewer errors` | No setting has clearly fewer errors, and none clearly more. | 1 |
+| `worse` | Some setting has clearly more errors, or the new build fails on a dataset the old one fits. | 1 |
+
+A setting has clearly fewer or more errors by an exact paired sign-flip test on its datasets, whose
+5% level is divided among the settings and the two directions. In a simulation of 2,000 changes to
+16 settings, whose differences are those between two search seeds of BOSS and GRaSP, a change with
+no effect on the errors got `fewer errors` 2.1% of the time and `worse` 2.1%. A change that adds one
+error per dataset in one setting passed 0.4% of the time, and one that removes one passed 73%.
+
+`--check` fits nothing, so it is cheap enough for a pull request. It computes the verdict again from
+the record's errors, requires the settings and seeds to be this version's, and requires the code
+change between the record's two commits to be the pull request's own. Merging the release branch or
+editing a docstring keeps a record valid; any other edit to `src/andrey` needs a new run. The check
+cannot tell errors that were made up from errors that were measured, nor see the runs whose record
+was not committed: running the command again on the record's two commits is the remedy.
 
 ## Suite outcomes
 
