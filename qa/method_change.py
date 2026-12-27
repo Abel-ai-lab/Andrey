@@ -12,7 +12,7 @@ is one worker and one BLAS thread on the numpy backend, as in the quality gate.
 
 **Settings.** The datasets are the quality gate's generated regimes for the method, at the gate's
 sizes, from :data:`SEEDS`, which the gate does not use. Each size is fitted without background
-knowledge and with each kind the method takes, made from the true graph (:func:`knowledge`). The
+knowledge and with each kind of :data:`KNOWLEDGE` the method takes, made from the true graph. The
 larger size of a linear-Gaussian regime also has denser graphs, and the smaller one the method's
 other ways in, where it has them: categorical columns, missing values, and ``n_starts``.
 
@@ -471,7 +471,7 @@ def verdict(record: dict[str, Any]) -> tuple[str, list[str]]:
     for name, cell in cells.items():
         result, line = judge(cell["old_errors"], cell["new_errors"], level)
         results.add(result)
-        lines.append(f"{name:36s} {cell['outputs_changed']:3d} outputs changed  {line}")
+        lines.append(f"{name:36s} {cell['graphs_changed']:3d} graphs changed  {line}")
     if "worse" in results:
         return "worse", lines
     return "fewer errors" if "fewer" in results else "no fewer errors", lines
@@ -558,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.old or not args.out:
         ap.error("a comparison needs --old and -o")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     record = compare(args.method, args.old, args.new, args.jobs)
     args.out.write_text(qg._dumps(record) + "\n")
     print("\n".join(verdict(record)[1]))

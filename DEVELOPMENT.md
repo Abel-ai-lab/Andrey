@@ -221,9 +221,9 @@ defines it, the existing implementations, and the setting the paper claims.
 ### Change an existing method
 
 `qa/method_change.py` fits the method on the release branch and on the change, on the same fixed
-datasets, with each kind of background knowledge the method takes, and names what the change does to
-the results ([`qa/README.md`](qa/README.md#changes-to-a-method)). It runs on the author's machine,
-after the last edit to the code, on a committed tree:
+datasets, with and without background knowledge, and names what the change does to the results
+([`qa/README.md`](qa/README.md#changes-to-a-method)). It runs on the author's machine, after the
+last edit to the code, on a committed tree:
 
 ```shell
 uv run python -m qa.method_change <NAME> --old origin/release/<x.y.z> -o qa/method_changes/<NAME>.json

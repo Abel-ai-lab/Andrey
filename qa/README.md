@@ -217,11 +217,12 @@ uv run python -m qa.method_change --check qa/method_changes/BOSS.json --base ori
 
 The settings are the generated regimes of the method's quality-gate check at both sizes, with 400
 datasets each from seeds the gate does not use. Each size is fitted without background knowledge and
-with every kind the method takes, made from the true graph: 30% of the true edges `required`, 10% of
-the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true pairs and as many
-others `allowed`, and three `tiers`. A method for linear-Gaussian data also has a denser regime and,
-where it takes them, categorical columns, missing values, and `n_starts`. The command covers the
-methods whose gate data comes from `sample_scm` and names any other as not covered.
+with each kind of edge knowledge the method takes, made from the true graph: 30% of the true edges
+`required`, 10% of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true
+pairs and as many others `allowed`, and three `tiers` that hold every variable. Path and confounder
+claims are not in the list. A method for linear-Gaussian data also has a denser regime and, where it
+takes them, categorical columns, missing values, and `n_starts`. The command covers the 26 methods
+whose gate data comes from `REGIMES` in `qa/datasets.py` and refuses any other.
 
 | Verdict | Meaning | Exit status |
 |---|---|---|
@@ -236,6 +237,8 @@ A setting has clearly fewer or more errors by an exact paired sign-flip test on 
 16 settings, whose differences are those between two search seeds of BOSS and GRaSP, a change with
 no effect on the errors got `fewer errors` 2.1% of the time and `worse` 2.1%. A change that adds one
 error per dataset in one setting passed 0.4% of the time, and one that removes one passed 73%.
+Comparing BOSS took 369 s and GRaSP 384 s on 16 cores of an AMD EPYC 7713, with at most 7 GB of
+memory in use.
 
 `--check` fits nothing, so it is cheap enough for a pull request. It computes the verdict again from
 the record's errors, requires the settings and seeds to be this version's, and requires the code
