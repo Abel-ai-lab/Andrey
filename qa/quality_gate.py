@@ -6,7 +6,7 @@ linear SCM on the ASIA network, the measured Sachs protein-signaling data, the p
 interventional, multi-domain, multi-group, latent-measurement, and time-series data, generated and
 scored by the benchmark harness, and environments for a method that names one variable's parents. PC
 runs with each supported nonlinear conditional-independence test on the published nonlinear regimes,
-and four methods run with the mixed-data tests and scores they support on data with continuous and
+and five methods run with mixed-data tests and scores they support on data with continuous and
 categorical columns. On each dataset, the median SHD over its fits must be below the empty graph's
 and within the tolerance of its recorded baseline; a method that estimates a set of variables, such
 as one variable's parents, counts its false and missed members instead (:func:`set_errors`).
@@ -441,7 +441,10 @@ SUPPORTED_TESTS: dict[str, Method] = {
     "wGCM": Method(lambda x: andrey.pc(x, indep_test="wgcm"), "cpdag", SMALL_NONLINEAR_DATA[:1]),
     "PCM": Method(lambda x: andrey.pc(x, indep_test="pcm"), "cpdag", SMALL_NONLINEAR_DATA),
 }
-MIXED_DATA = tuple(f"mixed_er_d{d}" for d, _ in MIXED_SIZES)
+LOGIT_MIXED_DATA, COND_GAUSS_DATA, MIXED_TARGET_DATA = (
+    tuple(f"{regime}_d{d}" for d, _ in MIXED_SIZES)
+    for regime in ("logit_mixed_er", "cond_gauss_er", "known_targets_mixed_er")
+)
 
 
 def mixed_fit(method: Callable[..., Any], **settings: str) -> Callable[[np.ndarray], Any]:
@@ -454,22 +457,36 @@ def mixed_fit(method: Callable[..., Any], **settings: str) -> Callable[[np.ndarr
     return fit
 
 
-#: A test search, two score searches, and a hybrid with each mixed-data option they support: the
-#: degenerate Gaussian (DG) and the conditional Gaussian (CG) test and score.
+def igsp_mixed_fit(x: np.ndarray) -> Any:
+    """``andrey.igsp`` on a dataset with a row that marks the categorical columns."""
+    rows, categorical = mixed_unstack(x)
+    samples, env, targets = known_target_unstack(rows)
+    known = {0: [], **dict(enumerate(targets, start=1))}
+    return andrey.igsp(samples, env, targets=known, categorical=categorical)
+
+
+#: The mixed-data options, the degenerate Gaussian (DG) and the conditional Gaussian (CG) test and
+#: score, in a test search, two score searches, and a hybrid, each on data where the other option
+#: gives another median. HC has no DG row: it gives no categorical variable a continuous cause,
+#: which that data has. IGSP names no test, so its row also checks the test it picks for mixed data,
+#: the degenerate Gaussian one.
 SUPPORTED_MIXED: dict[str, Method] = {
-    "PC DG": Method(mixed_fit(andrey.pc, indep_test="degen_gauss"), "cpdag", MIXED_DATA),
-    "PC CG": Method(mixed_fit(andrey.pc, indep_test="cond_gauss"), "cpdag", MIXED_DATA),
-    "GES DG": Method(mixed_fit(andrey.ges, score_func="degen_gauss"), "cpdag", MIXED_DATA),
-    "GES CG": Method(mixed_fit(andrey.ges, score_func="cond_gauss"), "cpdag", MIXED_DATA),
-    "HC CG": Method(mixed_fit(andrey.hc, score_func="cond_gauss"), "cpdag", MIXED_DATA),
+    "PC DG": Method(mixed_fit(andrey.pc, indep_test="degen_gauss"), "cpdag", LOGIT_MIXED_DATA),
+    "PC CG": Method(mixed_fit(andrey.pc, indep_test="cond_gauss"), "cpdag", COND_GAUSS_DATA),
+    "GES DG": Method(mixed_fit(andrey.ges, score_func="degen_gauss"), "cpdag", LOGIT_MIXED_DATA),
+    "GES CG": Method(mixed_fit(andrey.ges, score_func="cond_gauss"), "cpdag", COND_GAUSS_DATA),
+    "HC CG": Method(mixed_fit(andrey.hc, score_func="cond_gauss"), "cpdag", COND_GAUSS_DATA),
     "GFCI DG": Method(
         mixed_fit(andrey.gfci, indep_test="degen_gauss", score_func="degen_gauss"),
         "pag",
-        MIXED_DATA,
+        LOGIT_MIXED_DATA,
     ),
     "GFCI CG": Method(
-        mixed_fit(andrey.gfci, indep_test="cond_gauss", score_func="cond_gauss"), "pag", MIXED_DATA
+        mixed_fit(andrey.gfci, indep_test="cond_gauss", score_func="cond_gauss"),
+        "pag",
+        COND_GAUSS_DATA,
     ),
+    "IGSP mixed": Method(igsp_mixed_fit, "essential", MIXED_TARGET_DATA),
 }
 #: The targets a supported method learns, scored by :func:`target_errors`, beside its graph above.
 SUPPORTED_TARGETS: dict[str, Method] = {

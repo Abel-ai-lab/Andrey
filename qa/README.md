@@ -317,7 +317,8 @@ SCORE, NoGAM, DAS, CAM-UV, GIN, ANM, PNL, LOCI, CPCM, CPCM's graph search, SkewD
 PCMCI+, LPCMCI, J-PCMCI+, VARMA-LiNGAM, LongitudinalLiNGAM, Granger, DYNOTEARS, and Regime-PCMCI on
 the datasets whose assumptions each method needs, PC with each supported nonlinear
 conditional-independence test, KCI, RCoT, CMIknn, GPDC, wGCM, and PCM, on nonlinear data, PC, GES,
-HC, and GFCI with the mixed-data options they support, and the targets UT-IGSP learns:
+HC, and GFCI with mixed-data options they support, IGSP with the test it picks for mixed data, and
+the targets UT-IGSP learns:
 
 | Dataset | Runs | Methods |
 |---|---|---|
@@ -327,7 +328,9 @@ HC, and GFCI with the mixed-data options they support, and the targets UT-IGSP l
 | `ages_paper` with strong and weak shares `(0.1, 0.3)` and `(0.3, 0.3)`, `d = 10`, `n = 10000` | 10 runs each | AGES |
 | `latent_gauss_er` at `d = 20, 50` | 10 runs each | FCI, GFCI, BOSS-FCI, GRaSP-FCI |
 | `anm_er`, `nonmonotone_er` at `d = 5, 10`, `n = 50d` | 10 runs each | PC with KCI; with RCoT at `d = 10`; with CMIknn, GPDC, and PCM at `d = 5`, and with wGCM on `anm_er` at `d = 5` |
-| `mixed_er` at `d = 10`, `n = 2000` | 10 runs | PC, GES, and GFCI with the degenerate and the conditional Gaussian; HC with the conditional Gaussian |
+| `logit_mixed_er` at `d = 20`, `n = 2000` | 20 runs | PC, GES, and GFCI with the degenerate Gaussian |
+| `cond_gauss_er` at `d = 20`, `n = 2000` | 20 runs | PC, GES, HC, and GFCI with the conditional Gaussian |
+| `known_targets_mixed_er` at `d = 20`, `n = 2000` in three environments | 20 runs | IGSP with the test it picks for mixed data |
 | `interventional_gauss_er` at `d = 20, 50` | 10 runs each | GIES |
 | `noise_interventional_gauss_er` at `d = 10, 20`, four environments of `n = 1000` | 10 runs each | GnIES |
 | `unknown_target_shift_gauss_er`, `unknown_target_variance_gauss_er` at `d = 20`, six environments of `n = 1000` | 10 runs each | UT-IGSP, its graph and its targets |
@@ -389,10 +392,26 @@ HC, and GFCI with the mixed-data options they support, and the targets UT-IGSP l
   0.25, each with one context variable that changes one variable's mechanism and 500 rows in each of
   its two regimes. The context variable, the environment, is the last column, and FCI-JCI runs at
   its defaults.
-- **Mixed data.** `mixed_er` is a conditional linear Gaussian network from
-  `andrey.data.sample_mixed`: half of the variables are categorical with 2 or 3 categories, and no
-  categorical variable has a continuous parent. A first row marks the categorical columns, which the
-  fits declare.
+- **Mixed data.** Half of the variables are categorical, and a first row marks their columns, which
+  the fits declare. In `logit_mixed_er` any variable can be categorical, whatever its causes, and a
+  category moves only the mean of a continuous variable. In `cond_gauss_er` the categorical
+  variables come first in the causal order, and each combination of categories has its own mean,
+  slopes, and noise scale. `known_targets_mixed_er` is a conditional linear Gaussian network from
+  `andrey.data.sample_mixed` in an observational environment and two settings with two known targets
+  each; IGSP names no test there, so the row also checks which one it picks.
+
+  Every row fails when the fit does not declare the categorical columns, and when it runs the
+  conditional Gaussian in place of the degenerate Gaussian or the reverse. A row therefore tells the
+  two options apart; it does not show that its own is the more accurate one: on `logit_mixed_er`, PC
+  makes fewer errors with the conditional Gaussian. The PC and IGSP rows also fail at `alpha=0.2`,
+  and HC and GES with the conditional Gaussian at `penalty_discount=4`. GES with the degenerate
+  Gaussian does not: that penalty changes its median by 1, which is within the tolerance. The GFCI
+  rows are not required to fail at either setting.
+
+  These rows use 20 datasets, where the other generated data use 10. Over 10 datasets, breaking ties
+  by a random column order changed the medians of PC with the degenerate Gaussian and of HC by more
+  than the tolerance; over 20, it changed no median of these rows by more. The rows on other data
+  are not held to this check.
 - **Nonlinear regimes.** `anm_er` adds to each variable a weighted sum of `z + sin(z)` over its
   parents, and `nonmonotone_er` of `cos(z)`, where a child is uncorrelated with its parent, so
   partial correlation misses the edge; both have Gaussian noise. PC with a nonlinear test costs far

@@ -98,7 +98,7 @@ names its pull request.
 - `indep_test="normal_scores"` is supported in `lpcmci`: it gives the graph and p-values of
   `"fisherz"` on the normal scores of the lagged data.
 - For contributors, `DEVELOPMENT.md` says when a method or option with no reference implementation
-  is supported, and the quality gate fits `pc`, `ges`, `hc`, and `gfci` on mixed data.
+  is supported, and the quality gate fits `pc`, `ges`, `hc`, `gfci`, and `igsp` on mixed data.
 - The getting-started guide compares the three ways to read three or more environments, and the
   docstrings of the methods that take an environment index follow it: `"degen_gauss"` for sites or
   experiments in no order, in place of the former advice, `"cond_gauss"`, which now stands for
