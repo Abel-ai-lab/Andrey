@@ -413,12 +413,12 @@ def _group_regression(
 
 
 def mixed_target_datasets(d: int, n: int, count: int | None = None) -> tuple[Dataset, ...]:
-    """Mixed data from ``andrey.data.sample_mixed`` in three environments: an observational one with
-    half of the rows and two settings that each cut two given targets from their causes. The data
-    are :func:`known_target_stack`'s below the row of :func:`mixed_stack`, the truth the
-    interventional essential graph."""
+    """Mixed data from ``andrey.data.sample_mixed`` in three environments: two settings with a
+    quarter of the ``n`` rows each, rounded down, that each cut two given targets from their causes,
+    and an observational one with the other rows. The data are :func:`known_target_stack`'s below
+    the row of :func:`mixed_stack`, the truth the interventional essential graph."""
     out = []
-    rows = [n // 2, n // 4, n // 4]
+    rows = [n - 2 * (n // 4), n // 4, n // 4]
     for seed in MIXED_SEEDS[:count]:
         targets = np.random.default_rng(seed).permutation(d)[:4].reshape(2, 2).tolist()
         categorical = data.sample_mixed(d=d, n=1, seed=seed).provenance["config"]["categorical"]

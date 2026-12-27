@@ -293,6 +293,18 @@ def test_the_gates_asia_is_bnlearns():
 _ORDER_SEEDS = range(200)
 
 
+@pytest.mark.parametrize("n", [2000, 2001, 2002, 2003])
+def test_mixed_environments_keep_every_row(n) -> None:
+    """The three environments hold the ``n`` rows asked for, also where ``n`` does not split into a
+    half and two quarters."""
+    (generated,) = qd.mixed_target_datasets(20, n, count=1)
+    x, _ = qd.mixed_unstack(generated.data)
+    _, env, targets = qd.known_target_unstack(x)
+    assert np.bincount(env).tolist() == [n - 2 * (n // 4), n // 4, n // 4]
+    assert len(env) == n
+    assert [len(t) for t in targets] == [2, 2]
+
+
 def _correlations(datasets, by_depth: bool = False) -> tuple[float, float]:
     """The mean rank correlation of column index and causal depth over ``datasets``, and its bound.
 

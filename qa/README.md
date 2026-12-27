@@ -401,9 +401,12 @@ the targets UT-IGSP learns:
   each; IGSP names no test there, so the row also checks which one it picks.
 
   Every row fails when the fit does not declare the categorical columns, and when it runs the
-  conditional Gaussian in place of the degenerate Gaussian or the reverse. A row therefore tells the
-  two options apart; it does not show that its own is the more accurate one: on `logit_mixed_er`, PC
-  makes fewer errors with the conditional Gaussian. The PC and IGSP rows also fail at `alpha=0.2`,
+  conditional Gaussian in place of the degenerate Gaussian or the reverse, as both the test and the
+  score where the method takes both. With only one of the two swapped a row can pass: GFCI on
+  conditional Gaussian data does with only its test swapped. A unit test therefore checks, for every
+  method, the test and the score a fit constructs. A row tells the two options apart; it does not
+  show that its own is the more accurate one: on `logit_mixed_er`, PC makes fewer errors with the
+  conditional Gaussian. The PC and IGSP rows also fail at `alpha=0.2`,
   and HC and GES with the conditional Gaussian at `penalty_discount=4`. GES with the degenerate
   Gaussian does not: that penalty changes its median by 1, which is within the tolerance. The GFCI
   rows are not required to fail at either setting.
