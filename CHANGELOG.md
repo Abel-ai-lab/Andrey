@@ -28,9 +28,10 @@ names its pull request.
 - `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` change a default: on data with both
   continuous and declared categorical columns, `indep_test=None` picks `"degen_gauss"`, no longer
   `"cond_gauss"`, so their results on such data change. On simulated mixed data, `"cond_gauss"` made
-  more errors in these methods than `"degen_gauss"` at every number of rows tried, and with few rows
-  more than reading the categories as numbers. It stays available there by name, experimental, and
-  gives the former results. Everywhere else the default on mixed data stays `"cond_gauss"`.
+  more errors in these methods than `"degen_gauss"` in most settings measured, many more rows
+  included, and in some more than reading the categories as numbers. It stays available there by
+  name, experimental, and gives the former results. Everywhere else the default on mixed data stays
+  `"cond_gauss"`.
 - The override methods on `andrey.data` noise and functional classes are renamed for sampling:
   `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
   `Functional.draw_weights` and `Functional.draw_scale_weights` are now `Functional.sample_weights`
@@ -91,10 +92,10 @@ names its pull request.
   used as given, and `andrey calibrate` prints no GES value when the pool is not faster at any size
   it measures. Every output is unchanged. ([#1536])
 - The mixed-data tests and scores, `"degen_gauss"` and `"cond_gauss"`, are supported in most methods
-  that take them, no longer in `pc` and `fci` alone. They stay experimental in `xges`, `lges`,
-  `mmhc`, and `fges`, as does `"degen_gauss"` in `hc` and `tabu`, and `"cond_gauss"` in `igsp`,
-  `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`. The API reference has a section on both options:
-  which data each suits, where it is weak, and its status in each method.
+  that take them, no longer in `pc` and `fci` alone. Still experimental are `"cond_gauss"` in
+  `iamb`, `inter_iamb`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci`, and `xges`,
+  `"degen_gauss"` in `hc`, and both in `fges`, an experimental method. The API reference has a
+  section on both options: which data each suits, where it is weak, and its status in each method.
 - `indep_test="normal_scores"` is supported in `lpcmci`: it gives the graph and p-values of
   `"fisherz"` on the normal scores of the lagged data.
 - For contributors, `DEVELOPMENT.md` says when a method or option with no reference implementation

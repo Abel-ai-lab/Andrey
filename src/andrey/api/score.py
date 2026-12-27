@@ -119,13 +119,14 @@ def ges(
         altogether. With many rows the two give about the same graph on small networks.
         ``"degen_gauss"`` (degenerate Gaussian) [4]_ and ``"cond_gauss"`` (conditional Gaussian)
         [5]_ are BIC scores for mixed data, continuous and categorical columns. ``"degen_gauss"``
-        favors data whose categorical variables have continuous causes; ``"cond_gauss"`` favors
+        favors effects that are linear and add up across categories; ``"cond_gauss"`` favors
         conditional Gaussian data, in which a category can change a variance and the effects of
-        other variables as well as a mean. ``None`` picks from the declared column types:
-        ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``.
-        A column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
-        ``bool``, or text type, never by its values. See Notes. ``metadata["score_func"]`` names the
-        score the fit used: the one picked from the declared column types when this is ``None``.
+        other variables as well as a mean. Each gives up accuracy on the data that suits the other.
+        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. See Notes. ``metadata["score_func"]`` names the score the fit used: the one picked
+        from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
         for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
@@ -1544,15 +1545,19 @@ def xges(
         continuous data. ``"bdeu"`` is the BDeu score and ``"discrete_bic"`` the multinomial BIC,
         for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) are BIC scores for mixed data, continuous and
-        categorical columns. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column, as :func:`~andrey.ges` describes, with its limits; the consistency result for this
-        score covers GES, so with this search it is the analogous construction, not a proven result.
-        ``None`` picks from the declared column types: ``"bdeu"`` when every column is categorical,
-        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
-        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
-        values. ``metadata["score_func"]`` names the score the fit used: the one picked from the
-        declared column types when this is ``None``.
+        categorical columns. ``"degen_gauss"`` favors effects that are linear and add up across
+        categories, where it made fewer errors than ``"cond_gauss"``; it gives up accuracy on data
+        in which a category changes a variance or the effects of other variables. ``"cond_gauss"``,
+        experimental in this method, favors such data; in part of it the search made more errors
+        than :func:`~andrey.ges` with the same score. ``"normal_scores"`` is ``"bic"`` on each
+        column's normal scores, for continuous data that are Gaussian only after an unknown
+        increasing transformation of each column, as :func:`~andrey.ges` describes, with its limits;
+        the consistency result for this score covers GES, so with this search it is the analogous
+        construction, not a proven result. ``None`` picks from the declared column types: ``"bdeu"``
+        when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column
+        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
+        text type, never by its values. ``metadata["score_func"]`` names the score the fit used: the
+        one picked from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
         for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
@@ -1858,13 +1863,16 @@ def lges(
         continuous data. ``"bdeu"`` is the BDeu score and ``"discrete_bic"`` the multinomial BIC,
         for categorical data coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) are BIC scores for mixed data, continuous and
-        categorical columns. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
-        continuous data that are Gaussian only after an unknown increasing transformation of each
-        column, as :func:`~andrey.ges` describes, with its limits. ``None`` picks from the declared
-        column types: ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are,
-        else ``"bic"``. A column is declared categorical by ``categorical`` or by a DataFrame's
-        ``category``, ``bool``, or text type, never by its values. ``metadata["score_func"]`` names
-        the score used, including the choice for ``None``.
+        categorical columns. ``"degen_gauss"`` favors effects that are linear and add up across
+        categories; ``"cond_gauss"`` favors conditional Gaussian data, in which a category can
+        change a variance and the effects of other variables as well as a mean. Each gives up
+        accuracy on the data that suits the other. ``"normal_scores"`` is ``"bic"`` on each column's
+        normal scores, for continuous data that are Gaussian only after an unknown increasing
+        transformation of each column, as :func:`~andrey.ges` describes, with its limits. ``None``
+        picks from the declared column types: ``"bdeu"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. ``metadata["score_func"]`` names the score used, including the choice for ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter. The penalty is per parent
         for the linear-Gaussian BIC. Larger values give sparser graphs; ``1.0`` with
@@ -2120,18 +2128,19 @@ def hc(
         Gaussian BIC for continuous data; ``"bdeu"``, the BDeu score, or ``"discrete_bic"``, the
         multinomial BIC, for categorical data coded by whole numbers; or ``"degen_gauss"`` and
         ``"cond_gauss"``, the degenerate and conditional Gaussian BICs for mixed data. On mixed data
-        ``"degen_gauss"`` favors time. Where categorical variables have continuous causes,
-        ``"cond_gauss"`` made fewer errors than ``"degen_gauss"`` on simulated data or no difference
-        was shown, but :func:`~andrey.ges` suits such data better (see Notes). On categorical data
-        ``"bdeu"`` favors accuracy, at about the time of ``"discrete_bic"``. ``"normal_scores"`` is
-        ``"bic"`` on each column's normal scores, for continuous data that are Gaussian only after
-        an unknown increasing transformation of each column, as :func:`~andrey.ges` describes, with
-        its limits; the consistency result for this score covers GES, so with this search it is the
-        analogous construction, not a proven result. ``None`` picks from the declared column types:
-        ``"bdeu"`` when every column is categorical, ``"cond_gauss"`` when some are, else ``"bic"``.
-        A column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
-        ``bool``, or text type, never by its values. ``metadata["score_func"]`` names the score the
-        fit used: the one picked from the declared column types when this is ``None``.
+        ``"cond_gauss"`` favors accuracy: it made fewer errors than ``"degen_gauss"`` in most
+        settings of simulated data. ``"degen_gauss"``, experimental in this method, favors time.
+        Where categorical variables have continuous causes, :func:`~andrey.ges` suits the data
+        better than either (see Notes). On categorical data ``"bdeu"`` favors accuracy, at about the
+        time of ``"discrete_bic"``. ``"normal_scores"`` is ``"bic"`` on each column's normal scores,
+        for continuous data that are Gaussian only after an unknown increasing transformation of
+        each column, as :func:`~andrey.ges` describes, with its limits; the consistency result for
+        this score covers GES, so with this search it is the analogous construction, not a proven
+        result. ``None`` picks from the declared column types: ``"bdeu"`` when every column is
+        categorical, ``"cond_gauss"`` when some are, else ``"bic"``. A column is declared
+        categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type,
+        never by its values. ``metadata["score_func"]`` names the score the fit used: the one picked
+        from the declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty of ``log(n_samples)`` per parameter: per parent for the
         Gaussian BIC. Larger values give sparser graphs; ``1.0`` with ``ebic_gamma=0.0`` is the
@@ -2285,12 +2294,11 @@ def hc(
 
     The search starts from the empty graph and stops when no single move improves the score, or
     after ``max_iter`` moves when set; with ``n_starts``, each climb stops so. Under a mixed-data
-    score, no move gives a categorical column a continuous parent, so the DAG found is a
-    conditional linear Gaussian network. On simulated data where categorical variables have
-    continuous causes, the search made far more errors than :func:`~andrey.ges` with the same score,
-    and in part of it more than with the categories read as numbers: with either score on
-    conditional Gaussian data with many rows, and with ``"degen_gauss"`` on data from the Lee and
-    Hastie model.
+    score, no move gives a categorical column a continuous parent, so the DAG found is a conditional
+    linear Gaussian network. On simulated data where categorical variables have continuous causes,
+    the search made far more errors than :func:`~andrey.ges` with the same score. In some settings
+    it made more than with the categories read as numbers, and with ``"degen_gauss"`` more than the
+    empty graph.
 
     Under a score-equivalent score, adding ``x -> y`` or ``y -> x`` from the empty graph gives the
     same score. Such ties recur during search, and choosing one move can change later moves and
@@ -2505,8 +2513,11 @@ def tabu(
         covariance-based Gaussian BIC for continuous data; ``"bdeu"`` or ``"discrete_bic"``, the
         BDeu score or the multinomial BIC for categorical data coded by whole numbers; or
         ``"degen_gauss"`` or ``"cond_gauss"``, the degenerate or conditional Gaussian BIC for mixed
-        data. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data
-        that are Gaussian only after an unknown increasing transformation of each column, as
+        data. ``"degen_gauss"`` favors data whose categorical variables have only categorical
+        causes, where it made fewer errors than ``"cond_gauss"``; it gives up accuracy where some
+        have continuous causes, data that :func:`~andrey.ges` suits better than either (see Notes).
+        ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for continuous data that
+        are Gaussian only after an unknown increasing transformation of each column, as
         :func:`~andrey.ges` describes, with its limits; the consistency result for this score covers
         GES, so with this search it is the analogous construction, not a proven result. ``None``
         picks from the declared column types: ``"bdeu"`` when every column is categorical,
@@ -2677,8 +2688,8 @@ def tabu(
     when set; with ``n_starts``, each search stops so. Under a mixed-data score, no move gives a
     categorical column a continuous parent, so the DAG found is a conditional linear Gaussian
     network. On simulated data where categorical variables have continuous causes, the search made
-    far more errors than :func:`~andrey.ges` with the same score, and with ``"degen_gauss"`` on data
-    from the Lee and Hastie model more than with the categories read as numbers.
+    far more errors than :func:`~andrey.ges` with the same score, and with ``"degen_gauss"`` in
+    some settings more than the empty graph.
 
     Until it leaves its first local optimum, the search takes the same moves as :func:`andrey.hc`,
     so with the same ``max_iter`` and one start its score is never worse than hill climbing's. Ties

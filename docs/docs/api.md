@@ -1050,55 +1050,55 @@ likewise rebuilt for each query.
 Two models read continuous and categorical columns together, each as an `indep_test` and as a
 `score_func`:
 
-- `"degen_gauss"` suits data whose categorical variables have continuous causes or stand for latent
-  Gaussian variables. There it makes fewer errors than `"cond_gauss"` in `ges`, the order searches
-  `boss` and `grasp`, and the methods that start from one of the three.
-- `"cond_gauss"` suits data from the conditional Gaussian model, where a category can change a
-  variance as well as a mean. There it makes fewer errors than `"degen_gauss"` in `pc`, `fci`, and
-  `ges`. It needs enough rows for every combination of the categories in one query: with fewer, the
-  test misses links or reports false ones, and the score leaves out true causes.
+- `"degen_gauss"` suits effects that are linear and add up across categories. There it makes fewer
+  errors than `"cond_gauss"` in `ges`, `xges`, `lges`, `boss`, and `grasp`, and in the methods that
+  start from one of them.
+- `"cond_gauss"` suits data in which a category can change a variance and the effects of other
+  variables as well as a mean. There it makes fewer errors than `"degen_gauss"` in `pc`, `fci`,
+  `ges`, `xges`, and `lges`. It needs enough rows for every combination of the categories in one
+  query: with fewer, the test misses links or reports false ones, and the score leaves out true
+  causes.
 
-In `pc` and `fci`, `"degen_gauss"` finds more of the true edges with a moderate number of rows and
-reports more false ones with any number. When the categorical variables have continuous causes,
-which of the two makes fewer errors there differed between the simulations measured; in `cdnod`,
-`"cond_gauss"` makes fewer. As tests, both can report a false link between two categorical
-variables that share a continuous cause, and more rows make that more likely. No reference
-implementation of the `"cond_gauss"` test could be run in `pc` and `fci` on data like its paper's
+As tests, both can report a false link between two categorical variables that share a continuous
+cause, more often the more rows there are. In `pc` and `fci`, `"degen_gauss"` finds more of the true
+edges with a moderate number of rows and reports more false ones with any number; which makes fewer
+errors differs with the data. No reference implementation of the `"cond_gauss"` test could be run
+there on data like its paper's
 ([0.20.0 release card](https://andrey.abel.ai/docs/benchmarks/0.20.0.html)).
 
 `hc`, `tabu`, `mmhc`, and `rsmax2` give no categorical variable a continuous cause. When some have
-one, use `ges`: on simulated data of that kind, `hc` and `tabu` made many more errors than `ges`
-with the same score in every setting measured, and `rsmax2` more in all but one. In `hc` and `tabu`,
-`"degen_gauss"` also made more errors than the categories read as numbers on data from the Lee and
-Hastie model, and in `hc` both scores did on conditional Gaussian data with many rows.
+one, use `ges`: on simulated data of that kind these four made more errors than `ges` with the same
+score in most settings measured, and `hc` and `tabu` with `"degen_gauss"` in some more than the
+empty graph. When none had one, `tabu`, `mmhc`, and `rsmax2` made fewer errors with `"degen_gauss"`
+than with `"cond_gauss"`.
 
 | Option | Picked by `None` in | Supported in | Experimental in |
 |---|---|---|---|
-| `indep_test="degen_gauss"` | `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` | Every other method that takes it | `mmhc` |
-| `indep_test="cond_gauss"` | Every other method that takes it | Every other method that takes it | `mmhc`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` |
-| `score_func="degen_gauss"` | None | Every other method that takes it | `xges`, `lges`, `hc`, `tabu`, `mmhc`, `fges` |
-| `score_func="cond_gauss"` | Every method that takes it | Every other method that takes it | `xges`, `lges`, `mmhc`, `fges` |
+| `indep_test="degen_gauss"` | `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` | Every method that takes it | None |
+| `indep_test="cond_gauss"` | Every other method that takes it | Every other method that takes it | `iamb`, `inter_iamb`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci` |
+| `score_func="degen_gauss"` | None | Every other method that takes it | `hc`, `fges` |
+| `score_func="cond_gauss"` | Every method that takes it | Every other method that takes it | `xges`, `fges` |
 
-- In `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, `"cond_gauss"` made more errors on
-  simulated mixed data than reading the categories as numbers, so `None` picks `"degen_gauss"`
-  there. Many more rows did not change the choice: `"degen_gauss"` stayed ahead in all five. In
-  `igsp`, `ut_igsp`, and `pcmci`, `"cond_gauss"` then misses fewer links and reports more false
-  ones, mainly because its queries still leave few rows for each combination of the categories; in
-  `pcmciplus` and `lpcmci` it made fewer errors than with few rows, but was not shown to make fewer
-  than the categories read as numbers.
-- In `xges`, `lges`, and `mmhc`, and in `hc` and `tabu` with `"degen_gauss"`, a mixed-data option
-  makes fewer errors than reading the categories as numbers, but in no setting measured fewer than
-  every supported choice, and there is no reference implementation to compare with.
-- There is no reference implementation either for `exact_search`, `iamb`, and `inter_iamb` with
-  these options, nor for `rsmax2` with `"degen_gauss"`. They are supported because they do something
-  no other supported choice does on mixed data, a best-scoring DAG or the Markov blanket of one
-  variable, or, for `rsmax2`, because they made fewer errors than every supported choice when the
-  categorical variables have only categorical causes. They were compared with the empty graph, with
-  the categories read as numbers, and with connecting every pair that a test finds dependent.
-- With `"cond_gauss"`, the reference was itself far from the truth, or did not finish, on part of
-  the data (Tetrad's score searches and their hybrids, and bnlearn's `rsmax2`), so there the
-  evidence is the comparison with the empty graph and with the categories read as numbers.
-- `gfci`, `boss_fci`, `grasp_fci`, and `rsmax2` were measured with the same model as test and score.
+- In `iamb`, `inter_iamb`, and `xges`, `None` picks the experimental option; pass `"degen_gauss"`
+  for the supported one. `fges` is itself an experimental method.
+- In `iamb` and `inter_iamb`, `"cond_gauss"` made fewer errors than reading the categories as
+  numbers when the method returns a graph, but not always in the Markov blanket of one `target`,
+  which can take in many variables that do not belong.
+- In `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, `"cond_gauss"` made more errors than
+  `"degen_gauss"` in most settings measured, many more rows included, and in some more than reading
+  the categories as numbers.
+- In `xges`, `"cond_gauss"` made more errors than `ges` with the same score in one of the settings
+  it suits. In `hc`, `"degen_gauss"` made more than `"cond_gauss"` in most settings.
+- `mmpc` misses more true edges with `"cond_gauss"` on denser graphs, and with `"degen_gauss"`
+  reports more false ones between categorical variables.
+- We know of no reference implementation of `exact_search`, `xges`, or `lges` with either option,
+  nor of `iamb`, `inter_iamb`, `tabu`, `mmhc`, or `rsmax2` with `"degen_gauss"`. The supported ones
+  return what no other method does, a best-scoring DAG or the Markov blanket of one variable, or
+  made fewer errors than the method they refine: `ges` for `xges` and `lges` on data that suits the
+  option, and `hc` for the others when no categorical variable has a continuous cause.
+- With `"cond_gauss"`, the reference of the score searches, of the methods that start from one, and
+  of `rsmax2` made too many errors on part of the data, or did not finish. The evidence there is the
+  comparison with the empty graph and with the categories read as numbers.
 
 ### Rank-based score
 

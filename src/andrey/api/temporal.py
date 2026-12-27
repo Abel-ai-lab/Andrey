@@ -506,10 +506,10 @@ def pcmci(
         covariance measures of regression residuals. ``None`` picks from the declared column types:
         ``"gsq"`` when every column is categorical, ``"degen_gauss"`` when some are, else
         ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: on simulated mixed series it
-        made more errors than reading the categories as numbers, with many more steps too. A column
-        is declared categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or
-        text type, never by its values. ``metadata["indep_test"]`` names the test used, including
-        the choice for ``None``.
+        made more errors than ``"degen_gauss"`` and than reading the categories as numbers, with
+        many more steps too. A column is declared categorical by ``categorical`` or by a DataFrame's
+        ``category``, ``bool``, or text type, never by its values. ``metadata["indep_test"]`` names
+        the test used, including the choice for ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -857,10 +857,11 @@ def pcmciplus(
         covariance measures of regression residuals. ``None`` picks from the declared column types:
         ``"gsq"`` when every column is categorical, ``"degen_gauss"`` when some are, else
         ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: on simulated mixed series it
-        made more errors than ``"degen_gauss"`` at every length tried, and on short ones more than
-        reading the categories as numbers. A column is declared categorical by ``categorical`` or by
-        a DataFrame's ``category``, ``bool``, or text type, never by its values.
-        ``metadata["indep_test"]`` names the test used, including the choice for ``None``.
+        made more errors than ``"degen_gauss"`` in most settings measured, long series included, and
+        on some short ones more than reading the categories as numbers. A column is declared
+        categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type,
+        never by its values. ``metadata["indep_test"]`` names the test used, including the choice
+        for ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -1460,10 +1461,11 @@ def lpcmci(
         covariance measures of regression residuals. ``None`` picks from the declared column types:
         ``"gsq"`` when every column is categorical, ``"degen_gauss"`` when some are, else
         ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: on simulated mixed series it
-        made more errors than ``"degen_gauss"`` at every length tried, and on short ones more than
-        reading the categories as numbers. A column is declared categorical by ``categorical`` or by
-        a DataFrame's ``category``, ``bool``, or text type, never by its values.
-        ``metadata["indep_test"]`` names the test used, including the choice for ``None``.
+        made more errors than ``"degen_gauss"`` in most settings measured, long series included, and
+        on some short ones more than reading the categories as numbers. A column is declared
+        categorical by ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type,
+        never by its values. ``metadata["indep_test"]`` names the test used, including the choice
+        for ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
