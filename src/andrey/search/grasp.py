@@ -261,29 +261,17 @@ def _grow_shrink(order: _Order, gsts: list[GrowShrinkTree]) -> None:
         prefix.add(y)
 
 
-def _without_unordered(
-    gsts: list[GrowShrinkTree], before: np.ndarray | None
-) -> tuple[list[GrowShrinkTree], Constraints]:
-    """Trees that forbid only the parents ``before`` rules out, and the knowledge of ``gsts``.
+def _without_unordered(gsts: list[GrowShrinkTree], before: np.ndarray) -> list[GrowShrinkTree]:
+    """The trees of ``gsts`` with only the parents ``before`` rules out left out.
 
-    ``before[a, b]`` (``a`` precedes ``b``) forbids the edge ``b -> a``. Each new tree leaves out
-    only the parents ``before`` forbids, keeps its variable's required parents, and shares the
-    score, the deltas, and the parent cap of ``gsts``. The knowledge holds the forbidden and
-    required edges of ``gsts`` and every edge ``before`` forbids, over the trees' variables.
+    ``before[a, b]`` (``a`` precedes ``b``) forbids the edge ``b -> a``. Each new tree keeps its
+    variable's required parents and shares the score, the deltas, and the parent cap of ``gsts``.
     """
     p = len(gsts)
-    implied = np.zeros((p, p), dtype=bool) if before is None else before.T
-    forbidden = implied.copy()
-    required = np.zeros((p, p), dtype=bool)
     trees: list[GrowShrinkTree] = []
     for v, tree in enumerate(gsts):
-        required[tree.required, v] = True
-        left_out = np.ones(p, dtype=bool)
-        left_out[list(tree.available)] = False
-        left_out[tree.required] = False
-        left_out[v] = False
-        forbidden[:, v] |= left_out
-        candidates = [u for u in range(p) if u != v and not implied[u, v] and not required[u, v]]
+        required = set(tree.required)
+        candidates = [u for u in range(p) if u != v and not before[v, u] and u not in required]
         trees.append(
             GrowShrinkTree(
                 v,
@@ -295,28 +283,27 @@ def _without_unordered(
                 max_parents=tree.max_parents,
             )
         )
-    return trees, Constraints(forbidden, required, np.full(p, -1, dtype=np.intp))
+    return trees
 
 
-def _class_order(order: _Order, knowledge: Constraints, before: np.ndarray | None) -> list[int]:
-    """``order`` rearranged to a DAG of its class that meets ``knowledge`` and keeps ``before``.
+def _class_order(order: _Order, known: Constraints, before: np.ndarray) -> list[int]:
+    """``order`` rearranged to a DAG of its class that meets ``known`` and keeps ``before``.
 
-    The class of ``order``'s DAG is narrowed by ``knowledge`` (:func:`~andrey.core.knowledge.mpdag`)
-    and extended to a DAG, and ``order`` is rearranged as little as possible to keep that DAG's
-    edges and ``before``. ``order``'s own permutation is returned when no DAG of the class meets
-    ``knowledge`` (:func:`~andrey.core.knowledge.admits`) or when the DAG's edges and ``before``
-    form a cycle.
+    The class of ``order``'s DAG is narrowed by the knowledge ``known`` and the edges ``before``
+    forbids (:func:`~andrey.core.knowledge.mpdag`) and extended to a DAG, and ``order`` is
+    rearranged as little as possible to keep that DAG's edges and ``before``. ``order``'s own
+    permutation is returned when no DAG of the class meets them
+    (:func:`~andrey.core.knowledge.admits`) or when the DAG's edges and ``before`` form a cycle.
     """
     p = order.len()
     dag = np.zeros((p, p), dtype=bool)
     for y, parents in order.parents.items():
         dag[parents, y] = True
     cpdag = dag2cpdag(endpoint_marks(dag))
-    if not admits(cpdag, knowledge):
+    kept = Constraints(known.forbidden | before.T, known.required, known.tier)
+    if not admits(cpdag, kept):
         return order.order
-    later = pdag2dag(mpdag(cpdag, knowledge)).T == ARROW
-    if before is not None:
-        later = later | before
+    later = (pdag2dag(mpdag(cpdag, kept)).T == ARROW) | before
     if has_cycle(later):
         return order.order
     return precedence_sort(order.order, later)
@@ -340,18 +327,18 @@ def _search_from(
     forbidden parent is left out of it, and ``before`` can block every tuck out of a worse order,
     so the tucks can stop where moving one variable improves the score.
 
-    With ``first``, the trees and knowledge of :func:`_without_unordered`, the tucks first run on
-    those trees, whose DAGs leave out no forbidden parent that ``before`` does not imply; the order
-    they reach is rearranged to a DAG of its class that meets the knowledge (:func:`_class_order`),
-    and the search under ``gsts`` starts from it.
+    With ``first``, the trees of :func:`_without_unordered` and the knowledge of ``gsts``, the tucks
+    first run on those trees, whose DAGs leave out no forbidden parent that ``before`` does not
+    imply; the order they reach is rearranged to a DAG of its class that meets the knowledge
+    (:func:`_class_order`), and the search under ``gsts`` starts from it.
     """
     order = _Order(n_features, rng, gsts, before)
-    if first is not None:
-        trees, knowledge = first
+    if first is not None and before is not None:
+        trees, known = first
         _grow_shrink(order, trees)
         while _dfs(depth - 1, {_dag_key(order)}, order, trees, rng, before):
             pass
-        order.reorder(_class_order(order, knowledge, before))
+        order.reorder(_class_order(order, known, before))
     while True:
         _grow_shrink(order, gsts)
         while _dfs(depth - 1, {_dag_key(order)}, order, gsts, rng, before):
@@ -459,14 +446,14 @@ def grasp(
         before: np.ndarray | None,
         known: Constraints | None,
     ) -> dict[int, list[int]]:
-        if constraints is None:
+        if constraints is None or known is None or before is None:
             return _search_from(len(gsts), rng, gsts, depth, before).parents
         # A forbidden edge whose ends the precedence orders is never missing from an order's DAG.
         unordered = bool((constraints.forbidden & ~constraints.precedence().T).any())
         # A source, such as the environment index, is in no tier.
         tiers = np.delete(constraints.tier, list(sources))
         part_tiers = bool((tiers < 0).any()) and len(np.unique(tiers[tiers >= 0])) > 1
-        first = _without_unordered(gsts, before) if unordered else None
+        first = (_without_unordered(gsts, before), known) if unordered else None
         return _search_from(
             len(gsts), rng, gsts, depth, before, unordered or part_tiers, first
         ).parents
