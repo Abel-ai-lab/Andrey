@@ -803,6 +803,7 @@ MIXED = {
     ),
     ("ges", "cond_gauss"): lambda x, **kw: andrey.ges(x, score_func="cond_gauss", **kw),
     ("hc", "degen_gauss"): lambda x, **kw: andrey.hc(x, score_func="degen_gauss", **kw),
+    ("hc", "cond_gauss"): lambda x, **kw: andrey.hc(x, score_func="cond_gauss", **kw),
     ("boss", "cond_gauss"): lambda x, **kw: andrey.boss(x, score_func="cond_gauss", **kw),
     ("grasp", "degen_gauss"): lambda x, **kw: andrey.grasp(x, score_func="degen_gauss", **kw),
     ("exact_search", "cond_gauss"): lambda x, **kw: andrey.exact_search(
@@ -906,12 +907,17 @@ def test_a_dataframe_type_declares_a_column_so_a_mixed_setting_does_not_warn(set
 @pytest.mark.parametrize("setting", list(MIXED), ids="-".join)
 def test_a_mixed_setting_reads_the_typed_columns_and_warns_of_the_untyped_codes(setting):
     """Next to the declared columns, a column of whole numbers without a type is continuous, and
-    the category-code warning names it alone."""
+    the category-code warning names it alone. The setting experimental in its method warns of that
+    too, and nothing else warns."""
     frame = _typed_frame().assign(count=_mixed_data()[:, 0])
     warning_policy._warned.clear()
     with pytest.warns(andrey.DataTypeWarning) as caught:
         out = MIXED[setting](frame)
-    [message] = [str(w.message) for w in caught]
+    expected = [andrey.DataTypeWarning]
+    if setting == ("hc", "degen_gauss"):
+        expected.append(andrey.ExperimentalWarning)
+    assert sorted(w.category.__name__ for w in caught) == [c.__name__ for c in expected]
+    [message] = [str(w.message) for w in caught if w.category is andrey.DataTypeWarning]
     assert "columns 'count' hold at most 10" in message
     assert not any(f"'{declared}'" in message for declared in ("group", "flag", "label"))
     assert out.metadata["categorical"] == ["group", "flag", "label"]
