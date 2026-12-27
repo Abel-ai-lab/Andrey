@@ -1010,7 +1010,6 @@ def _class_of(parents: dict[int, list[int]]) -> np.ndarray:
 
 def first_order(
     order: list[int],
-    rng: random.Random,
     gsts: list[GrowShrinkTree],
     before: np.ndarray,
     known: Constraints,
@@ -1023,18 +1022,15 @@ def first_order(
     improve it. ``search`` then runs on the trees without those edges (:func:`without_unordered`)
     and returns its order and the parent sets of that order's DAG. That order is rearranged as
     little as possible to fit a DAG of the class that meets ``known`` and ``before``. When the class
-    has none, ``order`` is returned and ``rng`` gets its state back, as if no search had run.
+    has none, the order stays as it is: with true knowledge it still starts a more accurate search
+    than ``order`` on simulated data.
     """
     if not forbids_unordered(known):
         return order
-    state = rng.getstate()
     found, parents = search(without_unordered(gsts, before))
     kept = Constraints(known.forbidden | before.T, known.required, known.tier)
     dag = compatible_dag(_class_of(parents), kept, before)
-    if dag is None:
-        rng.setstate(state)
-        return order
-    return precedence_sort(found, dag | before)
+    return found if dag is None else precedence_sort(found, dag | before)
 
 
 def _delete_edges(
@@ -1189,7 +1185,7 @@ def boss(
                 moved = list(order)
                 return moved, _search_from(moved, rng, trees, before)
 
-            order = first_order(order, rng, gsts, before, known, sweeps)
+            order = first_order(order, gsts, before, known, sweeps)
         parents = _search_from(order, rng, gsts, before)
         # Only knowledge that orders the variables keeps a sweep from moving each one freely.
         if known is not None and before is not None and known.precedence().any():

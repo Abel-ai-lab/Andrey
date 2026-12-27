@@ -281,10 +281,11 @@ def boss(
 
     The DAG of an order leaves out a forbidden parent. When ``forbidden`` or ``allowed`` rules out
     an edge that a visited order allows, that DAG can therefore lack edges the data need, and no
-    move may improve it. A first search without those edges then picks the order to start from. It
-    does not use the list of ``allowed`` pairs, so the list does not make the search faster. When no
-    DAG of the class it finds meets the knowledge, the search starts as it would without this step.
-    The paper does not cover knowledge [1]_.
+    move may improve it. A first search without those edges then finds an equivalence class, and the
+    order of a DAG in that class that meets the knowledge starts the search; when no DAG of the
+    class does, the order the first search reached starts it. The first search does not use the list
+    of ``allowed`` pairs, so the list does not make the search faster. The paper does not cover
+    knowledge [1]_.
 
     A move or parent change must improve the score by more than ``1e-6``, a fixed absolute tolerance
     shared with :func:`~andrey.grasp`. Scores within this tolerance of the best count as ties.

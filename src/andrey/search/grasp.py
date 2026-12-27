@@ -303,7 +303,7 @@ def _search_from(
         _tuck_all(order, trees, depth, rng, before)
         return order.order, order.parents
 
-    order.reorder(first_order(list(order.order), rng, gsts, before, known, tucks))
+    order.reorder(first_order(list(order.order), gsts, before, known, tucks))
     while True:
         _tuck_all(order, gsts, depth, rng, before)
         moved = list(order.order)
