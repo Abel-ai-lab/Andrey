@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import copy
 import itertools
+import os
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,6 +14,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import yaml
 
 from andrey import metrics
 from andrey.core.knowledge import resolve, violates
@@ -212,3 +215,67 @@ def test_the_check_ties_a_record_to_the_code(repository: SimpleNamespace) -> Non
     repository.git("checkout", "-q", "-b", "pull-request", new)
     repository.git("merge", "-q", "--no-edit", release)
     assert mc.check(record, release, "HEAD") == [], "the merge changed another module"
+
+
+# ---- the pull request's check ----
+
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "method-change.yml"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the workflow's steps run in bash on Linux")
+@pytest.mark.parametrize(
+    ("changed", "checked", "notice"),
+    [
+        (["qa/method_changes/BOSS.json", "qa/method_changes/GES.json"], 2, False),
+        (["qa/method_changes/BOSS.json", "tests/recovery/baselines/ges.json"], 1, False),
+        (["tests/recovery/baselines/ges.json"], 0, True),
+        (["qa/quality_baselines.json"], 0, True),
+        (["src/andrey/a.py"], 0, False),
+    ],
+)
+def test_the_job_checks_each_record_or_asks_for_one(
+    repository: SimpleNamespace, tmp_path: Path, changed: list[str], checked: int, notice: bool
+) -> None:
+    git = repository.git
+    repository.commit(a="x = 1\n")
+    git("checkout", "-q", "-b", "pull-request")
+    for name in changed:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("{}\n")
+    head = repository.commit()
+    git("checkout", "-q", "-")
+    base = repository.commit(b="x = 2\n")
+    git("merge", "-q", "--no-ff", "--no-edit", "pull-request")
+
+    # ``uv`` writes down its arguments, with the two commits resolved, and fails as a check would.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    uv = tools / "uv"
+    uv.write_text(
+        f'#!/bin/bash\necho "$(git rev-parse "$7" "$9")" "${{@: -1}}" >> {tools}/calls\nexit 1\n'
+    )
+    uv.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}
+    env |= {"RUNNER_TEMP": str(tools), "GITHUB_OUTPUT": str(tools / "output")}
+
+    def run(script: str) -> subprocess.CompletedProcess[str]:
+        command = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script]
+        return subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True)
+
+    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["check-records"]["steps"]
+    find, check = (s["run"] for s in steps if s.get("name", "").startswith(("Records", "Each")))
+    found = run(find)
+    assert found.returncode == 0, found.stderr
+    assert ("::notice::" in found.stdout) == notice
+    assert (tools / "output").exists() == bool(checked)
+    if checked:
+        assert run(check).returncode != 0, "a record that fails fails the step"
+        calls = (tools / "calls").read_text().split()
+        records = [name for name in changed if name.startswith("qa/method_changes/")]
+        assert calls == [word for name in records for word in (base, head, name)]
+
+
+def test_the_check_is_not_run_on_the_release_pull_request() -> None:
+    trigger = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["on"]["pull_request"]
+    assert trigger["branches-ignore"] == ["main"]
+    assert "qa/method_changes/**" in trigger["paths"]

@@ -173,7 +173,7 @@ def knowledge(use: str, truth: GraphStructure, seed: int) -> Knowledge:
     pairs, ``allowed-wide`` those and as many others, ``tiers`` :data:`N_TIERS` groups of a causal
     order, and ``tiers-half`` those groups of a random half of the variables.
     """
-    rng, part = np.random.default_rng([seed, list(KNOWLEDGE).index(use)]), KNOWLEDGE[use]
+    rng = np.random.default_rng([seed, list(KNOWLEDGE).index(use)])
     marks = truth.to_numpy()
     directed = (marks == TAIL) & (marks.T == ARROW)
 
@@ -181,7 +181,7 @@ def knowledge(use: str, truth: GraphStructure, seed: int) -> Knowledge:
         kept = rng.permutation(len(pairs))[:count]
         return [(int(a), int(b)) for a, b in pairs[np.sort(kept)]]
 
-    if part == "tiers":
+    if KNOWLEDGE[use] == "tiers":
         order: list[int] = []
         while len(order) < len(marks):  # the nodes whose causes are all placed, by column
             left = np.setdiff1d(np.arange(len(marks)), order)
@@ -507,7 +507,7 @@ def check(record: dict[str, Any], base: str, head: str) -> list[str]:
     fork = git("merge-base", base, head).decode().strip()
     try:
         if code_change(record["old"], record["new"]) != code_change(fork, head):
-            problems.append("the code changed after the run: run the command again")
+            problems.append("the record compares other code: merge the base, run the command again")
     except subprocess.CalledProcessError:
         problems.append("a commit of the record is gone from the history: run the command again")
     if found not in PASSING:
@@ -536,8 +536,10 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join([*verdict(record)[1], *(f"FAILED: {line}" for line in problems)]))
         print("failed" if problems else "passed")
         return 1 if problems else 0
-    if args.method not in qg.CHECKS or args.method in REFUSED:
-        ap.error(f"name one method of {[name for name in qg.CHECKS if name not in REFUSED]}")
+    if args.method not in qg.CHECKS:
+        ap.error(f"name one check of the gate: {list(qg.CHECKS)}")
+    if args.method in REFUSED:
+        ap.error(f"{args.method} is not covered: {REFUSED[args.method]}")
     if folder := args.fit or args.score:
         # An editable install of another tree must not stand in for the exported package.
         if not Path(andrey.__file__).is_relative_to(os.environ["PYTHONPATH"]):

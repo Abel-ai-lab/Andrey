@@ -223,7 +223,7 @@ defines it, the existing implementations, and the setting the paper claims.
 `qa/method_change.py` fits the method on the release branch and on the change, on the same fixed
 datasets, with and without background knowledge, and names what the change does to the results
 ([`qa/README.md`](qa/README.md#changes-to-a-method)). It runs on the author's machine, after the
-last edit to the code, on a committed tree:
+last edit to the code, on a committed tree that has the release branch merged in:
 
 ```shell
 uv run python -m qa.method_change <NAME> --old origin/release/<x.y.z> -o qa/method_changes/<NAME>.json
@@ -243,6 +243,10 @@ kind of change:
   ([Recorded outputs](#2-recorded-outputs)). A change with the verdict `worse` or
   `no fewer errors` can still be right, such as a fix that follows the method's paper: the pull
   request then gives the record and the reason, and a maintainer decides.
+
+  When a change to the results is revised, the command also runs with the change's previous commit
+  as `--old`, because a revision that gives back part of the gain can still pass against the release
+  branch. This second record is not committed.
 - **A new option, or a new default.** An option the call does not pass changes nothing, so the
   verdict is `equal`; a benchmark campaign compares the option with the default in the setting it is
   for ([Benchmark campaign](#5-benchmark-campaign)). A new default changes the results of every
@@ -478,9 +482,10 @@ request runs the quality gate (`qa/README.md`), also required, once for the whol
 
 Pull-request CI (`.github/workflows/ci.yml`, [Testing](docs/docs/ci.md)) runs lint, types, the check
 of changes to tests ([AI tools](#ai-tools)), the unit and tool tests, the cheap recovery checks, and
-the fast consistency tests. No CI run takes the heavy accuracy checks marked `release` (`-m "not
-release"`), on any trigger; they run with the whole suite at each release's freeze, in the release
-gates.
+the fast consistency tests. `.github/workflows/method-change.yml` checks the record of a
+[changed method](#change-an-existing-method) without fitting the method. No CI run takes the heavy
+accuracy checks marked `release` (`-m "not release"`), on any trigger; they run with the whole suite
+at each release's freeze, in the release gates.
 
 The release gates ([Testing](docs/docs/ci.md) lists them) run at each release's freeze on the gate
 machine, whose results are the release's record, and beside it on GitHub's runners. There they are

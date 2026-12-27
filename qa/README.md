@@ -215,14 +215,30 @@ uv run python -m qa.method_change BOSS --old origin/release/<x.y.z> -o qa/method
 uv run python -m qa.method_change --check qa/method_changes/BOSS.json --base origin/release/<x.y.z>
 ```
 
-The settings are the generated regimes of the method's quality-gate check at both sizes, with 400
-datasets each from seeds the gate does not use. Each size is fitted without background knowledge and
+The datasets are the generated ones of the method's quality-gate check, at the gate's sizes, 400 in
+each setting, from seeds the gate does not use. Each size is fitted without background knowledge and
 with each kind of edge knowledge the method takes, made from the true graph: 30% of the true edges
 `required`, 10% of the other ordered pairs `forbidden`, exactly the true pairs `allowed`, the true
-pairs and as many others `allowed`, and three `tiers` that hold every variable. Path and confounder
-claims are not in the list. A method for linear-Gaussian data also has a denser regime and, where it
-takes them, categorical columns, missing values, and `n_starts`. The command covers the 26 methods
-whose gate data comes from `REGIMES` in `qa/datasets.py` and refuses any other.
+pairs and as many others `allowed`, three `tiers` that hold every variable, and three `tiers` that
+hold a random half of them. Path and confounder claims are not in the list. A method for
+linear-Gaussian data also has a denser regime and, where it takes them, categorical columns, missing
+values, and `n_starts`.
+
+The errors are the gate's. With knowledge, they are the endpoint marks that differ from what the
+data and the knowledge determine: for a method scored as a CPDAG, the true graph's CPDAG with every
+direction the knowledge implies (its MPDAG), so an edge rightly left undirected is no error; for a
+method that identifies the DAG, the true DAG; with hidden variables, the true MAG. The scores and
+these targets come from the old commit's package, for both sides.
+
+The command covers every check of the gate but one, the nonlinear tests of PC included (`KCI`):
+
+- `J-PCMCI+` is refused: its generator skips some seeds, so a seed does not give one dataset.
+- The time-series methods, the methods for several environments, groups, or datasets, CAM-UV, GIN,
+  `cpcm_graph`, and the nonlinear tests run the gate's own call: no knowledge and no option is
+  tried, and where that call returns only a graph or its coefficients, `equal` speaks for those
+  alone.
+- The calls set `alpha` and a few other arguments themselves, as `qa/identity.py` does, so a new
+  default of one of them shows as `equal`.
 
 | Verdict | Meaning | Exit status |
 |---|---|---|
@@ -237,21 +253,26 @@ A setting has clearly fewer or more errors by an exact paired sign-flip test on 
 16 settings, whose differences are those between two search seeds of BOSS and GRaSP, a change with
 no effect on the errors got `fewer errors` 2.1% of the time and `worse` 2.1%. A change that adds two
 errors to half of one setting's datasets passed 0.4% of the time, and one that removes two from half
-of them passed 73%. Comparing BOSS took 369 s and GRaSP 384 s on 16 cores of an AMD EPYC 7713, with
-at most 7 GB of memory in use.
+of them passed 73%.
 
-With 16 settings, a setting needs at least 10 datasets whose errors differ before it can be called
-either way, so the rule misses a rare loss, however large: 20 more errors on 2% of one setting's
-datasets, with nothing else changed, were called `worse` in 26% of 2,000 simulated changes. The
-report prints how many datasets have more errors in each setting; read that column too.
+Comparing BOSS took 392 s and GRaSP 497 s on 16 cores of an AMD EPYC 7713, with at most 7 GB of
+memory in use. Estimated from four fits in each setting, 47 of the 63 checks take less than 15
+minutes there, and the slowest, BottomUpParceLiNGAM, about 7 hours.
 
-`--check` fits nothing, so it is cheap enough for a pull request. It computes the verdict again from
-the record's errors, requires the settings and seeds to be this version's, and requires the code
-change between the record's two commits to be the pull request's own. Editing a docstring keeps a
-record valid, and so does merging the release branch, unless the merge edits lines next to the
-change; any other edit to `src/andrey` needs a new run. The check cannot tell errors that were made
-up from errors that were measured, nor see the runs whose record was not committed: running the
-command again on the record's two commits is the remedy.
+With 16 or 18 settings, a setting needs at least 10 datasets whose errors differ before it can be
+called either way, so the rule misses a rare loss, however large: 20 more errors on 2% of one
+setting's datasets, with nothing else changed, were called `worse` in 26% of 2,000 simulated
+changes. The report prints how many datasets have more errors in each setting; read that column too.
+
+`--check` fits nothing. The `method-change` workflow runs it on each record a pull request adds or
+changes, except in a pull request into `main`; the check is not a required one, and a pull request
+that re-records outputs without a record gets a notice. It computes the verdict again from the
+record's errors, requires the settings and seeds to be this version's, and requires the code change
+between the record's two commits to be the pull request's own. Editing a docstring keeps a record
+valid, and so does merging the release branch, unless the merge edits lines next to the change; any
+other edit to `src/andrey` needs a new run. The check cannot tell errors that were made up from
+errors that were measured, nor see the runs whose record was not committed: running the command
+again on the record's two commits is the remedy.
 
 ## Suite outcomes
 

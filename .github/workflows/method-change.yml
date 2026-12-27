@@ -1,0 +1,61 @@
+name: method-change
+
+# The records of changes to a method's results (`qa/README.md`, Changes to a method). The author of
+# such a change runs `qa/method_change.py` on their own machine and commits its record; this job
+# checks the record against the pull request and fits nothing. It is not a required check: a
+# maintainer decides about a record that does not pass.
+on:
+  pull_request:
+    # The release pull request into `main` holds every record of the release, and each was checked in
+    # the pull request that added it.
+    branches-ignore: [main]
+    # Draft PRs skip the job; ready_for_review runs it once the PR is marked ready.
+    # converted_to_draft starts a skipped run, and the concurrency group cancels one in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # The filter reads every file the pull request changes, not only the last push's, so an edit to
+    # the code after the record was committed runs the check again.
+    paths: [qa/method_changes/**, tests/recovery/baselines/**, qa/quality_baselines.json, .github/workflows/method-change.yml]
+
+concurrency:
+  group: method-change-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-records:
+    # A pull request from a fork runs only on GitHub-hosted runners, where it gets no secrets and a
+    # read-only token: when CI_RUNNER names another runner, only branches of this repository run.
+    if: >-
+      github.repository_owner == 'Abel-ai-lab'
+      && !github.event.pull_request.draft
+      && (github.event.pull_request.head.repo.full_name == github.repository || !vars.CI_RUNNER)
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # A record names commits of the pull request and of its base.
+          fetch-depth: 0
+      - name: Records the pull request adds or changes
+        id: records
+        # HEAD is the merge of the pull request, HEAD^2, into its base, HEAD^1.
+        run: |
+          git diff --name-only --diff-filter=d HEAD^1 HEAD -- qa/method_changes > "$RUNNER_TEMP/records"
+          if [ -s "$RUNNER_TEMP/records" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif ! git diff --quiet HEAD^1 HEAD -- tests/recovery/baselines qa/quality_baselines.json; then
+            echo "::notice::This pull request changes recorded outputs and has no record of what the change does to the errors. If it changes a method's results, run qa/method_change.py (DEVELOPMENT.md, Change an existing method)."
+          fi
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: steps.records.outputs.found == 'true'
+      - name: Install the locked environment
+        if: steps.records.outputs.found == 'true'
+        run: uv sync --locked --group dev --python 3.12
+      - name: Each record passes and is of this code
+        if: steps.records.outputs.found == 'true'
+        # Every record is checked; the step fails when one does not pass.
+        run: >-
+          xargs -n 1 uv run --no-sync python -m qa.method_change --base HEAD^1 --head HEAD^2 --check
+          < "$RUNNER_TEMP/records"
