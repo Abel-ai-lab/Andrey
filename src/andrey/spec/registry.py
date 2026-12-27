@@ -36,8 +36,6 @@ _CPCM_FAMILIES = (
 _DATA_MATRIX = InputSpec(name="data", kind="matrix")
 _ALPHA = concept_param("alpha")
 _INDEP_TEST = concept_param("indep_test")
-#: indep_test of lpcmci, where normal_scores is experimental.
-_LPCMCI_INDEP_TEST = concept_param("indep_test")
 #: indep_test of a method whose tests always read several environments: no normal_scores.
 _POOLED_INDEP_TEST = concept_param("indep_test", choices=UNRANKED_TESTS)
 _DEGREES_OF_FREEDOM = concept_param("degrees_of_freedom")
@@ -1485,7 +1483,7 @@ _add(
             concept_param("tau_max"),
             concept_param("alpha"),
             ParamSpec(name="n_preliminary_iterations", minimum=0, type="int", default=1),
-            _LPCMCI_INDEP_TEST,
+            _INDEP_TEST,
             _DEGREES_OF_FREEDOM,
             _CATEGORICAL,
             _TEST_SEED,
