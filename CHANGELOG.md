@@ -27,11 +27,11 @@ names its pull request.
   direction on most of them. ([#1510])
 - `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` change a default: on data with both
   continuous and declared categorical columns, `indep_test=None` picks `"degen_gauss"`, no longer
-  `"cond_gauss"`, so their results on such data change. On simulated mixed data, `"cond_gauss"` made
-  more errors in these methods than `"degen_gauss"` in most settings measured, many more rows
-  included, and in some more than reading the categories as numbers. It stays available there by
-  name, experimental, and gives the former results. Everywhere else the default on mixed data stays
-  `"cond_gauss"`.
+  `"cond_gauss"`, so their results on such data can change. On simulated mixed data, `"cond_gauss"`
+  made more errors in these methods than `"degen_gauss"` in most settings measured, also with many
+  times the rows, and in some more than reading the categories as numbers. It stays available there
+  by name, experimental, and gives the former results. Everywhere else the default on mixed data
+  stays `"cond_gauss"`.
 - The override methods on `andrey.data` noise and functional classes are renamed for sampling:
   `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
   `Functional.draw_weights` and `Functional.draw_scale_weights` are now `Functional.sample_weights`
@@ -92,18 +92,21 @@ names its pull request.
   used as given, and `andrey calibrate` prints no GES value when the pool is not faster at any size
   it measures. Every output is unchanged. ([#1536])
 - The mixed-data tests and scores, `"degen_gauss"` and `"cond_gauss"`, are supported in most methods
-  that take them, no longer in `pc` and `fci` alone. Still experimental are `"cond_gauss"` in
-  `iamb`, `inter_iamb`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci`, and `xges`,
-  `"degen_gauss"` in `hc`, and both in `fges`, an experimental method. The API reference has a
-  section on both options: which data each suits, where it is weak, and its status in each method.
-- `indep_test="normal_scores"` is supported in `lpcmci`: it gives the graph and p-values of
-  `"fisherz"` on the normal scores of the lagged data.
+  that take them, no longer in `pc` and `fci` alone. Still experimental are the test `"cond_gauss"`
+  in `iamb`, `inter_iamb`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, the score
+  `"cond_gauss"` in `xges`, the score `"degen_gauss"` in `hc`, and both scores in `fges`, an
+  experimental method. A call that runs one of them in a supported method, by name or as the default
+  of `iamb`, `inter_iamb`, and `xges` on mixed data, warns once with `ExperimentalWarning`. The API
+  reference has a section on both options: which data each suits, where it is weak, and its status in
+  each method.
+- `indep_test="normal_scores"` is supported in `lpcmci`: on complete data it gives the graph and
+  p-values of `"fisherz"` on the normal scores of the lagged data.
 - For contributors, `DEVELOPMENT.md` says when a method or option with no reference implementation
   is supported, and the quality gate fits `pc`, `ges`, `hc`, `gfci`, and `igsp` on mixed data.
 - The getting-started guide compares the three ways to read three or more environments, and the
   docstrings of the methods that take an environment index follow it: `"degen_gauss"` for sites or
   experiments in no order, in place of the former advice, `"cond_gauss"`, which now stands for
-  changes in a variance or in the size of an effect. No default changes. ([#1574])
+  changes in a variance or in the size of an effect. The defaults of these methods stay. ([#1574])
 - For contributors, the Windows test failures outside the package are fixed: the benchmark harness
   imports on Windows and locks its dataset store with `msvcrt` where `fcntl` is absent, and `apps/`
   and the tests read and write text as UTF-8. Six demo-worker tests skip on Windows because the

@@ -196,14 +196,13 @@ def iamb(
         Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
-        On mixed data ``"degen_gauss"`` favors the blanket of one ``target``; it gives up accuracy
-        in graphs learned from conditional Gaussian data, in which a category can change a variance
-        and the effects of other variables as well as a mean. ``"cond_gauss"``, experimental in this
-        method, favors those graphs; it gives up the blanket of one ``target``, which can take in
-        many variables that do not belong and was then no more accurate than with the categories
-        read as numbers. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
-        column types when this is ``None``.
+        ``"cond_gauss"`` is experimental in this method: on simulated data whose categorical
+        variables have continuous causes, the blanket of one ``target`` took in many variables that
+        do not belong, and had more errors than with the categories read as numbers. ``None`` picks
+        from the declared column types, as for :func:`~andrey.pc`, so on mixed data it picks
+        ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test. ``metadata["indep_test"]``
+        names the test the fit used: the one picked from the declared column types when this is
+        ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -488,14 +487,13 @@ def inter_iamb(
         Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
-        On mixed data ``"degen_gauss"`` favors the blanket of one ``target``; it gives up accuracy
-        in graphs learned from conditional Gaussian data, in which a category can change a variance
-        and the effects of other variables as well as a mean. ``"cond_gauss"``, experimental in this
-        method, favors those graphs; it gives up the blanket of one ``target``, which can take in
-        many variables that do not belong and was then no more accurate than with the categories
-        read as numbers. ``None`` picks from the declared column types, as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
-        column types when this is ``None``.
+        ``"cond_gauss"`` is experimental in this method: on simulated data whose categorical
+        variables have continuous causes, the blanket of one ``target`` took in many variables that
+        do not belong, and had more errors than with the categories read as numbers. ``None`` picks
+        from the declared column types, as for :func:`~andrey.pc`, so on mixed data it picks
+        ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test. ``metadata["indep_test"]``
+        names the test the fit used: the one picked from the declared column types when this is
+        ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -780,10 +778,8 @@ def mmpc(
         Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
-        On mixed data ``"degen_gauss"`` favors finding the true links; it gives up more false ones
-        between categorical variables that share a continuous cause. ``"cond_gauss"`` favors fewer
-        false links; it gives up more of the true ones on denser graphs, where fewer rows are left
-        for each combination of the categories in a test. ``None`` picks from the declared column
+        On simulated mixed data ``"degen_gauss"`` added more false links than ``"cond_gauss"``,
+        which missed more of the true ones on denser graphs. ``None`` picks from the declared column
         types, as for :func:`~andrey.pc`. ``metadata["indep_test"]`` names the test the fit used:
         the one picked from the declared column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
@@ -969,11 +965,10 @@ def mmpc(
     only on an edge, and the class the claims define can move further than the graph does. Forbidden
     paths bring the CPDAG closer to the true graph; these searches return a graph with no consistent
     extension more often than :func:`~andrey.pc` on larger graphs. On mixed data, either mixed-data
-    test can leave false edges between categorical variables that share a continuous cause, and
-    ``"cond_gauss"`` misses true edges on denser graphs. The `0.13.0 release card
-    <https://andrey.abel.ai/docs/benchmarks/0.13.0.html#mmpc>`__ has the numbers, and the `0.20.0
-    release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html>`__ the comparison for
-    forbidden paths.
+    test can leave false edges between categorical variables that share a continuous cause. The
+    `0.13.0 release card <https://andrey.abel.ai/docs/benchmarks/0.13.0.html#mmpc>`__ has the
+    numbers, and the `0.20.0 release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html>`__
+    the comparison for forbidden paths.
 
     References
     ----------

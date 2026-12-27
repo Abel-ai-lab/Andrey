@@ -43,6 +43,7 @@ out = andrey.pcmci(df)  # degen_gauss when some columns are categorical
 out = andrey.pcmci(df, indep_test="cond_gauss")
 ```
 
+`"cond_gauss"` is experimental in these methods, so the call that names it warns once.
 [Tests and scores for mixed data](../api.md#tests-and-scores-for-mixed-data) says why.
 
 ### Two unused names

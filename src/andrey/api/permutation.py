@@ -905,9 +905,9 @@ def igsp(
         ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: many of its tests condition
         on all other variables or on all that come earlier in an order, which leaves few rows for
         each combination of the categories. On simulated mixed data it made more errors than
-        ``"degen_gauss"`` in most settings measured, many more rows included, and in some more than
-        reading the categories as numbers. ``metadata["indep_test"]`` names the test the fit used.
-        ``"kci"`` favors nonlinear effects; it gives up time, and with few rows accuracy.
+        ``"degen_gauss"`` in most settings measured, also with many times the rows, and in some more
+        than reading the categories as numbers. ``metadata["indep_test"]`` names the test the fit
+        used. ``"kci"`` favors nonlinear effects; it gives up time, and with few rows accuracy.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -1243,8 +1243,9 @@ def ut_igsp(
         ``"fisherz"``. ``"cond_gauss"`` is experimental in this method: many of its tests condition
         on all other variables or on all that come earlier in an order, which leaves few rows for
         each combination of the categories. On simulated mixed data it made more errors than
-        ``"degen_gauss"`` in most settings measured, many more rows included, and in some more than
-        reading the categories as numbers. ``metadata["indep_test"]`` names the test the fit used.
+        ``"degen_gauss"`` in most settings measured, also with many times the rows, and in some more
+        than reading the categories as numbers. ``metadata["indep_test"]`` names the test the fit
+        used.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning

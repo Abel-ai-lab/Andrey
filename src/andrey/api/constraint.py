@@ -89,27 +89,23 @@ def pc(
         ``"chisq"`` (Pearson's chi-square) and ``"gsq"`` (G-square, the likelihood ratio) test
         categorical data, coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) test mixed data, continuous and categorical columns,
-        by a likelihood ratio. ``"degen_gauss"`` favors mixed data whose categorical variables stand
-        for latent Gaussian variables, where it finds more of the true edges and orients more of
-        them than ``"cond_gauss"``; it gives up more false edges and false arrowheads, and on
-        conditional Gaussian data, or data whose categorical variables have only categorical
-        parents, it is less accurate than ``"cond_gauss"``. ``"cond_gauss"`` favors mixed data from
-        the conditional Gaussian model and data whose categorical variables have only categorical
-        parents, where it is more accurate than ``"degen_gauss"``, and on every kind of mixed data
-        measured it is more accurate than reading the category codes as numbers; it gives up some
-        true edges and orientations to ``"degen_gauss"`` on data whose categorical variables stand
-        for latent Gaussian variables, where it adds fewer false edges. Seven more tests detect
-        nonlinear dependence in continuous data, at a far higher cost per test: ``"kci"`` is the
-        kernel test; ``"rcot"`` its random-feature approximation; ``"cmiknn"`` a nearest-neighbor
-        conditional mutual information test; ``"gpdc"`` Gaussian-process regression with a distance
-        correlation test; and ``"gcm"``, ``"wgcm"``, and ``"pcm"`` the generalized, weighted
-        generalized, and projected covariance measures, which test the covariance of regression
-        residuals. Of the four nonlinear tests, ``"kci"`` favors finding the true edges, with more
-        correct orientations, a lower distance than ``"gpdc"`` on non-monotone dependence, and time
-        over ``"cmiknn"`` and ``"gpdc"``; it gives up some extra edges and false arrowheads to
-        ``"rcot"`` and ``"cmiknn"`` there. ``"rcot"`` favors fewer extra edges and false arrowheads
-        than ``"kci"`` on non-monotone dependence; it gives up missed edges there, and to ``"gpdc"``
-        on additive dependence. ``"cmiknn"`` favors fewer extra edges and false arrowheads on larger
+        by a likelihood ratio. On simulated data from the conditional Gaussian model
+        ``"cond_gauss"`` made fewer errors than ``"degen_gauss"`` in most settings. On other mixed
+        data ``"degen_gauss"`` made fewer on larger graphs and with few rows, ``"cond_gauss"`` on
+        smaller graphs with many rows. ``"degen_gauss"`` reported more false edges, and missed fewer
+        true ones unless the rows were many. ``"cond_gauss"`` made fewer errors than reading the
+        category codes as numbers wherever the two were compared. Seven more tests detect nonlinear
+        dependence in continuous data, at a far higher cost per test: ``"kci"`` is the kernel test;
+        ``"rcot"`` its random-feature approximation; ``"cmiknn"`` a nearest-neighbor conditional
+        mutual information test; ``"gpdc"`` Gaussian-process regression with a distance correlation
+        test; and ``"gcm"``, ``"wgcm"``, and ``"pcm"`` the generalized, weighted generalized, and
+        projected covariance measures, which test the covariance of regression residuals. Of the
+        four nonlinear tests, ``"kci"`` favors finding the true edges, with more correct
+        orientations, a lower distance than ``"gpdc"`` on non-monotone dependence, and time over
+        ``"cmiknn"`` and ``"gpdc"``; it gives up some extra edges and false arrowheads to ``"rcot"``
+        and ``"cmiknn"`` there. ``"rcot"`` favors fewer extra edges and false arrowheads than
+        ``"kci"`` on non-monotone dependence; it gives up missed edges there, and to ``"gpdc"`` on
+        additive dependence. ``"cmiknn"`` favors fewer extra edges and false arrowheads on larger
         non-monotone graphs; it gives up missed edges and correct orientations on every kind
         measured, and the most time. ``"gpdc"`` favors finding more of the true edges than
         ``"cmiknn"`` and, on larger graphs, than ``"rcot"`` on additive dependence; it gives up
@@ -371,16 +367,17 @@ def pc(
     add up across categories. ``"cond_gauss"``, the conditional Gaussian test [8]_, fits the
     continuous variables in each joint category of the categorical ones with a Gaussian of that
     category's own mean and covariance, so a category can change a variance as well as a mean. Each
-    category's covariance is shrunk toward that of all rows by one pseudo-row [9]_, so a joint
-    category with few rows takes mostly the covariance of all rows. Each compares the likelihoods of
-    the models with and without the dependence, a chi-square statistic on the difference in their
-    numbers of parameters. With no categorical column, both are the likelihood-ratio form of the
-    partial-correlation test, which agrees with ``"fisherz"`` as the rows grow. Both only
-    approximate how a category depends on a continuous cause, so either can report a false link
-    between two categorical variables that share one, on simulated data more often the more rows
-    there were. ``"cond_gauss"`` also needs enough rows for every combination of the categories in
-    one query, those of the conditioning set included; with fewer, it misses links or reports false
-    ones.
+    category's covariance is shrunk toward that of all rows by one pseudo-row [9]_, which keeps it
+    usable in a joint category with few rows. Each compares the likelihoods of the models with and
+    without the dependence, a chi-square statistic on the difference in their numbers of parameters.
+    With no categorical column, both are the likelihood-ratio form of the partial-correlation test,
+    which agrees with ``"fisherz"`` as the rows grow. Both only approximate how a category depends
+    on a continuous cause, so either can report a false link between two categorical variables that
+    share one, even with many rows. ``"cond_gauss"`` also needs enough rows for every combination of
+    the categories in one query, those of the conditioning set included; with fewer, it can miss
+    links or report false ones. When some combinations cannot occur in the data, it can also miss
+    true links, even with many rows for each one that does occur, because its degrees of freedom
+    count every possible combination.
 
     **Missing values.** A ``NaN`` in ``data`` marks a missing value. Each test reads only the rows
     where all of its variables are observed (test-wise deletion) [12]_ [13]_, so it keeps rows that
@@ -450,9 +447,9 @@ def pc(
     no consistent DAG extension, and a graph query such as ``markov_blanket`` raises ``ValueError``.
     The `0.10.0 release card <https://andrey.abel.ai/docs/benchmarks/0.10.0.html#the-boundary>`__
     has the numbers. On mixed data, ``"degen_gauss"`` and ``"cond_gauss"`` made fewer errors than
-    the empty graph in the settings measured, with one gap for ``"cond_gauss"``: no reference
-    implementation of its test could be run on data like its paper's, so there it was compared with
-    the empty graph and with ``"fisherz"`` on the category codes, not with a reference. The `0.20.0
+    the empty graph in the settings measured, with one gap for ``"cond_gauss"``: on data like its
+    paper's, the reference implementation of its test finished on too few datasets to compare with,
+    so the evidence there is the empty graph and ``"fisherz"`` on the category codes. The `0.20.0
     release card <https://andrey.abel.ai/docs/benchmarks/0.20.0.html>`__ has the comparison.
 
     References
@@ -664,36 +661,32 @@ def fci(
         ``"chisq"`` (Pearson's chi-square) and ``"gsq"`` (G-square, the likelihood ratio) test
         categorical data, coded by whole numbers. ``"degen_gauss"`` (degenerate Gaussian) and
         ``"cond_gauss"`` (conditional Gaussian) test mixed data, continuous and categorical columns.
-        ``"degen_gauss"`` favors mixed data whose categorical variables stand for latent Gaussian
-        variables, where it finds more of the true edges and orients more of them than
-        ``"cond_gauss"``; it gives up more false edges and false arrowheads, and on conditional
-        Gaussian data, or data whose categorical variables have only categorical parents, it is less
-        accurate than ``"cond_gauss"``. ``"cond_gauss"`` favors mixed data from the conditional
-        Gaussian model and data whose categorical variables have only categorical parents, where it
-        is more accurate than ``"degen_gauss"``, and on every kind of mixed data measured it is more
-        accurate than reading the category codes as numbers; it gives up some true edges and
-        orientations to ``"degen_gauss"`` on data whose categorical variables stand for latent
-        Gaussian variables, where it adds fewer false edges. Seven more tests detect nonlinear
-        dependence in continuous data, at a far higher cost per test: ``"kci"`` is the kernel test;
-        ``"rcot"`` its random-feature approximation; ``"cmiknn"`` a nearest-neighbor conditional
-        mutual information test; ``"gpdc"`` Gaussian-process regression with a distance correlation
-        test; and ``"gcm"``, ``"wgcm"``, and ``"pcm"`` the generalized, weighted generalized, and
-        projected covariance measures, which test the covariance of regression residuals. Of the
-        four nonlinear tests, ``"kci"`` favors finding the true edges, with more correct
-        orientations, a lower distance than ``"gpdc"`` on non-monotone dependence, and time over
-        ``"cmiknn"`` and ``"gpdc"``; it gives up some extra edges and false arrowheads to ``"rcot"``
-        and ``"cmiknn"`` there. ``"rcot"`` favors fewer extra edges and false arrowheads than
-        ``"kci"`` on non-monotone dependence; it gives up missed edges there, and to ``"gpdc"`` on
-        additive dependence. ``"cmiknn"`` favors fewer extra edges and false arrowheads on larger
-        non-monotone graphs; it gives up missed edges and correct orientations on every kind
-        measured, and the most time. ``"gpdc"`` favors finding more of the true edges than
-        ``"cmiknn"`` and, on larger graphs, than ``"rcot"`` on additive dependence; it gives up
-        accuracy on non-monotone dependence, where its graphs have more extra and missed edges than
-        ``"kci"``'s, and time to ``"kci"``. ``None`` picks from the declared column types: ``"gsq"``
-        when every column is categorical, ``"cond_gauss"`` when some are, else ``"fisherz"``. A
-        column is declared categorical by ``categorical`` or by a DataFrame's ``category``,
-        ``bool``, or text type, never by its values. See Notes. ``metadata["indep_test"]`` names the
-        test used, including the choice for ``None``.
+        On simulated data from the conditional Gaussian model ``"cond_gauss"`` made fewer errors
+        than ``"degen_gauss"`` in most settings. On other mixed data ``"degen_gauss"`` made fewer on
+        larger graphs and with few rows, ``"cond_gauss"`` on smaller graphs with many rows.
+        ``"degen_gauss"`` reported more false edges, and missed fewer true ones unless the rows were
+        many. ``"cond_gauss"`` made fewer errors than reading the category codes as numbers wherever
+        the two were compared. Seven more tests detect nonlinear dependence in continuous data, at a
+        far higher cost per test: ``"kci"`` is the kernel test; ``"rcot"`` its random-feature
+        approximation; ``"cmiknn"`` a nearest-neighbor conditional mutual information test;
+        ``"gpdc"`` Gaussian-process regression with a distance correlation test; and ``"gcm"``,
+        ``"wgcm"``, and ``"pcm"`` the generalized, weighted generalized, and projected covariance
+        measures, which test the covariance of regression residuals. Of the four nonlinear tests,
+        ``"kci"`` favors finding the true edges, with more correct orientations, a lower distance
+        than ``"gpdc"`` on non-monotone dependence, and time over ``"cmiknn"`` and ``"gpdc"``; it
+        gives up some extra edges and false arrowheads to ``"rcot"`` and ``"cmiknn"`` there.
+        ``"rcot"`` favors fewer extra edges and false arrowheads than ``"kci"`` on non-monotone
+        dependence; it gives up missed edges there, and to ``"gpdc"`` on additive dependence.
+        ``"cmiknn"`` favors fewer extra edges and false arrowheads on larger non-monotone graphs; it
+        gives up missed edges and correct orientations on every kind measured, and the most time.
+        ``"gpdc"`` favors finding more of the true edges than ``"cmiknn"`` and, on larger graphs,
+        than ``"rcot"`` on additive dependence; it gives up accuracy on non-monotone dependence,
+        where its graphs have more extra and missed edges than ``"kci"``'s, and time to ``"kci"``.
+        ``None`` picks from the declared column types: ``"gsq"`` when every column is categorical,
+        ``"cond_gauss"`` when some are, else ``"fisherz"``. A column is declared categorical by
+        ``categorical`` or by a DataFrame's ``category``, ``bool``, or text type, never by its
+        values. See Notes. ``metadata["indep_test"]`` names the test used, including the choice for
+        ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -984,9 +977,9 @@ def fci(
     can raise ``ValueError``. The `0.8.0 release card
     <https://andrey.abel.ai/docs/benchmarks/0.8.0.html#fci-s-feasible-sizes>`__ has the numbers. On
     mixed data, ``"degen_gauss"`` and ``"cond_gauss"`` made fewer errors than the empty graph in the
-    settings measured, with one gap for ``"cond_gauss"``: no reference implementation of its test
-    could be run on data like its paper's, so there it was compared with the empty graph and with
-    ``"fisherz"`` on the category codes, not with a reference. The `0.20.0 release card
+    settings measured, with one gap for ``"cond_gauss"``: on data like its paper's, the reference
+    implementation of its test finished on too few datasets to compare with, so the evidence there
+    is the empty graph and ``"fisherz"`` on the category codes. The `0.20.0 release card
     <https://andrey.abel.ai/docs/benchmarks/0.20.0.html>`__ has the comparison.
 
     References

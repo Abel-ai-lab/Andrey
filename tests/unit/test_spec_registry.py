@@ -21,8 +21,10 @@ import pytest
 import andrey
 from andrey import metrics
 from andrey.api import __all__ as API_ALL
+from andrey.core.ci import MIXED_INDEP_TESTS
 from andrey.core.ci_missing import EM_METHODS, EM_SUPPORTED
 from andrey.spec import DATA_KINDS, ENV_VARS, PRECEDENCE, REGISTRY, get_spec
+from andrey.spec.docstrings import parameters
 from andrey.spec.generate import to_json_schema
 from andrey.spec.models import Status
 
@@ -588,3 +590,45 @@ def test_api_reference_lists_each_method_under_its_status():
 
     assert listed(supported) == SUPPORTED
     assert listed(experimental) == EXPERIMENTAL
+
+
+MIXED_OPTIONS = [
+    (param, option) for param in ("indep_test", "score_func") for option in MIXED_INDEP_TESTS
+]
+
+
+@pytest.mark.parametrize(("param", "option"), MIXED_OPTIONS)
+def test_api_reference_gives_each_mixed_option_the_status_of_the_spec(param, option):
+    """The table of the section on mixed data names, for each option, exactly the methods that take
+    it, under the status the registry gives it there."""
+    page = (ROOT / "docs" / "docs" / "api.md").read_text()
+    section = page.split("### Tests and scores for mixed data\n", 1)[1].split("\n### ", 1)[0]
+    (row,) = re.findall(rf"^\| `{param}=\"{option}\"` \| (.*) \| (.*) \|$", section, re.MULTILINE)
+    takes = [
+        s for s in REGISTRY.values() for p in s.params if p.name == param and option in p.choices
+    ]
+    experimental = {
+        s.name
+        for s in takes
+        if s.status == "experimental" or (param, option) in s.experimental_options
+    }
+    listed = [set(re.findall(r"`(\w+)`", cell)) for cell in row]
+    assert listed == [{s.name for s in takes} - experimental, experimental]
+
+
+@pytest.mark.parametrize("name", SUPPORTED)
+def test_docstring_marks_exactly_the_experimental_options(name):
+    """The entry of a test or a score says "experimental in this method" of an option exactly when
+    the spec lists it, and every listed option is a choice of the method."""
+    spec = get_spec(name)
+    texts = parameters(inspect.getdoc(getattr(andrey, name)) or "")
+    marked = {
+        (param, option)
+        for param in ("indep_test", "score_func")
+        for option in re.findall(
+            r'``"(\w+)"`` is experimental in this method', texts.get(param, "")
+        )
+    }
+    assert marked == set(spec.experimental_options)
+    choices = {(p.name, choice) for p in spec.params for choice in p.choices or ()}
+    assert marked <= choices

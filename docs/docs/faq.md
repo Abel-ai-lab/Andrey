@@ -70,7 +70,8 @@ them with their status.
 A supported method is benchmarked and checked on known graphs before each release. An experimental
 method has recovery tests but is not supported: it has no published benchmark yet, or it did not
 pass one, and its **Limitations** say which. It warns with `andrey.ExperimentalWarning` the first
-time it runs in a process. A new method starts as experimental.
+time it runs in a process. A new method starts as experimental. In a few supported methods one
+[mixed-data option](api.md#tests-and-scores-for-mixed-data) is experimental, with the same warning.
 
 ### Which method should I start with?
 
@@ -170,12 +171,10 @@ the same methods take `indep_test="degen_gauss"` or `"cond_gauss"` and `score_fu
 `categorical` or a DataFrame's `category`, `bool`, or text columns: `gsq` and `bdeu` when every
 column is categorical, `cond_gauss` when some are (`degen_gauss` for the test in `igsp`, `ut_igsp`,
 `pcmci`, `pcmciplus`, and `lpcmci`). A column of a few whole numbers that you have not declared
-reads as numbers, with a warning. The [release cards](benchmarks.md) benchmark PC, FCI, IAMB,
-Inter-IAMB, MMPC, MMHC, RSMAX2, GES, hill climbing, BOSS, and GRaSP on categorical data, and PC,
-GES, and hill climbing on mixed data, against causal-learn, Tetrad, bnlearn, pgmpy, or an earlier
-Andrey release; the other methods are not benchmarked on those data yet. [Data
-types](guides/getting-started.md#data-types) explains the settings. The LiNGAM methods assume
-continuous non-Gaussian noise.
+reads as numbers, with a warning. [Data types](guides/getting-started.md#data-types) explains the
+settings, [Tests and scores for mixed data](api.md#tests-and-scores-for-mixed-data) lists the methods
+that support each mixed-data option, and the [release cards](benchmarks.md) have the comparisons with
+other packages. The LiNGAM methods assume continuous non-Gaussian noise.
 
 ### Does it handle missing values?
 
