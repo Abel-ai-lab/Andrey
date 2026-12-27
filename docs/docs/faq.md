@@ -169,13 +169,13 @@ data with `indep_test="chisq"` or `"gsq"`, and {{ score_func_methods }} score it
 the same methods take `indep_test="degen_gauss"` or `"cond_gauss"` and `score_func="degen_gauss"` or
 `"cond_gauss"`. By default they pick the test and the score from the column types you declare, with
 `categorical` or a DataFrame's `category`, `bool`, or text columns, which include every pandas
-`object` column: `gsq` and `bdeu` when every column is categorical, `cond_gauss` when some are
-(`degen_gauss` for the test in `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`). A column of a
-few whole numbers that you have not declared reads as numbers, with a warning.
-[Data types](guides/getting-started.md#data-types) explains the settings,
-[Tests and scores for mixed data](api.md#tests-and-scores-for-mixed-data) lists the methods that
-support each mixed-data option, and the [release cards](benchmarks.md) have the comparisons with
-other packages. The LiNGAM methods assume continuous non-Gaussian noise.
+`object` column: `gsq` and `bdeu` when every column is categorical, `cond_gauss` or, in nine
+methods, `degen_gauss` when some are. A column of a few whole numbers that you have not declared
+reads as numbers, with a warning. [Data types](guides/getting-started.md#data-types) explains the
+settings, [Tests and scores for mixed data](api.md#tests-and-scores-for-mixed-data) lists the
+methods that default to each mixed-data option and those that support it, and the
+[release cards](benchmarks.md) have the comparisons with other packages. The LiNGAM methods assume
+continuous non-Gaussian noise.
 
 ### Does it handle missing values?
 

@@ -79,8 +79,8 @@ a column of numbers, each distinct value of a column one category. Every method 
 `"fisherz"` in `jpcmciplus`, and in the others picks from the column types you declare, with
 `categorical` or a DataFrame's `category`, `bool`, or text columns, which include every pandas
 `object` column, even one that holds numbers: `"gsq"` and `"bdeu"` when every column is categorical,
-`"cond_gauss"` when some are (`"degen_gauss"` for the test of
-[five methods](#tests-and-scores-for-mixed-data)), and otherwise `"fisherz"` and the linear-Gaussian
+`"cond_gauss"` when some are (`"degen_gauss"` in
+[nine methods](#tests-and-scores-for-mixed-data)), and otherwise `"fisherz"` and the linear-Gaussian
 BIC, `"bic"`; the result's `metadata["indep_test"]` and `metadata["score_func"]` name the test and
 the score the fit used. Values never decide: a column of a few whole numbers reads as numbers, with
 a `DataTypeWarning` that it may hold category codes, from every method that reads columns as
@@ -1069,14 +1069,14 @@ continuous cause. Where one may have such a cause, use `ges`: on simulated data 
 four made more errors than `ges` with the same score in most settings, and `hc` and `tabu` with
 `"degen_gauss"` in some more than the empty graph.
 
-`None` picks `"cond_gauss"` on mixed data, except for the test of `igsp`, `ut_igsp`, `pcmci`,
-`pcmciplus`, and `lpcmci`, where it picks `"degen_gauss"`. In `iamb`, `inter_iamb`, and `xges` this
-default is experimental; for the supported option, pass `indep_test="degen_gauss"` to `iamb` and
-`inter_iamb`, and `score_func="degen_gauss"` to `xges`. A call that runs an experimental option in a
-supported method, named or picked by `None`, warns once with
-{py:class}`~andrey.ExperimentalWarning`. The methods that take both a test and a score were measured
-with the same option as both, so name both:
-`andrey.mmhc(df, indep_test="degen_gauss", score_func="degen_gauss")`.
+On mixed data `None` picks `"degen_gauss"` in `iamb`, `inter_iamb`, `mmhc`, `rsmax2`, `igsp`,
+`ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, and `"cond_gauss"` in the other methods of the table
+below. In `xges` this default is experimental; for the supported option, pass
+`score_func="degen_gauss"`. A call that runs an experimental option in a supported method, named or
+picked by `None`, warns once with {py:class}`~andrey.ExperimentalWarning`. The methods that take
+both a test and a score were measured with the same option as both. `None` picks each on its own, so
+to change the option, name both:
+`andrey.mmhc(df, indep_test="cond_gauss", score_func="cond_gauss")`.
 
 | Option | Supported in | Experimental in |
 |---|---|---|
@@ -1089,8 +1089,10 @@ Choose the option that suits your data. For single methods, simulated data showe
 
 - `pc`, `fci`: `"cond_gauss"` made fewer errors in most settings with data from its own model; on
   other mixed data each made fewer in some ([0.20.0 release card](benchmarks/0.20.0.md)).
-- `iamb`, `inter_iamb`: for the Markov blanket of one `target`, `"cond_gauss"` can take in many
-  variables that do not belong; its graphs of all variables did not show this.
+- `iamb`, `inter_iamb`: for the Markov blanket of one `target`, `"degen_gauss"` made fewer errors in
+  most settings, and `"cond_gauss"` fewer on some data from its own model; on other data
+  `"cond_gauss"` can take in many variables that do not belong. For the graph of all variables, each
+  made fewer errors in some settings.
 - `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, `lpcmci`: `"cond_gauss"` made more errors than
   `"degen_gauss"` in most settings, also with many times the rows.
 - `xges`: `"cond_gauss"` stays the default because, on the larger graphs, `"degen_gauss"` on data
@@ -1099,7 +1101,8 @@ Choose the option that suits your data. For single methods, simulated data showe
   none.
 - `tabu`, `mmhc`, `rsmax2`: on data without continuous causes of categorical variables,
   `"degen_gauss"` made fewer errors where the effects add up across categories, and `"cond_gauss"`
-  where a category changes slopes and variances.
+  where a category changes slopes and variances. With `mmhc` and `rsmax2`, `"degen_gauss"` made
+  fewer in most settings measured.
 - `mmpc`: `"degen_gauss"` added more false links, and `"cond_gauss"` missed more true ones on denser
   graphs.
 

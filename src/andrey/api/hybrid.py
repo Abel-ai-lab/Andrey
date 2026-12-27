@@ -127,8 +127,9 @@ def mmhc(
         ``"fisherz"``, ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or
         ``"gsq"`` for categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a
         nonlinear test. It must read the same kind of data as ``score_func``. ``None`` picks from
-        the declared column types, as for :func:`~andrey.pc`. ``metadata["indep_test"]`` names the
-        test the fit used: the one picked from the declared column types when this is ``None``.
+        the declared column types: ``"gsq"`` when every column is categorical, ``"degen_gauss"``
+        when some are, else ``"fisherz"``. ``metadata["indep_test"]`` names the test the fit used:
+        the one picked from the declared column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -144,18 +145,20 @@ def mmhc(
         Local score of the hill-climbing phase, any of :func:`~andrey.hc`'s. It can be ``"bic"``
         (Gaussian BIC) for continuous data, ``"bdeu"`` or ``"discrete_bic"`` for categorical data,
         ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data. On simulated mixed data
-        ``"degen_gauss"``, named as both ``score_func`` and ``indep_test``, made fewer errors than
-        ``"cond_gauss"`` in most settings measured, and more on small graphs from the conditional
+        ``"degen_gauss"``, as both ``score_func`` and ``indep_test``, made fewer errors than
+        ``"cond_gauss"`` in most settings measured, and more on some data from the conditional
         Gaussian model, in which a category can change a variance and the effects of other variables
-        as well as a mean. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        as well as a mean. To fit with ``"cond_gauss"``, name it as both, since ``None`` picks
+        each on its own. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
         continuous data that are Gaussian only after an unknown increasing transformation of each
         column, as :func:`~andrey.ges` describes, with its limits. With
         ``indep_test="normal_scores"`` both phases read one nonparanormal model, and a strictly
         increasing transformation of any column leaves the graph unchanged; the consistency results
         for the rank-based test and score cover PC, GES, and ARGES, so with this search it is the
-        analogous construction, not a proven result. ``None`` picks from the declared column types,
-        as for :func:`~andrey.ges`. ``metadata["score_func"]`` names the score the fit used: the one
-        picked from the declared column types when this is ``None``.
+        analogous construction, not a proven result. ``None`` picks from the declared column types:
+        ``"bdeu"`` when every column is categorical, ``"degen_gauss"`` when some are, else
+        ``"bic"``. ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty, as for :func:`~andrey.hc`. BDeu ignores it.
     ebic_gamma : float, default=1.0
@@ -248,8 +251,8 @@ def mmhc(
     **When to use.** MMHC suits i.i.d. observational data with no unmeasured common causes, in
     which every independence follows from the graph (faithfulness) [1]_. Its default Fisher-Z test
     and BIC score assume continuous data with linear effects and Gaussian noise; with categorical
-    or mixed columns, the defaults follow the declared column types, as for :func:`~andrey.pc` and
-    :func:`~andrey.ges`. It is a hybrid, a constraint-based skeleton from conditional-independence
+    or mixed columns, the defaults follow the declared column types, as ``indep_test`` and
+    ``score_func`` say. It is a hybrid, a constraint-based skeleton from conditional-independence
     tests followed by a score-based search over only the skeleton's pairs, designed for many
     variables with few parents and children each [1]_. It returns the CPDAG of the DAG the search
     stops at. When unmeasured common causes are plausible, use :func:`~andrey.gfci`; when the noise
@@ -396,10 +399,10 @@ def rsmax2(
         pairs.
     indep_test : str or None, default=None
         Conditional-independence test of the restrict phase, any of :func:`~andrey.pc`'s. It must
-        read the same kind of data as ``score_func``. ``None`` picks from the declared column types,
-        as for :func:`~andrey.pc`.
-        ``metadata["indep_test"]`` names the test the fit used: the one picked from the
-        declared column types when this is ``None``.
+        read the same kind of data as ``score_func``. ``None`` picks from the declared column types:
+        ``"gsq"`` when every column is categorical, ``"degen_gauss"`` when some are, else
+        ``"fisherz"``. ``metadata["indep_test"]`` names the test the fit used: the one picked from
+        the declared column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
         Degrees of freedom of the categorical tests, ``"chisq"`` and ``"gsq"``. ``"mean"`` is the
         mean of the statistic when ``y`` is shuffled within each configuration of the conditioning
@@ -413,18 +416,20 @@ def rsmax2(
         passing it with another test raises ``ValueError``.
     score_func : str or None, default=None
         Local score of the maximize phase, any of :func:`~andrey.hc`'s. On simulated mixed data
-        ``"degen_gauss"``, named as both ``score_func`` and ``indep_test``, made fewer errors than
-        ``"cond_gauss"`` in most settings measured, and more on small graphs from the conditional
+        ``"degen_gauss"``, as both ``score_func`` and ``indep_test``, made fewer errors than
+        ``"cond_gauss"`` in most settings measured, and more on some data from the conditional
         Gaussian model, in which a category can change a variance and the effects of other variables
-        as well as a mean. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
+        as well as a mean. To fit with ``"cond_gauss"``, name it as both, since ``None`` picks
+        each on its own. ``"normal_scores"`` is ``"bic"`` on each column's normal scores, for
         continuous data that are Gaussian only after an unknown increasing transformation of each
         column, as :func:`~andrey.ges` describes, with its limits. With
         ``indep_test="normal_scores"`` both phases read one nonparanormal model, and a strictly
         increasing transformation of any column leaves the graph unchanged; the consistency results
         for the rank-based test and score cover PC, GES, and ARGES, so with this search it is the
-        analogous construction, not a proven result. ``None`` picks from the declared column types,
-        as for :func:`~andrey.ges`. ``metadata["score_func"]`` names the score the fit used: the one
-        picked from the declared column types when this is ``None``.
+        analogous construction, not a proven result. ``None`` picks from the declared column types:
+        ``"bdeu"`` when every column is categorical, ``"degen_gauss"`` when some are, else
+        ``"bic"``. ``metadata["score_func"]`` names the score the fit used: the one picked from the
+        declared column types when this is ``None``.
     penalty_discount : float, default=1.0
         Multiplier on the BIC penalty, as for :func:`~andrey.hc`. BDeu ignores it.
     ebic_gamma : float, default=1.0
@@ -543,7 +548,7 @@ def rsmax2(
     unmeasured common causes, in which every independence follows from the graph (faithfulness)
     [2]_. Its default Fisher-Z test and BIC score assume continuous data with linear effects and
     Gaussian noise; with categorical or mixed columns, the defaults follow the declared column
-    types, as for :func:`~andrey.pc` and :func:`~andrey.ges`. It is a hybrid, a constraint-based
+    types, as ``indep_test`` and ``score_func`` say. It is a hybrid, a constraint-based
     skeleton from the tests ``restrict`` names followed by the score search ``maximize`` names over
     only the skeleton's pairs, designed for many variables with few candidate neighbors each [1]_.
     It returns the CPDAG of the DAG the maximize phase ends with. When unmeasured common causes are

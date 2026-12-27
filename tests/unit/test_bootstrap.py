@@ -884,7 +884,7 @@ def experimental_fits(kind):
     """A direct fit, a bootstrap in this process, one on two workers, and the two bootstraps on
     data every fit rejects: of an experimental method, or of an experimental option that the
     default of a supported method picks."""
-    method = {"method": "fges", "option": "iamb"}[kind]
+    method = {"method": "fges", "option": "xges"}[kind]
     x = np.random.default_rng(4).normal(size=(120, 4))
     x[:, 0] = np.arange(120) % 3
     constant = x.copy()

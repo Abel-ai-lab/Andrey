@@ -498,8 +498,8 @@ def _data_types_section() -> str:
     return (
         "`indep_test=null` and `score_func=null` pick from the declared column types, a column "
         "`categorical=[...]` names or a DataFrame's `category`, `bool`, or text column: `gsq` and "
-        "`bdeu` when every column is categorical, `cond_gauss` when some are (`degen_gauss` for "
-        f"the test of {', '.join(f'`{n}`' for n in REGISTRY if n in DEGEN_GAUSS_METHODS)}), else "
+        "`bdeu` when every column is categorical, `cond_gauss` when some are (`degen_gauss` in "
+        f"{', '.join(f'`{n}`' for n in REGISTRY if n in DEGEN_GAUSS_METHODS)}), else "
         "`fisherz` and the linear-Gaussian BIC `bic`; values never decide. For categorical columns "
         f"coded by whole numbers, choose `indep_test` {code(DISCRETE_INDEP_TESTS)} or `score_func` "
         f"{code(DISCRETE_SCORES)}. For mixed data, choose `indep_test` {code(MIXED_INDEP_TESTS)} "

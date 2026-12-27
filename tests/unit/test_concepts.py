@@ -826,8 +826,15 @@ def test_a_named_test_or_score_is_the_one_recorded_and_built(method):
 )
 def test_the_default_test_on_mixed_columns(method):
     degenerate = {"igsp", "ut_igsp", "pcmci", "pcmciplus", "lpcmci"}
+    degenerate |= {"iamb", "inter_iamb", "mmhc", "rsmax2"}
     name = "degen_gauss" if method in degenerate else "cond_gauss"
     assert used_settings(method, typed_frame("mixed"))["indep_test"] == (name, {name})
+
+
+@pytest.mark.parametrize("method", [m for m in REGISTRY if "score_func" in wanted_settings(m)])
+def test_the_default_score_on_mixed_columns(method):
+    name = "degen_gauss" if method in {"mmhc", "rsmax2"} else "cond_gauss"
+    assert used_settings(method, typed_frame("mixed"))["score_func"] == (name, {name})
 
 
 #: The class of each mixed-data test and score, by the argument that names it.
@@ -926,7 +933,7 @@ def test_a_default_fit_without_mixed_columns_does_not_warn_of_an_option(method, 
 @pytest.mark.parametrize(
     ("method", "settings", "rejected"),
     [
-        ("iamb", {}, {"degrees_of_freedom": "nonempty"}),
+        ("iamb", {"indep_test": "cond_gauss"}, {"degrees_of_freedom": "nonempty"}),
         ("xges", {}, {"equivalent_sample_size": 3}),
         ("hc", {"score_func": "degen_gauss"}, {"ebic_gamma": 0}),
         ("fges", {}, {"ebic_gamma": 0}),

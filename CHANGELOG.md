@@ -25,12 +25,17 @@ names its pull request.
   do not, as near the Poisson limit. Their p-values, statistics, scores, and sometimes the direction
   or graph change with this family; on the paper's own negative binomial pairs `cpcm` now names the
   direction on most of them. ([#1510])
-- `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci` change a default: on data with both
-  continuous and declared categorical columns, `indep_test=None` picks `"degen_gauss"`, no longer
+- `iamb`, `inter_iamb`, `mmhc`, `rsmax2`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`
+  change a default: on data with both continuous and declared categorical columns,
+  `indep_test=None`, and `score_func=None` in `mmhc` and `rsmax2`, picks `"degen_gauss"`, no longer
   `"cond_gauss"`, so their results on such data can change. On simulated mixed data, `"cond_gauss"`
-  made more errors in these methods than `"degen_gauss"` in most settings measured, also with many
-  times the rows, and in some more than reading the categories as numbers. The former test stays
-  available there by name, experimental. Everywhere else the default on mixed data stays
+  made more errors in these methods than `"degen_gauss"` in most settings measured, in the last five
+  also with many times the rows, and in some more than reading the categories as numbers. In the
+  first four it made fewer on some data from the conditional Gaussian model. For `iamb` and
+  `inter_iamb` this is about the Markov blanket of one `target`; their graphs of all variables had
+  more errors with `"degen_gauss"` in some settings and fewer in others. The former option stays
+  available by name, supported in `mmhc` and `rsmax2`, where a call names it as both the test and
+  the score, and experimental in the others. Everywhere else the default on mixed data stays
   `"cond_gauss"`.
 - The override methods on `andrey.data` noise and functional classes are renamed for sampling:
   `Noise.draw` and `Noise.draw_scales` are now `Noise.sample` and `Noise.sample_scales`, and
@@ -96,9 +101,8 @@ names its pull request.
   in `iamb`, `inter_iamb`, `igsp`, `ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, the score
   `"cond_gauss"` in `xges`, the score `"degen_gauss"` in `hc`, and both scores in `fges`, an
   experimental method. A call that runs one of them in a supported method, by name or as the default
-  of `iamb`, `inter_iamb`, and `xges` on mixed data, warns once with `ExperimentalWarning`. The API
-  reference has a section on both options: which data each suits, where it is weak, and its status in
-  each method.
+  of `xges` on mixed data, warns once with `ExperimentalWarning`. The API reference has a section on
+  both options: which data each suits, where it is weak, and its status in each method.
 - `indep_test="normal_scores"` is supported in `lpcmci`: it applies Fisher's z to the normal scores
   of the lagged columns.
 - For contributors, `DEVELOPMENT.md` says when a method or option with no reference implementation

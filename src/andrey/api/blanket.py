@@ -196,11 +196,15 @@ def iamb(
         Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
-        ``"cond_gauss"`` is experimental in this method: on simulated data whose categorical
-        variables stand for latent Gaussian variables, the blanket of one ``target`` took in many
-        variables that do not belong, and had more errors than with the categories read as numbers.
-        ``None`` picks from the declared column types, as for :func:`~andrey.pc`, so on mixed data
-        it picks ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test.
+        ``None`` picks from the declared column types: ``"gsq"`` when every column is categorical,
+        ``"degen_gauss"`` when some are, else ``"fisherz"``. On simulated mixed data, the blanket of
+        one ``target`` had fewer errors with ``"degen_gauss"`` than with ``"cond_gauss"`` in most
+        settings measured, and more on some data from the conditional Gaussian model, in which a
+        category can change a variance and the effects of other variables as well as a mean. Without
+        a ``target``, the graph had more errors with ``"degen_gauss"`` in some settings and fewer in
+        others. ``"cond_gauss"`` is experimental in this method: on data whose categorical variables
+        stand for latent Gaussian variables, the blanket of one ``target`` took in many variables
+        that do not belong, and had more errors than with the categories read as numbers.
         ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
         column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"
@@ -487,11 +491,15 @@ def inter_iamb(
         Conditional-independence test, any of :func:`~andrey.pc`'s. It can be ``"fisherz"``,
         ``"student_t"``, or ``"normal_scores"`` for continuous data, ``"chisq"`` or ``"gsq"`` for
         categorical data, ``"degen_gauss"`` or ``"cond_gauss"`` for mixed data, or a nonlinear test.
-        ``"cond_gauss"`` is experimental in this method: on simulated data whose categorical
-        variables stand for latent Gaussian variables, the blanket of one ``target`` took in many
-        variables that do not belong, and had more errors than with the categories read as numbers.
-        ``None`` picks from the declared column types, as for :func:`~andrey.pc`, so on mixed data
-        it picks ``"cond_gauss"``; name ``"degen_gauss"`` for the supported test.
+        ``None`` picks from the declared column types: ``"gsq"`` when every column is categorical,
+        ``"degen_gauss"`` when some are, else ``"fisherz"``. On simulated mixed data, the blanket of
+        one ``target`` had fewer errors with ``"degen_gauss"`` than with ``"cond_gauss"`` in most
+        settings measured, and more on some data from the conditional Gaussian model, in which a
+        category can change a variance and the effects of other variables as well as a mean. Without
+        a ``target``, the graph had more errors with ``"degen_gauss"`` in some settings and fewer in
+        others. ``"cond_gauss"`` is experimental in this method: on data whose categorical variables
+        stand for latent Gaussian variables, the blanket of one ``target`` took in many variables
+        that do not belong, and had more errors than with the categories read as numbers.
         ``metadata["indep_test"]`` names the test the fit used: the one picked from the declared
         column types when this is ``None``.
     degrees_of_freedom : {"mean", "nonempty"}, default="mean"

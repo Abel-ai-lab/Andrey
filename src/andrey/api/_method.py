@@ -532,10 +532,11 @@ def uses_random_numbers(spec: MethodSpec, arguments: dict[str, Any]) -> bool:
 #: The concepts of the arguments that name a test or a score, each with the function that picks it
 #: from the declared column types when the call passes none.
 CHOSEN = {"indep_test": default_test, "score_func": default_score}
-#: The methods whose default test on mixed data is the degenerate Gaussian one: with the conditional
-#: Gaussian test, the default elsewhere, they made more errors than with the categories read as
-#: numbers.
-DEGEN_GAUSS_METHODS = frozenset({"igsp", "ut_igsp", "pcmci", "pcmciplus", "lpcmci"})
+#: The methods whose default test, and score, on mixed data is the degenerate Gaussian one: with the
+#: conditional Gaussian one, the default elsewhere, they made more errors in most settings measured.
+DEGEN_GAUSS_METHODS = frozenset(
+    {"iamb", "inter_iamb", "mmhc", "rsmax2", "igsp", "ut_igsp", "pcmci", "pcmciplus", "lpcmci"}
+)
 
 
 def chosen_settings(spec: MethodSpec, arguments: dict[str, Any]) -> dict[str, str]:
@@ -550,6 +551,7 @@ def chosen_settings(spec: MethodSpec, arguments: dict[str, Any]) -> dict[str, st
     """
     data = arguments[spec.data.inputs[0].name]
     declared = arguments.get("categorical")
+    mixed = "degen_gauss" if spec.name in DEGEN_GAUSS_METHODS else "cond_gauss"
     chosen: dict[str, str] = {}
     columns: dict[str, object] = {}
     for param in spec.params:
@@ -557,10 +559,8 @@ def chosen_settings(spec: MethodSpec, arguments: dict[str, Any]) -> dict[str, st
         pick = CHOSEN.get(concept)
         if pick is None:
             continue
-        if concept == "indep_test" and spec.name in DEGEN_GAUSS_METHODS:
-            pick = functools.partial(default_test, mixed="degen_gauss")
         name, columns[concept] = pick(
-            data, arguments.get(param.name, param.default), categorical=declared
+            data, arguments.get(param.name, param.default), categorical=declared, mixed=mixed
         )
         arguments[param.name] = chosen[param.name] = name
     if columns:

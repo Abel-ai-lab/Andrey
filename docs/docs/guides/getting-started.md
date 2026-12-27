@@ -636,7 +636,7 @@ Each test and score reads the columns as one kind of data:
 |---|---|---|
 | Continuous | `fisherz` (the default when no column is categorical), `student_t`, `normal_scores` (monotone effects, any marginals); for nonlinear effects, `kci`, `rcot`, `cmiknn`, `gpdc`, `gcm` (experimental), `wgcm`, and `pcm` | `bic` (the default when no column is categorical), `normal_scores` (monotone transformations of Gaussian columns) |
 | Categorical | `chisq`, `gsq` (the default when every column is categorical) | `bdeu` (the default when every column is categorical), `discrete_bic` |
-| Mixed | `cond_gauss` (the default when some columns are categorical, except in the methods below), `degen_gauss` | `cond_gauss` (the default when some columns are categorical), `degen_gauss` |
+| Mixed | `cond_gauss` (the default when some columns are categorical, except in the methods below), `degen_gauss` | `cond_gauss` (the default when some columns are categorical, except in `mmhc` and `rsmax2`), `degen_gauss` |
 
 {{ indep_test_names }} take the tests, except `normal_scores` in `cdnod`, `fci_jci`, `igsp`,
 `ut_igsp`, and `jpcmciplus`, whose tests read several environments at once; {{ score_func_names }}
@@ -660,12 +660,12 @@ column is categorical when `categorical=[...]` names it, by label or 0-based pos
 a DataFrame's `category`, `bool`, or text column. A pandas `object` column counts as text even when
 it holds numbers; convert it with `astype(float)` to read it as numbers. When every column is
 categorical, the tests default to `gsq` and the scores to `bdeu`; when some are, both default to
-`cond_gauss`, the conditional Gaussian, except that the test of `igsp`, `ut_igsp`, `pcmci`,
-`pcmciplus`, and `lpcmci` defaults to `degen_gauss`, the degenerate Gaussian; otherwise to `fisherz`
-and `bic`. Values never decide: a column of counts or ratings stays numbers until you declare it. An
-`indep_test` or `score_func` you pass is always the one used. The result's `metadata["indep_test"]`
-and `metadata["score_func"]` name the test and the score the fit used, the one picked for `None`
-included.
+`cond_gauss`, the conditional Gaussian, except in `iamb`, `inter_iamb`, `mmhc`, `rsmax2`, `igsp`,
+`ut_igsp`, `pcmci`, `pcmciplus`, and `lpcmci`, where they default to `degen_gauss`, the degenerate
+Gaussian; otherwise to `fisherz` and `bic`. Values never decide: a column of counts or ratings stays
+numbers until you declare it. An `indep_test` or `score_func` you pass is always the one used. The
+result's `metadata["indep_test"]` and `metadata["score_func"]` name the test and the score the fit
+used, the one picked for `None` included.
 
 ### Mixed data
 

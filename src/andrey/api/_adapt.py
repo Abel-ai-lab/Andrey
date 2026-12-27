@@ -365,18 +365,18 @@ def default_score(
     score_func: str | None,
     *,
     categorical: Sequence[str | int] | None = None,
+    mixed: str = "cond_gauss",
 ) -> tuple[str, Sequence[str | int] | None]:
     """Return the score of a score search on ``data`` and the ``categorical`` it reads.
 
     A given ``score_func`` returns as it is, with ``categorical``. ``None`` picks from the declared
-    column types (:func:`declared_columns`): ``"bdeu"`` when every column is categorical,
-    ``"cond_gauss"``, the conditional Gaussian BIC, when some are, returned with those columns by
-    position so that :func:`checked_data` reads exactly them, else ``"bic"``, the linear-Gaussian
-    BIC.
+    column types (:func:`declared_columns`): ``"bdeu"`` when every column is categorical, ``mixed``,
+    by default the conditional Gaussian BIC, when some are, returned with those columns by position
+    so that :func:`checked_data` reads exactly them, else ``"bic"``, the linear-Gaussian BIC.
     """
     if score_func is not None:
         return score_func, categorical
-    return _by_declared_types(data, categorical, ("bic", "bdeu", "cond_gauss"))
+    return _by_declared_types(data, categorical, ("bic", "bdeu", mixed))
 
 
 def default_test(

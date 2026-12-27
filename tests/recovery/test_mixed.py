@@ -8,6 +8,7 @@ network from :func:`andrey.data.sample_mixed`, scored against its CPDAG with a m
 
 from __future__ import annotations
 
+import warnings
 from functools import partial
 
 import numpy as np
@@ -72,6 +73,10 @@ PAG_FITS = {
 
 def _edges(out, kinds):
     return {(a, b) for a, b, kind in out.structure.oriented_edges() if kind in kinds}
+
+
+def _adjacent_pairs(out):
+    return {tuple(sorted(edge[:2])) for edge in out.structure.oriented_edges()}
 
 
 @pytest.mark.parametrize("fit", [fit for fit in CPDAG_FITS if not fit.startswith("hc-")])
@@ -172,6 +177,66 @@ def test_cdnod_with_a_mixed_test_finds_a_shift_in_one_domain_of_three():
         assert andrey.cdnod(x, domain, indep_test=test).structure.oriented_edges() == [
             (0, 1, "directed")
         ]
+
+
+def _spread_by_group(n: int = 500) -> pd.DataFrame:
+    """``group -> u -> v``, where the group changes the spread of ``u`` and no mean, so that the
+    conditional Gaussian reads a link the degenerate Gaussian does not."""
+    rng = np.random.default_rng(0)
+    group = rng.integers(0, 2, n)
+    u = np.where(group == 1, 3.0, 1.0) * rng.standard_normal(n)
+    v = u + rng.standard_normal(n)
+    return pd.DataFrame({"group": pd.Categorical(group), "u": u, "v": v})
+
+
+@pytest.mark.parametrize(
+    ("method", "options"),
+    [
+        ("iamb", ["indep_test"]),
+        ("inter_iamb", ["indep_test"]),
+        ("mmhc", ["indep_test", "score_func"]),
+        ("rsmax2", ["indep_test", "score_func"]),
+    ],
+)
+def test_the_default_on_mixed_data_is_the_fit_of_degen_gauss_named(method, options):
+    """Without a warning, and unlike the fit of ``cond_gauss``, which finds the group's link."""
+    frame = _spread_by_group()
+    fit = getattr(andrey, method)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out = fit(frame)
+        named = fit(
+            frame.astype(float), categorical=["group"], **dict.fromkeys(options, "degen_gauss")
+        )
+    assert {key: out.metadata[key] for key in options} == dict.fromkeys(options, "degen_gauss")
+    assert out.metadata == named.metadata
+    assert out.structure.oriented_edges() == named.structure.oriented_edges()
+    assert _adjacent_pairs(out) == {("u", "v")}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", andrey.ExperimentalWarning)
+        other = fit(frame, **dict.fromkeys(options, "cond_gauss"))
+    assert _adjacent_pairs(other) == {("group", "u"), ("u", "v")}
+
+
+@pytest.mark.parametrize("method", ["iamb", "inter_iamb"])
+def test_the_default_blanket_on_mixed_data_is_the_one_of_degen_gauss(method):
+    frame = _spread_by_group()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out = getattr(andrey, method)(frame, target="u")
+    assert out.metadata["indep_test"] == "degen_gauss"
+    assert out.metadata["markov_blanket"] == ["v"]
+
+
+@pytest.mark.parametrize("method", ["mmhc", "rsmax2"])
+def test_a_hybrid_method_picks_its_test_and_its_score_each_on_its_own(method):
+    frame = _spread_by_group()
+    fit = getattr(andrey, method)
+    for named, picked in (("indep_test", "score_func"), ("score_func", "indep_test")):
+        metadata = fit(frame, **{named: "cond_gauss"}).metadata
+        assert (metadata[named], metadata[picked]) == ("cond_gauss", "degen_gauss")
+    with pytest.raises(ValueError, match="score_func='degen_gauss', indep_test='fisherz'"):
+        fit(frame, indep_test="fisherz")
 
 
 # A random network: 10 variables, 10 edges, half of them categorical, 5000 rows. On this dataset

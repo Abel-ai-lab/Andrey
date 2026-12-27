@@ -1395,15 +1395,15 @@ def test_gies_rejects_an_unusable_targets_matrix(targets, message):
 
 @pytest.mark.parametrize("fit", [andrey.pc, andrey.fci, andrey.mmhc, andrey.gfci])
 def test_a_null_test_picks_from_the_declared_column_types(fit):
-    """Declared types pick gsq or cond_gauss; undeclared codes keep fisherz, with one warning."""
+    """Declared types pick gsq, or, when some columns have none, degen_gauss in mmhc and cond_gauss
+    in the others; undeclared codes keep fisherz, with one warning."""
     frame, mixed = _categorical_frame(), _mixed_frame()
     columns = ["group", "flag"]
     score = {"score_func": "bdeu"} if fit in (andrey.mmhc, andrey.gfci) else {}
-    mixed_score = {"score_func": "cond_gauss"} if score else {}
+    option = "degen_gauss" if fit is andrey.mmhc else "cond_gauss"
+    mixed_score = {"score_func": option} if score else {}
     assert _same_fit(fit(frame), fit(frame, indep_test="gsq", **score))
-    assert _same_fit(
-        fit(mixed), fit(mixed, indep_test="cond_gauss", categorical=columns, **mixed_score)
-    )
+    assert _same_fit(fit(mixed), fit(mixed, indep_test=option, categorical=columns, **mixed_score))
     with pytest.warns(andrey.DataTypeWarning, match="may be category codes"):
         coded = fit(_categorical_data())
     assert _same_fit(coded, fit(_categorical_data(), indep_test="fisherz"))
