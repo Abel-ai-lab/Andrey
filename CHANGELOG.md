@@ -133,8 +133,8 @@ names its pull request.
   from. A fit with knowledge takes longer, most of all with `allowed`. `boss_fci` and `grasp_fci`,
   which run these searches, and `andrey.bootstrap` over any of the four change with them. Both
   searches now add up score changes exactly, because rounding could keep a search from ending;
-  without `knowledge`, only a choice between scores that are equal up to the tolerance can change.
-  ([#TBD])
+  without `knowledge`, the last digits of the reported score can change, and a graph only where two
+  scores are equal up to the tolerance. ([#TBD])
 - The docs say where `Knowledge(allowed=...)` misleads a search: limited to a list of pairs, `ges`
   and `gfci` can direct edges wrongly even when the list is right, and the getting-started guide no
   longer suggests it for GFCI. `ages` points to `ges` for background knowledge. ([#1576])
